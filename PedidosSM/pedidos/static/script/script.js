@@ -180,8 +180,12 @@ function validarYEnviar(event) {
     if (event) event.preventDefault();
     else if (window.event) window.event.preventDefault();
 
-    const nombreCliente = document.getElementById('nombre_cliente').value.trim();
+    let nombreCliente = document.getElementById('nombre_cliente').value.trim();
     const telefonoCliente = document.getElementById('telefono_cliente').value.trim(); 
+    
+    // 🔥 Capturamos el comentario opcional
+    const comentarios = document.getElementById('comentarios_pedido') ? document.getElementById('comentarios_pedido').value.trim() : "";
+
     const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
     const tipoPagoElement = document.querySelector('input[name="tipo_pago"]:checked');
     
@@ -211,6 +215,13 @@ function validarYEnviar(event) {
             alert("Por favor, ingresá el número de tu mesa.");
             return; 
         }
+    }
+
+    // 🔥 Juntamos el nombre del cliente con el comentario (si escribió alguno)
+    if (comentarios !== "") {
+        const nombreCombinado = `${nombreCliente} (Nota: ${comentarios})`;
+        // Nos aseguramos de que no supere el largo máximo de la base de datos
+        nombreCliente = nombreCombinado.substring(0, 99); 
     }
 
     const btnSubmit = document.querySelector('#modal-entrega .btn-pagar-block');
