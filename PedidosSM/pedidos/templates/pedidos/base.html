@@ -10,6 +10,8 @@
     
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=10">
     {% block extra_css %}{% endblock %}
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
     <script>
@@ -85,13 +87,10 @@
                     <input type="tel" id="telefono_cliente" name="telefono_cliente" class="input-grande" placeholder="Ej: 5491123456789" required>
                 </div>
                 
-                <!-- 🔥 NUEVA CAJITA DE NOTAS -->
                 <div class="form-group">
                     <label for="comentarios_pedido">Notas / Horario (Opcional)</label>
                     <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Lo paso a buscar a las 22:30hs">
                 </div>
-                <!-- FIN NUEVA CAJITA -->
-
                 <h3 class="seccion-titulo">¿Cómo lo recibís?</h3>
                 <div class="opciones-grid">
                     <label class="opcion-card">
