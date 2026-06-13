@@ -63,7 +63,6 @@
             const grilla = elementoTitulo.nextElementSibling;
             const icono = elementoTitulo.querySelector('.icono-plegar');
             
-            // Le preguntamos al navegador cómo lo está dibujando realmente
             const estiloActual = window.getComputedStyle(grilla).display;
             
             if (estiloActual === "none") {
@@ -75,11 +74,9 @@
             }
         }
 
-        // Abre la primera categoría automáticamente al cargar
         document.addEventListener("DOMContentLoaded", function() {
             const primeraCategoria = document.querySelector('.seccion-categoria > div[onclick]');
             if (primeraCategoria) {
-                // Pequeño delay para asegurar que el DOM cargó bien
                 setTimeout(() => toggleGrilla(primeraCategoria), 100);
             }
         });

@@ -6,7 +6,7 @@ import requests
 API_URL = "https://7107.api.greenapi.com"
 ID_INSTANCE = "7107648073"
 # REEMPLAZA LOS ASTERISCOS CON EL TOKEN REAL DE TU PANEL
-API_TOKEN = "TU_TOKEN_ACA" 
+API_TOKEN = "8f6a296ff1554db0b8c5daaa8fcd14170e50cd11c0d24980bc" 
 
 def _enviar_mensaje_green_api(telefono_cliente, mensaje_texto):
     """

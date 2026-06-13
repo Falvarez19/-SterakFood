@@ -91,13 +91,14 @@
                     <label for="comentarios_pedido">Notas / Horario (Opcional)</label>
                     <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Lo paso a buscar a las 22:30hs">
                 </div>
+                
                 <h3 class="seccion-titulo">¿Cómo lo recibís?</h3>
                 <div class="opciones-grid">
                     <label class="opcion-card">
                         <input type="radio" name="tipo_entrega" value="mostrador" checked onchange="toggleFormularioMesa()">
                         <div class="opcion-contenido"><span class="emoji">🛍️</span><span class="texto">Retiro en mostrador</span></div>
                     </label>
-                    <label class="opcion-card">
+                    <label class="opcion-card" id="label-mesa">
                         <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
                         <div class="opcion-contenido"><span class="emoji">🍽️</span><span class="texto">Estoy en una mesa</span></div>
                     </label>
@@ -106,21 +107,27 @@
                     <label for="numero_mesa">Número de Mesa</label>
                     <input type="number" id="numero_mesa" name="numero_mesa" class="input-grande input-destacado" placeholder="Ej: 4">
                 </div>
+                
                 <h3 class="seccion-titulo">Medio de Pago</h3>
                 <div class="opciones-grid">
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="mercadopago" checked>
                         <div class="opcion-contenido"><span class="emoji">📱</span><span class="texto">MercadoPago</span></div>
                     </label>
-                    <label class="opcion-card" style="opacity: 0.4; cursor: not-allowed;" title="Temporalmente no disponible">
-                        <input type="radio" name="tipo_pago" value="efectivo" disabled>
+                    
+                    <label class="opcion-card" id="label-efectivo">
+                        <input type="radio" name="tipo_pago" value="efectivo">
                         <div class="opcion-contenido">
                             <span class="emoji">💵</span>
-                            <span class="texto">Efectivo <small style="display:block; font-size: 0.85em; margin-top: 2px;">(No disponible)</small></span>
+                            <span class="texto">Efectivo <small style="display:block; font-size: 0.85em; margin-top: 2px;">(En el buffet)</small></span>
                         </div>
                     </label>
                 </div>
-                <button type="button" class="btn-pagar-block" onclick="validarYEnviar(event)">Enviar Pedido 🚀</button>
+                <div id="aviso-pago" style="display: none; color: #dc3545; margin-top: 10px; font-size: 0.9em; text-align: center;">
+                    * El pago en efectivo no está disponible en este sector.
+                </div>
+                
+                <button type="button" class="btn-pagar-block" onclick="validarYEnviar(event)" style="margin-top: 20px;">Enviar Pedido 🚀</button>
             </form>
         </div>
     </div>
@@ -139,7 +146,7 @@
         });
     </script>
     
-    <script src="{% static 'script/script.js' %}?v=11"></script>
+    <script src="{% static 'script/script.js' %}?v=12"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
