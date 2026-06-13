@@ -18,7 +18,6 @@
             <div class="seccion-categoria" style="margin-bottom: 40px;">
                 
                 <div onclick="toggleGrilla(this)" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--borde); margin-bottom: 20px; padding-bottom: 10px;">
-                    <!-- 🔥 ACÁ ESTÁ EL FILTRO PARA OCULTAR LOS 4 PRIMEROS CARACTERES (EJ: "01. ") -->
                     <h2 class="seccion-titulo" style="margin: 0; color: var(--text-color); text-transform: uppercase;">{{ categoria.grouper|slice:"4:" }}</h2>
                     <span class="icono-plegar" style="font-size: 1.2rem; color: var(--texto-mutado); font-weight: bold;">▼</span>
                 </div>
@@ -64,13 +63,25 @@
             const grilla = elementoTitulo.nextElementSibling;
             const icono = elementoTitulo.querySelector('.icono-plegar');
             
-            if (grilla.style.display === "none" || grilla.style.display === "") {
-                grilla.style.display = "grid";
-                icono.textContent = "▲"; // Flecha arriba
+            // Le preguntamos al navegador cómo lo está dibujando realmente
+            const estiloActual = window.getComputedStyle(grilla).display;
+            
+            if (estiloActual === "none") {
+                grilla.style.setProperty("display", "grid", "important");
+                icono.textContent = "▲";
             } else {
-                grilla.style.display = "none";
-                icono.textContent = "▼"; // Flecha abajo
+                grilla.style.setProperty("display", "none", "important");
+                icono.textContent = "▼";
             }
         }
+
+        // Abre la primera categoría automáticamente al cargar
+        document.addEventListener("DOMContentLoaded", function() {
+            const primeraCategoria = document.querySelector('.seccion-categoria > div[onclick]');
+            if (primeraCategoria) {
+                // Pequeño delay para asegurar que el DOM cargó bien
+                setTimeout(() => toggleGrilla(primeraCategoria), 100);
+            }
+        });
     </script>
 {% endblock %}
