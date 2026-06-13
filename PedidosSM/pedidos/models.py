@@ -20,11 +20,6 @@ class PuntoVenta(models.Model):
 # ==========================================
 class Categoria(models.Model):
     nombre = models.CharField(max_length=100)
-    orden = models.IntegerField(default=0, help_text="Menor número aparece primero")
-
-    class Meta:
-        ordering = ['orden', 'nombre']
-
     def __str__(self):
         return self.nombre
 
