@@ -1,12 +1,12 @@
 @echo off
-title Servidor Local - Buffet San Martin
-color 0a
+title Ticketera Buffet San Martin
+color 0e
 
 echo ===================================================
-echo    Iniciando Servidor Local...
+echo    Conectando Ticketera con la Nube (Render)...
 echo ===================================================
 echo.
 
-python manage.py runserver
+python ticketera.py
 
 pause

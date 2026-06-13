@@ -1,82 +1,89 @@
 import requests
-import json
 
 # ==========================================
-# CONFIGURACIÓN DE CREDENCIALES DE META API
+# CONFIGURACIÓN DE GREEN API
 # ==========================================
-ID_NUMERO_TELEFONO = "1206556605869056" 
-TOKEN_META = "EAATYfBvmUkEBRq5niEZB72E9oEeKLCAfe3Jo0J5WheMAOZC0iyR12uqvIIsbRVC2ckxcEKl7XSjxJNzFQqeuoIgwma3yMLP7QOi8zeOD3Uu0ycyKfqLZCd9b6MuBjBcQuR87aZBa4HO6dlkVpgksO6OZBUSDhrfJJlr8rggnzG2X667CxyWps33Dhya1r0ZBiZC0EX1AOd2x7RhMWsueq7saBhqcDMwu0JxcGbFcRm4uqYj7XhDMZASlHqZAA5JuJJvjQhBoMHSaEZBfuQHjvRqWVA7RA0SwZDZD" 
-URL_BASE = f"https://graph.facebook.com/v19.0/{ID_NUMERO_TELEFONO}/messages"
+API_URL = "https://7107.api.greenapi.com"
+ID_INSTANCE = "7107648073"
+# REEMPLAZA LOS ASTERISCOS CON EL TOKEN REAL DE TU PANEL
+API_TOKEN = "TU_TOKEN_ACA" 
 
-def _enviar_plantilla(telefono_cliente, nombre_plantilla, parametros):
+def _enviar_mensaje_green_api(telefono_cliente, mensaje_texto):
     """
-    Función maestra: Golpea la API usando Plantillas (Templates) y le inyecta las variables.
+    Función maestra para enviar mensajes por Green API.
     """
-    # 1. Limpieza básica
-    num_limpio = telefono_cliente.replace("+", "").replace(" ", "").replace("-", "").strip()
+    # 1. Limpiamos el número de símbolos, espacios y signos +
+    num_limpio = str(telefono_cliente).replace("+", "").replace(" ", "").replace("-", "").strip()
+    
+    # 2. Si el cliente puso un 0 adelante (ej: 011), se lo sacamos
     if num_limpio.startswith("0"):
         num_limpio = num_limpio[1:]
+        
+    # 3. Green API necesita que el chat ID termine en @c.us
+    chat_id = f"{num_limpio}@c.us"
 
-    # (Dejamos la limpieza del 9 comentada. Asumimos que mandás el número listo ej: 54911...)
-    # if num_limpio.startswith("549"):
-    #     num_limpio = num_limpio.replace("549", "54", 1)
+    # 4. Armamos la URL exacta
+    url = f"{API_URL}/waInstance{ID_INSTANCE}/sendMessage/{API_TOKEN}"
 
-    # 2. Armamos la lista de variables para Meta (convirtiendo todo a texto por las dudas)
-    parameters_list = [{"type": "text", "text": str(param)} for param in parametros]
-
-    # 3. JSON con la nueva estructura de "template"
+    # 5. Preparamos los datos
     payload = {
-        "messaging_product": "whatsapp",
-        "to": num_limpio,
-        "type": "template",
-        "template": {
-            "name": nombre_plantilla,
-            "language": {
-                "code": "es_AR" # Coincide con el "Spanish (ARG)" de tu captura
-            },
-            "components": [
-                {
-                    "type": "body",
-                    "parameters": parameters_list
-                }
-            ]
-        }
+        "chatId": chat_id,
+        "message": mensaje_texto
     }
-
+    
     headers = {
-        "Authorization": f"Bearer {TOKEN_META}",
-        "Content-Type": "application/json"
+        'Content-Type': 'application/json'
     }
 
+    # 6. Disparamos el mensaje
     try:
-        respuesta = requests.post(URL_BASE, headers=headers, json=payload)
-        if respuesta.status_code in [200, 201]:
-            print(f"✅ Meta API: Plantilla '{nombre_plantilla}' enviada con éxito a {num_limpio}")
+        response = requests.post(url, json=payload, headers=headers)
+        if response.status_code == 200:
+            print(f"✅ Green API: Mensaje enviado con éxito a {chat_id}")
             return True
         else:
-            print(f"❌ Error de Meta API al enviar a {num_limpio} (Status {respuesta.status_code}): {respuesta.text}")
+            print(f"❌ Error en Green API ({response.status_code}): {response.text}")
             return False
     except Exception as e:
-        print(f"❌ Falló la conexión con los servidores de Meta: {e}")
+        print(f"❌ Falló la conexión con Green API: {e}")
         return False
 
 # ==========================================
-# DISPARADORES PARA USAR EN TUS VIEWS.PY
+# DISPARADORES PARA TUS VIEWS.PY
 # ==========================================
 
 def notificar_nuevo_pedido(telefono_cliente, nombre_cliente, total):
-    # Variables de Meta: {{1}} = Nombre, {{2}} = Total
-    return _enviar_plantilla(telefono_cliente, "pedido_recibido", [nombre_cliente, total])
+    texto = (
+        f"¡Hola {nombre_cliente}! 👋\n\n"
+        f"Recibimos tu pedido en el Buffet San Martín.\n"
+        f"El total es de ${total}.\n\n"
+        f"👨‍🍳 Ya lo estamos preparando. Te avisamos por acá cuando esté listo."
+    )
+    return _enviar_mensaje_green_api(telefono_cliente, texto)
+
 
 def notificar_pago_procesado(telefono_cliente, nombre_cliente, pedido_id):
-    # Variables de Meta: {{1}} = Nombre, {{2}} = Pedido ID
-    return _enviar_plantilla(telefono_cliente, "pago_procesado", [nombre_cliente, pedido_id])
+    texto = (
+        f"¡Pago confirmado, {nombre_cliente}! ✅\n\n"
+        f"Tu pedido #{pedido_id} ya ingresó a la cocina. "
+        f"Te avisamos apenas puedas venir a buscarlo."
+    )
+    return _enviar_mensaje_green_api(telefono_cliente, texto)
+
 
 def notificar_pedido_listo(telefono_cliente, nombre_cliente, pedido_id, tipo_entrega):
-    # Variables de Meta: {{1}} = Nombre, {{2}} = Pedido ID, {{3}} = Texto de entrega
-    # Ejemplo de tipo_entrega: "Podés pasar a retirarlo por el mostrador." o "Te lo llevamos a la Mesa 4."
-    return _enviar_plantilla(telefono_cliente, "pedido_listo", [nombre_cliente, pedido_id, tipo_entrega])
+    texto = (
+        f"¡Tu pedido #{pedido_id} está LISTO! 🚀\n\n"
+        f"{nombre_cliente}, {tipo_entrega}\n\n"
+        f"¡Que lo disfrutes! 🍔🥤"
+    )
+    return _enviar_mensaje_green_api(telefono_cliente, texto)
+
 
 def notificar_pedido_cancelado(telefono_cliente, nombre_cliente, pedido_id):
-    # Variables de Meta: {{1}} = Nombre, {{2}} = Pedido ID
-    return _enviar_plantilla(telefono_cliente, "pedido_cancelado", [nombre_cliente, pedido_id])
+    texto = (
+        f"Hola {nombre_cliente}.\n\n"
+        f"Te informamos que tu pedido #{pedido_id} ha sido cancelado ❌.\n"
+        f"Si hubo algún problema, por favor acercate al mostrador del buffet."
+    )
+    return _enviar_mensaje_green_api(telefono_cliente, texto)
