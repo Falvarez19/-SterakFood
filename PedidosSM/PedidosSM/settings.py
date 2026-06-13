@@ -29,8 +29,14 @@ SECRET_KEY = 'django-insecure-8rap(l^@enrgtv&^(7^bn(3ro7d3unq=k&zu)3rr%gm3&+)+mi
 
 # SECURITY WARNING: don't run with debug turned on in production!
 import os
-DEBUG = True
+DEBUG = False
 ALLOWED_HOSTS = ['buffetclubsm.onrender.com', '127.0.0.1', 'localhost']
+STATIC_URL = '/static/'
+# Esta línea le dice a Django dónde juntar todos los archivos para el servidor
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+# Si tienes archivos estáticos propios (imágenes, tu propio CSS), agrégalos aquí:
+STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 
 # Application definition
 
@@ -120,9 +126,6 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-
-STATIC_URL = '/static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
