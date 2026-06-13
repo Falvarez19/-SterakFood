@@ -102,9 +102,12 @@
                         <input type="radio" name="tipo_pago" value="mercadopago" checked>
                         <div class="opcion-contenido"><span class="emoji">📱</span><span class="texto">MercadoPago</span></div>
                     </label>
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="efectivo">
-                        <div class="opcion-contenido"><span class="emoji">💵</span><span class="texto">Efectivo</span></div>
+                    <label class="opcion-card" style="opacity: 0.4; cursor: not-allowed;" title="Temporalmente no disponible">
+                        <input type="radio" name="tipo_pago" value="efectivo" disabled>
+                        <div class="opcion-contenido">
+                            <span class="emoji">💵</span>
+                            <span class="texto">Efectivo <small style="display:block; font-size: 0.85em; margin-top: 2px;">(No disponible)</small></span>
+                        </div>
                     </label>
                 </div>
                 <button type="button" class="btn-pagar-block" onclick="validarYEnviar(event)">Enviar Pedido 🚀</button>
@@ -115,12 +118,10 @@
     <script>
         const toggle = document.getElementById('theme-toggle');
         
-        // 1. Apenas carga, marcamos la casilla del switch si corresponde
         if (localStorage.getItem('theme') === 'dark') {
             toggle.checked = true;
         }
 
-        // 2. Escuchamos el clic y cambiamos colores y memoria
         toggle.addEventListener('change', () => {
             const isDark = toggle.checked;
             document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
