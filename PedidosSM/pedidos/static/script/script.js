@@ -108,8 +108,6 @@ function abrirModalEntrega() {
 
     cerrarCarrito(); 
     document.getElementById('modal-entrega').classList.add('activo');
-    
-    // 🔥 CORRECCIÓN: Bloquea el scroll del fondo cuando el modal se abre
     document.body.style.overflow = 'hidden'; 
 
     const parametros = new URLSearchParams(window.location.search);
@@ -152,8 +150,6 @@ function abrirModalEntrega() {
 
 function cerrarModalEntrega() {
     document.getElementById('modal-entrega').classList.remove('activo');
-    
-    // 🔥 CORRECCIÓN: Reactiva el scroll al cerrar el modal
     document.body.style.overflow = 'auto'; 
 }
 
@@ -173,7 +169,7 @@ function toggleFormularioMesa() {
 }
 
 // ==========================================
-// 3. ENVÍO DEL PEDIDO Y ÉXITO (AJAX SEGURO)
+// 3. ENVÍO DEL PEDIDO Y ÉXITO (AJAX + WHATSAPP)
 // ==========================================
 
 function validarYEnviar(event) {
@@ -182,8 +178,6 @@ function validarYEnviar(event) {
 
     let nombreCliente = document.getElementById('nombre_cliente').value.trim();
     const telefonoCliente = document.getElementById('telefono_cliente').value.trim(); 
-    
-    // 🔥 Capturamos el comentario opcional
     const comentarios = document.getElementById('comentarios_pedido') ? document.getElementById('comentarios_pedido').value.trim() : "";
 
     const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
@@ -217,10 +211,8 @@ function validarYEnviar(event) {
         }
     }
 
-    // 🔥 Juntamos el nombre del cliente con el comentario (si escribió alguno)
     if (comentarios !== "") {
         const nombreCombinado = `${nombreCliente} (Nota: ${comentarios})`;
-        // Nos aseguramos de que no supere el largo máximo de la base de datos
         nombreCliente = nombreCombinado.substring(0, 99); 
     }
 
@@ -245,8 +237,6 @@ function validarYEnviar(event) {
     })
     .then(res => res.json())
     .then(datos => {
-        console.log("📥 Respuesta recibida del servidor:", datos);
-        
         btnSubmit.innerText = "Enviar Pedido 🚀";
         btnSubmit.disabled = false;
 
@@ -255,13 +245,38 @@ function validarYEnviar(event) {
             
             if (tipoPago === 'mercadopago') {
                 if (datos.mp_id) {
-                    console.log("💳 ID de Preferencia Listo! Redirigiendo a Mercado Pago...");
                     window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
                 } else {
-                    alert("⚠️ El servidor no generó el link de Mercado Pago. Revisá la consola.");
+                    alert("⚠️ El servidor no generó el link de Mercado Pago.");
                 }
             } else {
-                mostrarExito(datos.pedido_id); 
+                // 🔥 LA MAGIA DE WHATSAPP OCURRE ACÁ
+                let telefonoBuffet = "5491178246455"; // Tu número de Green API
+                let pedidoId = datos.pedido_id;
+                let mensaje = `¡Hola! Soy ${nombreCliente}. Acabo de hacer el pedido #${pedidoId}. ¡Acá está mi aviso para la cocina!`;
+                let urlWhatsApp = `https://wa.me/${telefonoBuffet}?text=${encodeURIComponent(mensaje)}`;
+
+                if (typeof Swal !== 'undefined') {
+                    // Si tenés SweetAlert instalado, sale la ventana linda
+                    Swal.fire({
+                        title: '¡Pedido Registrado!',
+                        text: 'Avisá a la cocina haciendo clic abajo para que empiecen a prepararlo.',
+                        icon: 'success',
+                        confirmButtonText: 'Avisar por WhatsApp 📲',
+                        confirmButtonColor: '#25D366', 
+                        allowOutsideClick: false
+                    }).then((result) => {
+                        window.open(urlWhatsApp, '_blank'); 
+                        window.location.href = "/"; 
+                    });
+                } else {
+                    // Fallback nativo de seguridad
+                    let abrirWa = confirm(`¡Pedido #${pedidoId} registrado con éxito!\n\nPresioná ACEPTAR para avisar a la cocina por WhatsApp.`);
+                    if (abrirWa) {
+                        window.open(urlWhatsApp, '_blank');
+                    }
+                    window.location.href = "/";
+                }
             }
             
         } else {
@@ -274,22 +289,6 @@ function validarYEnviar(event) {
         btnSubmit.disabled = false;
         alert("Hubo un problema de conexión. Intentá de nuevo.");
     });
-}
-
-function mostrarExito(pedidoId) {
-    const textoExito = document.getElementById('texto-orden-exito');
-    if(textoExito) textoExito.innerText = "Orden #" + pedidoId;
-
-    const modal = document.getElementById('modal-exito');
-    if(modal) {
-        modal.style.display = 'flex'; 
-        setTimeout(() => {
-            modal.classList.add('activo');
-        }, 10);
-    } else {
-        alert("¡Pedido realizado con éxito! N° " + pedidoId);
-        window.location.reload();
-    }
 }
 
 function cerrarModalExito() {
