@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Página no encontrada</title>
+    <style>
+        body { text-align: center; padding: 50px; font-family: sans-serif; background-color: #f4f4f9; color: #333; }
+        h1 { font-size: 50px; margin-bottom: 10px; }
+        p { font-size: 20px; }
+        a { display: inline-block; margin-top: 20px; padding: 10px 20px; background-color: #ffc107; color: black; text-decoration: none; border-radius: 5px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>¡Ups! 404</h1>
+    <h2>No encontramos lo que buscabas</h2>
+    <p>Parece que te perdiste, o esta página del menú ya no existe.</p>
+    <a href="{% url 'pedidos:bienvenida' %}">Volver al inicio</a>
+</body>
+</html>

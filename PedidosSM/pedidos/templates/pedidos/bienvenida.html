@@ -1,0 +1,30 @@
+{% extends 'pedidos/base.html' %}
+{% load static %}
+
+{% block title %}Bienvenido | San Martín{% endblock %}
+
+{% block nav_acciones %}{% endblock %}
+
+{% block content %}
+<div class="bienvenida-container">
+    <h1 class="bienvenida-titulo">¡Hola! ¿Donde vas a pedir hoy?</h1>
+    <p class="bienvenida-subtitulo">Seleccioná el mostrador desde donde vas a retirar tu pedido.</p>
+
+    <div class="puestos-grid">
+        {% for puesto in puestos %}
+            <a href="{% url 'pedidos:inicio' %}?puesto={{ puesto.slug }}" class="tarjeta-puesto">
+                <div class="puesto-icono">
+                    {% if 'Buffet' in puesto.nombre %}🍽️
+                    {% elif 'Kiosco' in puesto.nombre %}🍬
+                    {% elif 'Parrilla' in puesto.nombre %}🔥
+                    {% elif 'Foodtruck' in puesto.nombre %}🚐
+                    {% else %}🏪{% endif %}
+                </div>
+                <div class="puesto-nombre">{{ puesto.nombre }}</div>
+            </a>
+        {% empty %}
+            <p style="color: var(--texto-mutado); grid-column: 1 / -1;">No hay puestos configurados todavía.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

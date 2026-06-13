@@ -1,0 +1,134 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{% block title %}Buffet San Martín{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=10">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <script>
+        if (localStorage.getItem('theme') === 'dark') {
+            document.body.setAttribute('data-theme', 'dark');
+        }
+    </script>
+
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}" class="marca">
+                <img src="{% static 'img/logo.png' %}" alt="Escudo San Martín" class="nav-logo">
+                <span class="logo-texto">Buffet San Martín</span>
+            </a>
+            
+            <div class="nav-acciones">
+                <div class="theme-switch-wrapper">
+                    <span class="icono-clima">☀️</span>
+                    <label class="switch">
+                        <input type="checkbox" id="theme-toggle">
+                        <span class="slider"></span>
+                    </label>
+                    <span class="icono-clima">🌙</span>
+                </div>
+                
+                {% block nav_acciones %}
+                    <a href="{% url 'pedidos:inicio' %}" class="btn-nav-ghost">Menú</a>
+                    <button class="btn-nav-cart-icon" onclick="abrirCarrito()">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="9" cy="21" r="1"></circle>
+                            <circle cx="20" cy="21" r="1"></circle>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                        </svg>
+                        <span id="badge-contador" class="badge-flotante">0</span>
+                    </button>
+                {% endblock %}
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <div id="carrito-overlay" class="carrito-overlay" onclick="cerrarCarrito()"></div>
+    <div id="carrito-sidebar" class="carrito-sidebar">
+        <div class="carrito-header">
+            <h3>Tu Pedido</h3>
+            <button class="btn-cerrar" onclick="cerrarCarrito()">×</button>
+        </div>
+        <div id="carrito-items" class="carrito-items"></div>
+        <div class="carrito-footer">
+            <div class="carrito-total">
+                <span>Total:</span>
+                <span class="item-precio">$<span id="carrito-precio-total">0.00</span></span>
+            </div>
+            <button class="btn-pagar-block" onclick="abrirModalEntrega()">Confirmar Pedido</button>
+        </div>
+    </div>
+
+    <div id="modal-entrega" class="modal-overlay">
+        <div class="modal-content">
+            <button class="btn-cerrar-modal" type="button" onclick="cerrarModalEntrega()">×</button>
+            <h2 class="modal-titulo">Confirmar Pedido</h2>
+            <form id="formCheckout">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="nombre_cliente">Nombre y Apellido</label>
+                    <input type="text" id="nombre_cliente" name="nombre_cliente" class="input-grande" placeholder="Ej: Alvaro Pérez" required>
+                </div>
+                <div class="form-group">
+                    <label for="telefono_cliente">Tu WhatsApp (Sin el +)</label>
+                    <input type="tel" id="telefono_cliente" name="telefono_cliente" class="input-grande" placeholder="Ej: 5491123456789" required>
+                </div>
+                <h3 class="seccion-titulo">¿Cómo lo recibís?</h3>
+                <div class="opciones-grid">
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_entrega" value="mostrador" checked onchange="toggleFormularioMesa()">
+                        <div class="opcion-contenido"><span class="emoji">🛍️</span><span class="texto">Retiro en mostrador</span></div>
+                    </label>
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
+                        <div class="opcion-contenido"><span class="emoji">🍽️</span><span class="texto">Estoy en una mesa</span></div>
+                    </label>
+                </div>
+                <div id="form-mesa" class="form-group oculto" style="margin-top: 15px;">
+                    <label for="numero_mesa">Número de Mesa</label>
+                    <input type="number" id="numero_mesa" name="numero_mesa" class="input-grande input-destacado" placeholder="Ej: 4">
+                </div>
+                <h3 class="seccion-titulo">Medio de Pago</h3>
+                <div class="opciones-grid">
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_pago" value="mercadopago" checked>
+                        <div class="opcion-contenido"><span class="emoji">📱</span><span class="texto">MercadoPago</span></div>
+                    </label>
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_pago" value="efectivo">
+                        <div class="opcion-contenido"><span class="emoji">💵</span><span class="texto">Efectivo</span></div>
+                    </label>
+                </div>
+                <button type="button" class="btn-pagar-block" onclick="validarYEnviar(event)">Enviar Pedido 🚀</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const toggle = document.getElementById('theme-toggle');
+        
+        // 1. Apenas carga, marcamos la casilla del switch si corresponde
+        if (localStorage.getItem('theme') === 'dark') {
+            toggle.checked = true;
+        }
+
+        // 2. Escuchamos el clic y cambiamos colores y memoria
+        toggle.addEventListener('change', () => {
+            const isDark = toggle.checked;
+            document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        });
+    </script>
+    
+    <script src="{% static 'script/script.js' %}?v=9"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

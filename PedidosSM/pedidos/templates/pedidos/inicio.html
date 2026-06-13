@@ -1,0 +1,80 @@
+{% extends 'pedidos/base.html' %}
+{% load static %}
+
+{% block title %}Menú {{ puesto_activo.nombre }} | Buffet San Martín{% endblock %}
+
+{% block content %}
+    <header class="hero">
+        <div class="hero-content">
+            <h1>{{ puesto_activo.nombre }} 👋</h1>
+            <p>Elegí lo que quieras, nosotros te lo preparamos.</p>
+        </div>
+    </header>
+
+    <main class="container">
+        {% regroup productos by categoria.nombre as categorias_lista %}
+        
+        {% for categoria in categorias_lista %}
+            <div class="seccion-categoria" style="margin-bottom: 40px;">
+                
+                <!-- TÍTULO CLICKEABLE -->
+                <div onclick="toggleGrilla(this)" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--borde); margin-bottom: 20px; padding-bottom: 10px;">
+                    <h2 class="seccion-titulo" style="margin: 0; color: var(--text-color); text-transform: uppercase;">{{ categoria.grouper }}</h2>
+                    <span class="icono-plegar" style="font-size: 1.2rem; color: var(--texto-mutado); font-weight: bold;">▼</span>
+                </div>
+                
+                <!-- GRILLA ORIGINAL (Acá usamos tu clase exacta .menu-grid) -->
+                <div class="menu-grid" style="display: grid;">
+                    {% for producto in categoria.list %}
+                        <div class="tarjeta-producto">
+                            <div class="tarjeta-cuerpo">
+                                <h3>{{ producto.nombre }}</h3>
+                                <p class="descripcion">{{ producto.descripcion|default:"" }}</p>
+                            </div>
+                            
+                            <div class="tarjeta-pie">
+                                <span class="precio">${{ producto.precio }}</span>
+                                
+                                <div class="opciones-contenedor" 
+                                     data-id="{{ producto.id }}"
+                                     data-variante="{{ producto.variantes|default:'' }}"
+                                     data-guarnicion="{{ producto.guarniciones|default:'' }}"
+                                     data-punto="{{ producto.puntos_coccion|default:'' }}"
+                                     data-relleno="{{ producto.rellenos|default:'' }}"
+                                     style="display: flex; flex-direction: column; gap: 8px;">
+                                </div>
+
+                                <button class="btn-agregar" onclick="agregarConOpciones({{ producto.id }})">
+                                    Agregar al Pedido
+                                </button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% empty %}
+            <div class="menu-vacio" style="text-align: center; padding: 40px; color: var(--azul-sanmartin);">
+                <h4>¡Menú en preparación! 👨‍🍳</h4>
+                <p>Todavía no cargamos los platos en este mostrador. Volvé a ingresar en unos minutos.</p>
+            </div>
+        {% endfor %}
+    </main>
+
+    <!-- JS SOLO PARA OCULTAR/MOSTRAR LA GRILLA -->
+    <script>
+        function toggleGrilla(elementoTitulo) {
+            // Busca la grilla que está justo abajo del título que tocaste
+            const grilla = elementoTitulo.nextElementSibling;
+            const icono = elementoTitulo.querySelector('.icono-plegar');
+            
+            // Si la grilla está oculta, la muestra en formato "grid" (para que mantenga tu diseño). Si no, la oculta.
+            if (grilla.style.display === "none") {
+                grilla.style.display = "grid";
+                icono.textContent = "▼";
+            } else {
+                grilla.style.display = "none";
+                icono.textContent = "▲";
+            }
+        }
+    </script>
+{% endblock %}
