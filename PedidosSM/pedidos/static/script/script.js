@@ -133,16 +133,20 @@ function abrirModalEntrega() {
     }
 
     if (puestoActual === 'kiosco' || puestoActual === 'parrilla') {
-        radioEfectivo.disabled = true;
-        labelEfectivo.style.opacity = '0.4'; 
-        labelEfectivo.style.cursor = 'not-allowed';
-        radioMP.checked = true; 
-        avisoPago.style.display = 'block'; 
+        if(radioEfectivo && labelEfectivo) {
+            radioEfectivo.disabled = true;
+            labelEfectivo.style.opacity = '0.4'; 
+            labelEfectivo.style.cursor = 'not-allowed';
+        }
+        if(radioMP) radioMP.checked = true; 
+        if(avisoPago) avisoPago.style.display = 'block'; 
     } else {
-        radioEfectivo.disabled = false;
-        labelEfectivo.style.opacity = '1';
-        labelEfectivo.style.cursor = 'pointer';
-        avisoPago.style.display = 'none';
+        if(radioEfectivo && labelEfectivo) {
+            radioEfectivo.disabled = false;
+            labelEfectivo.style.opacity = '1';
+            labelEfectivo.style.cursor = 'pointer';
+        }
+        if(avisoPago) avisoPago.style.display = 'none';
     }
 }
 
@@ -157,13 +161,14 @@ function toggleFormularioMesa() {
     const opcionMesa = document.querySelector('input[name="tipo_entrega"][value="mesa"]');
     const formMesa = document.getElementById('form-mesa');
     
-    // 🔥 CORRECCIÓN: Manejo correcto de la visibilidad y el campo oculto
-    if (opcionMesa && opcionMesa.checked) {
-        formMesa.classList.remove('oculto');
-        formMesa.style.display = 'flex';
-    } else {
-        formMesa.classList.add('oculto');
-        formMesa.style.display = 'none';
+    if (formMesa) {
+        if (opcionMesa && opcionMesa.checked) {
+            formMesa.classList.remove('oculto');
+            formMesa.style.display = 'flex';
+        } else {
+            formMesa.classList.add('oculto');
+            formMesa.style.display = 'none';
+        }
     }
 }
 
@@ -177,8 +182,16 @@ function validarYEnviar(event) {
 
     const nombreCliente = document.getElementById('nombre_cliente').value.trim();
     const telefonoCliente = document.getElementById('telefono_cliente').value.trim(); 
-    const tipoEntrega = document.querySelector('input[name="tipo_entrega"]:checked').value;
-    const tipoPago = document.querySelector('input[name="tipo_pago"]:checked').value;
+    const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
+    const tipoPagoElement = document.querySelector('input[name="tipo_pago"]:checked');
+    
+    if(!tipoEntregaElement || !tipoPagoElement) {
+        alert("Por favor completá todas las opciones de entrega y pago.");
+        return;
+    }
+    
+    const tipoEntrega = tipoEntregaElement.value;
+    const tipoPago = tipoPagoElement.value;
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
     let numeroMesa = "";
     
@@ -253,23 +266,30 @@ function validarYEnviar(event) {
 }
 
 function mostrarExito(pedidoId) {
-    document.getElementById('texto-orden-exito').innerText = "Orden #" + pedidoId;
+    const textoExito = document.getElementById('texto-orden-exito');
+    if(textoExito) textoExito.innerText = "Orden #" + pedidoId;
 
     const modal = document.getElementById('modal-exito');
-    modal.style.display = 'flex'; 
-    setTimeout(() => {
-        modal.classList.add('activo');
-    }, 10);
+    if(modal) {
+        modal.style.display = 'flex'; 
+        setTimeout(() => {
+            modal.classList.add('activo');
+        }, 10);
+    } else {
+        alert("¡Pedido realizado con éxito! N° " + pedidoId);
+        window.location.reload();
+    }
 }
 
 function cerrarModalExito() {
     const modal = document.getElementById('modal-exito');
-    modal.classList.remove('activo');
-    
-    setTimeout(() => {
-        modal.style.display = 'none';
-        window.location.reload(); 
-    }, 300); 
+    if(modal) {
+        modal.classList.remove('activo');
+        setTimeout(() => {
+            modal.style.display = 'none';
+            window.location.reload(); 
+        }, 300); 
+    }
 }
 
 // ==========================================

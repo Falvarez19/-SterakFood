@@ -925,3 +925,56 @@ button, a, input, select, .btn-cantidad, .opcion-radio {
 .opcion-card input { display: none; }
 .oculto { display: none !important; }
 
+/* =========================================
+   PARCHE PARA CELULARES (Hacerlo menos invasivo y arreglar carrito)
+   ========================================= */
+
+/* 1. Arreglo del Carrito para que el botón siempre se vea */
+.carrito-sidebar {
+    height: 100dvh; /* Calcula el alto real de la pantalla del celu */
+    display: flex;
+    flex-direction: column;
+}
+
+.carrito-items {
+    flex: 1; /* Toma todo el espacio disponible */
+    overflow-y: auto; /* Permite scrollear solo los productos */
+    padding-bottom: 20px;
+}
+
+.carrito-footer {
+    flex-shrink: 0; /* Evita que el pie de página se achique o se esconda */
+    background: var(--bg-color, #1a1a1a); /* Mantiene el fondo oscuro */
+    padding: 15px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    position: sticky;
+    bottom: 0;
+}
+
+/* 2. Achicar tarjetas y textos en celulares (Pantallas chicas) */
+@media (max-width: 768px) {
+    .categoria-header {
+        padding: 12px 15px; /* Menos altura en la barra de categoría */
+        font-size: 14px; /* Letra un poco más discreta */
+    }
+    
+    .producto-card {
+        padding: 12px;
+        margin-bottom: 10px;
+        gap: 10px; /* Menos espacio entre elementos de la tarjeta */
+    }
+    
+    .producto-card h4 {
+        font-size: 15px;
+        margin-bottom: 5px;
+    }
+    
+    .producto-precio {
+        font-size: 16px;
+    }
+    
+    .btn-agregar {
+        padding: 8px;
+        font-size: 14px;
+    }
+}

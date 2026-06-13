@@ -17,14 +17,12 @@
         {% for categoria in categorias_lista %}
             <div class="seccion-categoria" style="margin-bottom: 40px;">
                 
-                <!-- TÍTULO CLICKEABLE -->
                 <div onclick="toggleGrilla(this)" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--borde); margin-bottom: 20px; padding-bottom: 10px;">
                     <h2 class="seccion-titulo" style="margin: 0; color: var(--text-color); text-transform: uppercase;">{{ categoria.grouper }}</h2>
                     <span class="icono-plegar" style="font-size: 1.2rem; color: var(--texto-mutado); font-weight: bold;">▼</span>
                 </div>
                 
-                <!-- GRILLA ORIGINAL (Acá usamos tu clase exacta .menu-grid) -->
-                <div class="menu-grid" style="display: grid;">
+                <div class="menu-grid" style="display: none;">
                     {% for producto in categoria.list %}
                         <div class="tarjeta-producto">
                             <div class="tarjeta-cuerpo">
@@ -60,20 +58,17 @@
         {% endfor %}
     </main>
 
-    <!-- JS SOLO PARA OCULTAR/MOSTRAR LA GRILLA -->
     <script>
         function toggleGrilla(elementoTitulo) {
-            // Busca la grilla que está justo abajo del título que tocaste
             const grilla = elementoTitulo.nextElementSibling;
             const icono = elementoTitulo.querySelector('.icono-plegar');
             
-            // Si la grilla está oculta, la muestra en formato "grid" (para que mantenga tu diseño). Si no, la oculta.
-            if (grilla.style.display === "none") {
+            if (grilla.style.display === "none" || grilla.style.display === "") {
                 grilla.style.display = "grid";
-                icono.textContent = "▼";
+                icono.textContent = "▲"; // Flecha arriba
             } else {
                 grilla.style.display = "none";
-                icono.textContent = "▲";
+                icono.textContent = "▼"; // Flecha abajo
             }
         }
     </script>
