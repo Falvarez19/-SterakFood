@@ -653,3 +653,41 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     padding: 4px !important;
     font-size: 12px !important;
 }
+
+/* ==========================================================================
+   LO ÚNICO NUEVO: COMBOS DESPLEGABLES (Bifes, Milanesas) ULTRA PREMIUM
+   ========================================================================== */
+.select-opcion {
+    width: 100% !important;
+    padding: 6px 28px 6px 10px !important; /* Espacio a la derecha para la flechita */
+    border-radius: 6px !important;
+    border: 1px solid var(--borde) !important;
+    background-color: var(--card-bg) !important;
+    color: var(--text-color) !important;
+    font-family: inherit !important;
+    font-size: 13px !important;
+    margin-bottom: 5px !important;
+    cursor: pointer !important;
+    
+    /* 🔥 LA MAGIA: Oculta la flecha fea del navegador y pone una minimalista moderna */
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='gray' stroke='gray' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 8px center !important;
+    background-size: 14px !important;
+}
+
+.select-opcion:focus { 
+    outline: none !important; 
+    border-color: var(--dorado-sanmartin) !important; 
+}
+
+/* Forzamos el color oscuro en la lista que se despliega */
+.select-opcion option {
+    background-color: var(--bg-color) !important;
+    color: var(--text-color) !important;
+    font-size: 14px !important;
+    padding: 10px !important;
+}

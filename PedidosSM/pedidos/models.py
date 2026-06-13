@@ -20,10 +20,9 @@ class PuntoVenta(models.Model):
 # ==========================================
 class Categoria(models.Model):
     nombre = models.CharField(max_length=100)
-    orden = models.IntegerField(default=0, help_text="Menor número aparece primero (Ej: 1 para Promos, 2 para Menú del Día)")
+    orden = models.IntegerField(default=0, help_text="Menor número aparece primero")
 
     class Meta:
-        # Esto le dice a Django que SIEMPRE ordene por este número
         ordering = ['orden', 'nombre']
 
     def __str__(self):
