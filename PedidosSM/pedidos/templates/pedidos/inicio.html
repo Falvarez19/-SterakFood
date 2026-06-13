@@ -18,7 +18,8 @@
             <div class="seccion-categoria" style="margin-bottom: 40px;">
                 
                 <div onclick="toggleGrilla(this)" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--borde); margin-bottom: 20px; padding-bottom: 10px;">
-                    <h2 class="seccion-titulo" style="margin: 0; color: var(--text-color); text-transform: uppercase;">{{ categoria.grouper }}</h2>
+                    <!-- 🔥 ACÁ ESTÁ EL FILTRO PARA OCULTAR LOS 4 PRIMEROS CARACTERES (EJ: "01. ") -->
+                    <h2 class="seccion-titulo" style="margin: 0; color: var(--text-color); text-transform: uppercase;">{{ categoria.grouper|slice:"4:" }}</h2>
                     <span class="icono-plegar" style="font-size: 1.2rem; color: var(--texto-mutado); font-weight: bold;">▼</span>
                 </div>
                 
