@@ -87,65 +87,6 @@ body {
     padding: 0 20px 60px;
 }
 
-/* GRILLA Y PRODUCTOS */
-.menu-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 25px;
-}
-.tarjeta-producto {
-    background-color: var(--card-bg);
-    border-radius: 12px;
-    border: 1px solid var(--borde);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    overflow: hidden;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
-}
-.tarjeta-cuerpo { padding: 25px; }
-.tarjeta-cuerpo h3 {
-    font-size: 1.25rem;
-    margin-bottom: 10px;
-    color: var(--azul-sanmartin);
-}
-[data-theme='dark'] .tarjeta-cuerpo h3 { color: var(--dorado-sanmartin); }
-.descripcion { font-size: 0.95rem; color: var(--texto-mutado); }
-.tarjeta-pie {
-    padding: 20px 25px;
-    background-color: rgba(0,0,0,0.03);
-    border-top: 1px solid var(--borde);
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-}
-
-/* Alinear el precio al centro ahora que el botón es ancho completo */
-.precio { 
-    font-size: 1.4rem; 
-    font-weight: 800; 
-    color: var(--text-color); 
-    text-align: center;
-}
-
-.btn-agregar {
-    background-color: var(--verde-sanmartin);
-    color: var(--blanco);
-    border: none;
-    padding: 12px 20px;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 1.05rem;
-    cursor: pointer;
-    text-decoration: none;
-    width: 100%;
-    text-align: center;
-    transition: background 0.2s;
-}
-.btn-agregar:hover {
-    background-color: #145c32;
-}
-
 /* ELEMENTOS COMPARTIDOS (Web y Panel) */
 .form-control {
     border: 1px solid var(--borde);
@@ -153,10 +94,9 @@ body {
     border-radius: 8px;
     background: var(--bg-color);
     color: var(--text-color);
-    width: 120px; /* Aumentamos de 70px a 120px para que entren 18.000 tranquilos */
+    width: 120px; 
 }
 
-/* Reducimos el padding de las celdas para que la tabla sea más compacta */
 .tabla-panel td {
     padding: 8px 12px; 
     border-bottom: 1px solid var(--borde);
@@ -196,7 +136,6 @@ body {
     align-items: center;
 }
 
-/* FIX: Carrito pegajoso */
 .carrito-items { 
     padding: 20px; 
     flex-grow: 1; 
@@ -262,7 +201,6 @@ input:checked + .slider:before { transform: translateX(21px); }
 
 .icono-clima { user-select: none; }
 
-/* --- Botón "Fantasma" --- */
 .btn-nav-ghost {
     color: var(--text-color);
     text-decoration: none;
@@ -274,7 +212,6 @@ input:checked + .slider:before { transform: translateX(21px); }
 }
 .btn-nav-ghost:hover { background-color: var(--borde); }
 
-/* --- Botón de Carrito Moderno --- */
 .btn-nav-cart {
     background-color: var(--azul-sanmartin);
     color: #ffffff;
@@ -308,7 +245,6 @@ input:checked + .slider:before { transform: translateX(21px); }
     color: var(--dorado-sanmartin) !important;
 }
 
-/* --- Botón Confirmar Pedido (Carrito) --- */
 .btn-pagar-block {
     display: block;
     width: 100%;
@@ -325,8 +261,8 @@ input:checked + .slider:before { transform: translateX(21px); }
     transition: transform 0.2s ease, background-color 0.2s ease;
     border: none;
     cursor: pointer;
-    position: relative; /* OBLIGATORIO PARA LA ANIMACION CARGANDO */
-    overflow: hidden;   /* OBLIGATORIO PARA LA ANIMACION CARGANDO */
+    position: relative; 
+    overflow: hidden;   
 }
 .btn-pagar-block:hover {
     background-color: #145c32;
@@ -334,7 +270,6 @@ input:checked + .slider:before { transform: translateX(21px); }
     color: #ffffff;
 }
 
-/* 🔥 NUEVO: Animación del Botón Cargando */
 .btn-cargando {
     color: transparent !important;
     pointer-events: none;
@@ -392,9 +327,6 @@ input:checked + .slider:before { transform: translateX(21px); }
     border: none !important;
 }
 
-/* ==========================================================================
-   PANTALLA DE BIENVENIDA (TARJETAS DE MOSTRADORES)
-   ========================================================================== */
 .bienvenida-container {
     text-align: center;
     padding: 60px 20px;
@@ -404,24 +336,10 @@ input:checked + .slider:before { transform: translateX(21px); }
     flex-direction: column;
     align-items: center;
 }
-.bienvenida-titulo {
-    font-size: 2.5rem;
-    color: var(--azul-sanmartin);
-    margin-bottom: 10px;
-}
+.bienvenida-titulo { font-size: 2.5rem; color: var(--azul-sanmartin); margin-bottom: 10px; }
 [data-theme='dark'] .bienvenida-titulo { color: var(--text-color); }
-
-.bienvenida-subtitulo {
-    color: var(--texto-mutado);
-    margin-bottom: 50px;
-    font-size: 1.15rem;
-}
-.puestos-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 30px;
-    width: 100%;
-}
+.bienvenida-subtitulo { color: var(--texto-mutado); margin-bottom: 50px; font-size: 1.15rem; }
+.puestos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 30px; width: 100%; }
 .tarjeta-puesto {
     background-color: var(--card-bg);
     border: 2px solid var(--borde);
@@ -440,20 +358,10 @@ input:checked + .slider:before { transform: translateX(21px); }
     transform: translateY(-8px);
     box-shadow: 0 15px 30px rgba(0,0,0,0.15);
 }
-.puesto-icono {
-    font-size: 4rem;
-    margin-bottom: 15px;
-}
-.puesto-nombre {
-    font-size: 1.5rem;
-    font-weight: 800;
-    color: var(--azul-sanmartin);
-}
+.puesto-icono { font-size: 4rem; margin-bottom: 15px; }
+.puesto-nombre { font-size: 1.5rem; font-weight: 800; color: var(--azul-sanmartin); }
 [data-theme='dark'] .puesto-nombre { color: var(--dorado-sanmartin); }
 
-/* ==========================================================================
-   ESTILOS DEL CARRITO (Items y Botones)
-   ========================================================================== */
 .item-carrito {
     display: flex !important;
     justify-content: space-between !important;
@@ -462,17 +370,8 @@ input:checked + .slider:before { transform: translateX(21px); }
     border-bottom: 1px solid var(--borde) !important;
     gap: 15px !important;
 }
-.item-info {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-.item-info h4 {
-    margin: 0;
-    font-size: 1rem;
-    color: var(--text-color);
-}
+.item-info { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.item-info h4 { margin: 0; font-size: 1rem; color: var(--text-color); }
 .control-cantidad {
     display: inline-flex !important;
     align-items: center !important;
@@ -498,9 +397,7 @@ input:checked + .slider:before { transform: translateX(21px); }
     border-radius: 50% !important;
     transition: background 0.2s ease !important;
 }
-[data-theme='dark'] .btn-cantidad {
-    color: var(--dorado-sanmartin) !important;
-}
+[data-theme='dark'] .btn-cantidad { color: var(--dorado-sanmartin) !important; }
 .btn-cantidad:hover { background-color: var(--borde) !important; }
 
 .cantidad-numero {
@@ -510,17 +407,8 @@ input:checked + .slider:before { transform: translateX(21px); }
     min-width: 16px !important;
     text-align: center !important;
 }
-.item-acciones {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 10px;
-}
-.item-precio {
-    font-weight: 800;
-    font-size: 1.1rem;
-    color: var(--text-color);
-}
+.item-acciones { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.item-precio { font-weight: 800; font-size: 1.1rem; color: var(--text-color); }
 .btn-eliminar {
     background: transparent !important;
     color: var(--error) !important;
@@ -535,10 +423,7 @@ input:checked + .slider:before { transform: translateX(21px); }
     align-items: center !important;
     gap: 5px !important;
 }
-.btn-eliminar:hover {
-    background: var(--error) !important;
-    color: #ffffff !important;
-}
+.btn-eliminar:hover { background: var(--error) !important; color: #ffffff !important; }
 .btn-cerrar {
     background: transparent !important;
     border: none !important;
@@ -554,275 +439,90 @@ input:checked + .slider:before { transform: translateX(21px); }
     line-height: 1 !important;
     outline: none !important;
 }
-.btn-cerrar:hover {
-    transform: scale(1.2) rotate(90deg) !important;
-    color: var(--error) !important;
-}
+.btn-cerrar:hover { transform: scale(1.2) rotate(90deg) !important; color: var(--error) !important; }
 
-button, a, input, select, .btn-cantidad, .opcion-radio {
-    touch-action: manipulation !important;
-}
+button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulation !important; }
 
-/* ==========================================================================
-   🔥 MODAL DE OPCIONES DE ENTREGA Y PAGO (RENOVADO: Inputs Grandes)
-   ========================================================================== */
 .modal-overlay {
-    position: fixed;
-    top: 0; left: 0; width: 100%; height: 100%;
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(0, 0, 0, 0.7);
-    display: none;
-    align-items: center; 
-    justify-content: center;
-    z-index: 2000;
+    display: none; align-items: center; justify-content: center; z-index: 2000;
 }
-.modal-overlay.activo {
-    display: flex !important;
-    animation: fadeIn 0.3s ease;
-}
+.modal-overlay.activo { display: flex !important; animation: fadeIn 0.3s ease; }
 .modal-content {
     background: var(--card-bg, #ffffff);
-    padding: 30px;
-    border-radius: 16px;
-    width: 95%;
-    max-width: 450px;
-    position: relative;
-    color: var(--text-color, #333);
+    padding: 30px; border-radius: 16px; width: 95%; max-width: 450px;
+    position: relative; color: var(--text-color, #333);
     box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    max-height: 90vh;
-    overflow-y: auto;
+    max-height: 90vh; overflow-y: auto;
 }
 .btn-cerrar-modal {
-    position: absolute;
-    top: 15px; right: 15px;
-    background: transparent; border: none;
-    font-size: 1.8rem; color: var(--texto-mutado);
-    cursor: pointer;
-    transition: color 0.2s;
-    line-height: 1;
+    position: absolute; top: 15px; right: 15px;
+    background: transparent; border: none; font-size: 1.8rem; color: var(--texto-mutado);
+    cursor: pointer; transition: color 0.2s; line-height: 1;
 }
 .btn-cerrar-modal:hover { color: var(--error, #e74c3c); }
 
-.modal-titulo {
-    color: var(--azul-sanmartin);
-    margin-top: 0;
-    margin-bottom: 20px;
-    font-size: 1.6rem;
-    text-align: center;
-    font-weight: 800;
-}
+.modal-titulo { color: var(--azul-sanmartin); margin-top: 0; margin-bottom: 20px; font-size: 1.6rem; text-align: center; font-weight: 800; }
 [data-theme='dark'] .modal-titulo { color: var(--dorado-sanmartin); }
+.seccion-titulo { font-size: 1.1rem; margin: 25px 0 12px; color: var(--text-color); font-weight: 700; }
 
-.seccion-titulo {
-    font-size: 1.1rem;
-    margin: 25px 0 12px;
-    color: var(--text-color);
-    font-weight: 700;
-}
+.form-group { display: flex; flex-direction: column; margin-bottom: 18px; text-align: left; }
+.form-group label { font-weight: 600; margin-bottom: 8px; font-size: 0.95rem; color: var(--texto-mutado); }
 
-.form-group {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 18px;
-    text-align: left;
-}
-.form-group label {
-    font-weight: 600;
-    margin-bottom: 8px;
-    font-size: 0.95rem;
-    color: var(--texto-mutado);
-}
-
-/* Inputs Estrella */
 .input-grande {
-    width: 100%;
-    padding: 16px;
-    border-radius: 12px;
-    border: 2px solid var(--borde);
-    background: var(--bg-color);
-    color: var(--text-color);
-    font-size: 1.1rem;
-    font-family: inherit;
-    transition: all 0.3s ease;
+    width: 100%; padding: 16px; border-radius: 12px; border: 2px solid var(--borde);
+    background: var(--bg-color); color: var(--text-color); font-size: 1.1rem; font-family: inherit; transition: all 0.3s ease;
 }
-.input-grande:focus {
-    outline: none;
-    border-color: var(--verde-sanmartin);
-    box-shadow: 0 0 0 4px rgba(30, 123, 69, 0.15);
-    background: var(--card-bg);
-}
-.input-destacado {
-    text-align: center;
-    font-weight: 800;
-    font-size: 1.5rem;
-}
+.input-grande:focus { outline: none; border-color: var(--verde-sanmartin); box-shadow: 0 0 0 4px rgba(30, 123, 69, 0.15); background: var(--card-bg); }
+.input-destacado { text-align: center; font-weight: 800; font-size: 1.5rem; }
 
-/* Tarjetas de Opciones (Radios Invisibles) */
-.opciones-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-.opcion-card {
-    cursor: pointer;
-    margin: 0;
-}
-.opcion-card input {
-    display: none;
-}
+.opciones-grid { display: flex; flex-direction: column; gap: 12px; }
+.opcion-card { cursor: pointer; margin: 0; }
+.opcion-card input { display: none; }
 .opcion-contenido {
-    display: flex;
-    align-items: center;
-    padding: 16px 20px;
-    border: 2px solid var(--borde);
-    border-radius: 12px;
-    background: var(--card-bg);
-    transition: all 0.2s ease;
+    display: flex; align-items: center; padding: 16px 20px; border: 2px solid var(--borde);
+    border-radius: 12px; background: var(--card-bg); transition: all 0.2s ease;
 }
-
-/* Modos Activos de las Opciones */
-.opcion-card input:checked + .opcion-contenido {
-    border-color: var(--azul-sanmartin);
-    background: rgba(16, 59, 112, 0.05);
-}
-[data-theme='dark'] .opcion-card input:checked + .opcion-contenido {
-    border-color: var(--dorado-sanmartin);
-    background: rgba(223, 178, 62, 0.1);
-}
-
+.opcion-card input:checked + .opcion-contenido { border-color: var(--azul-sanmartin); background: rgba(16, 59, 112, 0.05); }
+[data-theme='dark'] .opcion-card input:checked + .opcion-contenido { border-color: var(--dorado-sanmartin); background: rgba(223, 178, 62, 0.1); }
 .opcion-contenido .emoji { margin-right: 15px; font-size: 1.4rem; }
 .opcion-contenido .texto { font-weight: 600; font-size: 1.1rem; color: var(--text-color); }
-
 .oculto { display: none !important; }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 
-/* ==========================================================================
-   ESTADOS DE PEDIDOS (BADGES)
-   ========================================================================== */
 .badge-estado { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
 .badge-pendiente { background: rgba(223, 178, 62, 0.15); color: #b8860b; }
 .badge-preparacion { background: rgba(0, 123, 255, 0.15); color: #0056b3; }
 .badge-listo { background: rgba(30, 123, 69, 0.15); color: var(--verde-sanmartin); }
 .badge-cancelado { background: rgba(220, 53, 69, 0.15); color: var(--error); }
 
-/* ==========================================================================
-   DISEÑO DEFINITIVO DEL PANEL DE CONTROL
-   ========================================================================== */
-.panel-tabs {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
-    border-bottom: 2px solid var(--borde);
-    overflow-x: auto;
-}
-.panel-tab-btn {
-    background: transparent;
-    border: none;
-    border-bottom: 3px solid transparent;
-    padding: 10px 15px;
-    font-size: 1.05rem;
-    font-weight: bold;
-    color: var(--texto-mutado);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: 0.2s;
-}
+.panel-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--borde); overflow-x: auto; }
+.panel-tab-btn { background: transparent; border: none; border-bottom: 3px solid transparent; padding: 10px 15px; font-size: 1.05rem; font-weight: bold; color: var(--texto-mutado); cursor: pointer; white-space: nowrap; transition: 0.2s; }
 .panel-tab-btn:hover { color: var(--text-color); }
-.panel-tab-btn.active {
-    color: var(--azul-sanmartin);
-    border-bottom: 3px solid var(--azul-sanmartin);
-}
-[data-theme='dark'] .panel-tab-btn.active {
-    color: var(--dorado-sanmartin);
-    border-bottom-color: var(--dorado-sanmartin);
-}
+.panel-tab-btn.active { color: var(--azul-sanmartin); border-bottom: 3px solid var(--azul-sanmartin); }
+[data-theme='dark'] .panel-tab-btn.active { color: var(--dorado-sanmartin); border-bottom-color: var(--dorado-sanmartin); }
 .tab-content { display: none; animation: fadeIn 0.3s; }
-.tabla-panel {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.95rem;
-    background: var(--card-bg);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-    border-radius: 8px;
-    overflow: hidden;
-    margin-bottom: 20px;
-}
-.tabla-panel th {
-    background-color: var(--azul-sanmartin);
-    color: white;
-    padding: 12px 15px;
-    text-align: left;
-    font-weight: 600;
-}
-.tabla-panel td {
-    padding: 12px 15px;
-    border-bottom: 1px solid var(--borde);
-    vertical-align: middle;
-    color: var(--text-color);
-}
+.tabla-panel { width: 100%; border-collapse: collapse; font-size: 0.95rem; background: var(--card-bg); box-shadow: 0 2px 8px rgba(0,0,0,0.02); border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+.tabla-panel th { background-color: var(--azul-sanmartin); color: white; padding: 12px 15px; text-align: left; font-weight: 600; }
+.tabla-panel td { padding: 12px 15px; border-bottom: 1px solid var(--borde); vertical-align: middle; color: var(--text-color); }
 .tabla-panel tr:hover td { background-color: rgba(0,0,0,0.02); }
 [data-theme='dark'] .tabla-panel tr:hover td { background-color: rgba(255,255,255,0.02); }
 
-.form-menu-nuevo {
-    background: var(--card-bg);
-    border: 1px solid var(--borde);
-    padding: 15px;
-    border-radius: 8px;
-    margin-bottom: 20px;
-}
-
-.panel-accordion {
-    background: var(--card-bg);
-    border: 1px solid var(--borde);
-    border-radius: 8px;
-    margin-bottom: 10px;
-}
-.panel-accordion summary {
-    font-size: 1.05rem;
-    font-weight: bold;
-    padding: 15px;
-    cursor: pointer;
-    list-style: none;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: var(--text-color);
-}
+.form-menu-nuevo { background: var(--card-bg); border: 1px solid var(--borde); padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+.panel-accordion { background: var(--card-bg); border: 1px solid var(--borde); border-radius: 8px; margin-bottom: 10px; }
+.panel-accordion summary { font-size: 1.05rem; font-weight: bold; padding: 15px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; color: var(--text-color); }
 .panel-accordion summary::-webkit-details-marker { display: none; }
-.panel-accordion summary::after {
-    content: "▼";
-    font-size: 0.8rem;
-    color: var(--texto-mutado);
-}
+.panel-accordion summary::after { content: "▼"; font-size: 0.8rem; color: var(--texto-mutado); }
 .panel-accordion[open] summary { border-bottom: 1px solid var(--borde); }
 .panel-accordion[open] summary::after { content: "▲"; }
 .accordion-body { padding: 0; }
-
 .tabla-menu { margin-bottom: 0; box-shadow: none; border-radius: 0; }
-.tabla-menu th {
-    background-color: var(--bg-color);
-    color: var(--texto-mutado);
-    border-bottom: 1px solid var(--borde);
-    font-size: 0.85rem;
-    text-transform: uppercase;
-}
+.tabla-menu th { background-color: var(--bg-color); color: var(--texto-mutado); border-bottom: 1px solid var(--borde); font-size: 0.85rem; text-transform: uppercase; }
 
-.btn-panel {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-weight: bold;
-    font-size: 0.85rem;
-    text-decoration: none !important;
-    color: white !important;
-    cursor: pointer;
-    border: none;
-    transition: 0.2s;
-    white-space: nowrap;
-}
+.btn-panel { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; text-decoration: none !important; color: white !important; cursor: pointer; border: none; transition: 0.2s; white-space: nowrap; }
 .btn-panel:hover { opacity: 0.85; transform: translateY(-1px); }
 .btn-verde { background-color: var(--verde-sanmartin); }
 .btn-amarillo { background-color: #ffc107; color: #000 !important; }
@@ -830,100 +530,18 @@ button, a, input, select, .btn-cantidad, .opcion-radio {
 .btn-azul { background-color: var(--azul-sanmartin); }
 .btn-gris { background-color: var(--texto-mutado); }
 
-.chk-mostrador {
-    cursor: pointer;
-    background: var(--bg-color);
-    border: 1px solid var(--borde);
-    padding: 4px 8px;
-    border-radius: 6px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--texto-mutado);
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-}
+.chk-mostrador { cursor: pointer; background: var(--bg-color); border: 1px solid var(--borde); padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; color: var(--texto-mutado); transition: all 0.2s; display: inline-flex; align-items: center; }
 .chk-mostrador input:checked + span { color: var(--text-color); }
 .chk-mostrador input { display: none; }
-.chk-mostrador:has(input:checked) {
-    background: var(--borde);
-    border-color: var(--texto-mutado);
-}
+.chk-mostrador:has(input:checked) { background: var(--borde); border-color: var(--texto-mutado); }
 
-.panel-grid-mostradores {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 15px;
-}
-.panel-card-mostrador {
-    background: var(--card-bg);
-    border: 1px solid var(--borde);
-    border-radius: 12px;
-    padding: 25px 20px;
-    text-align: center;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-}
+.panel-grid-mostradores { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+.panel-card-mostrador { background: var(--card-bg); border: 1px solid var(--borde); border-radius: 12px; padding: 25px 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
 
-.filtros-mostrador {
-    scrollbar-width: thin;
-    scrollbar-color: var(--dorado-sanmartin, #d4af37) transparent;
-}
+.filtros-mostrador { scrollbar-width: thin; scrollbar-color: var(--dorado-sanmartin, #d4af37) transparent; }
 .filtros-mostrador::-webkit-scrollbar { height: 6px; }
-.filtros-mostrador::-webkit-scrollbar-thumb {
-    background: var(--dorado-sanmartin, #d4af37);
-    border-radius: 4px;
-}
+.filtros-mostrador::-webkit-scrollbar-thumb { background: var(--dorado-sanmartin, #d4af37); border-radius: 4px; }
 
-/* ==========================================================================
-   LO ÚNICO NUEVO: COMBOS DESPLEGABLES (Bifes, Milanesas)
-   ========================================================================== */
-.select-opcion {
-    width: 100%;
-    padding: 10px;
-    border-radius: 8px;
-    border: 1px solid var(--borde);
-    background-color: var(--bg-color);
-    color: var(--text-color);
-    font-family: inherit;
-    font-size: 0.95rem;
-    margin-bottom: 5px;
-    transition: border-color 0.2s;
-}
-
-.select-opcion:focus { 
-    outline: none; 
-    border-color: var(--azul-sanmartin); 
-}
-
-/* Nueva grilla más compacta */
-.menu-grid {
-    display: grid;
-    /* Ajustamos el tamaño mínimo para que entren más productos por fila */
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 12px;
-}
-
-.tarjeta-producto {
-    padding: 10px; /* Menos espacio interno */
-    font-size: 0.9rem;
-}
-
-.tarjeta-cuerpo { padding: 10px; }
-.tarjeta-cuerpo h3 { font-size: 1rem; margin-bottom: 5px; }
-.descripcion { font-size: 0.8rem; margin-bottom: 10px; }
-
-.tarjeta-pie {
-    padding: 10px;
-    gap: 8px;
-}
-
-.precio { font-size: 1.1rem; }
-.btn-agregar { padding: 8px; font-size: 0.9rem; }
-
-.input-grande { width: 100%; padding: 16px; border-radius: 12px; border: 2px solid var(--borde); background: var(--bg-color); color: var(--text-color); font-size: 1.1rem; }
-.opcion-contenido { display: flex; align-items: center; padding: 16px 20px; border: 2px solid var(--borde); border-radius: 12px; background: var(--card-bg); cursor: pointer; }
-.opcion-card input { display: none; }
-.oculto { display: none !important; }
 
 /* =========================================
    PARCHE PARA CELULARES (Hacerlo menos invasivo y arreglar carrito)
@@ -931,50 +549,107 @@ button, a, input, select, .btn-cantidad, .opcion-radio {
 
 /* 1. Arreglo del Carrito para que el botón siempre se vea */
 .carrito-sidebar {
-    height: 100dvh; /* Calcula el alto real de la pantalla del celu */
+    height: 100dvh; 
     display: flex;
     flex-direction: column;
 }
 
 .carrito-items {
-    flex: 1; /* Toma todo el espacio disponible */
-    overflow-y: auto; /* Permite scrollear solo los productos */
+    flex: 1; 
+    overflow-y: auto; 
     padding-bottom: 20px;
 }
 
 .carrito-footer {
-    flex-shrink: 0; /* Evita que el pie de página se achique o se esconda */
-    background: var(--bg-color, #1a1a1a); /* Mantiene el fondo oscuro */
+    flex-shrink: 0; 
+    background: var(--bg-color, #1a1a1a); 
     padding: 15px;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     position: sticky;
     bottom: 0;
 }
 
-/* 2. Achicar tarjetas y textos en celulares (Pantallas chicas) */
-@media (max-width: 768px) {
-    .categoria-header {
-        padding: 12px 15px; /* Menos altura en la barra de categoría */
-        font-size: 14px; /* Letra un poco más discreta */
+
+/* =========================================
+   NUEVO DISEÑO DE LISTA HORIZONTAL (Súper Compacto)
+   ========================================= */
+
+/* Forzamos a la grilla a ser de una sola columna para que se vea como lista en celulares */
+.menu-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+}
+
+/* En PC (pantallas grandes) puede mostrar 2 columnas para no quedar tan vacía */
+@media (min-width: 768px) {
+    .menu-grid {
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)) !important;
     }
-    
-    .producto-card {
-        padding: 12px;
-        margin-bottom: 10px;
-        gap: 10px; /* Menos espacio entre elementos de la tarjeta */
-    }
-    
-    .producto-card h4 {
-        font-size: 15px;
-        margin-bottom: 5px;
-    }
-    
-    .producto-precio {
-        font-size: 16px;
-    }
-    
-    .btn-agregar {
-        padding: 8px;
-        font-size: 14px;
-    }
+}
+
+.tarjeta-producto {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 12px 15px !important;
+    text-align: left !important;
+    gap: 10px !important;
+}
+
+.tarjeta-cuerpo {
+    flex: 1; /* El texto ocupa el lado izquierdo */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 !important; /* Limpiamos el padding original */
+}
+
+.tarjeta-cuerpo h3 {
+    font-size: 15px !important;
+    margin: 0 0 4px 0 !important;
+}
+
+.descripcion {
+    font-size: 12px !important;
+    margin: 0 !important;
+    line-height: 1.2 !important;
+}
+
+.tarjeta-pie {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    border-top: none !important; /* Chau rayita del medio */
+    padding: 0 !important;
+    margin-top: 0 !important;
+    min-width: 90px !important; /* Espacio para que el botón no se aplaste */
+    gap: 5px !important;
+    background-color: transparent !important;
+}
+
+.tarjeta-pie .precio {
+    font-size: 16px !important;
+    font-weight: bold !important;
+    margin-bottom: 2px !important;
+    text-align: right !important;
+}
+
+.tarjeta-pie .btn-agregar {
+    width: auto !important;
+    padding: 6px 14px !important;
+    font-size: 13px !important;
+    margin: 0 !important;
+    border-radius: 6px !important;
+}
+
+/* Opciones desplegables (punto de carne, guarnición) más compactas */
+.opciones-contenedor {
+    width: 100% !important;
+    margin-bottom: 5px !important;
+}
+.opciones-contenedor select {
+    padding: 4px !important;
+    font-size: 12px !important;
 }
