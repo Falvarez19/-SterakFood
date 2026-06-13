@@ -20,10 +20,9 @@ class PuntoVenta(models.Model):
 # ==========================================
 class Categoria(models.Model):
     nombre = models.CharField(max_length=100)
+
     def __str__(self):
         return self.nombre
-
-
 # ==========================================
 # 3. PRODUCTO: Los platos o artículos individuales del buffet
 # ==========================================
