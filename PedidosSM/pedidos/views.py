@@ -294,7 +294,6 @@ def pago_exitoso(request, pedido_id):
 # ==========================================
 
 def login_dashboard(request):
-    # Si ya está logueado, lo mandamos directo al panel
     if request.session.get('dashboard_auth'):
         return redirect('pedidos:panel_control')
 
@@ -309,10 +308,8 @@ def login_dashboard(request):
     return render(request, 'pedidos/login_dashboard.html')
 
 def panel_control(request):
-    # --- ESTE ES EL PATOVICA QUE FALTABA ---
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
-    # ---------------------------------------
 
     pedidos = Pedido.objects.all().order_by('-fecha_creacion')
     productos = Producto.objects.all().order_by('categoria__nombre', 'nombre')
@@ -399,23 +396,16 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
                 notificar_nuevo_pedido(pedido.telefono_cliente, pedido.nombre_cliente, pedido.total)
             
             elif nuevo_estado == 'listo':
-                # --- LÓGICA INTELIGENTE PARA EL MENSAJE DE WHATSAPP ---
                 slug_puesto = pedido.punto_venta.slug.lower() if pedido.punto_venta else ''
                 tipo = pedido.tipo_entrega.lower() if pedido.tipo_entrega else 'mostrador'
                 
-                # 1. Si es de Parrilla o Foodtruck (siempre se retira)
                 if 'parrilla' in slug_puesto or 'foodtruck' in slug_puesto:
                     texto_entrega = "¡Ya podés venir a retirar tu pedido!"
-                
-                # 2. Si es del Buffet y pidieron a la Mesa
                 elif tipo == 'mesa':
                     texto_entrega = "¡El mozo te está llevando todo tu pedido ahora!"
-                
-                # 3. Si es del Buffet y es retiro por barra/mostrador
                 else:
                     texto_entrega = "¡Ya podés venir a retirar tu pedido por la barra!"
                     
-                # Enviamos la notificación con el texto correcto
                 notificar_pedido_listo(pedido.telefono_cliente, pedido.nombre_cliente, pedido.id, texto_entrega)
             
             elif nuevo_estado == 'cancelado':
@@ -432,14 +422,13 @@ def eliminar_todo_historial(request):
     return redirect('pedidos:panel_control')
 
 # ==========================================
-# 5. API SECRETA PARA LA TICKETERA LOCAL (NUEVO)
+# 5. API SECRETA PARA LA TICKETERA LOCAL
 # ==========================================
 def api_pedidos_pendientes(request):
     pedidos_nuevos = Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False)
     
     data = []
     for p in pedidos_nuevos:
-        # --- CAMBIO AQUÍ: Eliminamos el filtro 'buffet' para probar ---
         opciones_items = []
         for item in p.items.all():
             detalle_texto = item.producto.nombre
@@ -469,7 +458,6 @@ def api_pedidos_pendientes(request):
 
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
-    """ El script de python en Windows llama a esto tras escupir el ticket para no repetirlo. """
     if request.method == 'POST':
         try:
             pedido = Pedido.objects.get(id=pedido_id)
