@@ -29,7 +29,7 @@ SECRET_KEY = 'django-insecure-8rap(l^@enrgtv&^(7^bn(3ro7d3unq=k&zu)3rr%gm3&+)+mi
 
 # SECURITY WARNING: don't run with debug turned on in production!
 import os
-DEBUG = False
+DEBUG = True
 ALLOWED_HOSTS = ['buffetclubsm.onrender.com', '127.0.0.1', 'localhost']
 
 # Application definition
