@@ -211,8 +211,19 @@ function validarYEnviar(event) {
         }
     }
 
-    if (comentarios !== "") {
-        const nombreCombinado = `${nombreCliente} (Nota: ${comentarios})`;
+    // NUEVO LÓGICA: Procesar comentarios y el check de armar mesa
+    let comentariosFinales = comentarios;
+    
+    if (tipoEntrega === 'mesa') {
+        const checkArmar = document.getElementById('armar_mesa');
+        if (checkArmar && checkArmar.checked) {
+            // Si ya había escrito algo, le sumamos el aviso. Si no, solo mandamos el aviso.
+            comentariosFinales = comentariosFinales ? comentariosFinales + " | 🍽️ FALTA ARMAR MESA" : "🍽️ FALTA ARMAR MESA";
+        }
+    }
+
+    if (comentariosFinales !== "") {
+        const nombreCombinado = `${nombreCliente} (Nota: ${comentariosFinales})`;
         nombreCliente = nombreCombinado.substring(0, 99); 
     }
 
