@@ -22,7 +22,7 @@
                     <span class="icono-plegar" style="font-size: 1.2rem; color: var(--texto-mutado); font-weight: bold;">▼</span>
                 </div>
                 
-                <div class="menu-grid" style="display: none;">
+                <div class="menu-grid" style="display: none !important;">
                     {% for producto in categoria.list %}
                         <div class="tarjeta-producto">
                             <div class="tarjeta-cuerpo">
@@ -73,8 +73,5 @@
                 icono.textContent = "▼";
             }
         }
-        
-        // ¡Acá estaba el código que abría la primera categoría! Ya lo eliminamos 
-        // para que todo quede cerrado por defecto y el cliente decida qué abrir.
     </script>
 {% endblock %}
