@@ -6,7 +6,7 @@ from django.db import models
 class PuntoVenta(models.Model):
     nombre = models.CharField(max_length=50) # Ej: "Parrilla de la Cancha"
     slug = models.SlugField(max_length=50, unique=True) # Ej: "parrilla" (para las pestañas)
-    telefono = models.CharField(max_length=20, help_text="+541169544042")
+    telefono = models.CharField(max_length=20, help_text="1169544042")
 
     # Por defecto todos arrancan abiertos
     abierto = models.BooleanField(default=True)
