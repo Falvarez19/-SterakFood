@@ -73,12 +73,8 @@
                 icono.textContent = "▼";
             }
         }
-
-        document.addEventListener("DOMContentLoaded", function() {
-            const primeraCategoria = document.querySelector('.seccion-categoria > div[onclick]');
-            if (primeraCategoria) {
-                setTimeout(() => toggleGrilla(primeraCategoria), 100);
-            }
-        });
+        
+        // ¡Acá estaba el código que abría la primera categoría! Ya lo eliminamos 
+        // para que todo quede cerrado por defecto y el cliente decida qué abrir.
     </script>
 {% endblock %}
