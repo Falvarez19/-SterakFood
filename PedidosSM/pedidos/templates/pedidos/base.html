@@ -8,7 +8,9 @@
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
     
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=10">
+    <link rel="preload" as="image" href="{% static 'img/fondo-buffet.jpg' %}">
+    
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=12">
     {% block extra_css %}{% endblock %}
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
