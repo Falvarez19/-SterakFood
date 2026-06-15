@@ -80,12 +80,13 @@ body {
     background-image: linear-gradient(rgba(10, 37, 72, 0.75), rgba(16, 59, 112, 0.85)), url('../img/fondo-buffet.png');
     background-size: cover;
     
-    /* Esta es la clave para recortar el piso: centra la imagen pero la tira un poco hacia abajo para enfocar la escalera y la casa */
-    background-position: center 70%; 
+    /* ACÁ ESTÁ LA CLAVE: Cambiamos a 'center 45%' para centrar verticalmente apuntando a la casa */
+    background-position: center 45%; 
     background-repeat: no-repeat;
     
     color: var(--blanco);
-    padding: 50px 20px; 
+    /* Aumentamos el padding para que el banner sea más alto y se vea más casa */
+    padding: 70px 20px; 
     margin-bottom: 40px;
     border-bottom: 4px solid var(--dorado-sanmartin);
     position: relative;
