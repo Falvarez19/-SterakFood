@@ -94,18 +94,24 @@ def ver_carrito(request):
         try:
             prod = Producto.objects.get(id=int(data['producto_id']))
             
-            # 🔥 Lógica para calcular precio con extras de salsa en el carrito
-            precio_base = prod.precio
+            # 🔥 Lógica para calcular precio base + extra de salsa
+            precio_base = float(prod.precio)
             extra_salsa = 0
             salsa_texto = data.get('salsa', '')
+            
+            # Buscamos el precio entre (+ y )
             if "(+" in salsa_texto and ")" in salsa_texto:
-                try: extra_salsa = float(salsa_texto.split('(+')[1].split(')')[0])
-                except: extra_salsa = 0
+                try:
+                    # Extrae el número, ej: "Bolognesa (+4000)" -> 4000
+                    extra_salsa = float(salsa_texto.split('(+')[1].split(')')[0])
+                except:
+                    extra_salsa = 0
             
             precio_final = precio_base + extra_salsa
             sub = precio_final * data['cantidad']
             total_general += sub
             
+            # Armamos el nombre para mostrar
             nombre_completo = prod.nombre
             opciones = []
             if data.get('variante'): opciones.append(data['variante'])
@@ -120,12 +126,14 @@ def ver_carrito(request):
             items.append({
                 'llave': llave,
                 'nombre': nombre_completo,
-                'precio': float(precio_base),
+                'precio': precio_final,  # Enviamos el precio unitario con la salsa sumada
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
             })
-        except Producto.DoesNotExist: pass
-    return JsonResponse({'items': items, 'total_general': total_general})
+        except Producto.DoesNotExist: 
+            continue
+            
+    return JsonResponse({'items': items, 'total_general': float(total_general)})
 
 def sumar_carrito(request, llave):
     carrito = obtener_carrito_seguro(request)
