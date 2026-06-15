@@ -29,7 +29,6 @@ function cerrarCarrito() {
     document.getElementById('carrito-overlay').classList.remove('activo');
 }
 
-// 🔥 NUEVA FUNCIÓN: Extrae el extra de precio de textos como "Bolognesa (+800)"
 function extraerPrecioExtra(opcionTexto) {
     if (!opcionTexto) return 0;
     const match = opcionTexto.match(/\(\+(\d+)\)/);
@@ -43,18 +42,14 @@ function cargarDetalleCarrito() {
             const contenedor = document.getElementById('carrito-items');
             contenedor.innerHTML = ''; 
             
-            // Recalculamos el total general acá en base a los extras
             let totalGeneralReal = 0;
             
             if (datos.items.length === 0) {
                 contenedor.innerHTML = '<p style="text-align:center; color:var(--texto-mutado); margin-top:20px;">Tu carrito está vacío.</p>';
             } else {
                 datos.items.forEach(item => {
-                    // Calculamos los extras de este item
                     let extrasItem = 0;
                     if (item.nombre.includes('(+')) {
-                        const partesNombre = item.nombre.split('(');
-                        // Buscamos todas las coincidencias de (+Precio) en el texto del item
                         const matches = item.nombre.match(/\(\+(\d+)\)/g);
                         if (matches) {
                             matches.forEach(m => {
@@ -63,7 +58,6 @@ function cargarDetalleCarrito() {
                         }
                     }
                     
-                    // Calculamos subtotal real sumando los extras
                     const precioBase = item.precio;
                     const precioFinal = precioBase + extrasItem;
                     const subtotalReal = precioFinal * item.cantidad;
@@ -120,6 +114,20 @@ function eliminarItem(llave) {
             if(datos.status === 'ok') {
                 document.getElementById('badge-contador').innerText = datos.total_items;
                 cargarDetalleCarrito(); 
+            }
+        });
+}
+
+// 🔥 NUEVO: Función para vaciar todo el carrito
+function vaciarCarritoTotal() {
+    if(!confirm("¿Estás seguro de que querés vaciar todo el pedido?")) return;
+    
+    fetch('/carrito/limpiar/')
+        .then(res => res.json())
+        .then(datos => {
+            if(datos.status === 'ok') {
+                document.getElementById('badge-contador').innerText = '0';
+                cargarDetalleCarrito();
             }
         });
 }
@@ -258,7 +266,6 @@ function validarYEnviar(event) {
     btnSubmit.innerText = "Procesando...";
     btnSubmit.disabled = true;
 
-    // 🔥 Antes de enviar a Python, enviamos también el Total Real para que no haya diferencias
     const totalRecalculado = document.getElementById('carrito-precio-total').innerText;
 
     const formData = new FormData();
@@ -504,7 +511,6 @@ function filtrarPedidos(puestoSlug, btnActivo) {
    LÓGICA DE OPCIONES MINIMALISTAS - MENÚ
 ========================================= */
 
-// 🔥 ACÁ LE DECIMOS A JS QUE CREE EL COMBO DESPLEGABLE PARA "SALSAS"
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.opciones-contenedor').forEach(contenedor => {
         const atributos = [

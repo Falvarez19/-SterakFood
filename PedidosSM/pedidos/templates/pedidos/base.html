@@ -10,7 +10,7 @@
     
     <link rel="preload" as="image" href="{% static 'img/fondo-buffet.jpg' %}">
     
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=12">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=13">
     {% block extra_css %}{% endblock %}
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -66,11 +66,18 @@
         </div>
         <div id="carrito-items" class="carrito-items"></div>
         <div class="carrito-footer">
-            <div class="carrito-total">
+            <div class="carrito-total" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; font-size: 1.1rem; font-weight: bold;">
                 <span>Total:</span>
-                <span class="item-precio">$<span id="carrito-precio-total">0.00</span></span>
+                <span class="item-precio" style="font-size: 1.3rem; color: var(--azul-sanmartin);">$<span id="carrito-precio-total">0.00</span></span>
             </div>
-            <button class="btn-pagar-block" onclick="abrirModalEntrega()">Confirmar Pedido</button>
+            
+            <button type="button" onclick="vaciarCarritoTotal()" style="width: 100%; background: transparent; border: 1px solid var(--error); color: var(--error); padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 10px; transition: all 0.2s ease;">
+                🗑️ Vaciar Carrito
+            </button>
+            
+            <button class="btn-pagar-block" onclick="abrirModalEntrega()" style="margin-top: 0;">
+                Confirmar Pedido
+            </button>
         </div>
     </div>
 
@@ -153,7 +160,7 @@
         });
     </script>
     
-    <script src="{% static 'script/script.js' %}?v=12"></script>
+    <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

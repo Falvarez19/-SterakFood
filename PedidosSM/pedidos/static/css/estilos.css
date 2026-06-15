@@ -76,14 +76,10 @@ body {
    NUEVO HERO (Banner Principal con Foto y Logo)
 ========================================== */
 .hero {
-    /* Filtro oscuro neutro para resaltar la foto original sin teñirla de azul */
-    background-image: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.6)), url('../img/fondo-buffet.jpg');
+    background-image: linear-gradient(rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.4)), url('../img/fondo-buffet.jpg');
     background-size: cover;
-    
-    /* Centrado vertical apuntando a la casa */
     background-position: center 45%; 
     background-repeat: no-repeat;
-    
     color: var(--blanco);
     padding: 70px 20px; 
     margin-bottom: 40px;
@@ -91,23 +87,27 @@ body {
     position: relative;
 }
 
+[data-theme='dark'] .hero {
+    background-image: linear-gradient(rgba(10, 15, 30, 0.6), rgba(10, 15, 30, 0.8)), url('../img/fondo-buffet.jpg');
+}
+
 .hero-content {
     max-width: 1100px;
     margin: 0 auto;
     display: flex;
-    justify-content: space-between; /* Separa el texto a la izq y logo a la der */
+    justify-content: space-between; 
     align-items: center;
     gap: 20px;
 }
 
 .hero-texto {
-    text-align: left; /* Alineamos el texto a la izquierda */
+    text-align: left; 
 }
 
 .hero-texto h1 {
     font-size: 2.8rem;
     margin-bottom: 5px;
-    text-shadow: 2px 2px 6px rgba(0,0,0,0.6); /* Sombra para que resalte más */
+    text-shadow: 2px 2px 6px rgba(0,0,0,0.6); 
 }
 
 .hero-texto p {
@@ -117,28 +117,28 @@ body {
 }
 
 .hero-logo-side img {
-    width: 140px; /* Tamaño del escudo */
+    width: 140px; 
     height: auto;
-    filter: drop-shadow(0px 4px 8px rgba(0,0,0,0.5)); /* Sombrita al escudo para darle profundidad */
+    filter: drop-shadow(0px 4px 8px rgba(0,0,0,0.5)); 
     transition: transform 0.3s ease;
 }
 
 .hero-logo-side img:hover {
-    transform: scale(1.05); /* Pequeño efecto al pasar el mouse */
+    transform: scale(1.05); 
 }
 
 /* Adaptación para celulares */
 @media (max-width: 768px) {
     .hero-content {
-        flex-direction: column-reverse; /* En celu, pone el logo arriba y el texto abajo */
+        flex-direction: column-reverse; 
         text-align: center;
         gap: 15px;
     }
     .hero-texto {
-        text-align: center; /* Centra el texto en celular */
+        text-align: center; 
     }
     .hero-logo-side img {
-        width: 100px; /* Escudo un poco más chico en el celu */
+        width: 100px; 
     }
 }
 
@@ -632,14 +632,12 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
    NUEVO DISEÑO DE LISTA HORIZONTAL (Súper Compacto)
    ========================================= */
 
-/* Forzamos a la grilla a ser de una sola columna para que se vea como lista en celulares */
 .menu-grid {
     display: grid !important;
     grid-template-columns: 1fr !important;
     gap: 10px !important;
 }
 
-/* En PC (pantallas grandes) puede mostrar 2 columnas para no quedar tan vacía */
 @media (min-width: 768px) {
     .menu-grid {
         grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)) !important;
@@ -657,11 +655,11 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 }
 
 .tarjeta-cuerpo {
-    flex: 1; /* El texto ocupa el lado izquierdo */
+    flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 0 !important; /* Limpiamos el padding original */
+    padding: 0 !important;
 }
 
 .tarjeta-cuerpo h3 {
@@ -679,10 +677,10 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     display: flex !important;
     flex-direction: column !important;
     align-items: flex-end !important;
-    border-top: none !important; /* Chau rayita del medio */
+    border-top: none !important; 
     padding: 0 !important;
     margin-top: 0 !important;
-    min-width: 90px !important; /* Espacio para que el botón no se aplaste */
+    min-width: 90px !important; 
     gap: 5px !important;
     background-color: transparent !important;
 }
@@ -702,7 +700,6 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     border-radius: 6px !important;
 }
 
-/* Opciones desplegables (punto de carne, guarnición) más compactas */
 .opciones-contenedor {
     width: 100% !important;
     margin-bottom: 5px !important;
@@ -713,11 +710,11 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 }
 
 /* ==========================================================================
-   LO ÚNICO NUEVO: COMBOS DESPLEGABLES (Bifes, Milanesas) ULTRA PREMIUM
+   COMBOS DESPLEGABLES ULTRA PREMIUM
    ========================================================================== */
 .select-opcion {
     width: 100% !important;
-    padding: 6px 28px 6px 10px !important; /* Espacio a la derecha para la flechita */
+    padding: 6px 28px 6px 10px !important; 
     border-radius: 6px !important;
     border: 1px solid var(--borde) !important;
     background-color: var(--card-bg) !important;
@@ -727,7 +724,6 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     margin-bottom: 5px !important;
     cursor: pointer !important;
     
-    /* 🔥 LA MAGIA: Oculta la flecha fea del navegador y pone una minimalista moderna */
     appearance: none !important;
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
@@ -742,7 +738,6 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     border-color: var(--dorado-sanmartin) !important; 
 }
 
-/* Forzamos el color oscuro en la lista que se despliega */
 .select-opcion option {
     background-color: var(--bg-color) !important;
     color: var(--text-color) !important;
@@ -756,17 +751,24 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 .proximamente-card {
     pointer-events: none;
     opacity: 0.85;
-    background-color: #e4e4e4 !important; /* Fondo claro en modo claro */
+    background-color: #f0f0f0 !important; 
     border: 2px solid #ccc !important;
 }
 
-/* Ajuste automático para modo oscuro */
+.proximamente-card .puesto-nombre {
+    color: #555555 !important; 
+    text-shadow: none !important; 
+}
+
 [data-theme='dark'] .proximamente-card {
-    background-color: #1e1e1e !important; /* Fondo oscuro */
+    background-color: #1e1e1e !important;
     border: 2px solid #333 !important;
 }
 
-/* La cintita roja cruzada en la esquina */
+[data-theme='dark'] .proximamente-card .puesto-nombre {
+    color: var(--texto-mutado) !important; 
+}
+
 .etiqueta-proximamente {
     position: absolute;
     top: 18px;
@@ -786,7 +788,7 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 }
 
 /* ==========================================
-   BOTÓN BUFFET Y TIPOGRAFÍA DE PUESTOS (Estilo Fino y Dorado)
+   BOTÓN BUFFET Y TIPOGRAFÍA DE PUESTOS 
 ========================================== */
 .tarjeta-con-fondo {
     position: relative;
@@ -796,61 +798,52 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     border: none !important;
     display: flex !important;
     flex-direction: column !important;
-    align-items: center !important;     /* Centrado horizontal */
-    justify-content: center !important; /* Centrado vertical */
+    align-items: center !important;     
+    justify-content: flex-end !important; /* 🔥 ESTO MUEVE TODO HACIA ABAJO */
+    padding-bottom: 25px !important;      /* 🔥 ESPACIO PARA QUE NO PEGUE EN EL BORDE */
     min-height: 200px; 
     border-radius: 16px !important;
     transition: transform 0.3s ease;
 }
 
-/* Filtro oscuro para que resalte el dorado y el escudo */
 .tarjeta-con-fondo::before {
     content: "";
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.75); 
+    top: 0; left: 0; width: 100%; height: 100%;
+    /* 🔥 MAGIA: Transparente arriba (0.1), oscuro abajo (0.85) para que se lea la letra */
+    background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.85) 100%); 
     z-index: 1;
+    transition: background 0.3s ease;
 }
 
-/* Hacemos visible el logo del escudo nuevamente */
+[data-theme='dark'] .tarjeta-con-fondo::before {
+    /* 🔥 En modo oscuro le sacamos esa "oscuridad total" y usamos el degradado */
+    background: linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.95) 100%); 
+}
+
 .tarjeta-con-fondo .puesto-icono { 
     display: block !important; 
     position: relative;
     z-index: 2;
-    margin-bottom: 10px;
+    margin-bottom: 8px; 
 }
 
-/* Tipografía global para los nombres (Fina, espaciada y elegante) */
 .puesto-nombre {
     font-size: 1.15rem !important;
-    font-weight: 300 !important;      /* Letra fina idéntica a tu captura */
+    font-weight: 300 !important;      
     text-transform: uppercase;
-    letter-spacing: 2.5px;            /* Espaciado elegante */
+    letter-spacing: 2.5px;            
     position: relative;
     z-index: 2;
     margin: 0 !important;
     padding: 0 !important;
 }
 
-/* Forzar dorado en el Buffet (por la imagen oscura de fondo) */
 .tarjeta-con-fondo .puesto-nombre {
     color: var(--dorado-sanmartin) !important;
     text-shadow: 2px 2px 4px rgba(0,0,0,0.8) !important;
 }
 
-/* En modo oscuro, todos los textos (Parrilla, Foodtruck) son dorados */
 [data-theme='dark'] .puesto-nombre {
-    color: var(--dorado-sanmartin) !important;
-}
-
-/* En modo claro, los textos de los puestos normales son azules para que se lean bien */
-:root .proximamente-card .puesto-nombre {
-    color: var(--azul-sanmartin) !important;
-}
-
-[data-theme='dark'] .proximamente-card .puesto-nombre {
     color: var(--dorado-sanmartin) !important;
 }
