@@ -358,9 +358,10 @@ input:checked + .slider:before { transform: translateX(21px); }
     transform: translateY(-8px);
     box-shadow: 0 15px 30px rgba(0,0,0,0.15);
 }
+
+/* Ocultar las clases base de .puesto-nombre que venían antes, 
+   para dejar que actúen las nuevas del final */
 .puesto-icono { font-size: 4rem; margin-bottom: 15px; }
-.puesto-nombre { font-size: 1.5rem; font-weight: 800; color: var(--azul-sanmartin); }
-[data-theme='dark'] .puesto-nombre { color: var(--dorado-sanmartin); }
 
 .item-carrito {
     display: flex !important;
@@ -693,24 +694,22 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 }
 
 /* ==========================================
-   ESTILOS PARA PUESTOS "PRÓXIMAMENTE" (Corregido para Light/Dark Mode)
+   ESTILOS PARA PUESTOS "PRÓXIMAMENTE"
 ========================================== */
 .proximamente-card {
     pointer-events: none;
     opacity: 0.85;
-    background-color: #e4e4e4 !important; /* Fondo gris claro en modo claro */
-    color: #2b2d31 !important;            /* Texto oscuro en modo claro */
+    background-color: #e4e4e4 !important; /* Fondo claro en modo claro */
     border: 2px solid #ccc !important;
 }
 
 /* Ajuste automático para modo oscuro */
 [data-theme='dark'] .proximamente-card {
-    background-color: #333 !important;    /* Fondo oscuro */
-    color: #e0e0e0 !important;            /* Texto claro */
-    border: 2px solid #444 !important;
+    background-color: #1e1e1e !important; /* Fondo oscuro */
+    border: 2px solid #333 !important;
 }
 
-/* La cintita roja cruzada en la esquina - AJUSTADA */
+/* La cintita roja cruzada en la esquina */
 .etiqueta-proximamente {
     position: absolute;
     top: 18px;
@@ -730,24 +729,24 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 }
 
 /* ==========================================
-   BOTÓN PREMIUM - LOOK CINEMATOGRÁFICO (Corregido color de texto)
+   BOTÓN BUFFET Y TIPOGRAFÍA DE PUESTOS (Estilo Fino y Dorado)
 ========================================== */
 .tarjeta-con-fondo {
     position: relative;
     background-size: cover;
     background-position: center;
     overflow: hidden;
-    color: white !important;
     border: none !important;
     display: flex !important;
     flex-direction: column !important;
-    justify-content: flex-end !important;
-    height: 180px; 
+    align-items: center !important;     /* Centrado horizontal */
+    justify-content: center !important; /* Centrado vertical */
+    min-height: 200px; 
     border-radius: 16px !important;
-    transition: transform 0.3s ease; /* Pequeño movimiento al tocar */
+    transition: transform 0.3s ease;
 }
 
-/* Filtro oscuro constante y profundo */
+/* Filtro oscuro para que resalte el dorado y el escudo */
 .tarjeta-con-fondo::before {
     content: "";
     position: absolute;
@@ -755,21 +754,46 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.65); /* Más oscuro para que la foto no compita */
+    background: rgba(0, 0, 0, 0.75); 
     z-index: 1;
 }
 
-/* Texto de la tarjeta Buffet - FORZADO BLANCO Y NEGRITA */
-.tarjeta-con-fondo .puesto-nombre {
+/* Hacemos visible el logo del escudo nuevamente */
+.tarjeta-con-fondo .puesto-icono { 
+    display: block !important; 
+    position: relative;
     z-index: 2;
-    padding: 0 0 20px 20px;
-    font-size: 1.3rem !important;      /* Tamaño equilibrado */
-    font-weight: 700 !important;       /* Bien grueso (Negrita) */
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    text-shadow: 2px 2px 6px rgba(0,0,0,0.8) !important; /* Sombra marcada */
-    color: #ffffff !important;         /* Fuerza a que SIEMPRE sea blanco */
-    opacity: 1 !important;             /* Sin transparencia para máxima legibilidad */
+    margin-bottom: 10px;
 }
 
-.tarjeta-con-fondo .puesto-icono { display: none !important; }
+/* Tipografía global para los nombres (Fina, espaciada y elegante) */
+.puesto-nombre {
+    font-size: 1.15rem !important;
+    font-weight: 300 !important;      /* Letra fina idéntica a tu captura */
+    text-transform: uppercase;
+    letter-spacing: 2.5px;            /* Espaciado elegante */
+    position: relative;
+    z-index: 2;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Forzar dorado en el Buffet (por la imagen oscura de fondo) */
+.tarjeta-con-fondo .puesto-nombre {
+    color: var(--dorado-sanmartin) !important;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.8) !important;
+}
+
+/* En modo oscuro, todos los textos (Parrilla, Foodtruck) son dorados */
+[data-theme='dark'] .puesto-nombre {
+    color: var(--dorado-sanmartin) !important;
+}
+
+/* En modo claro, los textos de los puestos normales son azules para que se lean bien */
+:root .proximamente-card .puesto-nombre {
+    color: var(--azul-sanmartin) !important;
+}
+
+[data-theme='dark'] .proximamente-card .puesto-nombre {
+    color: var(--dorado-sanmartin) !important;
+}
