@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+__pycache__/
 
 # Base de datos local
 db.sqlite3
