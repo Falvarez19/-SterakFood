@@ -29,6 +29,13 @@ function cerrarCarrito() {
     document.getElementById('carrito-overlay').classList.remove('activo');
 }
 
+// 🔥 NUEVA FUNCIÓN: Extrae el extra de precio de textos como "Bolognesa (+800)"
+function extraerPrecioExtra(opcionTexto) {
+    if (!opcionTexto) return 0;
+    const match = opcionTexto.match(/\(\+(\d+)\)/);
+    return match ? parseFloat(match[1]) : 0;
+}
+
 function cargarDetalleCarrito() {
     fetch('/carrito/ver/')
         .then(res => res.json())
@@ -36,10 +43,32 @@ function cargarDetalleCarrito() {
             const contenedor = document.getElementById('carrito-items');
             contenedor.innerHTML = ''; 
             
+            // Recalculamos el total general acá en base a los extras
+            let totalGeneralReal = 0;
+            
             if (datos.items.length === 0) {
                 contenedor.innerHTML = '<p style="text-align:center; color:var(--texto-mutado); margin-top:20px;">Tu carrito está vacío.</p>';
             } else {
                 datos.items.forEach(item => {
+                    // Calculamos los extras de este item
+                    let extrasItem = 0;
+                    if (item.nombre.includes('(+')) {
+                        const partesNombre = item.nombre.split('(');
+                        // Buscamos todas las coincidencias de (+Precio) en el texto del item
+                        const matches = item.nombre.match(/\(\+(\d+)\)/g);
+                        if (matches) {
+                            matches.forEach(m => {
+                                extrasItem += parseFloat(m.replace('(+','').replace(')',''));
+                            });
+                        }
+                    }
+                    
+                    // Calculamos subtotal real sumando los extras
+                    const precioBase = item.precio;
+                    const precioFinal = precioBase + extrasItem;
+                    const subtotalReal = precioFinal * item.cantidad;
+                    totalGeneralReal += subtotalReal;
+
                     contenedor.innerHTML += `
                         <div class="item-carrito">
                             <div class="item-info">
@@ -51,14 +80,14 @@ function cargarDetalleCarrito() {
                                 </div>
                             </div>
                             <div class="item-acciones">
-                                <span class="item-precio">$${item.subtotal}</span>
+                                <span class="item-precio">$${subtotalReal}</span>
                                 <button type="button" class="btn-eliminar" onclick="eliminarItem('${item.llave}')">🗑️ Quitar</button>
                             </div>
                         </div>
                     `;
                 });
             }
-            document.getElementById('carrito-precio-total').innerText = datos.total_general;
+            document.getElementById('carrito-precio-total').innerText = totalGeneralReal.toFixed(2);
         });
 }
 
@@ -229,12 +258,16 @@ function validarYEnviar(event) {
     btnSubmit.innerText = "Procesando...";
     btnSubmit.disabled = true;
 
+    // 🔥 Antes de enviar a Python, enviamos también el Total Real para que no haya diferencias
+    const totalRecalculado = document.getElementById('carrito-precio-total').innerText;
+
     const formData = new FormData();
     formData.append('nombre_cliente', nombreCliente);
     formData.append('telefono_cliente', telefonoCliente); 
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
+    formData.append('total_recalculado', totalRecalculado);
 
     fetch('/procesar/', {
         method: 'POST',
@@ -259,7 +292,6 @@ function validarYEnviar(event) {
                     alert("⚠️ El servidor no generó el link de Mercado Pago.");
                 }
             } else {
-                // 🔥 LA MAGIA DE WHATSAPP (PARA TRANSFERENCIAS)
                 let telefonoBuffet = "5491178246455"; 
                 let pedidoId = datos.pedido_id;
                 let mensaje = `Hola soy ${nombreCliente}, este es mi pedido #${pedidoId} y este es el comprobante: `;
@@ -472,13 +504,15 @@ function filtrarPedidos(puestoSlug, btnActivo) {
    LÓGICA DE OPCIONES MINIMALISTAS - MENÚ
 ========================================= */
 
+// 🔥 ACÁ LE DECIMOS A JS QUE CREE EL COMBO DESPLEGABLE PARA "SALSAS"
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.opciones-contenedor').forEach(contenedor => {
         const atributos = [
             { nombre: 'Variante', valor: contenedor.dataset.variante, clave: 'variante' },
             { nombre: 'Guarnición', valor: contenedor.dataset.guarnicion, clave: 'guarnicion' },
             { nombre: 'Punto de cocción', valor: contenedor.dataset.punto, clave: 'punto' },
-            { nombre: 'Relleno', valor: contenedor.dataset.relleno, clave: 'relleno' }
+            { nombre: 'Relleno', valor: contenedor.dataset.relleno, clave: 'relleno' },
+            { nombre: 'Salsa', valor: contenedor.dataset.salsa, clave: 'salsa' }
         ];
 
         atributos.forEach(attr => {

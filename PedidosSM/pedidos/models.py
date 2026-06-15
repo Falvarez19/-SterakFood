@@ -40,6 +40,8 @@ class Producto(models.Model):
     guarniciones = models.CharField(max_length=255, blank=True, null=True, help_text="Ej: Puré de Papa, Papas Fritas...")
     puntos_coccion = models.CharField(max_length=255, blank=True, null=True, help_text="Ej: Cocido, Jugoso, A punto")
     rellenos = models.CharField(max_length=255, blank=True, null=True, help_text="Ej: Jamón y queso, Queso solo, Queso y tomate")
+    # NUEVO CAMPO DE SALSAS:
+    salsas = models.CharField(max_length=255, blank=True, null=True, help_text="Ej: Fileto, Blanca, Bolognesa (+800)")
 
     def __str__(self):
         return self.nombre
@@ -98,6 +100,7 @@ class DetallePedido(models.Model):
     guarnicion_elegida = models.CharField(max_length=100, blank=True, null=True)
     punto_coccion_elegido = models.CharField(max_length=100, blank=True, null=True)
     relleno_elegido = models.CharField(max_length=100, blank=True, null=True)
+    salsa_elegida = models.CharField(max_length=100, blank=True, null=True) # NUEVO GUARDADO
 
     def __str__(self):
         producto_nombre = self.producto.nombre if self.producto else "Producto Eliminado"
@@ -109,6 +112,7 @@ class DetallePedido(models.Model):
         if self.guarnicion_elegida: opciones.append(self.guarnicion_elegida)
         if self.punto_coccion_elegido: opciones.append(f"Punto: {self.punto_coccion_elegido}")
         if self.relleno_elegido: opciones.append(f"Relleno: {self.relleno_elegido}")
+        if self.salsa_elegida: opciones.append(f"Salsa: {self.salsa_elegida}")
             
         if opciones:
             detalle += f" ({' | '.join(opciones)})"
