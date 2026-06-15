@@ -193,6 +193,13 @@ def procesar_pedido(request):
     pedido.total = total_pedido
     pedido.save()
 
+    if pago != 'mercadopago':
+        try:
+            # Ahora solo le pasamos el ID del pedido
+            enviado = notificar_nuevo_pedido(pedido.id)
+        except Exception as e:
+            print(f"❌ Falló el código de envío de WhatsApp: {e}")
+
     request.session['carrito'] = {}
     request.session.modified = True
 
@@ -214,7 +221,7 @@ def procesar_pedido(request):
                     "failure": url_fallo,
                     "pending": url_fallo,
                 },
-                "auto_return": "approved", # 🔥 RETORNO AUTOMÁTICO AL SITIO
+                "auto_return": "approved",
                 "external_reference": str(pedido.id),
                 "notification_url": url_webhook
             }
@@ -252,8 +259,7 @@ def webhook_mercadopago(request):
                         pedido.mercado_pago_id = str(payment_id)
                         pedido.save()
                         
-                        # 🔥 El bot SÍ responde para confirmar (porque el cliente ya habló por la redirección)
-                        notificar_pago_procesado(pedido.telefono_cliente, pedido.nombre_cliente, pedido.id)
+                        notificar_pago_procesado(pedido.id)
                         
             return JsonResponse({"status": "ok"}, status=200)
         except Exception as e:
@@ -268,7 +274,6 @@ def pago_exitoso(request, pedido_id):
         pedido.estado = 'preparacion'
         pedido.save()
             
-    # 🔥 REDIRECCIÓN MÁGICA: Obliga al cliente a mandarte el primer mensaje tras pagar en MP
     telefono_buffet = "5491178246455"
     mensaje = f"Hola, soy {pedido.nombre_cliente}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
     
@@ -377,23 +382,11 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     try:
         if pedido.telefono_cliente:
             if nuevo_estado == 'preparacion':
-                notificar_nuevo_pedido(pedido.telefono_cliente, pedido.nombre_cliente, pedido.total)
-            
+                notificar_nuevo_pedido(pedido.id)
             elif nuevo_estado == 'listo':
-                slug_puesto = pedido.punto_venta.slug.lower() if pedido.punto_venta else ''
-                tipo = pedido.tipo_entrega.lower() if pedido.tipo_entrega else 'mostrador'
-                
-                if 'parrilla' in slug_puesto or 'foodtruck' in slug_puesto:
-                    texto_entrega = "¡Ya podés venir a retirar tu pedido!"
-                elif tipo == 'mesa':
-                    texto_entrega = "¡El mozo te está llevando todo tu pedido ahora!"
-                else:
-                    texto_entrega = "¡Ya podés venir a retirar tu pedido por la barra!"
-                    
-                notificar_pedido_listo(pedido.telefono_cliente, pedido.nombre_cliente, pedido.id, texto_entrega)
-            
+                notificar_pedido_listo(pedido.id)
             elif nuevo_estado == 'cancelado':
-                notificar_pedido_cancelado(pedido.telefono_cliente, pedido.nombre_cliente, pedido.id)
+                notificar_pedido_cancelado(pedido.id)
     except Exception as e:
         print(f"❌ Error al notificar cambio de estado: {e}")
 

@@ -1,4 +1,5 @@
 import requests
+from .models import Pedido
 
 # ==========================================
 # CONFIGURACIÓN DE GREEN API
@@ -11,22 +12,17 @@ def _enviar_mensaje_green_api(telefono_cliente, mensaje_texto):
     """
     Función maestra para enviar mensajes por Green API.
     """
-    # 1. Limpiamos el número de símbolos
     num_limpio = str(telefono_cliente).replace("+", "").replace(" ", "").replace("-", "").strip()
-    
-    # 2. Si empieza con 0 (Ej: 011), lo podamos
     if num_limpio.startswith("0"):
         num_limpio = num_limpio[1:]
         
-    # 🔥 3. AUTO-COMPLETAR CÓDIGO DE ARGENTINA (549)
-    if len(num_limpio) == 10:  # Si pusieron el número crudo: 1155667788
+    # 🔥 AUTO-COMPLETAR CÓDIGO DE ARGENTINA (549)
+    if len(num_limpio) == 10:
         num_limpio = "549" + num_limpio
-    elif num_limpio.startswith("54") and not num_limpio.startswith("549"): # Si pusieron 5411...
+    elif num_limpio.startswith("54") and not num_limpio.startswith("549"):
         num_limpio = num_limpio.replace("54", "549", 1)
         
-    # 4. Chat ID de Green API
     chat_id = f"{num_limpio}@c.us"
-
     url = f"{API_URL}/waInstance{ID_INSTANCE}/sendMessage/{API_TOKEN}"
 
     payload = {
@@ -34,58 +30,112 @@ def _enviar_mensaje_green_api(telefono_cliente, mensaje_texto):
         "message": mensaje_texto
     }
     
-    headers = {
-        'Content-Type': 'application/json'
-    }
+    headers = {'Content-Type': 'application/json'}
 
     try:
         response = requests.post(url, json=payload, headers=headers)
         if response.status_code == 200:
-            print(f"✅ Green API: Mensaje enviado con éxito a {chat_id}")
+            print(f"✅ Green API: Mensaje enviado a {chat_id}")
             return True
         else:
-            print(f"❌ Error en Green API ({response.status_code}): {response.text}")
+            print(f"❌ Error en Green API: {response.text}")
             return False
     except Exception as e:
-        print(f"❌ Falló la conexión con Green API: {e}")
+        print(f"❌ Falló la conexión: {e}")
         return False
 
+def _armar_detalle_items(pedido):
+    """Arma la lista de productos con viñetas para el ticket de WhatsApp"""
+    lineas = []
+    for item in pedido.items.all():
+        texto_item = f"🔸 {item.cantidad}x {item.producto.nombre}"
+        ops = []
+        if item.variante_elegida: ops.append(item.variante_elegida)
+        if item.guarnicion_elegida: ops.append(item.guarnicion_elegida)
+        if item.punto_coccion_elegido: ops.append(f"Punto: {item.punto_coccion_elegido}")
+        if item.relleno_elegido: ops.append(f"Relleno: {item.relleno_elegido}")
+        
+        if ops:
+            texto_item += f" ({' | '.join(ops)})"
+        lineas.append(texto_item)
+    return "\n".join(lineas)
+
 # ==========================================
-# DISPARADORES PARA TUS VIEWS.PY
+# DISPARADORES CON FORMATO META (WHATSAPP BUSINESS)
 # ==========================================
 
-def notificar_nuevo_pedido(telefono_cliente, nombre_cliente, total):
-    texto = (
-        f"¡Hola {nombre_cliente}! 👋\n\n"
-        f"Recibimos tu pedido en el Buffet San Martín.\n"
-        f"El total es de ${total}.\n\n"
-        f"👨‍🍳 Ya lo estamos preparando. Te avisamos por acá cuando esté listo."
-    )
-    return _enviar_mensaje_green_api(telefono_cliente, texto)
+def notificar_nuevo_pedido(pedido_id):
+    try:
+        pedido = Pedido.objects.get(id=pedido_id)
+        detalle = _armar_detalle_items(pedido)
+        pago_texto = "MercadoPago 📱" if pedido.tipo_pago == 'mercadopago' else "Efectivo/Transferencia 💵"
+        
+        texto = (
+            f"🇸🇱 *BUFFET SAN MARTÍN* 🇸🇱\n\n"
+            f"¡Hola {pedido.nombre_cliente}! 👋\n"
+            f"Recibimos tu pedido *#{pedido.id}* y ya lo estamos preparando 👨‍🍳🔥\n\n"
+            f"*Detalle de tu pedido:*\n"
+            f"{detalle}\n\n"
+            f"💰 *Total:* ${pedido.total}\n"
+            f"💳 *Abonado mediante:* {pago_texto}\n\n"
+            f"⏳ Te avisamos por este mismo medio cuando esté listo. ¡Gracias!"
+        )
+        return _enviar_mensaje_green_api(pedido.telefono_cliente, texto)
+    except Exception as e:
+        print(f"Error Whatsapp (Nuevo Pedido): {e}")
 
+def notificar_pago_procesado(pedido_id):
+    try:
+        pedido = Pedido.objects.get(id=pedido_id)
+        detalle = _armar_detalle_items(pedido)
+        
+        texto = (
+            f"🇸🇱 *BUFFET SAN MARTÍN* 🇸🇱\n\n"
+            f"¡Pago confirmado, {pedido.nombre_cliente}! ✅\n"
+            f"Tu pedido *#{pedido.id}* ya ingresó a la cocina 👨‍🍳🔥\n\n"
+            f"*Detalle de tu pedido:*\n"
+            f"{detalle}\n\n"
+            f"💰 *Total:* ${pedido.total}\n"
+            f"💳 *Abonado mediante:* MercadoPago 📱\n\n"
+            f"⏳ Te avisamos apenas puedas venir a buscarlo. ¡Gracias!"
+        )
+        return _enviar_mensaje_green_api(pedido.telefono_cliente, texto)
+    except Exception as e:
+        print(f"Error Whatsapp (Pago Procesado): {e}")
 
-def notificar_pago_procesado(telefono_cliente, nombre_cliente, pedido_id):
-    texto = (
-        f"¡Pago confirmado, {nombre_cliente}! ✅\n\n"
-        f"Tu pedido #{pedido_id} ya ingresó a la cocina. "
-        f"Te avisamos apenas puedas venir a buscarlo."
-    )
-    return _enviar_mensaje_green_api(telefono_cliente, texto)
+def notificar_pedido_listo(pedido_id):
+    try:
+        pedido = Pedido.objects.get(id=pedido_id)
+        slug_puesto = pedido.punto_venta.slug.lower() if pedido.punto_venta else ''
+        tipo = pedido.tipo_entrega.lower() if pedido.tipo_entrega else 'mostrador'
+        
+        if 'parrilla' in slug_puesto or 'foodtruck' in slug_puesto:
+            texto_entrega = "¡Ya podés venir a retirar tu pedido por el puesto!"
+        elif tipo == 'mesa':
+            texto_entrega = f"¡El mozo te está llevando todo tu pedido a la *Mesa {pedido.numero_mesa}* ahora!"
+        else:
+            texto_entrega = "¡Ya podés venir a retirar tu pedido por la barra principal!"
 
+        texto = (
+            f"🇸🇱 *BUFFET SAN MARTÍN* 🇸🇱\n\n"
+            f"¡Tu pedido *#{pedido.id}* está LISTO! 🚀🍔\n\n"
+            f"🗣️ {pedido.nombre_cliente},\n"
+            f"*{texto_entrega}*\n\n"
+            f"¡Que lo disfrutes! 🍽️🥤"
+        )
+        return _enviar_mensaje_green_api(pedido.telefono_cliente, texto)
+    except Exception as e:
+        print(f"Error Whatsapp (Pedido Listo): {e}")
 
-def notificar_pedido_listo(telefono_cliente, nombre_cliente, pedido_id, tipo_entrega):
-    texto = (
-        f"¡Tu pedido #{pedido_id} está LISTO! 🚀\n\n"
-        f"{nombre_cliente}, {tipo_entrega}\n\n"
-        f"¡Que lo disfrutes! 🍔🥤"
-    )
-    return _enviar_mensaje_green_api(telefono_cliente, texto)
-
-
-def notificar_pedido_cancelado(telefono_cliente, nombre_cliente, pedido_id):
-    texto = (
-        f"Hola {nombre_cliente}.\n\n"
-        f"Te informamos que tu pedido #{pedido_id} ha sido cancelado ❌.\n"
-        f"Si hubo algún problema, por favor acercate al mostrador del buffet."
-    )
-    return _enviar_mensaje_green_api(telefono_cliente, texto)
+def notificar_pedido_cancelado(pedido_id):
+    try:
+        pedido = Pedido.objects.get(id=pedido_id)
+        texto = (
+            f"🇸🇱 *BUFFET SAN MARTÍN* 🇸🇱\n\n"
+            f"Hola {pedido.nombre_cliente}.\n"
+            f"Lamentablemente tu pedido *#{pedido.id}* ha sido cancelado ❌.\n\n"
+            f"Si hubo algún problema o fue un error, por favor acercate al mostrador del buffet. 🙏"
+        )
+        return _enviar_mensaje_green_api(pedido.telefono_cliente, texto)
+    except Exception as e:
+        print(f"Error Whatsapp (Cancelado): {e}")
