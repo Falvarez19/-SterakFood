@@ -220,8 +220,9 @@ def procesar_pedido(request):
             sdk = mercadopago.SDK(token_mp)
             
             host = request.get_host()
-            url_exito = f"http://{host}/exito/{pedido.id}/"
-            url_fallo = f"http://{host}/"
+            url_exito = f"https://{host}/exito/{pedido.id}/"
+            url_fallo = f"https://{host}/"
+            url_webhook = f"https://{host}/webhook-mp/"
             
             preference_data = {
                 "items": [{"title": f"Pedido #{pedido.id}", "quantity": 1, "unit_price": float(pedido.total)}],
@@ -230,7 +231,8 @@ def procesar_pedido(request):
                     "failure": url_fallo,
                     "pending": url_fallo,
                 },
-                "external_reference": str(pedido.id)
+                "external_reference": str(pedido.id),
+                "notification_url": url_webhook
             }
             res = sdk.preference().create(preference_data)
             mp_id = res.get("response", {}).get("id")

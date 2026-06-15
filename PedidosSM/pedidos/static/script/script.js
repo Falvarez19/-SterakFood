@@ -264,7 +264,7 @@ function validarYEnviar(event) {
                 // 🔥 LA MAGIA DE WHATSAPP OCURRE ACÁ
                 let telefonoBuffet = "5491178246455"; // Tu número de Green API
                 let pedidoId = datos.pedido_id;
-                let mensaje = `¡Hola! Soy ${nombreCliente}. Acabo de hacer el pedido #${pedidoId}. ¡Acá está mi aviso para la cocina!`;
+                let mensaje = `Hola soy ${nombreCliente}, este es mi pedido #${pedidoId} y este es el comprobante: `;
                 let urlWhatsApp = `https://wa.me/${telefonoBuffet}?text=${encodeURIComponent(mensaje)}`;
 
                 if (typeof Swal !== 'undefined') {
