@@ -211,13 +211,11 @@ function validarYEnviar(event) {
         }
     }
 
-    // NUEVO LÓGICA: Procesar comentarios y el check de armar mesa
     let comentariosFinales = comentarios;
     
     if (tipoEntrega === 'mesa') {
         const checkArmar = document.getElementById('armar_mesa');
         if (checkArmar && checkArmar.checked) {
-            // Si ya había escrito algo, le sumamos el aviso. Si no, solo mandamos el aviso.
             comentariosFinales = comentariosFinales ? comentariosFinales + " | 🍽️ FALTA ARMAR MESA" : "🍽️ FALTA ARMAR MESA";
         }
     }
@@ -261,14 +259,13 @@ function validarYEnviar(event) {
                     alert("⚠️ El servidor no generó el link de Mercado Pago.");
                 }
             } else {
-                // 🔥 LA MAGIA DE WHATSAPP OCURRE ACÁ
-                let telefonoBuffet = "5491178246455"; // Tu número de Green API
+                // 🔥 LA MAGIA DE WHATSAPP (PARA TRANSFERENCIAS)
+                let telefonoBuffet = "5491178246455"; 
                 let pedidoId = datos.pedido_id;
                 let mensaje = `Hola soy ${nombreCliente}, este es mi pedido #${pedidoId} y este es el comprobante: `;
                 let urlWhatsApp = `https://wa.me/${telefonoBuffet}?text=${encodeURIComponent(mensaje)}`;
 
                 if (typeof Swal !== 'undefined') {
-                    // Si tenés SweetAlert instalado, sale la ventana linda
                     Swal.fire({
                         title: '¡Pedido Registrado!',
                         text: 'Avisá a la cocina haciendo clic abajo para que empiecen a prepararlo.',
@@ -281,7 +278,6 @@ function validarYEnviar(event) {
                         window.location.href = "/"; 
                     });
                 } else {
-                    // Fallback nativo de seguridad
                     let abrirWa = confirm(`¡Pedido #${pedidoId} registrado con éxito!\n\nPresioná ACEPTAR para avisar a la cocina por WhatsApp.`);
                     if (abrirWa) {
                         window.open(urlWhatsApp, '_blank');

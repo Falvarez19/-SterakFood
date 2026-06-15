@@ -8,7 +8,6 @@ from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
 
-# Importamos las 4 funciones dinámicas de tu archivo whatsapp.py
 from .whatsapp import (
     notificar_nuevo_pedido,
     notificar_pago_procesado,
@@ -16,9 +15,6 @@ from .whatsapp import (
     notificar_pedido_cancelado
 )
 
-# ==========================================
-# 1. VISTAS DE CLIENTES (PÚBLICO) - NO TOCAR
-# ==========================================
 def bienvenida(request):
     puestos = PuntoVenta.objects.filter(abierto=True)
     return render(request, 'pedidos/bienvenida.html', {'puestos': puestos})
@@ -42,9 +38,6 @@ def inicio(request):
     productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).order_by('categoria__nombre')
     return render(request, 'pedidos/inicio.html', {'puestos': puestos, 'puesto_activo': puesto_activo, 'productos': productos})
 
-# ==========================================
-# 2. LÓGICA DEL CARRITO
-# ==========================================
 def obtener_carrito_seguro(request):
     carrito = request.session.get('carrito', {})
     if any(not isinstance(data, dict) for data in carrito.values()):
@@ -156,9 +149,6 @@ def limpiar_carrito(request):
         request.session.modified = True
     return JsonResponse({'status': 'ok', 'mensaje': 'Carrito vaciado'})
 
-# ==========================================
-# 3. PROCESAMIENTO DE PEDIDOS (VERSIÓN BLINDADA)
-# ==========================================
 def procesar_pedido(request):
     print(f"\n🚀 --- INTENTO DE PEDIDO RECIBIDO ---")
 
@@ -170,7 +160,6 @@ def procesar_pedido(request):
     telefono = request.POST.get('telefono_cliente', request.GET.get('telefono_cliente', ''))
     pago = request.POST.get('tipo_pago', request.GET.get('tipo_pago', 'mercadopago'))
     
-    # 🔥 Agregados para guardar en la base de datos para la impresora
     tipo_entrega = request.POST.get('tipo_entrega', request.GET.get('tipo_entrega', 'mostrador'))
     numero_mesa = request.POST.get('numero_mesa', request.GET.get('numero_mesa', ''))
 
@@ -204,12 +193,6 @@ def procesar_pedido(request):
     pedido.total = total_pedido
     pedido.save()
 
-    if pago != 'mercadopago':
-        try:
-            enviado = notificar_nuevo_pedido(telefono, nombre, pedido.total)
-        except Exception as e:
-            print(f"❌ Falló el código de envío de WhatsApp: {e}")
-
     request.session['carrito'] = {}
     request.session.modified = True
 
@@ -231,6 +214,7 @@ def procesar_pedido(request):
                     "failure": url_fallo,
                     "pending": url_fallo,
                 },
+                "auto_return": "approved", # 🔥 RETORNO AUTOMÁTICO AL SITIO
                 "external_reference": str(pedido.id),
                 "notification_url": url_webhook
             }
@@ -244,7 +228,6 @@ def procesar_pedido(request):
         'pedido_id': pedido.id,
         'mp_id': mp_id
     })
-
 
 @csrf_exempt
 def webhook_mercadopago(request):
@@ -269,6 +252,7 @@ def webhook_mercadopago(request):
                         pedido.mercado_pago_id = str(payment_id)
                         pedido.save()
                         
+                        # 🔥 El bot SÍ responde para confirmar (porque el cliente ya habló por la redirección)
                         notificar_pago_procesado(pedido.telefono_cliente, pedido.nombre_cliente, pedido.id)
                         
             return JsonResponse({"status": "ok"}, status=200)
@@ -283,17 +267,15 @@ def pago_exitoso(request, pedido_id):
     if pedido.estado == 'pendiente':
         pedido.estado = 'preparacion'
         pedido.save()
-        try:
-            notificar_pago_procesado(pedido.telefono_cliente, pedido.nombre_cliente, pedido.id)
-        except Exception as e:
-            pass
             
-    messages.success(request, f"¡Pago confirmado! Tu pedido #{pedido.id} ya ingresó a la cocina.")
-    return redirect('pedidos:bienvenida')
-
-# ==========================================
-# 4. PANEL DE CONTROL (TABLET / DASHBOARD)
-# ==========================================
+    # 🔥 REDIRECCIÓN MÁGICA: Obliga al cliente a mandarte el primer mensaje tras pagar en MP
+    telefono_buffet = "5491178246455"
+    mensaje = f"Hola, soy {pedido.nombre_cliente}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
+    
+    mensaje_codificado = urllib.parse.quote(mensaje)
+    url_wa = f"https://wa.me/{telefono_buffet}?text={mensaje_codificado}"
+    
+    return redirect(url_wa)
 
 def login_dashboard(request):
     if request.session.get('dashboard_auth'):
@@ -423,9 +405,6 @@ def eliminar_todo_historial(request):
     Pedido.objects.all().delete()
     return redirect('pedidos:panel_control')
 
-# ==========================================
-# 5. API SECRETA PARA LA TICKETERA LOCAL
-# ==========================================
 def api_pedidos_pendientes(request):
     pedidos_nuevos = Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False)
     

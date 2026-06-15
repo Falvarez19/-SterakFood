@@ -5,27 +5,30 @@ import requests
 # ==========================================
 API_URL = "https://7107.api.greenapi.com"
 ID_INSTANCE = "7107648073"
-# REEMPLAZA LOS ASTERISCOS CON EL TOKEN REAL DE TU PANEL
 API_TOKEN = "8f6a296ff1554db0b8c5daaa8fcd14170e50cd11c0d24980bc" 
 
 def _enviar_mensaje_green_api(telefono_cliente, mensaje_texto):
     """
     Función maestra para enviar mensajes por Green API.
     """
-    # 1. Limpiamos el número de símbolos, espacios y signos +
+    # 1. Limpiamos el número de símbolos
     num_limpio = str(telefono_cliente).replace("+", "").replace(" ", "").replace("-", "").strip()
     
-    # 2. Si el cliente puso un 0 adelante (ej: 011), se lo sacamos
+    # 2. Si empieza con 0 (Ej: 011), lo podamos
     if num_limpio.startswith("0"):
         num_limpio = num_limpio[1:]
         
-    # 3. Green API necesita que el chat ID termine en @c.us
+    # 🔥 3. AUTO-COMPLETAR CÓDIGO DE ARGENTINA (549)
+    if len(num_limpio) == 10:  # Si pusieron el número crudo: 1155667788
+        num_limpio = "549" + num_limpio
+    elif num_limpio.startswith("54") and not num_limpio.startswith("549"): # Si pusieron 5411...
+        num_limpio = num_limpio.replace("54", "549", 1)
+        
+    # 4. Chat ID de Green API
     chat_id = f"{num_limpio}@c.us"
 
-    # 4. Armamos la URL exacta
     url = f"{API_URL}/waInstance{ID_INSTANCE}/sendMessage/{API_TOKEN}"
 
-    # 5. Preparamos los datos
     payload = {
         "chatId": chat_id,
         "message": mensaje_texto
@@ -35,7 +38,6 @@ def _enviar_mensaje_green_api(telefono_cliente, mensaje_texto):
         'Content-Type': 'application/json'
     }
 
-    # 6. Disparamos el mensaje
     try:
         response = requests.post(url, json=payload, headers=headers)
         if response.status_code == 200:
