@@ -15,10 +15,10 @@
             {% with slug_lower=puesto.slug|lower %}
             <a href="{% if 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}#{% else %}{% url 'pedidos:inicio' %}?puesto={{ puesto.slug }}{% endif %}" 
                class="tarjeta-puesto 
-                      {% if 'buffet' in slug_lower or 'barra' in slug_lower or 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}tarjeta-con-fondo{% endif %}
+                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower or 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}tarjeta-con-fondo{% endif %}
                       {% if 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}proximamente-card{% endif %}"
                style="
-                      {% if 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% static 'img/Buffet.png' %}');{% endif %}
+                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% static 'img/Buffet.png' %}');{% endif %}
                       {% if 'parrilla' in slug_lower %}background-image: url('{% static 'img/parrilla.png' %}');{% endif %}
                       {% if 'foodtruck' in slug_lower %}background-image: url('{% static 'img/foodtruck.png' %}');{% endif %}
                "
@@ -28,7 +28,7 @@
                 {% endif %}
                 
                 <div class="puesto-icono">
-                    {% if 'Buffet' in puesto.nombre %}🍽️
+                    {% if 'Buffet' in puesto.nombre or 'Menú' in puesto.nombre %}🍽️
                     {% elif 'Kiosco' in puesto.nombre %}🍬
                     {% elif 'Parrilla' in puesto.nombre %}🔥
                     {% elif 'Foodtruck' in puesto.nombre %}🚐

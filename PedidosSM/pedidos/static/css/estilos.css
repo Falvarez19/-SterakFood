@@ -727,23 +727,25 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
    ESTILOS PARA PUESTOS "PRÓXIMAMENTE"
 ========================================== */
 .proximamente-card {
-    pointer-events: none; /* Anula el clic para que no puedan entrar */
-    opacity: 0.85; /* Lo oscurece un poquito más */
+    pointer-events: none; 
+    opacity: 0.85; 
 }
 
-/* La cintita roja cruzada en la esquina */
+/* La cintita roja cruzada en la esquina - AJUSTADA */
 .etiqueta-proximamente {
     position: absolute;
-    top: 20px;
-    right: -35px;
-    background-color: var(--error, #dc3545); /* Rojo llamativo */
+    top: 18px;
+    right: -32px;
+    background-color: var(--error, #dc3545); 
     color: white;
-    padding: 5px 40px;
-    font-size: 0.75rem;
+    padding: 4px 35px;
+    font-size: 0.65rem; 
     font-weight: bold;
     text-transform: uppercase;
     transform: rotate(45deg);
-    z-index: 3; /* Para que quede por encima de la foto y el filtro */
+    z-index: 3; 
     box-shadow: 0 2px 4px rgba(0,0,0,0.4);
     letter-spacing: 1px;
+    text-align: center;
+    width: 150px; 
 }
