@@ -100,8 +100,9 @@ class DetallePedido(models.Model):
     guarnicion_elegida = models.CharField(max_length=100, blank=True, null=True)
     punto_coccion_elegido = models.CharField(max_length=100, blank=True, null=True)
     relleno_elegido = models.CharField(max_length=100, blank=True, null=True)
-    salsa_elegida = models.CharField(max_length=100, blank=True, null=True) # NUEVO GUARDADO
-
+    salsa_elegida = models.CharField(max_length=100, blank=True, null=True)
+    precio_extra_salsa = models.DecimalField(max_digits=10, decimal_places=2, default=0) 
+    
     def __str__(self):
         producto_nombre = self.producto.nombre if self.producto else "Producto Eliminado"
         detalle = f"{self.cantidad} x {producto_nombre}"

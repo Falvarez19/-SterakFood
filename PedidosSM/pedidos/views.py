@@ -52,6 +52,7 @@ def agregar_al_carrito(request, producto_id):
     guarnicion = request.GET.get('guarnicion', '')
     punto = request.GET.get('punto', '')
     relleno = request.GET.get('relleno', '')
+    salsa = request.GET.get('salsa', '')
     puesto_actual = request.GET.get('puesto')
     
     carrito = obtener_carrito_seguro(request)
@@ -65,6 +66,7 @@ def agregar_al_carrito(request, producto_id):
     if guarnicion: llave_str += f"_{guarnicion}"
     if punto: llave_str += f"_{punto}"
     if relleno: llave_str += f"_{relleno}"
+    if salsa: llave_str += f"_{salsa}"
 
     if llave_str in carrito:
         carrito[llave_str]['cantidad'] += 1
@@ -76,6 +78,7 @@ def agregar_al_carrito(request, producto_id):
             'guarnicion': guarnicion,
             'punto': punto,
             'relleno': relleno,
+            'salsa': salsa,
         }
 
     request.session['carrito'] = carrito
@@ -90,7 +93,17 @@ def ver_carrito(request):
     for llave, data in carrito.items():
         try:
             prod = Producto.objects.get(id=int(data['producto_id']))
-            sub = prod.precio * data['cantidad']
+            
+            # 🔥 Lógica para calcular precio con extras de salsa en el carrito
+            precio_base = prod.precio
+            extra_salsa = 0
+            salsa_texto = data.get('salsa', '')
+            if "(+" in salsa_texto and ")" in salsa_texto:
+                try: extra_salsa = float(salsa_texto.split('(+')[1].split(')')[0])
+                except: extra_salsa = 0
+            
+            precio_final = precio_base + extra_salsa
+            sub = precio_final * data['cantidad']
             total_general += sub
             
             nombre_completo = prod.nombre
@@ -99,6 +112,7 @@ def ver_carrito(request):
             if data.get('guarnicion'): opciones.append(data['guarnicion'])
             if data.get('punto'): opciones.append(f"Punto: {data['punto']}")
             if data.get('relleno'): opciones.append(f"Relleno: {data['relleno']}")
+            if data.get('salsa'): opciones.append(f"Salsa: {data['salsa']}")
 
             if opciones:
                 nombre_completo += f" ({' + '.join(opciones)})"
@@ -106,7 +120,7 @@ def ver_carrito(request):
             items.append({
                 'llave': llave,
                 'nombre': nombre_completo,
-                'precio': float(prod.precio),
+                'precio': float(precio_base),
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
             })
@@ -178,16 +192,34 @@ def procesar_pedido(request):
         tipo_pago=pago,
         punto_venta=punto_venta
     )
+    
     total_pedido = 0
     
     for llave, data in carrito.items():
         prod = get_object_or_404(Producto, id=int(data['producto_id']))
-        total_pedido += prod.precio * data['cantidad']
+        
+        # 🔥 CÁLCULO DE PRECIO EXTRA DE SALSA
+        precio_extra = 0
+        salsa_elegida = data.get('salsa', '')
+        if "(+" in salsa_elegida and ")" in salsa_elegida:
+            try:
+                precio_extra = float(salsa_elegida.split('(+')[1].split(')')[0])
+            except:
+                precio_extra = 0
+        
+        precio_final_item = float(prod.precio) + precio_extra
+        total_pedido += precio_final_item * data['cantidad']
+        
         DetallePedido.objects.create(
-            pedido=pedido, producto=prod, cantidad=data['cantidad'],
-            precio_unitario=prod.precio, variante_elegida=data.get('variante', ''),
-            guarnicion_elegida=data.get('guarnicion', ''), punto_coccion_elegido=data.get('punto', ''),
-            relleno_elegido=data.get('relleno', '')
+            pedido=pedido, 
+            producto=prod, 
+            cantidad=data['cantidad'],
+            precio_unitario=precio_final_item, 
+            variante_elegida=data.get('variante', ''),
+            guarnicion_elegida=data.get('guarnicion', ''), 
+            punto_coccion_elegido=data.get('punto', ''),
+            relleno_elegido=data.get('relleno', ''),
+            salsa_elegida=salsa_elegida
         )
     
     pedido.total = total_pedido
@@ -195,7 +227,6 @@ def procesar_pedido(request):
 
     if pago != 'mercadopago':
         try:
-            # Ahora solo le pasamos el ID del pedido
             enviado = notificar_nuevo_pedido(pedido.id)
         except Exception as e:
             print(f"❌ Falló el código de envío de WhatsApp: {e}")
@@ -275,8 +306,6 @@ def pago_exitoso(request, pedido_id):
         pedido.save()
             
     telefono_buffet = "5491178246455"
-    
-    # 🔥 LIMPIAMOS EL NOMBRE DEL CLIENTE ANTES DE ARMAR EL LINK
     nombre_limpio = pedido.nombre_cliente.split(" (Nota:")[0] if pedido.nombre_cliente else "Cliente"
     
     mensaje = f"Hola, soy {nombre_limpio}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
@@ -415,6 +444,7 @@ def api_pedidos_pendientes(request):
             if item.guarnicion_elegida: ops.append(item.guarnicion_elegida)
             if item.punto_coccion_elegido: ops.append(f"Punto: {item.punto_coccion_elegido}")
             if item.relleno_elegido: ops.append(f"Relleno: {item.relleno_elegido}")
+            if item.salsa_elegida: ops.append(f"Salsa: {item.salsa_elegida}") # AGREGADO
             
             if ops: detalle_texto += f" ({' | '.join(ops)})"
                 
