@@ -77,7 +77,7 @@ body {
 ========================================== */
 .hero {
     /* El degradado oscuro va por encima para que el texto blanco se lea perfecto sobre la foto */
-    background-image: linear-gradient(rgba(10, 37, 72, 0.75), rgba(16, 59, 112, 0.85)), url('../img/fondo-buffet.jpg');
+    background-image: linear-gradient(rgba(10, 37, 72, 0.75), rgba(16, 59, 112, 0.85)), url('../img/fondo-buffet.png');
     background-size: cover;
     
     /* Esta es la clave para recortar el piso: centra la imagen pero la tira un poco hacia abajo para enfocar la escalera y la casa */
