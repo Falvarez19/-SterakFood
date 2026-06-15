@@ -76,16 +76,15 @@ body {
    NUEVO HERO (Banner Principal con Foto y Logo)
 ========================================== */
 .hero {
-    /* El degradado oscuro va por encima para que el texto blanco se lea perfecto sobre la foto */
+    /* Filtro oscuro neutro para resaltar la foto original sin teñirla de azul */
     background-image: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.6)), url('../img/fondo-buffet.png');
     background-size: cover;
     
-    /* ACÁ ESTÁ LA CLAVE: Cambiamos a 'center 45%' para centrar verticalmente apuntando a la casa */
+    /* Centrado vertical apuntando a la casa */
     background-position: center 45%; 
     background-repeat: no-repeat;
     
     color: var(--blanco);
-    /* Aumentamos el padding para que el banner sea más alto y se vea más casa */
     padding: 70px 20px; 
     margin-bottom: 40px;
     border-bottom: 4px solid var(--dorado-sanmartin);
@@ -603,7 +602,6 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 .filtros-mostrador::-webkit-scrollbar { height: 6px; }
 .filtros-mostrador::-webkit-scrollbar-thumb { background: var(--dorado-sanmartin, #d4af37); border-radius: 4px; }
 
-
 /* =========================================
    PARCHE PARA CELULARES (Hacerlo menos invasivo y arreglar carrito)
    ========================================= */
@@ -629,7 +627,6 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     position: sticky;
     bottom: 0;
 }
-
 
 /* =========================================
    NUEVO DISEÑO DE LISTA HORIZONTAL (Súper Compacto)
