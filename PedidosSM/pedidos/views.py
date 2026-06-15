@@ -275,7 +275,11 @@ def pago_exitoso(request, pedido_id):
         pedido.save()
             
     telefono_buffet = "5491178246455"
-    mensaje = f"Hola, soy {pedido.nombre_cliente}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
+    
+    # 🔥 LIMPIAMOS EL NOMBRE DEL CLIENTE ANTES DE ARMAR EL LINK
+    nombre_limpio = pedido.nombre_cliente.split(" (Nota:")[0] if pedido.nombre_cliente else "Cliente"
+    
+    mensaje = f"Hola, soy {nombre_limpio}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
     
     mensaje_codificado = urllib.parse.quote(mensaje)
     url_wa = f"https://wa.me/{telefono_buffet}?text={mensaje_codificado}"

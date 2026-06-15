@@ -12,7 +12,21 @@
 
     <div class="puestos-grid">
         {% for puesto in puestos %}
-            <a href="{% url 'pedidos:inicio' %}?puesto={{ puesto.slug }}" class="tarjeta-puesto">
+            {% with slug_lower=puesto.slug|lower %}
+            <a href="{% if 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}#{% else %}{% url 'pedidos:inicio' %}?puesto={{ puesto.slug }}{% endif %}" 
+               class="tarjeta-puesto 
+                      {% if 'buffet' in slug_lower or 'barra' in slug_lower or 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}tarjeta-con-fondo{% endif %}
+                      {% if 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}proximamente-card{% endif %}"
+               style="
+                      {% if 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% static 'img/Buffet.png' %}');{% endif %}
+                      {% if 'parrilla' in slug_lower %}background-image: url('{% static 'img/parrilla.png' %}');{% endif %}
+                      {% if 'foodtruck' in slug_lower %}background-image: url('{% static 'img/foodtruck.png' %}');{% endif %}
+               "
+            >
+                {% if 'parrilla' in slug_lower or 'foodtruck' in slug_lower %}
+                    <div class="etiqueta-proximamente">Próximamente</div>
+                {% endif %}
+                
                 <div class="puesto-icono">
                     {% if 'Buffet' in puesto.nombre %}🍽️
                     {% elif 'Kiosco' in puesto.nombre %}🍬
@@ -22,6 +36,7 @@
                 </div>
                 <div class="puesto-nombre">{{ puesto.nombre }}</div>
             </a>
+            {% endwith %}
         {% empty %}
             <p style="color: var(--texto-mutado); grid-column: 1 / -1;">No hay puestos configurados todavía.</p>
         {% endfor %}
