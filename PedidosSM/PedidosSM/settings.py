@@ -13,10 +13,6 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 
 
-CSRF_TRUSTED_ORIGINS = [
-    'https://712a-186-136-20-169.ngrok-free.app',
-]
-
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -30,7 +26,20 @@ SECRET_KEY = 'django-insecure-8rap(l^@enrgtv&^(7^bn(3ro7d3unq=k&zu)3rr%gm3&+)+mi
 # SECURITY WARNING: don't run with debug turned on in production!
 import os
 DEBUG = False
-ALLOWED_HOSTS = ['buffetclubsm.onrender.com', '127.0.0.1', 'localhost']
+ALLOWED_HOSTS = [
+    'buffetclubsm.onrender.com', 
+    'buffetclubsm.com.ar', 
+    'www.buffetclubsm.com.ar',
+    '127.0.0.1', 
+    'localhost'
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    'https://buffetclubsm.onrender.com', 
+    'https://buffetclubsm.com.ar', 
+    'https://www.buffetclubsm.com.ar'
+]
+
 STATIC_URL = '/static/'
 # Esta línea le dice a Django dónde juntar todos los archivos para el servidor
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
