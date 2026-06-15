@@ -4,8 +4,8 @@ import winsound
 from escpos.printer import Win32Raw
 
 # Configuración
-URL_PENDIENTES = "https://buffetclubsm.onrender.com/api/pedidos-pendientes/"
-URL_MARCAR = "https://buffetclubsm.onrender.com/api/marcar-impreso/"
+URL_PENDIENTES = "https://buffetclubsm.com.ar/api/pedidos-pendientes/"
+URL_MARCAR = "https://buffetclubsm.com.ar/api/marcar-impreso/"
 NOMBRE_IMPRESORA_WINDOWS = "FACTURA_PYTHON"
 
 def hacer_ruido():

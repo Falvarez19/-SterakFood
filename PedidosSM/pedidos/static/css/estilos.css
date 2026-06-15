@@ -72,15 +72,76 @@ body {
 }
 .nav-acciones { display: flex; align-items: center; gap: 15px; }
 
-/* HERO Y CONTENEDORES */
+/* ==========================================
+   NUEVO HERO (Banner Principal con Foto y Logo)
+========================================== */
 .hero {
-    background: linear-gradient(135deg, var(--azul-sanmartin), #0a2548);
+    /* El degradado oscuro va por encima para que el texto blanco se lea perfecto sobre la foto */
+    background-image: linear-gradient(rgba(10, 37, 72, 0.75), rgba(16, 59, 112, 0.85)), url('../img/fondo-buffet.jpg');
+    background-size: cover;
+    
+    /* Esta es la clave para recortar el piso: centra la imagen pero la tira un poco hacia abajo para enfocar la escalera y la casa */
+    background-position: center 70%; 
+    background-repeat: no-repeat;
+    
     color: var(--blanco);
-    text-align: center;
-    padding: 60px 20px;
+    padding: 50px 20px; 
     margin-bottom: 40px;
     border-bottom: 4px solid var(--dorado-sanmartin);
+    position: relative;
 }
+
+.hero-content {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between; /* Separa el texto a la izq y logo a la der */
+    align-items: center;
+    gap: 20px;
+}
+
+.hero-texto {
+    text-align: left; /* Alineamos el texto a la izquierda */
+}
+
+.hero-texto h1 {
+    font-size: 2.8rem;
+    margin-bottom: 5px;
+    text-shadow: 2px 2px 6px rgba(0,0,0,0.6); /* Sombra para que resalte más */
+}
+
+.hero-texto p {
+    font-size: 1.2rem;
+    opacity: 0.95;
+    margin: 0;
+}
+
+.hero-logo-side img {
+    width: 140px; /* Tamaño del escudo */
+    height: auto;
+    filter: drop-shadow(0px 4px 8px rgba(0,0,0,0.5)); /* Sombrita al escudo para darle profundidad */
+    transition: transform 0.3s ease;
+}
+
+.hero-logo-side img:hover {
+    transform: scale(1.05); /* Pequeño efecto al pasar el mouse */
+}
+
+/* Adaptación para celulares */
+@media (max-width: 768px) {
+    .hero-content {
+        flex-direction: column-reverse; /* En celu, pone el logo arriba y el texto abajo */
+        text-align: center;
+        gap: 15px;
+    }
+    .hero-texto {
+        text-align: center; /* Centra el texto en celular */
+    }
+    .hero-logo-side img {
+        width: 100px; /* Escudo un poco más chico en el celu */
+    }
+}
+
 .container {
     max-width: 1100px;
     margin: 0 auto;
@@ -102,7 +163,7 @@ body {
     border-bottom: 1px solid var(--borde);
 }
 
-/* RESPONSIVE */
+/* RESPONSIVE NAVBAR */
 @media (max-width: 600px) {
     .nav-container { flex-direction: column; gap: 15px; }
 }
@@ -359,8 +420,6 @@ input:checked + .slider:before { transform: translateX(21px); }
     box-shadow: 0 15px 30px rgba(0,0,0,0.15);
 }
 
-/* Ocultar las clases base de .puesto-nombre que venían antes, 
-   para dejar que actúen las nuevas del final */
 .puesto-icono { font-size: 4rem; margin-bottom: 15px; }
 
 .item-carrito {
