@@ -753,6 +753,9 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 /* ==========================================
    BOTÓN CON IMAGEN DE FONDO (BUFFET) - AJUSTADO
 ========================================== */
+/* ==========================================
+   BOTÓN PREMIUM - LOOK CINEMATOGRÁFICO
+========================================== */
 .tarjeta-con-fondo {
     position: relative;
     background-size: cover;
@@ -760,16 +763,15 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     overflow: hidden;
     color: white !important;
     border: none !important;
-    
-    /* Nueva lógica de alineación */
     display: flex !important;
     flex-direction: column !important;
-    justify-content: flex-end !important; /* Mueve el texto al fondo */
-    padding-bottom: 20px !important;
-    height: 180px; /* Le damos un poco más de altura para que luzca el escudo */
+    justify-content: flex-end !important;
+    height: 180px; 
+    border-radius: 16px !important;
+    transition: transform 0.3s ease; /* Pequeño movimiento al tocar */
 }
 
-/* El filtro oscuro para que se lea el texto (más oscuro abajo para que resalte) */
+/* Filtro oscuro constante y profundo */
 .tarjeta-con-fondo::before {
     content: "";
     position: absolute;
@@ -777,20 +779,20 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     left: 0;
     width: 100%;
     height: 100%;
-    background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.3) 100%);
+    background: rgba(0, 0, 0, 0.65); /* Más oscuro para que la foto no compita */
     z-index: 1;
 }
 
-/* Forzamos el texto a ser blanco y más grande */
+/* Texto fino, elegante y menos protagonista */
 .tarjeta-con-fondo .puesto-nombre {
-    color: white !important;
-    font-size: 1.8rem !important; /* Más grande */
     z-index: 2;
-    text-shadow: 2px 2px 6px rgba(0,0,0,0.9); /* Sombra pesada para que no se pierda */
+    padding: 0 0 20px 20px; 
+    font-size: 1.2rem !important; /* Un poquito más chico */
+    font-weight: 300 !important;   /* Letra fina (Light) */
+    text-transform: uppercase;     /* En mayúsculas queda más sobrio */
+    letter-spacing: 2px;          /* Un poco de aire entre letras */
+    text-shadow: none !important;  /* Sin sombra pesada, más minimalista */
+    opacity: 0.8;                  /* Un poco transparente para que no "salte" tanto */
 }
 
-/* Ocultamos el icono para que no choque con el escudo de la foto */
-.tarjeta-con-fondo .puesto-icono {
-    display: none !important;
-}
-
+.tarjeta-con-fondo .puesto-icono { display: none !important; }
