@@ -693,42 +693,21 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 }
 
 /* ==========================================
-   BOTÓN CON IMAGEN DE FONDO (BUFFET)
-========================================== */
-.tarjeta-con-fondo {
-    position: relative;
-    background-size: cover;
-    background-position: center;
-    overflow: hidden;
-    color: white !important; /* Fuerza a que el texto sea blanco */
-    border: none !important;
-}
-
-/* El filtro oscuro para que se lea el texto */
-.tarjeta-con-fondo::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.55); /* Qué tan oscuro es el filtro (0.55 es ideal) */
-    z-index: 1;
-}
-
-/* Asegura que el texto e íconos queden por encima del filtro */
-.tarjeta-con-fondo > * {
-    position: relative;
-    z-index: 2;
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.8); /* Sombrita extra al texto */
-}
-
-/* ==========================================
-   ESTILOS PARA PUESTOS "PRÓXIMAMENTE"
+   ESTILOS PARA PUESTOS "PRÓXIMAMENTE" (Corregido para Light/Dark Mode)
 ========================================== */
 .proximamente-card {
-    pointer-events: none; 
-    opacity: 0.85; 
+    pointer-events: none;
+    opacity: 0.85;
+    background-color: #e4e4e4 !important; /* Fondo gris claro en modo claro */
+    color: #2b2d31 !important;            /* Texto oscuro en modo claro */
+    border: 2px solid #ccc !important;
+}
+
+/* Ajuste automático para modo oscuro */
+[data-theme='dark'] .proximamente-card {
+    background-color: #333 !important;    /* Fondo oscuro */
+    color: #e0e0e0 !important;            /* Texto claro */
+    border: 2px solid #444 !important;
 }
 
 /* La cintita roja cruzada en la esquina - AJUSTADA */
@@ -751,10 +730,7 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 }
 
 /* ==========================================
-   BOTÓN CON IMAGEN DE FONDO (BUFFET) - AJUSTADO
-========================================== */
-/* ==========================================
-   BOTÓN PREMIUM - LOOK CINEMATOGRÁFICO
+   BOTÓN PREMIUM - LOOK CINEMATOGRÁFICO (Corregido color de texto)
 ========================================== */
 .tarjeta-con-fondo {
     position: relative;
@@ -783,16 +759,17 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     z-index: 1;
 }
 
-/* Texto fino, elegante y menos protagonista */
+/* Texto de la tarjeta Buffet - FORZADO BLANCO Y NEGRITA */
 .tarjeta-con-fondo .puesto-nombre {
     z-index: 2;
-    padding: 0 0 20px 20px; 
-    font-size: 1.2rem !important; /* Un poquito más chico */
-    font-weight: 300 !important;   /* Letra fina (Light) */
-    text-transform: uppercase;     /* En mayúsculas queda más sobrio */
-    letter-spacing: 2px;          /* Un poco de aire entre letras */
-    text-shadow: none !important;  /* Sin sombra pesada, más minimalista */
-    opacity: 0.8;                  /* Un poco transparente para que no "salte" tanto */
+    padding: 0 0 20px 20px;
+    font-size: 1.3rem !important;      /* Tamaño equilibrado */
+    font-weight: 700 !important;       /* Bien grueso (Negrita) */
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-shadow: 2px 2px 6px rgba(0,0,0,0.8) !important; /* Sombra marcada */
+    color: #ffffff !important;         /* Fuerza a que SIEMPRE sea blanco */
+    opacity: 1 !important;             /* Sin transparencia para máxima legibilidad */
 }
 
 .tarjeta-con-fondo .puesto-icono { display: none !important; }
