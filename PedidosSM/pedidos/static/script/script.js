@@ -237,7 +237,6 @@ function validarYEnviar(event) {
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.opciones-contenedor').forEach(contenedor => {
         
-        // Asignamos qué tipo de botón será cada uno
         const atributos = [
             { nombre: 'Variante', valor: contenedor.dataset.variante, clave: 'variante', tipo: 'radio' },
             { nombre: 'Guarnición', valor: contenedor.dataset.guarnicion, clave: 'guarnicion', tipo: 'radio' },
@@ -245,24 +244,30 @@ document.addEventListener('DOMContentLoaded', function() {
             { nombre: 'Relleno', valor: contenedor.dataset.relleno, clave: 'relleno', tipo: 'radio' },
             { nombre: 'Salsa', valor: contenedor.dataset.salsa, clave: 'salsa', tipo: 'radio' },
             { nombre: 'Hielo', valor: contenedor.dataset.hielo, clave: 'hielo', tipo: 'radio' },
-            // 🔥 El Adicional es el único que permite múltiples opciones
             { nombre: 'Adicional', valor: contenedor.dataset.adicional, clave: 'adicional', tipo: 'checkbox' } 
         ];
 
+        let tieneOpciones = false;
+
+        // 🔥 Creamos un "Envoltorio Oculto" para el Acordeón
+        const wrapper = document.createElement('div');
+        wrapper.className = 'opciones-wrapper';
+        wrapper.style.display = 'none'; // Empieza cerrado
+        wrapper.style.flexDirection = 'column';
+        wrapper.style.gap = '8px';
+
         atributos.forEach(attr => {
             if (attr.valor && attr.valor.trim() !== '') {
+                tieneOpciones = true;
                 
-                // Creamos el contenedor "Grupo"
                 const grupo = document.createElement('div');
                 grupo.className = `opciones-grupo grupo-${attr.clave}-${contenedor.dataset.id}`;
                 grupo.dataset.clave = attr.clave;
-                // Si es radio, el cliente está obligado a elegir uno. Si es checkbox, es opcional.
                 grupo.dataset.requerido = (attr.tipo === 'radio') ? 'true' : 'false';
 
                 const txtOpcional = (attr.tipo === 'checkbox') ? ' (Opcional)' : '';
                 grupo.innerHTML = `<div class="opciones-titulo">Elegí ${attr.nombre}${txtOpcional}:</div>`;
 
-                // Iteramos por las opciones (ej: Fileto, Bolognesa)
                 attr.valor.split(',').forEach((opcion) => {
                     const label = document.createElement('label');
                     label.className = 'opcion-item';
@@ -272,16 +277,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     input.value = opcion.trim();
                     
                     if (attr.tipo === 'radio') {
-                        // En radio buttons el 'name' los agrupa para que solo se elija uno
                         input.name = `radio-${attr.clave}-${contenedor.dataset.id}`;
                     } else {
                         input.className = `chk-adicional-${contenedor.dataset.id}`;
                     }
 
-                    // Quitamos el error visual al tocar cualquier botón del grupo
-                    input.addEventListener('change', () => {
-                        grupo.classList.remove('error');
-                    });
+                    input.addEventListener('change', () => { grupo.classList.remove('error'); });
 
                     const marcador = document.createElement('div');
                     marcador.className = 'opcion-marcador';
@@ -293,9 +294,33 @@ document.addEventListener('DOMContentLoaded', function() {
                     grupo.appendChild(label);
                 });
                 
-                contenedor.appendChild(grupo);
+                wrapper.appendChild(grupo); // Lo guardamos dentro del wrapper
             }
         });
+
+        // Solo si el producto tiene opciones, dibujamos el botón y el wrapper
+        if (tieneOpciones) {
+            const btnToggle = document.createElement('button');
+            btnToggle.type = 'button';
+            btnToggle.className = 'btn-toggle-opciones';
+            btnToggle.innerHTML = `Personalizar <span class="icono-toggle">▼</span>`;
+            
+            // Lógica del click del acordeón
+            btnToggle.addEventListener('click', () => {
+                if (wrapper.style.display === 'none') {
+                    wrapper.style.display = 'flex';
+                    btnToggle.innerHTML = `Ocultar <span class="icono-toggle">▲</span>`;
+                    btnToggle.classList.add('abierto');
+                } else {
+                    wrapper.style.display = 'none';
+                    btnToggle.innerHTML = `Personalizar <span class="icono-toggle">▼</span>`;
+                    btnToggle.classList.remove('abierto');
+                }
+            });
+
+            contenedor.appendChild(btnToggle);
+            contenedor.appendChild(wrapper);
+        }
     });
 });
 
@@ -309,22 +334,19 @@ function agregarConOpciones(productoId) {
     
     let faltanOpciones = false;
 
-    // Evaluamos cada grupo de opciones creado
     contenedor.querySelectorAll('.opciones-grupo').forEach(grupo => {
         const clave = grupo.dataset.clave;
         const esRequerido = grupo.dataset.requerido === 'true';
 
         if (esRequerido) {
-            // Radio Buttons Obligatorios
             const inputSeleccionado = grupo.querySelector(`input[type="radio"]:checked`);
             if (!inputSeleccionado) {
-                grupo.classList.add('error'); // Activamos la animación de error
+                grupo.classList.add('error'); 
                 faltanOpciones = true;
             } else {
                 fetchParams.append(clave, inputSeleccionado.value);
             }
         } else if (clave === 'adicional') {
-            // Checkboxes Opcionales
             let adicionalesElegidos = [];
             grupo.querySelectorAll('input[type="checkbox"]:checked').forEach(chk => {
                 adicionalesElegidos.push(chk.value);
@@ -335,9 +357,17 @@ function agregarConOpciones(productoId) {
         }
     });
 
-    // Cortamos si faltó algún campo obligatorio
     if (faltanOpciones) { 
-        // Pequeño timeout para dejar que la animación corra fluida
+        // 🔥 MAGIA: Si se olvidó una opción y el menú estaba cerrado, lo abrimos a la fuerza para que vea el error en rojo
+        const wrapper = contenedor.querySelector('.opciones-wrapper');
+        const btnToggle = contenedor.querySelector('.btn-toggle-opciones');
+        if (wrapper && wrapper.style.display === 'none') {
+            wrapper.style.display = 'flex';
+            if (btnToggle) {
+                btnToggle.innerHTML = `Ocultar <span class="icono-toggle">▲</span>`;
+                btnToggle.classList.add('abierto');
+            }
+        }
         setTimeout(() => alert("Por favor, seleccioná las opciones marcadas en rojo antes de agregar."), 50); 
         return; 
     }
@@ -353,8 +383,17 @@ function agregarConOpciones(productoId) {
                 boton.innerText = "¡Agregado! ✔";
                 boton.style.backgroundColor = "var(--verde-sanmartin)";
                 
-                // Desmarcamos todos los radios y checkboxes para dejarlo como nuevo
+                // Desmarcamos todo para dejarlo como nuevo
                 contenedor.querySelectorAll('input').forEach(input => input.checked = false);
+                
+                // Cerramos el acordeón automáticamente
+                const wrapper = contenedor.querySelector('.opciones-wrapper');
+                const btnToggle = contenedor.querySelector('.btn-toggle-opciones');
+                if (wrapper) wrapper.style.display = 'none';
+                if (btnToggle) {
+                    btnToggle.innerHTML = `Personalizar <span class="icono-toggle">▼</span>`;
+                    btnToggle.classList.remove('abierto');
+                }
 
                 setTimeout(() => { boton.innerText = textoOriginal; boton.style.backgroundColor = ""; }, 1500);
                 
