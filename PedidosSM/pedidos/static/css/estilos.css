@@ -987,3 +987,50 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     75% { transform: translateX(-5px); }
     100% { transform: translateX(0); }
 }
+/* =========================================
+   BOTÓN DESPLEGABLE DE OPCIONES (Acordeón por Producto)
+   ========================================= */
+.btn-toggle-opciones {
+    width: 100% !important;
+    background: rgba(0,0,0,0.02) !important;
+    border: 1px dashed var(--texto-mutado) !important;
+    color: var(--text-color) !important;
+    padding: 10px 15px !important;
+    border-radius: 8px !important;
+    font-size: 0.9rem !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    transition: all 0.2s ease !important;
+    margin-bottom: 5px !important;
+}
+
+.btn-toggle-opciones:hover {
+    background: rgba(0,0,0,0.06) !important;
+    border-color: var(--azul-sanmartin) !important;
+    color: var(--azul-sanmartin) !important;
+}
+
+[data-theme='dark'] .btn-toggle-opciones {
+    background: rgba(255,255,255,0.03) !important;
+}
+
+[data-theme='dark'] .btn-toggle-opciones:hover {
+    background: rgba(255,255,255,0.08) !important;
+    border-color: var(--dorado-sanmartin) !important;
+    color: var(--dorado-sanmartin) !important;
+}
+
+.btn-toggle-opciones.abierto {
+    border-style: solid !important;
+    border-color: var(--dorado-sanmartin) !important;
+    background: rgba(223, 178, 62, 0.05) !important;
+}
+
+.icono-toggle {
+    font-size: 0.8rem;
+    color: inherit;
+    transition: transform 0.3s ease;
+}
