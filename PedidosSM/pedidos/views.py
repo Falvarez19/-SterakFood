@@ -1,4 +1,5 @@
 import json
+import re # 🔥 NUEVO: Expresiones regulares para cazar múltiples precios
 import requests
 import urllib.parse
 import mercadopago
@@ -9,24 +10,17 @@ from django.views.decorators.csrf import csrf_exempt
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
 from .whatsapp import notificar_nuevo_pedido, notificar_pago_procesado, notificar_pedido_listo, notificar_pedido_cancelado
 
-# ==========================================
-# RUTAS DE INTERFAZ DE USUARIO
-# ==========================================
-
 def bienvenida(request):
-    """Página de inicio donde el usuario selecciona a qué puesto comprar."""
     puestos = PuntoVenta.objects.filter(abierto=True)
     return render(request, 'pedidos/bienvenida.html', {'puestos': puestos})
 
 def inicio(request):
-    """Carga el menú principal filtrado por el puesto activo."""
     puestos = PuntoVenta.objects.all()
     puesto_slug = request.GET.get('puesto')
     if not puesto_slug: return redirect('pedidos:bienvenida')
     
     puesto_activo = get_object_or_404(PuntoVenta, slug=puesto_slug)
     
-    # Lógica de seguridad: Si el cliente cambia de puesto, se vacía el carrito
     puesto_carrito = request.session.get('puesto_carrito')
     if puesto_carrito and puesto_carrito != puesto_slug:
         request.session['carrito'] = {}
@@ -40,12 +34,7 @@ def inicio(request):
     productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).order_by('categoria__nombre')
     return render(request, 'pedidos/inicio.html', {'puestos': puestos, 'puesto_activo': puesto_activo, 'productos': productos})
 
-# ==========================================
-# GESTIÓN DE SESIONES (CARRITO)
-# ==========================================
-
 def obtener_carrito_seguro(request):
-    """Extrae el carrito de la cookie de sesión o lo inicializa vacío."""
     carrito = request.session.get('carrito', {})
     if any(not isinstance(data, dict) for data in carrito.values()):
         carrito = {}
@@ -54,10 +43,8 @@ def obtener_carrito_seguro(request):
     return carrito
 
 def agregar_al_carrito(request, producto_id):
-    """Recibe la orden de compra desde Javascript con todas las opciones url-encoded."""
     producto = get_object_or_404(Producto, id=producto_id)
     
-    # Extracción de parámetros GET
     variante = request.GET.get('variante', '')
     guarnicion = request.GET.get('guarnicion', '')
     punto = request.GET.get('punto', '')
@@ -69,12 +56,10 @@ def agregar_al_carrito(request, producto_id):
     
     carrito = obtener_carrito_seguro(request)
     
-    # Previene inyección de items de otros puestos
     puestos_producto = producto.puntos_venta.values_list('slug', flat=True)
     if puesto_actual and puesto_actual not in puestos_producto:
         carrito = {} 
 
-    # Creamos una llave única (Hash) para agrupar ítems idénticos
     llave_str = str(producto_id)
     if variante: llave_str += f"_{variante}"
     if guarnicion: llave_str += f"_{guarnicion}"
@@ -105,7 +90,6 @@ def agregar_al_carrito(request, producto_id):
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 
 def ver_carrito(request):
-    """Renderiza el estado actual del carrito devolviendo los precios pre-calculados al Frontend."""
     carrito = obtener_carrito_seguro(request)
     items = []
     total_general = 0
@@ -116,19 +100,20 @@ def ver_carrito(request):
             precio_base = float(prod.precio)
             total_extras = 0
             
-            # MOTOR DE PRECIOS: Busca `(+Precio)` en cualquier parámetro y lo suma matemáticamente
+            # 🔥 MOTOR MATEMÁTICO MEJORADO: Puede sumar múltiples precios en una misma línea
             opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
             for clave in opciones_elegidas:
                 texto_opcion = data.get(clave, '')
-                if "(+" in texto_opcion and ")" in texto_opcion:
-                    try: total_extras += float(texto_opcion.split('(+')[1].split(')')[0])
-                    except: pass
+                if texto_opcion and "(+" in texto_opcion:
+                    # re.findall extrae TODOS los números que estén entre (+ y )
+                    precios = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
+                    for p in precios:
+                        total_extras += float(p)
             
             precio_final = precio_base + total_extras
             sub = precio_final * data['cantidad']
             total_general += sub
             
-            # Armado de etiqueta para el Frontend (Ej: Fideos (+ Fileto))
             nombre_completo = prod.nombre
             opciones = []
             if data.get('variante'): opciones.append(data['variante'])
@@ -188,16 +173,12 @@ def limpiar_carrito(request):
         request.session.modified = True
     return JsonResponse({'status': 'ok', 'mensaje': 'Carrito vaciado'})
 
-# ==========================================
-# RUTINA DE CHECKOUT Y BASE DE DATOS
-# ==========================================
-
 def procesar_pedido(request):
-    """Transforma el carrito en sesión en objetos reales de Base de Datos y gatilla pagos."""
+    print(f"\n🚀 --- INTENTO DE PEDIDO RECIBIDO ---")
+
     carrito = obtener_carrito_seguro(request)
     if not carrito: return JsonResponse({'status': 'error', 'mensaje': 'El carrito está vacío'})
 
-    # Recolección del payload
     nombre = request.POST.get('nombre_cliente', '')
     telefono = request.POST.get('telefono_cliente', '')
     pago = request.POST.get('tipo_pago', 'mercadopago')
@@ -208,7 +189,6 @@ def procesar_pedido(request):
 
     estado_inicial = 'pendiente' if pago == 'mercadopago' else 'preparacion'
 
-    # Creación del Ticket Padre
     pedido = Pedido.objects.create(
         estado=estado_inicial, total=0, nombre_cliente=nombre, telefono_cliente=telefono,
         tipo_entrega=tipo_entrega, numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta
@@ -216,18 +196,18 @@ def procesar_pedido(request):
     
     total_pedido = 0
     
-    # Creación de los renglones hijos (DetallePedido)
     for llave, data in carrito.items():
         prod = get_object_or_404(Producto, id=int(data['producto_id']))
         
-        # Mismo motor de precio que ver_carrito para asegurar precisión 1:1 en la factura
+        # 🔥 EL MISMO MOTOR MATEMÁTICO MEJORADO
         total_extras = 0
         opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
         for clave in opciones_elegidas:
             texto_opcion = data.get(clave, '')
-            if "(+" in texto_opcion and ")" in texto_opcion:
-                try: total_extras += float(texto_opcion.split('(+')[1].split(')')[0])
-                except: pass
+            if texto_opcion and "(+" in texto_opcion:
+                precios = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
+                for p in precios:
+                    total_extras += float(p)
         
         precio_final_item = float(prod.precio) + total_extras
         total_pedido += precio_final_item * data['cantidad']
@@ -243,16 +223,13 @@ def procesar_pedido(request):
     pedido.total = total_pedido
     pedido.save()
 
-    # Si es efectivo, notificamos al buffet vía WP
     if pago != 'mercadopago':
         try: notificar_nuevo_pedido(pedido.id)
         except Exception as e: print(f"Falló WhatsApp: {e}")
 
-    # Vaciamos memoria
     request.session['carrito'] = {}
     request.session.modified = True
 
-    # Integración con SDK de MercadoPago
     mp_id = None
     if pago == 'mercadopago':
         try:
@@ -270,20 +247,13 @@ def procesar_pedido(request):
     
     return JsonResponse({'status': 'ok', 'pedido_id': pedido.id, 'mp_id': mp_id})
 
-
-# ==========================================
-# RUTAS DE INTEGRACIÓN Y APIs DE ADMIN
-# ==========================================
-
 @csrf_exempt
 def webhook_mercadopago(request):
-    """Recibe la señal de MP asincrónicamente cuando el cliente completa el pago."""
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
             if data.get("action") == "payment.created" or data.get("type") == "payment":
                 payment_id = data.get("data", {}).get("id")
-                
                 token_mp = "APP_USR-1866316426912501-060902-b1cd9c1e30a9838926aaa25fb4b561e1-3449683431"
                 headers = {"Authorization": f"Bearer {token_mp}"}
                 mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
@@ -292,7 +262,6 @@ def webhook_mercadopago(request):
                 if pago_info.get("status") == "approved":
                     pedido_id = pago_info.get("external_reference")
                     pedido = Pedido.objects.get(id=pedido_id)
-                    
                     if pedido.estado == 'pendiente':
                         pedido.estado = 'preparacion'
                         pedido.mercado_pago_id = str(payment_id)
@@ -311,8 +280,6 @@ def pago_exitoso(request, pedido_id):
     nombre_limpio = pedido.nombre_cliente.split(" (Nota:")[0] if pedido.nombre_cliente else "Cliente"
     mensaje = f"Hola, soy {nombre_limpio}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
     return redirect(f"https://wa.me/{telefono_buffet}?text={urllib.parse.quote(mensaje)}")
-
-# ----------------- Funciones del Dashboard -----------------
 
 def login_dashboard(request):
     if request.session.get('dashboard_auth'): return redirect('pedidos:panel_control')
@@ -408,7 +375,6 @@ def eliminar_todo_historial(request):
     return redirect('pedidos:panel_control')
 
 def api_pedidos_pendientes(request):
-    """API para enviar pedidos nuevos a una etiquetadora térmica local en el mostrador."""
     data = []
     for p in Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False):
         opciones_items = []
