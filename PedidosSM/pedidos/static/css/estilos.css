@@ -636,6 +636,7 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     display: grid !important;
     grid-template-columns: 1fr !important;
     gap: 20px !important;
+    align-items: start !important; /* 🔥 ESTA ES LA MAGIA: Evita que las tarjetas vecinas se estiren */
 }
 
 @media (min-width: 768px) {
@@ -646,9 +647,9 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 
 .tarjeta-producto {
     display: flex !important;
-    flex-direction: column !important; /* 🔥 Pasamos de fila a columna */
+    flex-direction: column !important;
     justify-content: flex-start !important;
-    align-items: stretch !important; /* Ocupa todo el ancho */
+    align-items: stretch !important; 
     padding: 20px !important;
     text-align: left !important;
     gap: 15px !important;
@@ -659,6 +660,10 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     box-shadow: 0 4px 6px rgba(0,0,0,0.03) !important;
     margin-bottom: 5px !important;
     transition: transform 0.2s ease, border-color 0.2s ease !important;
+
+    /* 🔥 LA SOLUCIÓN AL HUECO GIGANTE: */
+    height: max-content !important;
+    align-self: start !important;
 }
 
 .tarjeta-producto:hover {
@@ -693,10 +698,10 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 .tarjeta-pie {
     display: flex !important;
     flex-direction: column !important;
-    align-items: stretch !important; /* Estira las opciones al 100% */
+    align-items: stretch !important; 
     border-top: none !important; 
     padding: 0 !important;
-    margin-top: auto !important;
+    margin-top: 0 !important; /* Reseteado para que se pegue al texto */
     gap: 15px !important;
     background-color: transparent !important;
 }
@@ -704,7 +709,7 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 .tarjeta-pie .precio {
     font-size: 1.3rem !important;
     font-weight: 800 !important;
-    color: var(--verde-sanmartin) !important; /* Destacamos el precio */
+    color: var(--verde-sanmartin) !important; 
     margin-bottom: 0 !important;
     text-align: left !important;
 }
@@ -713,13 +718,12 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     color: var(--dorado-sanmartin) !important;
 }
 
-/* 🔥 MEJORA DEL BOTÓN AGREGAR */
 .tarjeta-pie .btn-agregar {
-    width: 100% !important; /* Botón ancho completo */
+    width: 100% !important; 
     padding: 12px 16px !important;
     font-size: 1rem !important;
     font-weight: bold !important;
-    margin: 0 !important;
+    margin: 0 !important; /* Reseteado para que no force espacios vacíos */
     border-radius: 8px !important;
     background-color: var(--verde-sanmartin) !important;
     color: #ffffff !important;
@@ -987,6 +991,7 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     75% { transform: translateX(-5px); }
     100% { transform: translateX(0); }
 }
+
 /* =========================================
    BOTÓN DESPLEGABLE DE OPCIONES (Acordeón por Producto)
    ========================================= */
