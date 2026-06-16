@@ -876,3 +876,115 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 [data-theme='dark'] .puesto-nombre {
     color: var(--dorado-sanmartin) !important;
 }
+
+/* =========================================
+   NUEVOS CONTROLES SELECCIONABLES (Radios y Checkboxes)
+   ========================================= */
+.opciones-grupo {
+    margin-bottom: 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    background: rgba(0,0,0,0.02) !important;
+    padding: 10px !important;
+    border-radius: 8px !important;
+    border: 1px solid var(--borde) !important;
+    transition: all 0.3s ease !important;
+}
+
+[data-theme='dark'] .opciones-grupo { 
+    background: rgba(255,255,255,0.02) !important; 
+}
+
+.opciones-titulo {
+    font-size: 0.8rem !important;
+    color: var(--texto-mutado) !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    margin-bottom: 4px !important;
+    letter-spacing: 0.5px !important;
+}
+
+.opcion-item {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    cursor: pointer !important;
+    font-size: 0.9rem !important;
+    color: var(--text-color) !important;
+    font-weight: 500 !important;
+    transition: color 0.2s !important;
+    margin: 0 !important;
+}
+
+.opcion-item:hover { color: var(--azul-sanmartin) !important; }
+[data-theme='dark'] .opcion-item:hover { color: var(--dorado-sanmartin) !important; }
+
+/* Escondemos el input real por defecto del navegador */
+.opcion-item input { display: none !important; }
+
+/* El cuadradito/circulito falso temático */
+.opcion-marcador {
+    width: 20px !important;
+    height: 20px !important;
+    border: 2px solid var(--texto-mutado) !important;
+    border-radius: 6px !important; /* Cuadrado suave para checkbox */
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    transition: all 0.2s ease !important;
+    flex-shrink: 0 !important;
+}
+
+/* Si es "radio" (obligatorio único), lo hacemos redondo */
+.opcion-item input[type="radio"] + .opcion-marcador {
+    border-radius: 50% !important;
+}
+
+/* Estado Seleccionado: Verde San Martín */
+.opcion-item input:checked + .opcion-marcador {
+    background-color: var(--verde-sanmartin) !important;
+    border-color: var(--verde-sanmartin) !important;
+    box-shadow: 0 0 8px rgba(30, 123, 69, 0.4) !important;
+}
+
+/* El puntito/tilde interior */
+.opcion-marcador::after {
+    content: '' !important;
+    display: none !important;
+}
+
+/* Tilde de Checkbox */
+.opcion-item input[type="checkbox"]:checked + .opcion-marcador::after {
+    display: block !important;
+    width: 5px !important;
+    height: 10px !important;
+    border: solid white !important;
+    border-width: 0 2px 2px 0 !important;
+    transform: rotate(45deg) !important;
+    margin-bottom: 2px !important;
+}
+
+/* Puntito de Radio */
+.opcion-item input[type="radio"]:checked + .opcion-marcador::after {
+    display: block !important;
+    width: 8px !important;
+    height: 8px !important;
+    border-radius: 50% !important;
+    background-color: white !important;
+}
+
+/* Error visual elegante si el cliente se olvida de elegir */
+.opciones-grupo.error {
+    border-color: var(--error) !important;
+    background: rgba(220, 53, 69, 0.05) !important;
+    animation: agitar 0.4s ease;
+}
+
+@keyframes agitar {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    50% { transform: translateX(5px); }
+    75% { transform: translateX(-5px); }
+    100% { transform: translateX(0); }
+}

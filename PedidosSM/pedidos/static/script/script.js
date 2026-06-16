@@ -231,75 +231,69 @@ function validarYEnviar(event) {
 }
 
 // ==========================================
-// MÓDULO 4: CREADOR DINÁMICO DE SELECTS Y CHECKBOXES
+// MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL
 // ==========================================
 
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.opciones-contenedor').forEach(contenedor => {
         
+        // Asignamos qué tipo de botón será cada uno
         const atributos = [
-            { nombre: 'Variante', valor: contenedor.dataset.variante, clave: 'variante' },
-            { nombre: 'Guarnición', valor: contenedor.dataset.guarnicion, clave: 'guarnicion' },
-            { nombre: 'Punto de cocción', valor: contenedor.dataset.punto, clave: 'punto' },
-            { nombre: 'Relleno', valor: contenedor.dataset.relleno, clave: 'relleno' },
-            { nombre: 'Salsa', valor: contenedor.dataset.salsa, clave: 'salsa' },
-            { nombre: 'Adicional', valor: contenedor.dataset.adicional, clave: 'adicional' },
-            { nombre: 'Hielo', valor: contenedor.dataset.hielo, clave: 'hielo' }
+            { nombre: 'Variante', valor: contenedor.dataset.variante, clave: 'variante', tipo: 'radio' },
+            { nombre: 'Guarnición', valor: contenedor.dataset.guarnicion, clave: 'guarnicion', tipo: 'radio' },
+            { nombre: 'Punto de cocción', valor: contenedor.dataset.punto, clave: 'punto', tipo: 'radio' },
+            { nombre: 'Relleno', valor: contenedor.dataset.relleno, clave: 'relleno', tipo: 'radio' },
+            { nombre: 'Salsa', valor: contenedor.dataset.salsa, clave: 'salsa', tipo: 'radio' },
+            { nombre: 'Hielo', valor: contenedor.dataset.hielo, clave: 'hielo', tipo: 'radio' },
+            // 🔥 El Adicional es el único que permite múltiples opciones
+            { nombre: 'Adicional', valor: contenedor.dataset.adicional, clave: 'adicional', tipo: 'checkbox' } 
         ];
 
         atributos.forEach(attr => {
             if (attr.valor && attr.valor.trim() !== '') {
                 
-                // 🔥 MAGIA NUEVA: Si es "Adicional", creamos Checkboxes opcionales
-                if (attr.clave === 'adicional') {
-                    const wrapper = document.createElement('div');
-                    wrapper.style.margin = '5px 0 10px 0';
-                    wrapper.innerHTML = `<div style="font-size: 0.85rem; color: var(--texto-mutado); margin-bottom: 5px;">Adicionales (Opcional):</div>`;
+                // Creamos el contenedor "Grupo"
+                const grupo = document.createElement('div');
+                grupo.className = `opciones-grupo grupo-${attr.clave}-${contenedor.dataset.id}`;
+                grupo.dataset.clave = attr.clave;
+                // Si es radio, el cliente está obligado a elegir uno. Si es checkbox, es opcional.
+                grupo.dataset.requerido = (attr.tipo === 'radio') ? 'true' : 'false';
 
-                    attr.valor.split(',').forEach(opcion => {
-                        const label = document.createElement('label');
-                        label.style.display = 'flex';
-                        label.style.alignItems = 'center';
-                        label.style.gap = '8px';
-                        label.style.fontSize = '0.9rem';
-                        label.style.color = 'var(--text-color)';
-                        label.style.marginBottom = '4px';
-                        label.style.cursor = 'pointer';
+                const txtOpcional = (attr.tipo === 'checkbox') ? ' (Opcional)' : '';
+                grupo.innerHTML = `<div class="opciones-titulo">Elegí ${attr.nombre}${txtOpcional}:</div>`;
 
-                        const chk = document.createElement('input');
-                        chk.type = 'checkbox';
-                        chk.value = opcion.trim();
-                        chk.className = `chk-adicional-${contenedor.dataset.id}`;
-                        chk.style.accentColor = 'var(--azul-sanmartin)';
+                // Iteramos por las opciones (ej: Fileto, Bolognesa)
+                attr.valor.split(',').forEach((opcion) => {
+                    const label = document.createElement('label');
+                    label.className = 'opcion-item';
+                    
+                    const input = document.createElement('input');
+                    input.type = attr.tipo;
+                    input.value = opcion.trim();
+                    
+                    if (attr.tipo === 'radio') {
+                        // En radio buttons el 'name' los agrupa para que solo se elija uno
+                        input.name = `radio-${attr.clave}-${contenedor.dataset.id}`;
+                    } else {
+                        input.className = `chk-adicional-${contenedor.dataset.id}`;
+                    }
 
-                        label.appendChild(chk);
-                        label.appendChild(document.createTextNode(opcion.trim()));
-                        wrapper.appendChild(label);
-                    });
-                    contenedor.appendChild(wrapper);
-                } 
-                // Para todos los demás, creamos el Select de siempre
-                else {
-                    const select = document.createElement('select');
-                    select.className = 'select-opcion';
-                    select.id = `sel-${attr.clave}-${contenedor.dataset.id}`;
-
-                    const defaultOpt = document.createElement('option');
-                    defaultOpt.text = `Elegí ${attr.nombre}`;
-                    defaultOpt.value = "";
-                    defaultOpt.disabled = true;
-                    defaultOpt.selected = true;
-                    select.appendChild(defaultOpt);
-
-                    attr.valor.split(',').forEach(opcion => {
-                        const opt = document.createElement('option');
-                        opt.value = opcion.trim();
-                        opt.text = opcion.trim();
-                        select.appendChild(opt);
+                    // Quitamos el error visual al tocar cualquier botón del grupo
+                    input.addEventListener('change', () => {
+                        grupo.classList.remove('error');
                     });
 
-                    contenedor.appendChild(select);
-                }
+                    const marcador = document.createElement('div');
+                    marcador.className = 'opcion-marcador';
+
+                    label.appendChild(input);
+                    label.appendChild(marcador);
+                    label.appendChild(document.createTextNode(opcion.trim()));
+                    
+                    grupo.appendChild(label);
+                });
+                
+                contenedor.appendChild(grupo);
             }
         });
     });
@@ -315,32 +309,36 @@ function agregarConOpciones(productoId) {
     
     let faltanOpciones = false;
 
-    // 1. Validamos todos los SELECTS (que son obligatorios)
-    contenedor.querySelectorAll('select').forEach(select => {
-        if (!select.value) {
-            select.style.borderColor = "red"; 
-            faltanOpciones = true;
-        } else {
-            select.style.borderColor = "var(--gris-borde)";
-            const clave = select.id.split('-')[1]; 
-            fetchParams.append(clave, select.value);
+    // Evaluamos cada grupo de opciones creado
+    contenedor.querySelectorAll('.opciones-grupo').forEach(grupo => {
+        const clave = grupo.dataset.clave;
+        const esRequerido = grupo.dataset.requerido === 'true';
+
+        if (esRequerido) {
+            // Radio Buttons Obligatorios
+            const inputSeleccionado = grupo.querySelector(`input[type="radio"]:checked`);
+            if (!inputSeleccionado) {
+                grupo.classList.add('error'); // Activamos la animación de error
+                faltanOpciones = true;
+            } else {
+                fetchParams.append(clave, inputSeleccionado.value);
+            }
+        } else if (clave === 'adicional') {
+            // Checkboxes Opcionales
+            let adicionalesElegidos = [];
+            grupo.querySelectorAll('input[type="checkbox"]:checked').forEach(chk => {
+                adicionalesElegidos.push(chk.value);
+            });
+            if (adicionalesElegidos.length > 0) {
+                fetchParams.append('adicional', adicionalesElegidos.join(' + '));
+            }
         }
     });
 
-    // 2. Recolectamos todos los CHECKBOXES seleccionados (opcionales)
-    let adicionalesElegidos = [];
-    contenedor.querySelectorAll(`.chk-adicional-${productoId}:checked`).forEach(chk => {
-        adicionalesElegidos.push(chk.value);
-    });
-    
-    // Si eligió alguno, los mandamos juntos unidos por " + " (Ej: "Tomate + Huevo")
-    if (adicionalesElegidos.length > 0) {
-        fetchParams.append('adicional', adicionalesElegidos.join(' + '));
-    }
-
-    // Cortamos si faltó algún select obligatorio (Los checkboxes no bloquean)
+    // Cortamos si faltó algún campo obligatorio
     if (faltanOpciones) { 
-        alert("Por favor, seleccioná las opciones marcadas en rojo antes de agregar al pedido."); 
+        // Pequeño timeout para dejar que la animación corra fluida
+        setTimeout(() => alert("Por favor, seleccioná las opciones marcadas en rojo antes de agregar."), 50); 
         return; 
     }
 
@@ -355,8 +353,8 @@ function agregarConOpciones(productoId) {
                 boton.innerText = "¡Agregado! ✔";
                 boton.style.backgroundColor = "var(--verde-sanmartin)";
                 
-                // Desmarcamos los checkboxes para que queden limpios para la próxima
-                contenedor.querySelectorAll(`.chk-adicional-${productoId}`).forEach(chk => chk.checked = false);
+                // Desmarcamos todos los radios y checkboxes para dejarlo como nuevo
+                contenedor.querySelectorAll('input').forEach(input => input.checked = false);
 
                 setTimeout(() => { boton.innerText = textoOriginal; boton.style.backgroundColor = ""; }, 1500);
                 
