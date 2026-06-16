@@ -28,6 +28,7 @@
                 </div>
                 
                 <div class="menu-grid" style="display: none !important;">
+                    
                     {% for producto in categoria.list %}
                         <div class="tarjeta-producto">
                             <div class="tarjeta-cuerpo">
@@ -45,6 +46,8 @@
                                      data-punto="{{ producto.puntos_coccion|default:'' }}"
                                      data-relleno="{{ producto.rellenos|default:'' }}"
                                      data-salsa="{{ producto.salsas|default:'' }}"
+                                     data-adicional="{{ producto.adicionales|default:'' }}"
+                                     data-hielo="{{ producto.opcion_hielo|default:'' }}"
                                      style="display: flex; flex-direction: column; gap: 8px;">
                                 </div>
 
@@ -68,7 +71,6 @@
         function toggleGrilla(elementoTitulo) {
             const grilla = elementoTitulo.nextElementSibling;
             const icono = elementoTitulo.querySelector('.icono-plegar');
-            
             const estiloActual = window.getComputedStyle(grilla).display;
             
             if (estiloActual === "none") {
