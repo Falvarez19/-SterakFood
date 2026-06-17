@@ -1039,3 +1039,10 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     color: inherit;
     transition: transform 0.3s ease;
 }
+
+/* =========================================
+   PARCHE SWEETALERT2 (Alertas por encima de todo)
+   ========================================= */
+.swal2-container {
+    z-index: 9999 !important;
+}
