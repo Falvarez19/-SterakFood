@@ -245,6 +245,13 @@ function validarYEnviar(event) {
             } else {
                 let telefonoBuffet = "5491178246455"; 
                 let mensaje = `Hola soy ${nombreCliente}, este es mi pedido #${datos.pedido_id} y pago en efectivo.`;
+                
+                // 🔥 AVISO DE PARRILLA AL WHATSAPP
+                // Lee si en el carrito hay algún "Punto" de cocción y suma el texto automáticamente
+                if (document.getElementById('carrito-items').innerText.includes('Punto:')) {
+                    mensaje += `\n\n🥩 (La carne tiene un tiempo de espera de 20 min a 40 min según el tipo de cocción)`;
+                }
+
                 let urlWhatsApp = `https://wa.me/${telefonoBuffet}?text=${encodeURIComponent(mensaje)}`;
                 
                 Swal.fire({
@@ -332,6 +339,16 @@ document.addEventListener('DOMContentLoaded', function() {
                     grupo.appendChild(label);
                 });
                 
+                if (attr.clave === 'punto') {
+                    const avisoParrilla = document.createElement('div');
+                    avisoParrilla.style.fontSize = '0.8rem';
+                    avisoParrilla.style.color = 'var(--dorado-sanmartin)';
+                    avisoParrilla.style.fontWeight = 'bold';
+                    avisoParrilla.style.marginTop = '4px';
+                    avisoParrilla.innerHTML = '⏱️ La carne tiene una espera de 20 a 40 min según cocción.';
+                    grupo.appendChild(avisoParrilla);
+                }
+
                 wrapper.appendChild(grupo); 
             }
         });
@@ -369,6 +386,7 @@ function agregarConOpciones(productoId) {
     if (puesto) fetchParams.append('puesto', puesto);
     
     let faltanOpciones = false;
+    let teniaPuntoDeCoccion = false;
 
     contenedor.querySelectorAll('.opciones-grupo').forEach(grupo => {
         const clave = grupo.dataset.clave;
@@ -381,6 +399,7 @@ function agregarConOpciones(productoId) {
                 faltanOpciones = true;
             } else {
                 fetchParams.append(clave, inputSeleccionado.value);
+                if (clave === 'punto') teniaPuntoDeCoccion = true; 
             }
         } else if (clave === 'adicional') {
             let adicionalesElegidos = [];
@@ -394,7 +413,6 @@ function agregarConOpciones(productoId) {
     });
 
     if (faltanOpciones) { 
-        // Desplegamos el acordeón si estaba cerrado
         const wrapper = contenedor.querySelector('.opciones-wrapper');
         const btnToggle = contenedor.querySelector('.btn-toggle-opciones');
         if (wrapper && wrapper.style.display === 'none') {
@@ -418,15 +436,25 @@ function agregarConOpciones(productoId) {
     const boton = contenedor.nextElementSibling;
     const textoOriginal = boton.innerText;
     
-    // 🔥 BOTÓN ANTI-SPAM: Se desactiva y dice "Cargando..."
     boton.innerText = "Cargando...";
     boton.disabled = true;
     
     fetch(urlFinal)
         .then(response => response.json())
         .then(data => {
-            boton.disabled = false; // Lo volvemos a activar
+            boton.disabled = false; 
             if (data.status === 'ok') {
+                
+                if (teniaPuntoDeCoccion) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: '¡Marchando a la Parrilla! 🥩',
+                        text: 'Recordá que la carne tiene un tiempo de espera de 20 a 40 minutos según el punto de cocción elegido.',
+                        confirmButtonColor: '#dfb23e',
+                        timer: 5000
+                    });
+                }
+
                 boton.innerText = "¡Agregado! ✔";
                 boton.style.backgroundColor = "var(--verde-sanmartin)";
                 

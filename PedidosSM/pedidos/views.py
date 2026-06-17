@@ -1,5 +1,5 @@
 import json
-import re # 🔥 NUEVO: Expresiones regulares para cazar múltiples precios
+import re 
 import requests
 import urllib.parse
 import mercadopago
@@ -7,6 +7,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
+from django.utils.timezone import localtime # 🔥 NUEVO: Para la hora exacta
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
 from .whatsapp import notificar_nuevo_pedido, notificar_pago_procesado, notificar_pedido_listo, notificar_pedido_cancelado
 
@@ -100,12 +101,10 @@ def ver_carrito(request):
             precio_base = float(prod.precio)
             total_extras = 0
             
-            # 🔥 MOTOR MATEMÁTICO MEJORADO: Puede sumar múltiples precios en una misma línea
             opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
             for clave in opciones_elegidas:
                 texto_opcion = data.get(clave, '')
                 if texto_opcion and "(+" in texto_opcion:
-                    # re.findall extrae TODOS los números que estén entre (+ y )
                     precios = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
                     for p in precios:
                         total_extras += float(p)
@@ -174,8 +173,6 @@ def limpiar_carrito(request):
     return JsonResponse({'status': 'ok', 'mensaje': 'Carrito vaciado'})
 
 def procesar_pedido(request):
-    print(f"\n🚀 --- INTENTO DE PEDIDO RECIBIDO ---")
-
     carrito = obtener_carrito_seguro(request)
     if not carrito: return JsonResponse({'status': 'error', 'mensaje': 'El carrito está vacío'})
 
@@ -199,7 +196,6 @@ def procesar_pedido(request):
     for llave, data in carrito.items():
         prod = get_object_or_404(Producto, id=int(data['producto_id']))
         
-        # 🔥 EL MISMO MOTOR MATEMÁTICO MEJORADO
         total_extras = 0
         opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
         for clave in opciones_elegidas:
@@ -374,31 +370,52 @@ def eliminar_todo_historial(request):
     Pedido.objects.all().delete()
     return redirect('pedidos:panel_control')
 
+
+# 🔥 NUEVA API OPTIMIZADA: Separa Bebidas/Café de la Comida e incluye la Hora
 def api_pedidos_pendientes(request):
+    pedidos_nuevos = Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False)
+    
     data = []
-    for p in Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False):
-        opciones_items = []
+    for p in pedidos_nuevos:
+        items_cocina = []
+        items_barra = []
+        
         for item in p.items.all():
             detalle_texto = item.producto.nombre
             ops = []
-            if item.variante_elegida: ops.append(item.variante_elegida)
-            if item.guarnicion_elegida: ops.append(item.guarnicion_elegida)
-            if item.punto_coccion_elegido: ops.append(f"Punto: {item.punto_coccion_elegido}")
-            if item.relleno_elegido: ops.append(f"Relleno: {item.relleno_elegido}")
-            if item.salsa_elegida: ops.append(f"Salsa: {item.salsa_elegida}") 
-            if item.adicional_elegido: ops.append(f"Extra: {item.adicional_elegido}")
-            if item.hielo_elegido: ops.append(f"Hielo: {item.hielo_elegido}")
+            if getattr(item, 'variante_elegida', None): ops.append(item.variante_elegida)
+            if getattr(item, 'guarnicion_elegida', None): ops.append(item.guarnicion_elegida)
+            if getattr(item, 'punto_coccion_elegido', None): ops.append(f"Punto: {item.punto_coccion_elegido}")
+            if getattr(item, 'relleno_elegido', None): ops.append(f"Relleno: {item.relleno_elegido}")
+            if getattr(item, 'salsa_elegida', None): ops.append(f"Salsa: {item.salsa_elegida}")
+            if getattr(item, 'adicional_elegido', None): ops.append(f"Extra: {item.adicional_elegido}")
+            if getattr(item, 'hielo_elegido', None): ops.append(f"Hielo: {item.hielo_elegido}")
+            
             if ops: detalle_texto += f" ({' | '.join(ops)})"
-            opciones_items.append({'nombre': detalle_texto, 'cantidad': item.cantidad})
+            
+            item_data = {'nombre': detalle_texto, 'cantidad': item.cantidad}
+            
+            # 🔥 LÓGICA DE SEPARACIÓN: Si la categoría es bebida o café, va a la BARRA.
+            cat_nombre = item.producto.categoria.nombre.lower() if item.producto.categoria else ""
+            if "bebida" in cat_nombre or "cafe" in cat_nombre or "café" in cat_nombre or "cafeteria" in cat_nombre:
+                items_barra.append(item_data)
+            else:
+                items_cocina.append(item_data)
+
+        # 🔥 Capturamos la hora exacta del pedido
+        hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
 
         data.append({
             'id': p.id,
+            'hora': hora_pedido,
             'cliente': p.nombre_cliente or "Sin Nombre",
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
             'mesa': p.numero_mesa if p.numero_mesa else '-',
             'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
-            'items': opciones_items
+            'items_cocina': items_cocina,
+            'items_barra': items_barra
         })
+    
     return JsonResponse({'status': 'ok', 'pedidos': data})
 
 @csrf_exempt
