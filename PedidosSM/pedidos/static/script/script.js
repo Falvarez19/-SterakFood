@@ -174,7 +174,7 @@ function toggleFormularioMesa() {
 }
 
 // ==========================================================================
-// MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO / WHATSAPP
+// MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO
 // ==========================================================================
 
 function validarYEnviar(event) {
@@ -245,24 +245,15 @@ function validarYEnviar(event) {
                 if (datos.mp_id) window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
                 else Swal.fire({ icon: 'error', title: 'Error de cobro', text: 'El servidor no generó el link de Mercado Pago.' });
             } else {
-                let telefonoBuffet = "5491178246455"; 
-                let mensaje = `Hola soy ${nombreCliente}, este es mi pedido #${datos.pedido_id} y pago en efectivo.`;
-                
-                if (document.getElementById('carrito-items').innerText.includes('Punto:')) {
-                    mensaje += `\n\n🥩 (La carne tiene un tiempo de espera de 20 min a 40 min según el tipo de cocción)`;
-                }
-
-                let urlWhatsApp = `https://wa.me/${telefonoBuffet}?text=${encodeURIComponent(mensaje)}`;
-                
+                // 🔥 NUEVA LÓGICA DE EFECTIVO: No envía WhatsApp, solo manda a la caja.
                 Swal.fire({
                     title: '¡Pedido Registrado!', 
-                    text: 'Avisá a la cocina haciendo clic abajo.', 
+                    text: 'Por favor, acercate a la caja a abonar tu pedido en efectivo para que empecemos a prepararlo. ¡Te esperamos!', 
                     icon: 'success',
-                    confirmButtonText: 'Avisar por WhatsApp 📲', 
-                    confirmButtonColor: '#25D366', 
+                    confirmButtonText: '¡Entendido!', 
+                    confirmButtonColor: '#1e7b45', 
                     allowOutsideClick: false
                 }).then(() => { 
-                    window.open(urlWhatsApp, '_blank'); 
                     window.location.href = "/"; 
                 });
             }
@@ -280,16 +271,11 @@ function validarYEnviar(event) {
 // MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL (Acordeón, Radios y Checkboxes)
 // ==========================================================================
 
-/**
- * Función ultra-premium que actualiza el precio principal de la tarjeta en vivo 
- * restando o sumando opciones (Ej: Tomate +500 o Sin Guarnición -2500)
- */
 function actualizarPrecioVisual(productoId) {
     const contenedor = document.querySelector(`.opciones-contenedor[data-id="${productoId}"]`);
     const tarjeta = contenedor.closest('.tarjeta-producto');
     const precioElement = tarjeta.querySelector('.precio');
     
-    // Si es la primera vez, guardamos el precio original base en la memoria del elemento
     if (!precioElement.dataset.precioOriginal) {
         const precioBaseTexto = precioElement.innerText.replace('$', '').replace(',', '.');
         precioElement.dataset.precioOriginal = parseFloat(precioBaseTexto);
@@ -297,7 +283,6 @@ function actualizarPrecioVisual(productoId) {
     
     let precioActual = parseFloat(precioElement.dataset.precioOriginal);
     
-    // Leemos qué botones tiene elegidos y sumamos/restamos
     contenedor.querySelectorAll('input:checked').forEach(input => {
         const texto = input.value;
         if (texto.includes('(+')) {
@@ -310,10 +295,8 @@ function actualizarPrecioVisual(productoId) {
         }
     });
     
-    // Imprimimos el nuevo número
     precioElement.innerText = '$' + precioActual.toFixed(2);
     
-    // Pequeño pulso dorado para que el cliente note que el precio cambió
     precioElement.style.transition = 'all 0.3s ease';
     precioElement.style.transform = 'scale(1.15)';
     precioElement.style.color = 'var(--dorado-sanmartin)';
@@ -345,6 +328,11 @@ document.addEventListener('DOMContentLoaded', function() {
         wrapper.style.flexDirection = 'column';
         wrapper.style.gap = '8px';
 
+        // 🔥 FILTRO INTELIGENTE: Identificamos si el plato es un huevo/omelet
+        const tarjetaProducto = contenedor.closest('.tarjeta-producto');
+        const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
+        const esPlatoDeHuevo = nombreDelPlato.includes('omelet') || nombreDelPlato.includes('tortilla');
+
         atributos.forEach(attr => {
             if (attr.valor && attr.valor.trim() !== '') {
                 tieneOpciones = true;
@@ -371,7 +359,6 @@ document.addEventListener('DOMContentLoaded', function() {
                         input.className = `chk-adicional-${contenedor.dataset.id}`;
                     }
 
-                    // 🔥 Evento para quitar alerta roja y ACTUALIZAR PRECIO VISUAL
                     input.addEventListener('change', () => { 
                         grupo.classList.remove('error'); 
                         actualizarPrecioVisual(contenedor.dataset.id);
@@ -387,7 +374,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     grupo.appendChild(label);
                 });
                 
-                if (attr.clave === 'punto') {
+                // 🔥 AVISO DE PARRILLA (Se oculta si es un omelet/tortilla)
+                if (attr.clave === 'punto' && !esPlatoDeHuevo) {
                     const avisoParrilla = document.createElement('div');
                     avisoParrilla.style.fontSize = '0.8rem';
                     avisoParrilla.style.color = 'var(--dorado-sanmartin)';
@@ -436,6 +424,11 @@ function agregarConOpciones(productoId) {
     let faltanOpciones = false;
     let teniaPuntoDeCoccion = false;
 
+    // 🔥 FILTRO INTELIGENTE: Leemos el nombre del plato otra vez por las dudas
+    const tarjetaProducto = contenedor.closest('.tarjeta-producto');
+    const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
+    const esPlatoDeHuevo = nombreDelPlato.includes('omelet') || nombreDelPlato.includes('tortilla');
+
     contenedor.querySelectorAll('.opciones-grupo').forEach(grupo => {
         const clave = grupo.dataset.clave;
         const esRequerido = grupo.dataset.requerido === 'true';
@@ -447,7 +440,8 @@ function agregarConOpciones(productoId) {
                 faltanOpciones = true;
             } else {
                 fetchParams.append(clave, inputSeleccionado.value);
-                if (clave === 'punto') teniaPuntoDeCoccion = true; 
+                // Si eligió punto y NO ES huevo, prendemos la alarma de parrilla
+                if (clave === 'punto' && !esPlatoDeHuevo) teniaPuntoDeCoccion = true; 
             }
         } else if (clave === 'adicional') {
             let adicionalesElegidos = [];
@@ -507,7 +501,6 @@ function agregarConOpciones(productoId) {
                 boton.style.backgroundColor = "var(--verde-sanmartin)";
                 
                 contenedor.querySelectorAll('input').forEach(input => input.checked = false);
-                // 🔥 Reseteamos el precio de la tarjeta a su estado normal
                 actualizarPrecioVisual(productoId);
                 
                 const wrapper = contenedor.querySelector('.opciones-wrapper');
