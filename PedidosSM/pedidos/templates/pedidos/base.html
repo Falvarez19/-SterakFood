@@ -7,11 +7,19 @@
     <title>{% block title %}Buffet San Martín{% endblock %}</title>
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    
     <link rel="preload" as="image" href="{% static 'img/fondo-buffet.jpg' %}">
-    
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=13">
     {% block extra_css %}{% endblock %}
+
+    <!-- ========================================== -->
+    <!-- CONFIGURACIÓN PWA (App para Celulares)     -->
+    <!-- ========================================== -->
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <meta name="theme-color" content="#103b70">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Buffet SM">
+    <link rel="apple-touch-icon" href="{% static 'img/icono-app.png' %}">
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
@@ -162,6 +170,6 @@
     
     <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- La etiqueta original de SweetAlert la borré de acá abajo porque ya la metimos en el head -->
 </body>
 </html>
