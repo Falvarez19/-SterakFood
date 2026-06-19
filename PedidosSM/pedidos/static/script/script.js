@@ -245,7 +245,6 @@ function validarYEnviar(event) {
                 if (datos.mp_id) window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
                 else Swal.fire({ icon: 'error', title: 'Error de cobro', text: 'El servidor no generó el link de Mercado Pago.' });
             } else {
-                // 🔥 NUEVA LÓGICA DE EFECTIVO: No envía WhatsApp, solo manda a la caja.
                 Swal.fire({
                     title: '¡Pedido Registrado!', 
                     text: 'Por favor, acercate a la caja a abonar tu pedido en efectivo para que empecemos a prepararlo. ¡Te esperamos!', 
@@ -328,10 +327,10 @@ document.addEventListener('DOMContentLoaded', function() {
         wrapper.style.flexDirection = 'column';
         wrapper.style.gap = '8px';
 
-        // 🔥 FILTRO INTELIGENTE: Identificamos si el plato es un huevo/omelet
+        // 🔥 FILTRO INTELIGENTE CORREGIDO: "omel" ataja Omelet, Omelette, Omellet, etc.
         const tarjetaProducto = contenedor.closest('.tarjeta-producto');
         const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
-        const esPlatoDeHuevo = nombreDelPlato.includes('omelet') || nombreDelPlato.includes('tortilla');
+        const esPlatoDeHuevo = nombreDelPlato.includes('omel') || nombreDelPlato.includes('tortilla');
 
         atributos.forEach(attr => {
             if (attr.valor && attr.valor.trim() !== '') {
@@ -424,10 +423,10 @@ function agregarConOpciones(productoId) {
     let faltanOpciones = false;
     let teniaPuntoDeCoccion = false;
 
-    // 🔥 FILTRO INTELIGENTE: Leemos el nombre del plato otra vez por las dudas
+    // 🔥 FILTRO INTELIGENTE CORREGIDO
     const tarjetaProducto = contenedor.closest('.tarjeta-producto');
     const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
-    const esPlatoDeHuevo = nombreDelPlato.includes('omelet') || nombreDelPlato.includes('tortilla');
+    const esPlatoDeHuevo = nombreDelPlato.includes('omel') || nombreDelPlato.includes('tortilla');
 
     contenedor.querySelectorAll('.opciones-grupo').forEach(grupo => {
         const clave = grupo.dataset.clave;
