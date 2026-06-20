@@ -135,8 +135,8 @@
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="mercadopago" checked>
                         <div class="opcion-contenido">
-                            <!-- Logo MP -->
-                            <img src="{% static 'img/logo-mp.png' %}" alt="MercadoPago" style="width: 26px; height: 26px; object-fit: contain; border-radius: 4px; margin-right: 8px;">
+                            <!-- Logo MP (Ajustado para logos horizontales) -->
+                            <img src="{% static 'img/logo-mp.png' %}" alt="MercadoPago" style="height: 32px; width: auto; max-width: 90px; object-fit: contain; margin-right: 12px;">
                             <span class="texto">MercadoPago</span>
                         </div>
                     </label>
@@ -144,8 +144,8 @@
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="nave">
                         <div class="opcion-contenido">
-                            <!-- Logo MODO -->
-                            <img src="{% static 'img/logo-modo.png' %}" alt="MODO / Nave" style="width: 26px; height: 26px; object-fit: contain; border-radius: 4px; margin-right: 8px;">
+                            <!-- Logo MODO (Ajustado para logos horizontales) -->
+                            <img src="{% static 'img/logo-modo.png' %}" alt="MODO / Nave" style="height: 32px; width: auto; max-width: 90px; object-fit: contain; margin-right: 12px;">
                             <span class="texto">MODO / Nave</span>
                         </div>
                     </label>
@@ -153,7 +153,7 @@
                     <label class="opcion-card" id="label-efectivo" style="opacity: 0.5; filter: grayscale(100%); cursor: not-allowed;">
                         <input type="radio" name="tipo_pago" value="efectivo" disabled>
                         <div class="opcion-contenido">
-                            <span class="emoji" style="font-size: 24px; margin-right: 8px;">💵</span>
+                            <span class="emoji" style="font-size: 32px; margin-right: 12px;">💵</span>
                             <div style="display: flex; flex-direction: column; align-items: flex-start;">
                                 <span class="texto" style="text-decoration: line-through;">Efectivo</span>
                                 <small style="font-size: 0.85em; margin-top: 4px; color: #dc3545; font-weight: bold;">(Pausado temporalmente)</small>
