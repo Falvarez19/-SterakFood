@@ -120,36 +120,17 @@ function abrirModalEntrega() {
 
     const parametros = new URLSearchParams(window.location.search);
     const puestoActual = parametros.get('puesto') || ''; 
-
-    const radioEfectivo = document.querySelector('input[name="tipo_pago"][value="efectivo"]');
-    const labelEfectivo = document.getElementById('label-efectivo');
-    const avisoPago = document.getElementById('aviso-pago');
-    const radioMP = document.querySelector('input[name="tipo_pago"][value="mercadopago"]');
     const labelMesa = document.getElementById('label-mesa');
     const radioMostrador = document.querySelector('input[name="tipo_entrega"][value="mostrador"]');
 
+    // Mantenemos la lógica de la mesa según el puesto
     const puestosSinMesa = ['kiosco', 'barra', 'parrilla', 'foodtruck'];
     if (puestosSinMesa.includes(puestoActual)) {
         labelMesa.style.display = 'none';
         radioMostrador.checked = true; 
         toggleFormularioMesa(); 
-    } else { labelMesa.style.display = 'block'; }
-
-    if (puestoActual === 'kiosco' || puestoActual === 'parrilla') {
-        if(radioEfectivo && labelEfectivo) {
-            radioEfectivo.disabled = true;
-            labelEfectivo.style.opacity = '0.4'; 
-            labelEfectivo.style.cursor = 'not-allowed';
-        }
-        if(radioMP) radioMP.checked = true; 
-        if(avisoPago) avisoPago.style.display = 'block'; 
-    } else {
-        if(radioEfectivo && labelEfectivo) {
-            radioEfectivo.disabled = false;
-            labelEfectivo.style.opacity = '1';
-            labelEfectivo.style.cursor = 'pointer';
-        }
-        if(avisoPago) avisoPago.style.display = 'none';
+    } else { 
+        labelMesa.style.display = 'block'; 
     }
 }
 
@@ -174,7 +155,7 @@ function toggleFormularioMesa() {
 }
 
 // ==========================================================================
-// MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO
+// MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO / NAVE
 // ==========================================================================
 
 function validarYEnviar(event) {
@@ -244,6 +225,20 @@ function validarYEnviar(event) {
             if (tipoPago === 'mercadopago') {
                 if (datos.mp_id) window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
                 else Swal.fire({ icon: 'error', title: 'Error de cobro', text: 'El servidor no generó el link de Mercado Pago.' });
+                
+            } else if (tipoPago === 'nave') {
+                // Si la API de Nave nos devuelve la URL, lo mandamos ahí.
+                // Caso contrario, mostramos un aviso preparatorio temporal.
+                if (datos.nave_url) {
+                    window.location.href = datos.nave_url;
+                } else {
+                    Swal.fire({
+                        title: '¡MODO / Nave!',
+                        text: 'Estamos terminando de configurar la conexión con Nave. ¡Estará lista muy pronto!',
+                        icon: 'info',
+                        confirmButtonColor: '#103b70'
+                    });
+                }
             } else {
                 Swal.fire({
                     title: '¡Pedido Registrado!', 
@@ -327,7 +322,6 @@ document.addEventListener('DOMContentLoaded', function() {
         wrapper.style.flexDirection = 'column';
         wrapper.style.gap = '8px';
 
-        // 🔥 FILTRO INTELIGENTE CORREGIDO: "omel" ataja Omelet, Omelette, Omellet, etc.
         const tarjetaProducto = contenedor.closest('.tarjeta-producto');
         const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
         const esPlatoDeHuevo = nombreDelPlato.includes('omel') || nombreDelPlato.includes('tortilla');
@@ -373,7 +367,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     grupo.appendChild(label);
                 });
                 
-                // 🔥 AVISO DE PARRILLA (Se oculta si es un omelet/tortilla)
                 if (attr.clave === 'punto' && !esPlatoDeHuevo) {
                     const avisoParrilla = document.createElement('div');
                     avisoParrilla.style.fontSize = '0.8rem';
@@ -423,7 +416,6 @@ function agregarConOpciones(productoId) {
     let faltanOpciones = false;
     let teniaPuntoDeCoccion = false;
 
-    // 🔥 FILTRO INTELIGENTE CORREGIDO
     const tarjetaProducto = contenedor.closest('.tarjeta-producto');
     const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
     const esPlatoDeHuevo = nombreDelPlato.includes('omel') || nombreDelPlato.includes('tortilla');
@@ -439,7 +431,6 @@ function agregarConOpciones(productoId) {
                 faltanOpciones = true;
             } else {
                 fetchParams.append(clave, inputSeleccionado.value);
-                // Si eligió punto y NO ES huevo, prendemos la alarma de parrilla
                 if (clave === 'punto' && !esPlatoDeHuevo) teniaPuntoDeCoccion = true; 
             }
         } else if (clave === 'adicional') {

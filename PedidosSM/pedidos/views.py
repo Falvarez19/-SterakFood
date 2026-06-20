@@ -193,7 +193,7 @@ def limpiar_carrito(request):
 
 
 # ==========================================================================
-# MÓDULO 3: CHECKOUT, BASE DE DATOS Y MERCADO PAGO
+# MÓDULO 3: CHECKOUT, BASE DE DATOS Y PAGOS
 # ==========================================================================
 
 def procesar_pedido(request):
@@ -208,7 +208,8 @@ def procesar_pedido(request):
     puesto_slug = request.session.get('puesto_carrito')
     punto_venta = PuntoVenta.objects.filter(slug=puesto_slug).first() if puesto_slug else None
 
-    estado_inicial = 'pendiente' if pago == 'mercadopago' else 'preparacion'
+    # Si el pago es por app, queda pendiente hasta el webhook. Si es efectivo, pasa a preparacion.
+    estado_inicial = 'pendiente' if pago in ['mercadopago', 'nave'] else 'preparacion'
 
     pedido = Pedido.objects.create(
         estado=estado_inicial, total=0, nombre_cliente=nombre, telefono_cliente=telefono,
@@ -249,7 +250,8 @@ def procesar_pedido(request):
     pedido.total = total_pedido
     pedido.save()
 
-    if pago != 'mercadopago':
+    # Aviso de Efectivo al local
+    if pago == 'efectivo':
         try: notificar_nuevo_pedido(pedido.id)
         except Exception as e: print(f"Falló WhatsApp: {e}")
 
@@ -257,6 +259,9 @@ def procesar_pedido(request):
     request.session.modified = True
 
     mp_id = None
+    nave_url = None
+
+    # INTEGRACIÓN DE MERCADO PAGO
     if pago == 'mercadopago':
         try:
             sdk = mercadopago.SDK("APP_USR-1866316426912501-060902-b1cd9c1e30a9838926aaa25fb4b561e1-3449683431")
@@ -270,8 +275,46 @@ def procesar_pedido(request):
             res = sdk.preference().create(preference_data)
             mp_id = res.get("response", {}).get("id")
         except Exception as e: print(f"Error MP: {e}")
+
+    # INTEGRACIÓN DE NAVE / MODO
+    elif pago == 'nave':
+        try:
+            host = request.get_host()
+            # ACÁ VA LA CLAVE DE NAVE CUANDO TE LA DEN:
+            TOKEN_NAVE = "TU_TOKEN_SECRETO_DE_NAVE_ACA" 
+            
+            headers = {
+                "Authorization": f"Bearer {TOKEN_NAVE}",
+                "Content-Type": "application/json"
+            }
+            
+            payload = {
+                "external_reference": str(pedido.id),
+                "title": f"Buffet SM - Pedido #{pedido.id}",
+                "total_amount": float(pedido.total),
+                "currency": "ARS",
+                "webhook_url": f"https://{host}/webhook-nave/",
+                "success_url": f"https://{host}/exito-nave/{pedido.id}/"
+            }
+            
+            url_api_nave = "https://api.nave.mobi/v1/checkout" 
+            res_nave = requests.post(url_api_nave, json=payload, headers=headers, timeout=10)
+            
+            if res_nave.status_code in [200, 201]:
+                datos_nave = res_nave.json()
+                nave_url = datos_nave.get("checkout_url")
+            else:
+                print(f"Error en API Nave: {res_nave.text}")
+                
+        except Exception as e: 
+            print(f"Error de conexión con Nave: {e}")
     
-    return JsonResponse({'status': 'ok', 'pedido_id': pedido.id, 'mp_id': mp_id})
+    return JsonResponse({
+        'status': 'ok', 
+        'pedido_id': pedido.id, 
+        'mp_id': mp_id, 
+        'nave_url': nave_url
+    })
 
 @csrf_exempt
 def webhook_mercadopago(request):
@@ -305,6 +348,31 @@ def pago_exitoso(request, pedido_id):
     telefono_buffet = "5491178246455"
     nombre_limpio = pedido.nombre_cliente.split(" (Nota:")[0] if pedido.nombre_cliente else "Cliente"
     mensaje = f"Hola, soy {nombre_limpio}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
+    return redirect(f"https://wa.me/{telefono_buffet}?text={urllib.parse.quote(mensaje)}")
+
+@csrf_exempt
+def webhook_nave(request):
+    """
+    Acá va a llamar Nave (MODO) en silencio cuando un pago se apruebe.
+    Próximamente le pondremos la lógica para leer el JSON y marcar el pedido como 'preparacion'.
+    """
+    if request.method == 'POST':
+        # TODO: Lógica de conexión con la API de Nave
+        return JsonResponse({"status": "ok"}, status=200)
+    
+    return JsonResponse({"error": "Método no permitido"}, status=405)
+
+def pago_exitoso_nave(request, pedido_id):
+    """A donde vuelve el usuario después de escanear el QR de MODO"""
+    pedido = get_object_or_404(Pedido, id=pedido_id)
+    if pedido.estado == 'pendiente':
+        pedido.estado = 'preparacion'
+        pedido.save()
+        
+    telefono_buffet = "5491178246455"
+    nombre_limpio = pedido.nombre_cliente.split(" (Nota:")[0] if pedido.nombre_cliente else "Cliente"
+    mensaje = f"Hola, soy {nombre_limpio}. Acabo de pagar con MODO/Nave mi pedido #{pedido.id}. ¡Quedo a la espera!"
+    
     return redirect(f"https://wa.me/{telefono_buffet}?text={urllib.parse.quote(mensaje)}")
 
 

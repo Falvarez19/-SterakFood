@@ -10,6 +10,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.bienvenida, name='bienvenida'),
     path('menu/', views.inicio, name='inicio'),
+    # urls de pago
+    path('webhook-nave/', views.webhook_nave, name='webhook_nave'),
+    path('exito-nave/<int:pedido_id>/', views.pago_exitoso_nave, name='pago_exitoso_nave'),
     path('webhook-mp/', views.webhook_mercadopago, name='webhook_mercadopago'),
     
     # ==========================================

@@ -136,12 +136,18 @@
                         <input type="radio" name="tipo_pago" value="mercadopago" checked>
                         <div class="opcion-contenido"><span class="emoji">📱</span><span class="texto">MercadoPago</span></div>
                     </label>
+
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_pago" value="nave">
+                        <div class="opcion-contenido"><span class="emoji">📱</span><span class="texto">MODO / Nave</span></div>
+                    </label>
                     
-                    <label class="opcion-card" id="label-efectivo">
-                        <input type="radio" name="tipo_pago" value="efectivo">
+                    <label class="opcion-card" id="label-efectivo" style="opacity: 0.5; filter: grayscale(100%); cursor: not-allowed;">
+                        <input type="radio" name="tipo_pago" value="efectivo" disabled>
                         <div class="opcion-contenido">
                             <span class="emoji">💵</span>
-                            <span class="texto">Efectivo <small style="display:block; font-size: 0.85em; margin-top: 2px;">(En el buffet)</small></span>
+                            <span class="texto" style="text-decoration: line-through;">Efectivo</span>
+                            <small style="display:block; font-size: 0.85em; margin-top: 4px; color: #dc3545; font-weight: bold;">(Pausado temporalmente)</small>
                         </div>
                     </label>
                 </div>
@@ -170,6 +176,5 @@
     
     <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
-    <!-- La etiqueta original de SweetAlert la borré de acá abajo porque ya la metimos en el head -->
 </body>
 </html>
