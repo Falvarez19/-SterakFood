@@ -100,8 +100,8 @@
                     <input type="text" id="nombre_cliente" name="nombre_cliente" class="input-grande" placeholder="Ej: Alvaro Pérez" required>
                 </div>
                 <div class="form-group">
-                    <label for="telefono_cliente">Tu WhatsApp (Sin el +)</label>
-                    <input type="tel" id="telefono_cliente" name="telefono_cliente" class="input-grande" placeholder="Ej: 5491123456789" required>
+                    <label for="telefono_cliente">Tu WhatsApp</label>
+                    <input type="tel" id="telefono_cliente" name="telefono_cliente" class="input-grande" placeholder="Ej: 1123456789" required>
                 </div>
                 
                 <div class="form-group">
@@ -134,20 +134,30 @@
                 <div class="opciones-grid">
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="mercadopago" checked>
-                        <div class="opcion-contenido"><span class="emoji">📱</span><span class="texto">MercadoPago</span></div>
+                        <div class="opcion-contenido">
+                            <!-- Logo MP -->
+                            <img src="{% static 'img/logo-mp.png' %}" alt="MercadoPago" style="width: 26px; height: 26px; object-fit: contain; border-radius: 4px; margin-right: 8px;">
+                            <span class="texto">MercadoPago</span>
+                        </div>
                     </label>
 
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="nave">
-                        <div class="opcion-contenido"><span class="emoji">📱</span><span class="texto">MODO / Nave</span></div>
+                        <div class="opcion-contenido">
+                            <!-- Logo MODO -->
+                            <img src="{% static 'img/logo-modo.png' %}" alt="MODO / Nave" style="width: 26px; height: 26px; object-fit: contain; border-radius: 4px; margin-right: 8px;">
+                            <span class="texto">MODO / Nave</span>
+                        </div>
                     </label>
                     
                     <label class="opcion-card" id="label-efectivo" style="opacity: 0.5; filter: grayscale(100%); cursor: not-allowed;">
                         <input type="radio" name="tipo_pago" value="efectivo" disabled>
                         <div class="opcion-contenido">
-                            <span class="emoji">💵</span>
-                            <span class="texto" style="text-decoration: line-through;">Efectivo</span>
-                            <small style="display:block; font-size: 0.85em; margin-top: 4px; color: #dc3545; font-weight: bold;">(Pausado temporalmente)</small>
+                            <span class="emoji" style="font-size: 24px; margin-right: 8px;">💵</span>
+                            <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                                <span class="texto" style="text-decoration: line-through;">Efectivo</span>
+                                <small style="font-size: 0.85em; margin-top: 4px; color: #dc3545; font-weight: bold;">(Pausado temporalmente)</small>
+                            </div>
                         </div>
                     </label>
                 </div>
