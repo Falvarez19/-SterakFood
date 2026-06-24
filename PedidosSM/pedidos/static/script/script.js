@@ -227,8 +227,6 @@ function validarYEnviar(event) {
                 else Swal.fire({ icon: 'error', title: 'Error de cobro', text: 'El servidor no generó el link de Mercado Pago.' });
                 
             } else if (tipoPago === 'nave') {
-                // Si la API de Nave nos devuelve la URL, lo mandamos ahí.
-                // Caso contrario, mostramos un aviso preparatorio temporal.
                 if (datos.nave_url) {
                     window.location.href = datos.nave_url;
                 } else {
@@ -240,15 +238,16 @@ function validarYEnviar(event) {
                     });
                 }
             } else {
+                // Al pagar en efectivo, le avisamos y lo mandamos directo a la pantalla de seguimiento
                 Swal.fire({
                     title: '¡Pedido Registrado!', 
-                    text: 'Por favor, acercate a la caja a abonar tu pedido en efectivo para que empecemos a prepararlo. ¡Te esperamos!', 
+                    text: 'Acercate a la caja a abonar en efectivo para que empecemos a prepararlo. ¡Te esperamos!', 
                     icon: 'success',
-                    confirmButtonText: '¡Entendido!', 
+                    confirmButtonText: 'Ver estado del pedido', 
                     confirmButtonColor: '#1e7b45', 
                     allowOutsideClick: false
                 }).then(() => { 
-                    window.location.href = "/"; 
+                    window.location.href = `/seguimiento/${datos.pedido_id}/`; 
                 });
             }
         } else {
@@ -260,7 +259,6 @@ function validarYEnviar(event) {
         Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.' });
     });
 }
-
 // ==========================================================================
 // MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL (Acordeón, Radios y Checkboxes)
 // ==========================================================================

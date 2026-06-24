@@ -1,0 +1,61 @@
+{% extends 'pedidos/base.html' %}
+
+{% block content %}
+<div class="container" style="text-align: center; margin-top: 50px;">
+    <h2>Pedido Nº {{ pedido.id }}</h2>
+    <p>No cierres esta pantalla. Te avisaremos por acá.</p>
+
+    <div id="barra-estado" style="
+        padding: 20px; 
+        margin: 30px auto; 
+        max-width: 400px; 
+        border-radius: 10px; 
+        font-weight: bold;
+        font-size: 1.2rem;
+        background-color: #f8f9fa;
+        color: #333;
+        transition: all 0.5s ease;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    ">
+        ⏳ Cargando estado del pedido...
+    </div>
+</div>
+
+<script>
+    const pedidoId = "{{ pedido.id }}";
+    const barraEstado = document.getElementById('barra-estado');
+
+    function revisarEstado() {
+        fetch(`/api/pedido/${pedidoId}/estado/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    actualizarBarra(data.estado);
+                }
+            })
+            .catch(error => console.error('Error consultando estado:', error));
+    }
+
+    function actualizarBarra(estado) {
+        if (estado === 'pendiente') {
+            barraEstado.style.backgroundColor = '#f8f9fa';
+            barraEstado.style.color = '#333';
+            barraEstado.innerHTML = '⏳ Esperando pago en caja o confirmación...';
+        } 
+        else if (estado === 'preparacion') {
+            barraEstado.style.backgroundColor = '#ffc107'; 
+            barraEstado.style.color = '#000';
+            barraEstado.innerHTML = '👨‍🍳 ¡Pedido en preparación! Lo estamos cocinando.';
+        } 
+        else if (estado === 'listo') {
+            barraEstado.style.backgroundColor = '#198754';
+            barraEstado.style.color = '#fff';
+            barraEstado.innerHTML = '✅ ¡TU PEDIDO ESTÁ LISTO! Vení a retirarlo.';
+        }
+    }
+
+    // Ejecuta inmediatamente la primera vez y luego cada 5 segundos
+    revisarEstado();
+    setInterval(revisarEstado, 5000);
+</script>
+{% endblock %}

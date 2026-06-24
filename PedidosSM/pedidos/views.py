@@ -9,7 +9,6 @@ from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.timezone import localtime  
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
-from .whatsapp import notificar_nuevo_pedido, notificar_pago_procesado, notificar_pedido_listo, notificar_pedido_cancelado
 
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
@@ -208,8 +207,9 @@ def procesar_pedido(request):
     puesto_slug = request.session.get('puesto_carrito')
     punto_venta = PuntoVenta.objects.filter(slug=puesto_slug).first() if puesto_slug else None
 
-    # Si el pago es por app, queda pendiente hasta el webhook. Si es efectivo, pasa a preparacion.
-    estado_inicial = 'pendiente' if pago in ['mercadopago', 'nave'] else 'preparacion'
+    # Todos nacen en pendiente. Si pagan por web, el webhook los pasa a 'preparacion'. 
+    # Si pagan en efectivo, vos lo pasas manualmente en el panel.
+    estado_inicial = 'pendiente' 
 
     pedido = Pedido.objects.create(
         estado=estado_inicial, total=0, nombre_cliente=nombre, telefono_cliente=telefono,
@@ -250,11 +250,6 @@ def procesar_pedido(request):
     pedido.total = total_pedido
     pedido.save()
 
-    # Aviso de Efectivo al local
-    if pago == 'efectivo':
-        try: notificar_nuevo_pedido(pedido.id)
-        except Exception as e: print(f"Falló WhatsApp: {e}")
-
     request.session['carrito'] = {}
     request.session.modified = True
 
@@ -280,7 +275,6 @@ def procesar_pedido(request):
     elif pago == 'nave':
         try:
             host = request.get_host()
-            # ACÁ VA LA CLAVE DE NAVE CUANDO TE LA DEN:
             TOKEN_NAVE = "TU_TOKEN_SECRETO_DE_NAVE_ACA" 
             
             headers = {
@@ -335,7 +329,6 @@ def webhook_mercadopago(request):
                         pedido.estado = 'preparacion'
                         pedido.mercado_pago_id = str(payment_id)
                         pedido.save()
-                        notificar_pago_procesado(pedido.id)
             return JsonResponse({"status": "ok"}, status=200)
         except Exception as e: return JsonResponse({"error": str(e)}, status=500)
     return JsonResponse({"error": "Método no permitido"}, status=405)
@@ -345,35 +338,23 @@ def pago_exitoso(request, pedido_id):
     if pedido.estado == 'pendiente':
         pedido.estado = 'preparacion'
         pedido.save()
-    telefono_buffet = "5491178246455"
-    nombre_limpio = pedido.nombre_cliente.split(" (Nota:")[0] if pedido.nombre_cliente else "Cliente"
-    mensaje = f"Hola, soy {nombre_limpio}. Acabo de pagar por Mercado Pago mi pedido #{pedido.id}. ¡Quedo a la espera de que me avisen cuando esté listo!"
-    return redirect(f"https://wa.me/{telefono_buffet}?text={urllib.parse.quote(mensaje)}")
+    # En lugar de ir a WhatsApp, lo mandamos directo a ver la barrita de estado
+    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 @csrf_exempt
 def webhook_nave(request):
-    """
-    Acá va a llamar Nave (MODO) en silencio cuando un pago se apruebe.
-    Próximamente le pondremos la lógica para leer el JSON y marcar el pedido como 'preparacion'.
-    """
     if request.method == 'POST':
         # TODO: Lógica de conexión con la API de Nave
         return JsonResponse({"status": "ok"}, status=200)
-    
     return JsonResponse({"error": "Método no permitido"}, status=405)
 
 def pago_exitoso_nave(request, pedido_id):
-    """A donde vuelve el usuario después de escanear el QR de MODO"""
     pedido = get_object_or_404(Pedido, id=pedido_id)
     if pedido.estado == 'pendiente':
         pedido.estado = 'preparacion'
         pedido.save()
-        
-    telefono_buffet = "5491178246455"
-    nombre_limpio = pedido.nombre_cliente.split(" (Nota:")[0] if pedido.nombre_cliente else "Cliente"
-    mensaje = f"Hola, soy {nombre_limpio}. Acabo de pagar con MODO/Nave mi pedido #{pedido.id}. ¡Quedo a la espera!"
-    
-    return redirect(f"https://wa.me/{telefono_buffet}?text={urllib.parse.quote(mensaje)}")
+    # En lugar de ir a WhatsApp, lo mandamos directo a ver la barrita de estado
+    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 
 # ==========================================================================
@@ -460,12 +441,6 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     pedido.estado = nuevo_estado
     pedido.save()
-    try:
-        if pedido.telefono_cliente:
-            if nuevo_estado == 'preparacion': notificar_nuevo_pedido(pedido.id)
-            elif nuevo_estado == 'listo': notificar_pedido_listo(pedido.id)
-            elif nuevo_estado == 'cancelado': notificar_pedido_cancelado(pedido.id)
-    except Exception as e: print(f"Error WhatsApp: {e}")
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
 
@@ -475,7 +450,7 @@ def eliminar_todo_historial(request):
 
 
 # ==========================================================================
-# MÓDULO 5: API PARA LA TICKETERA LOCAL (IMPRESORA)
+# MÓDULO 5: API PARA LA TICKETERA LOCAL (IMPRESORA) Y PANTALLA ESTADO
 # ==========================================================================
 
 def api_pedidos_pendientes(request):
@@ -533,3 +508,18 @@ def api_marcar_impreso(request, pedido_id):
             return JsonResponse({'status': 'ok'})
         except Pedido.DoesNotExist: return JsonResponse({'status': 'error', 'mensaje': 'Pedido no encontrado'})
     return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
+
+def estado_pedido_api(request, pedido_id):
+    try:
+        pedido = Pedido.objects.get(id=pedido_id)
+        return JsonResponse({
+            'success': True,
+            'estado': pedido.estado 
+        })
+    except Pedido.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
+
+def seguimiento_pedido(request, pedido_id):
+    """Vista para que los clientes que pagan en efectivo puedan ver la pantalla"""
+    pedido = get_object_or_404(Pedido, id=pedido_id)
+    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
