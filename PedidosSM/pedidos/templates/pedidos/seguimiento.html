@@ -2,44 +2,25 @@
 
 {% block content %}
 <style>
-    /* ANIMACIONES CSS PURAS (Cero imágenes externas) */
     .loader {
         border: 4px solid #e9ecef;
-        border-top: 4px solid #dfb23e; /* Dorado del club */
+        border-top: 4px solid #dfb23e; 
         border-radius: 50%;
         width: 50px;
         height: 50px;
         animation: spin 1s linear infinite;
         margin: 0 auto 10px auto;
     }
-    
-    @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-
-    .icono-estado {
-        font-size: 3.5rem;
-        margin-bottom: 10px;
-        display: block;
-    }
-
-    .animacion-pulso {
-        animation: pulse 1.5s infinite;
-    }
-
-    @keyframes pulse {
-        0% { transform: scale(1); }
-        50% { transform: scale(1.15); }
-        100% { transform: scale(1); }
-    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .icono-estado { font-size: 3.5rem; margin-bottom: 10px; display: block; }
+    .animacion-pulso { animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
 </style>
 
 <div class="container" style="text-align: center; margin-top: 50px;">
     <h2>Pedido Nº {{ pedido.id }}</h2>
-    <p style="color: #6c757d;">No cierres esta pantalla. Te avisaremos por acá.</p>
+    <p style="color: #6c757d;">Te avisaremos por acá cuando tu comida esté lista.</p>
 
-    <!-- BARRA DE ESTADO MEJORADA -->
     <div id="barra-estado" style="
         padding: 30px 20px; 
         margin: 30px auto; 
@@ -50,28 +31,19 @@
         transition: all 0.5s ease;
         box-shadow: 0 8px 15px rgba(0,0,0,0.1);
     ">
-        <!-- Acá adentro inyectamos el dibujito y el texto desde JS -->
         <div id="icono-visual"><div class="loader"></div></div>
         <div id="texto-estado" style="font-size: 1.2rem; font-weight: bold;">
             Conectando con la cocina...
         </div>
     </div>
 
-    <!-- BOTÓN DE SONIDO -->
-    <button id="btn-sonido" onclick="habilitarSonido()" style="
-        margin-top: 10px; 
-        padding: 12px 25px; 
-        border-radius: 25px; 
-        border: 1px solid #ccc;
-        background-color: #fff;
-        color: #555;
-        cursor: pointer;
-        font-size: 0.95rem;
-        font-weight: bold;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-        transition: all 0.3s;
+    <button id="btn-sonido" onclick="habilitarAlertas()" style="
+        margin-top: 10px; padding: 12px 25px; border-radius: 25px; 
+        border: 1px solid #ccc; background-color: #fff; color: #555;
+        cursor: pointer; font-size: 0.95rem; font-weight: bold;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: all 0.3s;
     ">
-        🔕 Tocar para activar sonido
+        🔕 Tocar para activar notificaciones
     </button>
 </div>
 
@@ -85,78 +57,104 @@
     
     let estadoAnterior = null; 
     let sonidoHabilitado = false;
+    let notificacionesHabilitadas = false;
 
-    function habilitarSonido() {
+    // EL CARTEL AUTOMÁTICO INICIAL
+    document.addEventListener("DOMContentLoaded", function() {
+        if (!sessionStorage.getItem('alertasPedidas_' + pedidoId)) {
+            Swal.fire({
+                title: '¡No te pierdas tu pedido!',
+                text: 'Aceptá las notificaciones y dejá el celular en la mesa. Te vamos a avisar apenas la comida esté lista.',
+                icon: 'bell',
+                confirmButtonText: 'Activar Alertas 🔔',
+                confirmButtonColor: '#198754',
+                allowOutsideClick: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    habilitarAlertas();
+                    sessionStorage.setItem('alertasPedidas_' + pedidoId, 'true');
+                }
+            });
+        }
+    });
+
+    async function habilitarAlertas() {
         sonidoNotificacion.play().then(() => {
-            sonidoNotificacion.pause();
-            sonidoNotificacion.currentTime = 0;
+            sonidoNotificacion.pause(); sonidoNotificacion.currentTime = 0;
             sonidoHabilitado = true;
-            
-            const btn = document.getElementById('btn-sonido');
-            btn.innerHTML = '🔊 Sonido activado (Dejá la pantalla prendida)';
-            btn.style.backgroundColor = '#e8f5e9'; 
-            btn.style.borderColor = '#198754';
-            btn.style.color = '#198754';
-        }).catch(error => console.log("Audio bloqueado", error));
+        }).catch(e => console.log("Audio bloqueado", e));
+
+        if ("Notification" in window) {
+            Notification.requestPermission().then(permiso => {
+                if (permiso === "granted") notificacionesHabilitadas = true;
+            });
+        }
+
+        if ('wakeLock' in navigator) {
+            try { await navigator.wakeLock.request('screen'); } 
+            catch (err) { console.log('Bloqueo de pantalla no permitido'); }
+        }
+
+        const btn = document.getElementById('btn-sonido');
+        btn.innerHTML = '🔔 Alertas Activadas (Podés dejar el celular en la mesa)';
+        btn.style.backgroundColor = '#e8f5e9'; 
+        btn.style.borderColor = '#198754'; btn.style.color = '#198754';
     }
 
     function revisarEstado() {
         fetch(`/api/pedido/${pedidoId}/estado/`)
-            .then(response => response.json())
+            .then(res => res.json())
             .then(data => {
                 if (data.success) {
                     if (estadoAnterior !== null && estadoAnterior !== data.estado) {
-                        if (sonidoHabilitado) {
-                            sonidoNotificacion.play().catch(e => console.log(e)); 
+                        let tituloPush = "Buffet San Martín";
+                        let mensajePush = "👨‍🍳 Actualización de tu pedido.";
+                        
+                        if (data.estado === 'listo') mensajePush = '✅ ¡Tu pedido está listo!';
+                        if (data.estado === 'demorado') mensajePush = '🔥 Mucha demanda. Tardará un poco más.';
+
+                        if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]); 
+                        if (notificacionesHabilitadas && Notification.permission === "granted") {
+                            try { new Notification(tituloPush, { body: mensajePush }); } catch(e) {}
                         }
+                        if (sonidoHabilitado) sonidoNotificacion.play().catch(e => console.log(e)); 
                     }
                     estadoAnterior = data.estado;
-                    
-                    // AHORA RECIBIMOS LOS 3 DATOS DE DJANGO
                     actualizarBarra(data.estado, data.tipo_entrega, data.tipo_pago); 
                 }
-            })
-            .catch(error => console.error('Error consultando estado:', error));
+            });
     }
 
     function actualizarBarra(estado, tipoEntrega, tipoPago) { 
         if (estado === 'pendiente') {
-            barraEstado.style.backgroundColor = '#f8f9fa';
-            barraEstado.style.color = '#333';
-            
-            // LA MAGIA DE LA CONDICIÓN DE PAGO
+            barraEstado.style.backgroundColor = '#f8f9fa'; barraEstado.style.color = '#333';
             if (tipoPago === 'efectivo') {
-                iconoVisual.innerHTML = '💵';
-                iconoVisual.className = 'icono-estado animacion-pulso';
+                iconoVisual.innerHTML = '💵'; iconoVisual.className = 'icono-estado animacion-pulso';
                 textoEstado.innerHTML = 'Acercate a pagar en el mostrador para empezar a preparar tu pedido.';
             } else {
-                iconoVisual.innerHTML = '<div class="loader"></div>';
-                iconoVisual.className = 'icono-estado';
+                iconoVisual.innerHTML = '<div class="loader"></div>'; iconoVisual.className = 'icono-estado';
                 textoEstado.innerHTML = 'Esperando confirmación del pago online...';
             }
         } 
         else if (estado === 'preparacion') {
-            barraEstado.style.backgroundColor = '#ffc107'; 
-            barraEstado.style.color = '#000';
-            iconoVisual.innerHTML = '👨‍🍳';
-            iconoVisual.className = 'icono-estado animacion-pulso';
+            barraEstado.style.backgroundColor = '#ffc107'; barraEstado.style.color = '#000';
+            iconoVisual.innerHTML = '👨‍🍳'; iconoVisual.className = 'icono-estado animacion-pulso';
             textoEstado.innerHTML = '¡En preparación! Marchando el pedido.';
         } 
-        else if (estado === 'listo') {
-            barraEstado.style.backgroundColor = '#198754';
+        // NUEVO ESTADO: DEMORADO
+        else if (estado === 'demorado') {
+            barraEstado.style.backgroundColor = '#fd7e14'; // Naranja fuerte
             barraEstado.style.color = '#fff';
-            iconoVisual.innerHTML = '✅';
-            iconoVisual.className = 'icono-estado'; // Quitamos el pulso para que quede fijo
-            
-            if (tipoEntrega === 'mesa') {
-                textoEstado.innerHTML = '¡LISTO! Ya te lo estamos llevando a la mesa.';
-            } else {
-                textoEstado.innerHTML = '¡TU PEDIDO ESTÁ LISTO! Vení a retirarlo por la barra.';
-            }
+            iconoVisual.innerHTML = '🔥'; iconoVisual.className = 'icono-estado animacion-pulso';
+            textoEstado.innerHTML = 'Estamos con mucha demanda. Tu pedido tardará un poco más de lo normal. ¡Gracias por la paciencia!';
+        }
+        else if (estado === 'listo') {
+            barraEstado.style.backgroundColor = '#198754'; barraEstado.style.color = '#fff';
+            iconoVisual.innerHTML = '✅'; iconoVisual.className = 'icono-estado'; 
+            textoEstado.innerHTML = (tipoEntrega === 'mesa') ? '¡LISTO! Ya te lo estamos llevando a la mesa.' : '¡TU PEDIDO ESTÁ LISTO! Vení a retirarlo por la barra.';
         }
     }
 
-    revisarEstado();
-    setInterval(revisarEstado, 5000);
+    revisarEstado(); setInterval(revisarEstado, 5000);
 </script>
 {% endblock %}

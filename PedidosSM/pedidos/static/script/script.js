@@ -123,7 +123,6 @@ function abrirModalEntrega() {
     const labelMesa = document.getElementById('label-mesa');
     const radioMostrador = document.querySelector('input[name="tipo_entrega"][value="mostrador"]');
 
-    // Mantenemos la lógica de la mesa según el puesto
     const puestosSinMesa = ['kiosco', 'barra', 'parrilla', 'foodtruck'];
     if (puestosSinMesa.includes(puestoActual)) {
         labelMesa.style.display = 'none';
@@ -162,7 +161,11 @@ function validarYEnviar(event) {
     if (event) event.preventDefault();
 
     let nombreCliente = document.getElementById('nombre_cliente').value.trim();
-    const telefonoCliente = document.getElementById('telefono_cliente').value.trim(); 
+    
+    // Hacemos que el teléfono sea opcional o inexistente (por si borrás el input del HTML)
+    const telefonoInput = document.getElementById('telefono_cliente');
+    const telefonoCliente = telefonoInput ? telefonoInput.value.trim() : ""; 
+    
     const comentarios = document.getElementById('comentarios_pedido') ? document.getElementById('comentarios_pedido').value.trim() : "";
     const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
     const tipoPagoElement = document.querySelector('input[name="tipo_pago"]:checked');
@@ -181,10 +184,8 @@ function validarYEnviar(event) {
         Swal.fire({ icon: 'warning', title: 'Falta tu nombre', text: 'Escribí tu nombre y apellido para identificarte.', confirmButtonColor: '#1e7b45' }); 
         return; 
     }
-    if (telefonoCliente === "") { 
-        Swal.fire({ icon: 'warning', title: 'Falta tu teléfono', text: 'Ingresá tu WhatsApp para avisarte.', confirmButtonColor: '#1e7b45' }); 
-        return; 
-    }
+
+    // ¡Acá borramos la alerta que te obligaba a poner el teléfono!
 
     if (tipoEntrega === 'mesa') {
         numeroMesa = document.getElementById('numero_mesa').value.trim();
@@ -208,7 +209,7 @@ function validarYEnviar(event) {
 
     const formData = new FormData();
     formData.append('nombre_cliente', nombreCliente);
-    formData.append('telefono_cliente', telefonoCliente); 
+    formData.append('telefono_cliente', telefonoCliente); // Mandamos lo que haya (o nada) para que Django no se queje
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
@@ -238,7 +239,7 @@ function validarYEnviar(event) {
                     });
                 }
             } else {
-                // Al pagar en efectivo, le avisamos y lo mandamos directo a la pantalla de seguimiento
+                // Al pagar en efectivo, pasamos directo a la pantalla de seguimiento (notificaciones web)
                 Swal.fire({
                     title: '¡Pedido Registrado!', 
                     text: 'Acercate a la caja a abonar en efectivo para que empecemos a prepararlo. ¡Te esperamos!', 
@@ -259,6 +260,7 @@ function validarYEnviar(event) {
         Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.' });
     });
 }
+
 // ==========================================================================
 // MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL (Acordeón, Radios y Checkboxes)
 // ==========================================================================
@@ -577,6 +579,10 @@ function procesarCambioEstado(elemento, nuevoEstado) {
                 tr.style.borderLeft = '5px solid var(--verde-sanmartin, #28a745)';
                 if(etiqueta) { etiqueta.innerText = '¡Listo!'; etiqueta.style.background = 'var(--verde-sanmartin, #28a745)'; etiqueta.style.color = 'white'; }
                 if(contenedorBotones) contenedorBotones.style.display = 'none'; 
+            } else if (nuevoEstado === 'demorado') {
+                if(etiqueta) { etiqueta.innerText = 'Demorado'; etiqueta.style.background = '#fd7e14'; etiqueta.style.color = 'white'; }
+                elemento.innerHTML = textoOriginal;
+                elemento.style.pointerEvents = 'auto';
             } else {
                 if(etiqueta) { etiqueta.innerText = 'En Preparación'; etiqueta.style.background = 'var(--azul-sanmartin, #007bff)'; etiqueta.style.color = 'white'; }
                 elemento.innerHTML = textoOriginal;
