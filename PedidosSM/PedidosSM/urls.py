@@ -14,7 +14,6 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
@@ -23,10 +22,11 @@ from django.views.static import serve
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', include('pedidos.urls')),
+    # Tu app de pedidos
+    path('', include('pedidos.urls')), 
 ]
 
-# 🔥 FORZAMOS A DJANGO A MOSTRAR LAS FOTOS EN PRODUCCIÓN 🔥
+# 🔥 ESTO ES LA MAGIA: Fuerza a Django a mostrar fotos aunque estemos en un servidor de Producción
 urlpatterns += [
     re_path(r'^media/(?P<path>.*)$', serve, {
         'document_root': settings.MEDIA_ROOT,
