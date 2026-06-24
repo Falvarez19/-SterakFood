@@ -514,7 +514,9 @@ def estado_pedido_api(request, pedido_id):
         pedido = Pedido.objects.get(id=pedido_id)
         return JsonResponse({
             'success': True,
-            'estado': pedido.estado 
+            'estado': pedido.estado,
+            'tipo_entrega': pedido.tipo_entrega,
+            'tipo_pago': pedido.tipo_pago  # <-- ¡Agregamos esto!
         })
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})

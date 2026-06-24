@@ -1,60 +1,161 @@
 {% extends 'pedidos/base.html' %}
 
 {% block content %}
+<style>
+    /* ANIMACIONES CSS PURAS (Cero imágenes externas) */
+    .loader {
+        border: 4px solid #e9ecef;
+        border-top: 4px solid #dfb23e; /* Dorado del club */
+        border-radius: 50%;
+        width: 50px;
+        height: 50px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 10px auto;
+    }
+    
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .icono-estado {
+        font-size: 3.5rem;
+        margin-bottom: 10px;
+        display: block;
+    }
+
+    .animacion-pulso {
+        animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.15); }
+        100% { transform: scale(1); }
+    }
+</style>
+
 <div class="container" style="text-align: center; margin-top: 50px;">
     <h2>Pedido Nº {{ pedido.id }}</h2>
-    <p>No cierres esta pantalla. Te avisaremos por acá.</p>
+    <p style="color: #6c757d;">No cierres esta pantalla. Te avisaremos por acá.</p>
 
+    <!-- BARRA DE ESTADO MEJORADA -->
     <div id="barra-estado" style="
-        padding: 20px; 
+        padding: 30px 20px; 
         margin: 30px auto; 
         max-width: 400px; 
-        border-radius: 10px; 
-        font-weight: bold;
-        font-size: 1.2rem;
+        border-radius: 15px; 
         background-color: #f8f9fa;
         color: #333;
         transition: all 0.5s ease;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        box-shadow: 0 8px 15px rgba(0,0,0,0.1);
     ">
-        ⏳ Cargando estado del pedido...
+        <!-- Acá adentro inyectamos el dibujito y el texto desde JS -->
+        <div id="icono-visual"><div class="loader"></div></div>
+        <div id="texto-estado" style="font-size: 1.2rem; font-weight: bold;">
+            Conectando con la cocina...
+        </div>
     </div>
+
+    <!-- BOTÓN DE SONIDO -->
+    <button id="btn-sonido" onclick="habilitarSonido()" style="
+        margin-top: 10px; 
+        padding: 12px 25px; 
+        border-radius: 25px; 
+        border: 1px solid #ccc;
+        background-color: #fff;
+        color: #555;
+        cursor: pointer;
+        font-size: 0.95rem;
+        font-weight: bold;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        transition: all 0.3s;
+    ">
+        🔕 Tocar para activar sonido
+    </button>
 </div>
 
 <script>
     const pedidoId = "{{ pedido.id }}";
     const barraEstado = document.getElementById('barra-estado');
+    const iconoVisual = document.getElementById('icono-visual');
+    const textoEstado = document.getElementById('texto-estado');
+    
+    const sonidoNotificacion = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+    
+    let estadoAnterior = null; 
+    let sonidoHabilitado = false;
+
+    function habilitarSonido() {
+        sonidoNotificacion.play().then(() => {
+            sonidoNotificacion.pause();
+            sonidoNotificacion.currentTime = 0;
+            sonidoHabilitado = true;
+            
+            const btn = document.getElementById('btn-sonido');
+            btn.innerHTML = '🔊 Sonido activado (Dejá la pantalla prendida)';
+            btn.style.backgroundColor = '#e8f5e9'; 
+            btn.style.borderColor = '#198754';
+            btn.style.color = '#198754';
+        }).catch(error => console.log("Audio bloqueado", error));
+    }
 
     function revisarEstado() {
         fetch(`/api/pedido/${pedidoId}/estado/`)
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    actualizarBarra(data.estado);
+                    if (estadoAnterior !== null && estadoAnterior !== data.estado) {
+                        if (sonidoHabilitado) {
+                            sonidoNotificacion.play().catch(e => console.log(e)); 
+                        }
+                    }
+                    estadoAnterior = data.estado;
+                    
+                    // AHORA RECIBIMOS LOS 3 DATOS DE DJANGO
+                    actualizarBarra(data.estado, data.tipo_entrega, data.tipo_pago); 
                 }
             })
             .catch(error => console.error('Error consultando estado:', error));
     }
 
-    function actualizarBarra(estado) {
+    function actualizarBarra(estado, tipoEntrega, tipoPago) { 
         if (estado === 'pendiente') {
             barraEstado.style.backgroundColor = '#f8f9fa';
             barraEstado.style.color = '#333';
-            barraEstado.innerHTML = '⏳ Esperando pago en caja o confirmación...';
+            
+            // LA MAGIA DE LA CONDICIÓN DE PAGO
+            if (tipoPago === 'efectivo') {
+                iconoVisual.innerHTML = '💵';
+                iconoVisual.className = 'icono-estado animacion-pulso';
+                textoEstado.innerHTML = 'Acercate a pagar en el mostrador para empezar a preparar tu pedido.';
+            } else {
+                iconoVisual.innerHTML = '<div class="loader"></div>';
+                iconoVisual.className = 'icono-estado';
+                textoEstado.innerHTML = 'Esperando confirmación del pago online...';
+            }
         } 
         else if (estado === 'preparacion') {
             barraEstado.style.backgroundColor = '#ffc107'; 
             barraEstado.style.color = '#000';
-            barraEstado.innerHTML = '👨‍🍳 ¡Pedido en preparación! Lo estamos cocinando.';
+            iconoVisual.innerHTML = '👨‍🍳';
+            iconoVisual.className = 'icono-estado animacion-pulso';
+            textoEstado.innerHTML = '¡En preparación! Marchando el pedido.';
         } 
         else if (estado === 'listo') {
             barraEstado.style.backgroundColor = '#198754';
             barraEstado.style.color = '#fff';
-            barraEstado.innerHTML = '✅ ¡TU PEDIDO ESTÁ LISTO! Vení a retirarlo.';
+            iconoVisual.innerHTML = '✅';
+            iconoVisual.className = 'icono-estado'; // Quitamos el pulso para que quede fijo
+            
+            if (tipoEntrega === 'mesa') {
+                textoEstado.innerHTML = '¡LISTO! Ya te lo estamos llevando a la mesa.';
+            } else {
+                textoEstado.innerHTML = '¡TU PEDIDO ESTÁ LISTO! Vení a retirarlo por la barra.';
+            }
         }
     }
 
-    // Ejecuta inmediatamente la primera vez y luego cada 5 segundos
     revisarEstado();
     setInterval(revisarEstado, 5000);
 </script>
