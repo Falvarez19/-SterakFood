@@ -34,7 +34,8 @@ class Producto(models.Model):
     descripcion = models.TextField(blank=True, null=True)
     precio = models.DecimalField(max_digits=10, decimal_places=2)
     disponible = models.BooleanField(default=True)
-
+    imagen = models.ImageField(upload_to='productos_img/', null=True, blank=True)
+    
     # Opciones de personalización (Se muestran como selects en el Frontend)
     variantes = models.CharField(max_length=255, blank=True, null=True)
     guarniciones = models.CharField(max_length=255, blank=True, null=True)
