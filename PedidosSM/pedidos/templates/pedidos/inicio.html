@@ -32,9 +32,10 @@
                     {% for producto in categoria.list %}
                         <div class="tarjeta-producto" style="overflow: hidden;">
                             
+                            <!-- 🔥 ACÁ ESTÁ EL ARREGLO VISUAL DE LA FOTO 🔥 -->
                             {% if producto.imagen %}
-                                <div class="tarjeta-imagen" style="width: 100%; height: 180px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
-                                    <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                <div class="tarjeta-imagen" style="width: 100%; height: 180px; border-bottom: 1px solid var(--borde); overflow: hidden;">
+                                    <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}" style="width: 100%; height: 100%; object-fit: cover; object-position: center center;">
                                 </div>
                             {% endif %}
 
