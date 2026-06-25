@@ -1,8 +1,7 @@
 from django.contrib import admin
 from django.urls import path
 from . import views
-from django.conf import settings             # <-- Agregar esto
-from django.conf.urls.static import static
+
 app_name = 'pedidos'
 
 urlpatterns = [
@@ -56,5 +55,3 @@ urlpatterns = [
     path('api/pedidos-pendientes/', views.api_pedidos_pendientes, name='api_pedidos_pendientes'),
     path('api/marcar-impreso/<int:pedido_id>/', views.api_marcar_impreso, name='api_marcar_impreso'),
 ]
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
