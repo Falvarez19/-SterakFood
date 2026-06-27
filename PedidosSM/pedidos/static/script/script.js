@@ -659,3 +659,19 @@ function actualizarPuestosAjax(event, form) {
     .then(() => { form.style.backgroundColor = "rgba(40, 167, 69, 0.1)"; setTimeout(() => form.style.backgroundColor = "transparent", 800); })
     .catch(error => Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error al guardar los mostradores.' }));
 }
+
+window.addEventListener('load', () => {
+    const btnInstalar = document.getElementById('btn-instalar-nav');
+    
+    // Verifica si la web ya se está ejecutando como aplicación (standalone)
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+    
+    // Si NO está instalada, mostramos el botón
+    if (!isStandalone) {
+        btnInstalar.style.display = 'flex';
+        
+        btnInstalar.addEventListener('click', () => {
+            alert("📱 Tip: Tocá el menú de tu navegador y seleccioná 'Agregar a pantalla de inicio' para tener el Buffet a mano.");
+        });
+    }
+});

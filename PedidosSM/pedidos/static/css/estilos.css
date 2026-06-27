@@ -1046,3 +1046,17 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
 .swal2-container {
     z-index: 9999 !important;
 }
+
+
+#btn-instalar-nav {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--text-color);
+    margin-right: 10px;
+    padding: 5px;
+}
+
+#btn-instalar-nav:hover {
+    color: var(--azul-sanmartin);
+}
