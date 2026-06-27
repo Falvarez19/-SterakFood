@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.timezone import localtime  
+from .forms import ProductoForm
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
 
 # ==========================================================================
@@ -385,12 +386,41 @@ def panel_control(request):
         'categorias': Categoria.objects.all(), 'filtro_categoria': filtro_categoria, 'filtro_puesto': filtro_puesto,
     })
 
+# ==========================================
+# VISTAS DE CREACIÓN Y EDICIÓN DE PRODUCTOS
+# ==========================================
+
 def agregar_producto(request):
     if request.method == 'POST':
-        cat = Categoria.objects.get(id=request.POST.get('categoria'))
-        prod = Producto.objects.create(nombre=request.POST.get('nombre'), precio=request.POST.get('precio'), categoria=cat)
-        prod.puntos_venta.set(request.POST.getlist('puestos'))
-    return redirect('pedidos:panel_control')
+        # request.FILES es clave para que guarde la imagen en el disco
+        form = ProductoForm(request.POST, request.FILES)
+        if form.is_valid():
+            form.save()
+            return redirect('pedidos:panel_control')
+    else:
+        form = ProductoForm()
+    
+    return render(request, 'pedidos/formulario_producto.html', {
+        'form': form, 
+        'accion': 'Agregar Nuevo Producto'
+    })
+
+def editar_producto(request, producto_id):
+    producto = get_object_or_404(Producto, id=producto_id)
+    
+    if request.method == 'POST':
+        form = ProductoForm(request.POST, request.FILES, instance=producto)
+        if form.is_valid():
+            form.save()
+            return redirect('pedidos:panel_control')
+    else:
+        form = ProductoForm(instance=producto)
+        
+    return render(request, 'pedidos/formulario_producto.html', {
+        'form': form, 
+        'accion': f'Editar: {producto.nombre}',
+        'producto': producto
+    })
 
 def eliminar_producto(request, producto_id):
     get_object_or_404(Producto, id=producto_id).delete()
