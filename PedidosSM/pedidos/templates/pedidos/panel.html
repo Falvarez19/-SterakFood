@@ -7,6 +7,19 @@
 {% endblock %}
 
 {% block content %}
+
+
+<div style="background: var(--fondo-card); padding: 20px; border-radius: 12px; border: 2px solid var(--azul-sanmartin); margin-bottom: 25px; text-align: center;">
+    <h2 style="margin-top: 0;">Interruptor Maestro del Buffet</h2>
+    <p>Si desactivás esto, nadie podrá realizar pedidos aunque tengan el link.</p>
+    
+    <a href="{% url 'pedidos:cambiar_estado_global' %}" 
+       class="btn-panel {% if buffet_habilitado %}btn-rojo{% else %}btn-verde{% endif %}" 
+       style="font-size: 1.2rem; padding: 15px 30px;">
+       {{ buffet_habilitado|yesno:"🔴 DESACTIVAR PEDIDOS,🟢 ACTIVAR PEDIDOS" }}
+    </a>
+
+    
 <div class="container dash-container">
     <h1 style="margin-bottom: 20px; font-size: 1.8rem;">Tablero de Control 🚀</h1>
 

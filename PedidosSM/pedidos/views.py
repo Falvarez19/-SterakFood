@@ -555,3 +555,7 @@ def seguimiento_pedido(request, pedido_id):
     """Vista para que los clientes que pagan en efectivo puedan ver la pantalla"""
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
+
+def realizar_pedido(request):
+    if not Configuracion.objects.get(id=1).buffet_habilitado:
+        return render(request, 'pedidos/cerrado.html')
