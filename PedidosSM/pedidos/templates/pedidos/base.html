@@ -81,31 +81,6 @@
         {% block content %}{% endblock %}
     </main>
 
-    <!-- (Secciones de Carrito y Modales omitidas por brevedad, mantené las tuyas) -->
-
-    <script>
-        // Lógica del Botón de Instalación
-        window.addEventListener('load', () => {
-            const btnInstalar = document.getElementById('btn-instalar-nav');
-            const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-            
-            if (!isStandalone && btnInstalar) {
-                btnInstalar.style.display = 'flex';
-                btnInstalar.addEventListener('click', () => {
-                    alert("📱 Para tener el Buffet como App: Tocá el menú de tu navegador y seleccioná 'Agregar a pantalla de inicio'.");
-                });
-            }
-
-            // Toggle de Tema
-            const toggle = document.getElementById('theme-toggle');
-            if (localStorage.getItem('theme') === 'dark') toggle.checked = true;
-            toggle.addEventListener('change', () => {
-                const isDark = toggle.checked;
-                document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
-                localStorage.setItem('theme', isDark ? 'dark' : 'light');
-            });
-        });
-    </script>
     
     <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
