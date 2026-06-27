@@ -696,3 +696,26 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
 window.addEventListener('appinstalled', () => {
     document.getElementById('btn-instalar-nav').style.display = 'none';
 });
+
+// ==========================================================================
+// MÓDULO 6: CONTROL DE MODO OSCURO / CLARO
+// ==========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    const themeToggle = document.getElementById('theme-toggle');
+    
+    // 1. Cargar preferencia guardada inmediatamente (Por defecto Dark)
+    const currentTheme = localStorage.getItem('theme') || 'dark';
+    document.body.setAttribute('data-theme', currentTheme);
+    
+    // 2. Sincronizar el botoncito visual con el tema actual
+    if(themeToggle) {
+        themeToggle.checked = (currentTheme === 'dark');
+        
+        // 3. Escuchar cada vez que el usuario hace clic en el sol/luna
+        themeToggle.addEventListener('change', () => {
+            const newTheme = themeToggle.checked ? 'dark' : 'light';
+            document.body.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+        });
+    }
+});

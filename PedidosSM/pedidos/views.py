@@ -575,11 +575,11 @@ def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'): 
         return redirect('pedidos:login_dashboard')
     
-    # Suponiendo que tienes un modelo llamado 'Configuracion'
-    # Si no lo tienes, deberás crearlo mañana con un campo 'buffet_habilitado'
     from .models import Configuracion 
-    config = Configuracion.objects.first()
-    if config:
-        config.buffet_habilitado = not config.buffet_habilitado
-        config.save()
+    # get_or_create evita el Error 500 creando la fila si no existe
+    config, created = Configuracion.objects.get_or_create(id=1)
     
+    config.buffet_habilitado = not config.buffet_habilitado
+    config.save()
+    
+    return redirect('pedidos:panel_control')

@@ -1064,3 +1064,34 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     background-color: #0c2a4f;
     transform: scale(1.05);
 }
+
+/* =========================================
+   CORRECCIÓN DE FORMULARIOS (Responsive)
+   ========================================= */
+.formulario-producto-container {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 10px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.form-group { 
+    display: flex; 
+    flex-direction: column; 
+    margin-bottom: 15px; 
+    width: 100%; 
+    box-sizing: border-box;
+}
+
+.form-control, .input-grande, select, input[type="text"], input[type="number"] {
+    width: 100%; 
+    max-width: 100%;
+    box-sizing: border-box !important; 
+    padding: 12px; 
+    border-radius: 8px; 
+    border: 1px solid var(--borde);
+    background: var(--bg-color);
+    color: var(--text-color);
+}
