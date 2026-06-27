@@ -7,16 +7,17 @@
     <title>{% block title %}Buffet San Martín{% endblock %}</title>
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="preload" as="image" href="{% static 'img/fondo-buffet.jpg' %}">
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=13">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#103b70">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Buffet SM">
     <link rel="apple-touch-icon" href="{% static 'img/logo.png' %}">
+
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
@@ -44,7 +45,6 @@
                 <img src="{% static 'img/logo.png' %}" alt="Escudo San Martín" class="nav-logo">
                 <span class="logo-texto">Buffet San Martín</span>
             </a>
-            
             <div class="nav-acciones">
                 <div class="theme-switch-wrapper">
                     <span class="icono-clima">☀️</span>
@@ -54,7 +54,6 @@
                     </label>
                     <span class="icono-clima">🌙</span>
                 </div>
-                
                 {% block nav_acciones %}
                     <a href="{% url 'pedidos:inicio' %}" class="btn-nav-ghost">Menú</a>
                     <button class="btn-nav-cart-icon" onclick="abrirCarrito()">
@@ -73,119 +72,16 @@
     <main>
         {% block content %}{% endblock %}
     </main>
-
-    <div id="carrito-overlay" class="carrito-overlay" onclick="cerrarCarrito()"></div>
-    <div id="carrito-sidebar" class="carrito-sidebar">
-        <div class="carrito-header">
-            <h3>Tu Pedido</h3>
-            <button class="btn-cerrar" onclick="cerrarCarrito()">×</button>
-        </div>
-        <div id="carrito-items" class="carrito-items"></div>
-        <div class="carrito-footer">
-            <div class="carrito-total" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; font-size: 1.1rem; font-weight: bold;">
-                <span>Total:</span>
-                <span class="item-precio" style="font-size: 1.3rem; color: var(--azul-sanmartin);">$<span id="carrito-precio-total">0.00</span></span>
-            </div>
-            
-            <button type="button" onclick="vaciarCarritoTotal()" style="width: 100%; background: transparent; border: 1px solid var(--error); color: var(--error); padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 10px; transition: all 0.2s ease;">
-                🗑️ Vaciar Carrito
-            </button>
-            
-            <button class="btn-pagar-block" onclick="abrirModalEntrega()" style="margin-top: 0;">
-                Confirmar Pedido
-            </button>
-        </div>
-    </div>
-
-    <div id="modal-entrega" class="modal-overlay">
-        <div class="modal-content">
-            <button class="btn-cerrar-modal" type="button" onclick="cerrarModalEntrega()">×</button>
-            <h2 class="modal-titulo">Confirmar Pedido</h2>
-            <form id="formCheckout">
-                {% csrf_token %}
-                <div class="form-group">
-                    <label for="nombre_cliente">Nombre y Apellido</label>
-                    <input type="text" id="nombre_cliente" name="nombre_cliente" class="input-grande" placeholder="Ej: Alvaro Pérez" required>
-                </div>
-                
-                <div class="form-group">
-                    <label for="comentarios_pedido">Notas / Horario (Opcional)</label>
-                    <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Lo paso a buscar a las 22:30hs">
-                </div>
-                
-                <h3 class="seccion-titulo">¿Cómo lo recibís?</h3>
-                <div class="opciones-grid">
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_entrega" value="mostrador" checked onchange="toggleFormularioMesa()">
-                        <div class="opcion-contenido"><span class="emoji">🛍️</span><span class="texto">Retiro en mostrador</span></div>
-                    </label>
-                    <label class="opcion-card" id="label-mesa">
-                        <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
-                        <div class="opcion-contenido"><span class="emoji">🍽️</span><span class="texto">Estoy en una mesa</span></div>
-                    </label>
-                </div>
-                <div id="form-mesa" class="form-group oculto" style="margin-top: 15px;">
-                    <label for="numero_mesa">Número de Mesa</label>
-                    <input type="number" id="numero_mesa" name="numero_mesa" class="input-grande input-destacado" placeholder="Ej: 4">
-                    
-                    <label style="display: flex; align-items: center; gap: 10px; margin-top: 15px; cursor: pointer; font-size: 0.95rem; background: rgba(0,0,0,0.05); padding: 10px; border-radius: 8px;">
-                        <input type="checkbox" id="armar_mesa" style="width: 22px; height: 22px; accent-color: var(--azul-sanmartin);">
-                        <span style="color: var(--text-color);">🍽️ Falta armar la mesa (traer cubiertos, etc.)</span>
-                    </label>
-                </div>
-                
-                <h3 class="seccion-titulo">Medio de Pago</h3>
-                <div class="opciones-grid">
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="mercadopago" checked>
-                        <div class="opcion-contenido">
-                            <img src="{% static 'img/logo-mp.png' %}" alt="MercadoPago" style="height: 32px; width: auto; max-width: 90px; object-fit: contain; margin-right: 12px;">
-                            <span class="texto">MercadoPago</span>
-                        </div>
-                    </label>
-
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="nave">
-                        <div class="opcion-contenido">
-                            <img src="{% static 'img/logo-modo.png' %}" alt="MODO / Nave" style="height: 32px; width: auto; max-width: 90px; object-fit: contain; margin-right: 12px;">
-                            <span class="texto">MODO / Nave</span>
-                        </div>
-                    </label>
-                    
-                    <label class="opcion-card" id="label-efectivo" style="opacity: 0.5; filter: grayscale(100%); cursor: not-allowed;">
-                        <input type="radio" name="tipo_pago" value="efectivo" disabled>
-                        <div class="opcion-contenido">
-                            <span class="emoji" style="font-size: 32px; margin-right: 12px;">💵</span>
-                            <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                                <span class="texto" style="text-decoration: line-through;">Efectivo</span>
-                                <small style="font-size: 0.85em; margin-top: 4px; color: #dc3545; font-weight: bold;">(Pausado temporalmente)</small>
-                            </div>
-                        </div>
-                    </label>
-                </div>
-                <div id="aviso-pago" style="display: none; color: #dc3545; margin-top: 10px; font-size: 0.9em; text-align: center;">
-                    * El pago en efectivo no está disponible en este sector.
-                </div>
-                
-                <button type="button" class="btn-pagar-block" onclick="validarYEnviar(event)" style="margin-top: 20px;">Enviar Pedido 🚀</button>
-            </form>
-        </div>
-    </div>
-
+    
     <script>
         const toggle = document.getElementById('theme-toggle');
-        
-        if (localStorage.getItem('theme') === 'dark') {
-            toggle.checked = true;
-        }
-
+        if (localStorage.getItem('theme') === 'dark') toggle.checked = true;
         toggle.addEventListener('change', () => {
             const isDark = toggle.checked;
             document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
             localStorage.setItem('theme', isDark ? 'dark' : 'light');
         });
     </script>
-    
     <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
 </body>
