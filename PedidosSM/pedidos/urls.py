@@ -56,4 +56,13 @@ urlpatterns = [
     # ==========================================
     path('api/pedidos-pendientes/', views.api_pedidos_pendientes, name='api_pedidos_pendientes'),
     path('api/marcar-impreso/<int:pedido_id>/', views.api_marcar_impreso, name='api_marcar_impreso'),
+
+    # ==========================================
+    # 5. volviendolo una app
+    # ==========================================
+
+
+    path('manifest.json', TemplateView.as_view(template_name='manifest.json', content_type='application/json')),
+    path('sw.js', TemplateView.as_view(template_name='sw.js', content_type='application/javascript')),
+
 ]

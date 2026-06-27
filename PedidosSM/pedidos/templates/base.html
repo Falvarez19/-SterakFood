@@ -11,15 +11,24 @@
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=13">
     {% block extra_css %}{% endblock %}
 
-    <!-- ========================================== -->
-    <!-- CONFIGURACIÓN PWA (App para Celulares)     -->
-    <!-- ========================================== -->
-    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#103b70">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Buffet SM">
     <link rel="apple-touch-icon" href="{% static 'img/icono-app.png' %}">
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').then(function(registration) {
+                    console.log('App lista para instalarse.');
+                }).catch(function(error) {
+                    console.log('Fallo el Service Worker:', error);
+                });
+            });
+        }
+    </script>
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
@@ -100,8 +109,6 @@
                     <input type="text" id="nombre_cliente" name="nombre_cliente" class="input-grande" placeholder="Ej: Alvaro Pérez" required>
                 </div>
                 
-                <!-- EL CAMPO DEL TELÉFONO FUE ELIMINADO PARA ACELERAR LA VENTA -->
-                
                 <div class="form-group">
                     <label for="comentarios_pedido">Notas / Horario (Opcional)</label>
                     <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Lo paso a buscar a las 22:30hs">
@@ -133,7 +140,6 @@
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="mercadopago" checked>
                         <div class="opcion-contenido">
-                            <!-- Logo MP (Ajustado para logos horizontales) -->
                             <img src="{% static 'img/logo-mp.png' %}" alt="MercadoPago" style="height: 32px; width: auto; max-width: 90px; object-fit: contain; margin-right: 12px;">
                             <span class="texto">MercadoPago</span>
                         </div>
@@ -142,7 +148,6 @@
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="nave">
                         <div class="opcion-contenido">
-                            <!-- Logo MODO (Ajustado para logos horizontales) -->
                             <img src="{% static 'img/logo-modo.png' %}" alt="MODO / Nave" style="height: 32px; width: auto; max-width: 90px; object-fit: contain; margin-right: 12px;">
                             <span class="texto">MODO / Nave</span>
                         </div>
