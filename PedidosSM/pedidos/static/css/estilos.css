@@ -1047,17 +1047,20 @@ button, a, input, select, .btn-cantidad, .opcion-radio { touch-action: manipulat
     z-index: 9999 !important;
 }
 
-#btn-instalar-nav {
-    background: rgba(255, 255, 255, 0.1); /* Fondo sutil */
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 50%; /* Botón circular */
-    padding: 8px;
-    color: #ffc107; /* Color dorado San Martín */
-    transition: all 0.3s ease;
+.btn-instalar-app {
+    background-color: #103b70; /* Azul Club */
+    color: #d4af37; /* Dorado San Martín */
+    border: 2px solid #d4af37;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-weight: bold;
     cursor: pointer;
+    font-size: 0.85rem;
+    margin-right: 10px;
+    transition: all 0.3s ease;
 }
 
-#btn-instalar-nav:hover {
-    background: rgba(255, 255, 255, 0.2);
-    transform: scale(1.1);
+.btn-instalar-app:hover {
+    background-color: #0c2a4f;
+    transform: scale(1.05);
 }

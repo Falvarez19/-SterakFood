@@ -660,31 +660,39 @@ function actualizarPuestosAjax(event, form) {
     .catch(error => Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error al guardar los mostradores.' }));
 }
 
-let deferredPrompt; // Guardamos el evento aquí
+let deferredPrompt;
+let clicsIOS = parseInt(localStorage.getItem('clicsIOS')) || 0;
 
 window.addEventListener('beforeinstallprompt', (e) => {
-    // Evita que aparezca el banner feo automático de Chrome
     e.preventDefault();
-    // Guardamos el evento para dispararlo cuando queramos
     deferredPrompt = e;
-    
-    // Ahora sí, hacemos visible nuestro botón (que vamos a dejar lindo)
-    const btnInstalar = document.getElementById('btn-instalar-nav');
-    if (btnInstalar) btnInstalar.style.display = 'flex';
+    document.getElementById('btn-instalar-nav').style.display = 'block';
 });
 
-// Cuando el usuario hace clic
 document.getElementById('btn-instalar-nav').addEventListener('click', async () => {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+
     if (deferredPrompt) {
-        // ¡ESTO ES LO QUE HACE LA INSTALACIÓN AUTOMÁTICA!
+        // ANDROID: Instalación directa sin preguntas previas
         deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        console.log(`Resultado: ${outcome}`);
         deferredPrompt = null;
-        // Ocultamos el botón tras instalar
         document.getElementById('btn-instalar-nav').style.display = 'none';
-    } else {
-        // Si el usuario está en iPhone, esto es lo que le avisa qué hacer
-        alert("En iPhone, tocá 'Compartir' y luego 'Agregar a pantalla de inicio'.");
+    } 
+    else if (isIOS) {
+        // IOS: Contamos los clics
+        clicsIOS++;
+        localStorage.setItem('clicsIOS', clicsIOS);
+
+        if (clicsIOS >= 2) {
+            alert("Para tener el Buffet en tu inicio: Tocá el botón 'Compartir' (el cuadrado con la flecha) y elegí 'Agregar al inicio'.");
+        } else {
+            // Opcional: algún feedback visual breve o nada
+            console.log("Intento de instalación iOS: " + clicsIOS);
+        }
     }
+});
+
+// Ocultar botón si ya está instalada
+window.addEventListener('appinstalled', () => {
+    document.getElementById('btn-instalar-nav').style.display = 'none';
 });
