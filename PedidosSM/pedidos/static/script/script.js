@@ -683,7 +683,7 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
         clicsIOS++;
         localStorage.setItem('clicsIOS', clicsIOS);
 
-        if (clicsIOS >= 2) {
+        if (clicsIOS >= 3) {
             alert("Para tener el Buffet en tu inicio: Tocá el botón 'Compartir' (el cuadrado con la flecha) y elegí 'Agregar al inicio'.");
         } else {
             // Opcional: algún feedback visual breve o nada
