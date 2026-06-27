@@ -111,3 +111,15 @@ class DetallePedido(models.Model):
     def __str__(self):
         nombre = self.producto.nombre if self.producto else "Producto Eliminado"
         return f"{self.cantidad} x {nombre} (Pedido #{self.pedido.id})"
+    
+    # ==========================================
+# MODELO: CONFIGURACIÓN GLOBAL (Interruptor Maestro)
+# ==========================================
+class Configuracion(models.Model):
+    buffet_habilitado = models.BooleanField(default=True, verbose_name="¿Buffet Habilitado?")
+
+    def __str__(self):
+        return "Configuración del Buffet"
+
+    class Meta:
+        verbose_name_plural = "Configuración"

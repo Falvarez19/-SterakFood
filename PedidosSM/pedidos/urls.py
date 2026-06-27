@@ -52,6 +52,7 @@ urlpatterns = [
     path('dashboard/login/', views.login_dashboard, name='login_dashboard'),
     path('dashboard/producto/nuevo/', views.agregar_producto, name='agregar_producto'),
     path('dashboard/producto/editar/<int:producto_id>/', views.editar_producto, name='editar_producto'),
+    path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
 
     # ==========================================
     # 5. API PARA TICKETERA LOCAL (NUEVO)

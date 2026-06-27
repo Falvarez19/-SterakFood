@@ -10,15 +10,28 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.timezone import localtime  
 from .forms import ProductoForm
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
-
+from django.core.exceptions import PermissionDenied
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
 # ==========================================================================
+
+def verificar_buffet_abierto(view_func):
+    from functools import wraps
+    from .models import Configuracion
+    
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        config = Configuracion.objects.first()
+        if config and not config.buffet_habilitado:
+            return render(request, 'pedidos/cerrado.html')
+        return view_func(request, *args, **kwargs)
+    return wrapper
 
 def bienvenida(request):
     puestos = PuntoVenta.objects.filter(abierto=True)
     return render(request, 'pedidos/bienvenida.html', {'puestos': puestos})
 
+@verificar_buffet_abierto
 def inicio(request):
     puestos = PuntoVenta.objects.all()
     puesto_slug = request.GET.get('puesto')
@@ -556,6 +569,17 @@ def seguimiento_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
-def realizar_pedido(request):
-    if not Configuracion.objects.get(id=1).buffet_habilitado:
-        return render(request, 'pedidos/cerrado.html')
+
+
+def cambiar_estado_global(request):
+    if not request.session.get('dashboard_auth'): 
+        return redirect('pedidos:login_dashboard')
+    
+    # Suponiendo que tienes un modelo llamado 'Configuracion'
+    # Si no lo tienes, deberás crearlo mañana con un campo 'buffet_habilitado'
+    from .models import Configuracion 
+    config = Configuracion.objects.first()
+    if config:
+        config.buffet_habilitado = not config.buffet_habilitado
+        config.save()
+    
