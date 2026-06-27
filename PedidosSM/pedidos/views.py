@@ -386,6 +386,11 @@ def login_dashboard(request):
 
 def panel_control(request):
     if not request.session.get('dashboard_auth'): return redirect('pedidos:login_dashboard')
+    
+    # 1. Buscamos la configuración (si no existe, la crea sola)
+    from .models import Configuracion
+    config, created = Configuracion.objects.get_or_create(id=1)
+
     pedidos = Pedido.objects.all().order_by('-fecha_creacion')
     productos = Producto.objects.all().order_by('categoria__nombre', 'nombre')
     
@@ -395,8 +400,14 @@ def panel_control(request):
     if filtro_puesto: productos = productos.filter(puntos_venta__id=filtro_puesto)
 
     return render(request, 'pedidos/panel.html', {
-        'pedidos': pedidos, 'productos': productos, 'puestos': PuntoVenta.objects.all(),
-        'categorias': Categoria.objects.all(), 'filtro_categoria': filtro_categoria, 'filtro_puesto': filtro_puesto,
+        'pedidos': pedidos, 
+        'productos': productos, 
+        'puestos': PuntoVenta.objects.all(),
+        'categorias': Categoria.objects.all(), 
+        'filtro_categoria': filtro_categoria, 
+        'filtro_puesto': filtro_puesto,
+        # 2. Le pasamos el estado actual al botón del HTML
+        'buffet_habilitado': config.buffet_habilitado,
     })
 
 # ==========================================
