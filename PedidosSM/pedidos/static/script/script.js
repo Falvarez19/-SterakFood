@@ -660,18 +660,31 @@ function actualizarPuestosAjax(event, form) {
     .catch(error => Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error al guardar los mostradores.' }));
 }
 
-window.addEventListener('load', () => {
+let deferredPrompt; // Guardamos el evento aquí
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    // Evita que aparezca el banner feo automático de Chrome
+    e.preventDefault();
+    // Guardamos el evento para dispararlo cuando queramos
+    deferredPrompt = e;
+    
+    // Ahora sí, hacemos visible nuestro botón (que vamos a dejar lindo)
     const btnInstalar = document.getElementById('btn-instalar-nav');
-    
-    // Verifica si la web ya se está ejecutando como aplicación (standalone)
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-    
-    // Si NO está instalada, mostramos el botón
-    if (!isStandalone) {
-        btnInstalar.style.display = 'flex';
-        
-        btnInstalar.addEventListener('click', () => {
-            alert("📱 Tip: Tocá el menú de tu navegador y seleccioná 'Agregar a pantalla de inicio' para tener el Buffet a mano.");
-        });
+    if (btnInstalar) btnInstalar.style.display = 'flex';
+});
+
+// Cuando el usuario hace clic
+document.getElementById('btn-instalar-nav').addEventListener('click', async () => {
+    if (deferredPrompt) {
+        // ¡ESTO ES LO QUE HACE LA INSTALACIÓN AUTOMÁTICA!
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log(`Resultado: ${outcome}`);
+        deferredPrompt = null;
+        // Ocultamos el botón tras instalar
+        document.getElementById('btn-instalar-nav').style.display = 'none';
+    } else {
+        // Si el usuario está en iPhone, esto es lo que le avisa qué hacer
+        alert("En iPhone, tocá 'Compartir' y luego 'Agregar a pantalla de inicio'.");
     }
 });
