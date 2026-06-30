@@ -10,7 +10,6 @@
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=13">
     {% block extra_css %}{% endblock %}
 
-    <!-- CONFIGURACIÓN PWA -->
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#103b70">
     <meta name="mobile-web-app-capable" content="yes">
@@ -34,12 +33,6 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
-    <script>
-        if (localStorage.getItem('theme') === 'dark') {
-            document.body.setAttribute('data-theme', 'dark');
-        }
-    </script>
-
     <nav class="navbar">
         <div class="nav-container">
             <a href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}" class="marca">
@@ -48,7 +41,6 @@
             </a>
             
             <div class="nav-acciones">
-                <!-- BOTÓN DE INSTALACIÓN MANUAL -->
                 <button id="btn-instalar-nav" class="btn-instalar-app" style="display: none;">
                     Descargar App
                 </button>
@@ -81,7 +73,28 @@
         {% block content %}{% endblock %}
     </main>
 
-    
+    <div id="carrito-overlay" class="carrito-overlay" onclick="cerrarCarrito()"></div>
+
+    <div id="carrito-sidebar" class="carrito-sidebar">
+        <div class="carrito-header">
+            <h3 style="margin: 0;">Tu Pedido 🛒</h3>
+            <button type="button" class="btn-cerrar" onclick="cerrarCarrito()">×</button>
+        </div>
+        
+        <div id="carrito-items" class="carrito-items">
+        </div>
+        
+        <div class="carrito-footer">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 1.2rem;">
+                <strong>Total:</strong>
+                <strong>$<span id="carrito-precio-total">0.00</span></strong>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" class="btn-panel btn-rojo" style="flex: 1; padding: 12px;" onclick="vaciarCarritoTotal()">Vaciar</button>
+                <button type="button" class="btn-panel btn-verde" style="flex: 2; padding: 12px;" onclick="abrirModalEntrega()">Continuar</button>
+            </div>
+        </div>
+    </div>
     <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
 </body>
