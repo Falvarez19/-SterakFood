@@ -73,6 +73,9 @@
         {% block content %}{% endblock %}
     </main>
 
+    <!-- ==========================================
+         ESTRUCTURA DEL CARRITO LATERAL
+         ========================================== -->
     <div id="carrito-overlay" class="carrito-overlay" onclick="cerrarCarrito()"></div>
 
     <div id="carrito-sidebar" class="carrito-sidebar">
@@ -95,6 +98,90 @@
             </div>
         </div>
     </div>
+
+    <!-- ==========================================
+         MODAL DE ENTREGA Y PAGO (Checkout)
+         ========================================== -->
+    <div id="modal-entrega" class="modal-overlay" onclick="if(event.target === this) cerrarModalEntrega()">
+        <div class="modal-content">
+            <button class="btn-cerrar-modal" onclick="cerrarModalEntrega()">×</button>
+            <h2 class="modal-titulo">Completá tu pedido 🚀</h2>
+            
+            <form id="form-checkout" onsubmit="validarYEnviar(event)">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>Tu Nombre y Apellido:</label>
+                    <input type="text" id="nombre_cliente" class="input-grande" placeholder="Ej: Lionel Messi" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Teléfono (Opcional):</label>
+                    <input type="tel" id="telefono_cliente" class="input-grande" placeholder="Ej: 1122334455">
+                </div>
+
+                <h3 class="seccion-titulo">¿Cómo te lo entregamos?</h3>
+                <div class="opciones-grid">
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_entrega" value="mostrador" onchange="toggleFormularioMesa()" checked>
+                        <div class="opcion-contenido">
+                            <span class="emoji">🚶</span>
+                            <span class="texto">Retiro por Mostrador</span>
+                        </div>
+                    </label>
+                    
+                    <label class="opcion-card" id="label-mesa">
+                        <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
+                        <div class="opcion-contenido">
+                            <span class="emoji">🍽️</span>
+                            <span class="texto">Llevar a mi Mesa</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="form-mesa" class="form-group oculto" style="margin-top: 15px;">
+                    <label>Número de Mesa:</label>
+                    <input type="text" id="numero_mesa" class="input-grande input-destacado" placeholder="Ej: 14">
+                    <label style="margin-top: 10px; display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <input type="checkbox" id="armar_mesa" style="width: 20px; height: 20px;">
+                        <span style="font-size: 0.9rem; color: var(--texto-mutado);">Falta armar la mesa (Cubiertos, pan, etc.)</span>
+                    </label>
+                </div>
+
+                <h3 class="seccion-titulo">¿Cómo vas a pagar?</h3>
+                <div class="opciones-grid">
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_pago" value="mercadopago" checked>
+                        <div class="opcion-contenido">
+                            <span class="emoji">📱</span>
+                            <span class="texto">Mercado Pago</span>
+                        </div>
+                    </label>
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_pago" value="nave">
+                        <div class="opcion-contenido">
+                            <span class="emoji">🏦</span>
+                            <span class="texto">MODO / Nave</span>
+                        </div>
+                    </label>
+                    <label class="opcion-card">
+                        <input type="radio" name="tipo_pago" value="efectivo">
+                        <div class="opcion-contenido">
+                            <span class="emoji">💵</span>
+                            <span class="texto">Efectivo en Caja</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="form-group" style="margin-top: 20px;">
+                    <label>Comentarios extras (Opcional):</label>
+                    <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Sin sal, aderezo aparte...">
+                </div>
+
+                <button type="submit" class="btn-pagar-block">Enviar Pedido 🚀</button>
+            </form>
+        </div>
+    </div>
+
     <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
 </body>
