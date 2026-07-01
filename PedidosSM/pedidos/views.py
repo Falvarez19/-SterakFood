@@ -222,8 +222,7 @@ def procesar_pedido(request):
     puesto_slug = request.session.get('puesto_carrito')
     punto_venta = PuntoVenta.objects.filter(slug=puesto_slug).first() if puesto_slug else None
 
-    # Todos nacen en pendiente. Si pagan por web, el webhook los pasa a 'preparacion'. 
-    # Si pagan en efectivo, vos lo pasas manualmente en el panel.
+    # Todos nacen en pendiente.
     estado_inicial = 'pendiente' 
 
     pedido = Pedido.objects.create(
@@ -274,12 +273,16 @@ def procesar_pedido(request):
     # INTEGRACIÓN DE MERCADO PAGO
     if pago == 'mercadopago':
         try:
-            # 🔥 TOKEN CORREGIDO
             sdk = mercadopago.SDK("APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326")
             host = request.get_host()
             preference_data = {
                 "items": [{"title": f"Pedido #{pedido.id}", "quantity": 1, "unit_price": float(pedido.total)}],
-                "back_urls": { "success": f"https://{host}/exito/{pedido.id}/", "failure": f"https://{host}/", "pending": f"https://{host}/" },
+                "back_urls": { 
+                    "success": f"https://{host}/exito/{pedido.id}/", 
+                    "failure": f"https://{host}/", 
+                    # 🔥 Ahora los pagos en estado "Pending" (transferencias) apuntan también al seguimiento
+                    "pending": f"https://{host}/exito/{pedido.id}/" 
+                },
                 "auto_return": "approved", "external_reference": str(pedido.id),
                 "notification_url": f"https://{host}/webhook-mp/"
             }
@@ -333,12 +336,13 @@ def webhook_mercadopago(request):
             data = json.loads(request.body)
             if data.get("action") == "payment.created" or data.get("type") == "payment":
                 payment_id = data.get("data", {}).get("id")
-                # 🔥 TOKEN CORREGIDO
                 token_mp = "APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326"
                 headers = {"Authorization": f"Bearer {token_mp}"}
                 mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
                 pago_info = mp_response.json()
                 
+                # 🔥 EL WEBHOOK TIENE LA PALABRA FINAL. 
+                # Solo él puede cambiar el estado a "preparacion" para que se imprima[cite: 2].
                 if pago_info.get("status") == "approved":
                     pedido_id = pago_info.get("external_reference")
                     pedido = Pedido.objects.get(id=pedido_id)
@@ -350,12 +354,11 @@ def webhook_mercadopago(request):
         except Exception as e: return JsonResponse({"error": str(e)}, status=500)
     return JsonResponse({"error": "Método no permitido"}, status=405)
 
+
 def pago_exitoso(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
-    if pedido.estado == 'pendiente':
-        pedido.estado = 'preparacion'
-        pedido.save()
-    # En lugar de ir a WhatsApp, lo mandamos directo a ver la barrita de estado
+    # 🔥 Le quitamos el permiso de aprobar el pedido a esta vista.
+    # El usuario entra acá a ver su progreso, pero su pedido sigue "Pendiente" hasta que el Webhook reciba el ok del pago.
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 @csrf_exempt
@@ -367,10 +370,7 @@ def webhook_nave(request):
 
 def pago_exitoso_nave(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
-    if pedido.estado == 'pendiente':
-        pedido.estado = 'preparacion'
-        pedido.save()
-    # En lugar de ir a WhatsApp, lo mandamos directo a ver la barrita de estado
+    # 🔥 Le quitamos el permiso de aprobar el pedido a esta vista también.
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 
@@ -511,7 +511,8 @@ def eliminar_todo_historial(request):
 # ==========================================================================
 
 def api_pedidos_pendientes(request):
-    pedidos_nuevos = Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False)
+    # 🔥 BLINDAJE DE TICKETERA: La impresora local SOLO ve los pedidos que el webhook aprobó y pasó a 'preparacion'.
+    pedidos_nuevos = Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False)[cite: 2]
     data = []
     
     for p in pedidos_nuevos:

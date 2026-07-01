@@ -138,12 +138,13 @@
         } 
         else if (estado === 'preparacion') {
             barraEstado.style.backgroundColor = '#ffc107'; barraEstado.style.color = '#000';
-            iconoVisual.innerHTML = '👨‍🍳'; iconoVisual.className = 'icono-estado animacion-pulso';
-            textoEstado.innerHTML = '¡En preparación! Marchando el pedido.';
+            // ACA INYECTAMOS EL GIF DEL JUGADOR
+            iconoVisual.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" style="width: 100px; height: auto; border-radius: 10px; margin-bottom: 10px;">'; 
+            iconoVisual.className = 'icono-estado'; // Quitamos la clase 'animacion-pulso' porque el GIF ya tiene movimiento
+            textoEstado.innerHTML = '¡En preparación! Marchando tu pedido a toda velocidad.';
         } 
-        // NUEVO ESTADO: DEMORADO
         else if (estado === 'demorado') {
-            barraEstado.style.backgroundColor = '#fd7e14'; // Naranja fuerte
+            barraEstado.style.backgroundColor = '#fd7e14'; 
             barraEstado.style.color = '#fff';
             iconoVisual.innerHTML = '🔥'; iconoVisual.className = 'icono-estado animacion-pulso';
             textoEstado.innerHTML = 'Estamos con mucha demanda. Tu pedido tardará un poco más de lo normal. ¡Gracias por la paciencia!';

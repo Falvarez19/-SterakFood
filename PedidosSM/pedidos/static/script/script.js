@@ -185,8 +185,6 @@ function validarYEnviar(event) {
         return; 
     }
 
-    // ¡Acá borramos la alerta que te obligaba a poner el teléfono!
-
     if (tipoEntrega === 'mesa') {
         numeroMesa = document.getElementById('numero_mesa').value.trim();
         if (numeroMesa === "") { 
@@ -203,13 +201,23 @@ function validarYEnviar(event) {
     
     if (comentariosFinales !== "") nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99); 
 
-    const btnSubmit = document.querySelector('#modal-entrega .btn-pagar-block');
-    btnSubmit.innerText = "Procesando...";
-    btnSubmit.disabled = true;
+    // 🔥 EL NUEVO MODAL DE CARGA CON EL JUGADOR CORRIENDO 🔥
+    Swal.fire({
+        title: 'Procesando...',
+        text: '¡Llevando el pedido a toda velocidad!',
+        imageUrl: '/static/img/corriendo.gif',
+        imageWidth: 120,
+        imageHeight: 120,
+        showConfirmButton: false,
+        allowOutsideClick: false, 
+        allowEscapeKey: false,
+        background: 'var(--fondo)',
+        color: 'var(--texto)'
+    });
 
     const formData = new FormData();
     formData.append('nombre_cliente', nombreCliente);
-    formData.append('telefono_cliente', telefonoCliente); // Mandamos lo que haya (o nada) para que Django no se queje
+    formData.append('telefono_cliente', telefonoCliente);
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
@@ -217,9 +225,6 @@ function validarYEnviar(event) {
     fetch('/procesar/', { method: 'POST', body: formData, headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken } })
     .then(res => res.json())
     .then(datos => {
-        btnSubmit.innerText = "Enviar Pedido 🚀";
-        btnSubmit.disabled = false;
-
         if (datos.status === 'ok') {
             cerrarModalEntrega();
             
@@ -239,7 +244,6 @@ function validarYEnviar(event) {
                     });
                 }
             } else {
-                // Al pagar en efectivo, pasamos directo a la pantalla de seguimiento (notificaciones web)
                 Swal.fire({
                     title: '¡Pedido Registrado!', 
                     text: 'Acercate a la caja a abonar en efectivo para que empecemos a prepararlo. ¡Te esperamos!', 
@@ -255,8 +259,6 @@ function validarYEnviar(event) {
             Swal.fire({ icon: 'error', title: 'Oops...', text: "Error: " + datos.mensaje });
         }
     }).catch(error => { 
-        btnSubmit.innerText = "Enviar Pedido 🚀"; 
-        btnSubmit.disabled = false; 
         Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.' });
     });
 }
