@@ -11,6 +11,7 @@ from django.utils.timezone import localtime
 from .forms import ProductoForm
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
 from django.core.exceptions import PermissionDenied
+
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
 # ==========================================================================
@@ -273,7 +274,8 @@ def procesar_pedido(request):
     # INTEGRACIÓN DE MERCADO PAGO
     if pago == 'mercadopago':
         try:
-            sdk = mercadopago.SDK("APP_USR-1866316426912501-060902-b1cd9c1e30a9838926aaa25fb4b561e1-3449683431")
+            # 🔥 TOKEN CORREGIDO
+            sdk = mercadopago.SDK("APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326")
             host = request.get_host()
             preference_data = {
                 "items": [{"title": f"Pedido #{pedido.id}", "quantity": 1, "unit_price": float(pedido.total)}],
@@ -331,6 +333,7 @@ def webhook_mercadopago(request):
             data = json.loads(request.body)
             if data.get("action") == "payment.created" or data.get("type") == "payment":
                 payment_id = data.get("data", {}).get("id")
+                # 🔥 TOKEN CORREGIDO
                 token_mp = "APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326"
                 headers = {"Authorization": f"Bearer {token_mp}"}
                 mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
@@ -579,8 +582,6 @@ def seguimiento_pedido(request, pedido_id):
     """Vista para que los clientes que pagan en efectivo puedan ver la pantalla"""
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
-
-
 
 def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'): 
