@@ -162,7 +162,6 @@ function validarYEnviar(event) {
 
     let nombreCliente = document.getElementById('nombre_cliente').value.trim();
     
-    // Hacemos que el teléfono sea opcional o inexistente (por si borrás el input del HTML)
     const telefonoInput = document.getElementById('telefono_cliente');
     const telefonoCliente = telefonoInput ? telefonoInput.value.trim() : ""; 
     
@@ -201,13 +200,11 @@ function validarYEnviar(event) {
     
     if (comentariosFinales !== "") nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99); 
 
-    // 🔥 EL NUEVO MODAL DE CARGA CON EL JUGADOR CORRIENDO 🔥
+    // 🔥 EL NUEVO MODAL DE CARGA CON EL JUGADOR CORRIENDO (VERSIÓN WEBM) 🔥
     Swal.fire({
         title: 'Procesando...',
         text: '¡Llevando el pedido a toda velocidad!',
-        imageUrl: '/static/img/corriendo.gif',
-        imageWidth: 120,
-        imageHeight: 120,
+        html: '<video src="/static/img/corriendo.webm" autoplay loop muted playsinline style="width: 120px; border-radius: 10px;"></video>',
         showConfirmButton: false,
         allowOutsideClick: false, 
         allowEscapeKey: false,

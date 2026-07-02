@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>{% block title %}Buffet San Martín{% endblock %}</title>
 
-    <!-- 🔥 PRECARGA DEL GIF PARA EVITAR EL CUADRO BLANCO 🔥 -->
-    <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
+    <!-- 🔥 PRECARGA DEL VIDEO PARA EVITAR EL CUADRO BLANCO 🔥 -->
+    <link rel="preload" as="video" href="{% static 'img/corriendo.webm' %}" type="video/webm">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=15">
@@ -40,10 +40,10 @@
 <body class="bloquear-scroll">
 
     <!-- ==========================================
-         PANTALLA DE CARGA INICIAL
+         PANTALLA DE CARGA INICIAL (VERSIÓN WEBM)
          ========================================== -->
     <div id="pantalla-carga">
-        <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="gif-carga">
+        <video src="{% static 'img/corriendo.webm' %}" autoplay loop muted playsinline class="gif-carga" style="opacity: 0; transition: opacity 0.3s ease;" oncanplay="this.style.opacity=1"></video>
         <div class="texto-carga">CARGANDO...</div>
     </div>
 
@@ -128,8 +128,6 @@
                     <input type="text" id="nombre_cliente" class="input-grande" placeholder="Ej: Lionel Messi" required>
                 </div>
 
-                <!-- Se eliminó el campo de teléfono -->
-
                 <h3 class="seccion-titulo">¿Cómo te lo entregamos?</h3>
                 <div class="opciones-grid">
                     <label class="opcion-card">
@@ -203,17 +201,13 @@
          SCRIPT PARA OCULTAR LA PANTALLA DE CARGA
          ========================================== -->
     <script>
-        // El evento 'load' se dispara SOLAMENTE cuando todas las imágenes y recursos terminaron de descargar
         window.addEventListener('load', function() {
             const preloader = document.getElementById('pantalla-carga');
             if (preloader) {
-                // Se desvanece suavemente gracias a la transición CSS
                 preloader.style.opacity = '0';
                 preloader.style.visibility = 'hidden';
-                // Liberamos el scroll para que puedan navegar el menú
                 document.body.classList.remove('bloquear-scroll');
                 
-                // Lo borramos del HTML para que no estorbe de fondo
                 setTimeout(() => {
                     preloader.remove();
                 }, 600);
