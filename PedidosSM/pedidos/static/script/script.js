@@ -200,11 +200,11 @@ function validarYEnviar(event) {
     
     if (comentariosFinales !== "") nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99); 
 
-    // 🔥 EL NUEVO MODAL DE CARGA CON EL JUGADOR CORRIENDO (VERSIÓN WEBM) 🔥
+    // 🔥 EL NUEVO MODAL DE CARGA CON EL JUGADOR CORRIENDO (VERSIÓN MP4) 🔥
     Swal.fire({
         title: 'Procesando...',
         text: '¡Llevando el pedido a toda velocidad!',
-        html: '<video src="/static/img/corriendo.webm" autoplay loop muted playsinline style="width: 120px; border-radius: 10px;"></video>',
+        html: '<video src="/static/img/corriendo.mp4" autoplay loop muted playsinline disablePictureInPicture style="width: 120px; border-radius: 10px;"></video>',
         showConfirmButton: false,
         allowOutsideClick: false, 
         allowEscapeKey: false,

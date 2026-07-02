@@ -138,9 +138,9 @@
         } 
         else if (estado === 'preparacion') {
             barraEstado.style.backgroundColor = '#ffc107'; barraEstado.style.color = '#000';
-            // ACA INYECTAMOS EL VIDEO DEL JUGADOR
-            iconoVisual.innerHTML = '<video src="/static/img/corriendo.webm" autoplay loop muted playsinline style="width: 100px; height: auto; border-radius: 10px; margin-bottom: 10px;"></video>'; 
-            iconoVisual.className = 'icono-estado'; // Quitamos la clase animacion-pulso porque el video ya tiene movimiento
+            // ACA INYECTAMOS EL VIDEO MP4 DEL JUGADOR
+            iconoVisual.innerHTML = '<video src="/static/img/corriendo.mp4" autoplay loop muted playsinline disablePictureInPicture style="width: 100px; height: auto; border-radius: 10px; margin-bottom: 10px;"></video>'; 
+            iconoVisual.className = 'icono-estado';
             textoEstado.innerHTML = '¡En preparación! Marchando tu pedido a toda velocidad.';
         } 
         else if (estado === 'demorado') {
