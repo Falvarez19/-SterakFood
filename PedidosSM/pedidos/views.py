@@ -525,6 +525,7 @@ def api_pedidos_pendientes(request):
     for p in pedidos_nuevos:
         items_cocina = []
         items_barra = []
+        lista_items_impresos = [] # 🔥 Nueva lista para el ticket
         
         for item in p.items.all():
             detalle_texto = item.producto.nombre
@@ -537,6 +538,10 @@ def api_pedidos_pendientes(request):
             if getattr(item, 'salsa_elegida', None): ops.append(f"Salsa: {item.salsa_elegida}")
             if getattr(item, 'adicional_elegido', None): ops.append(f"Extra: {item.adicional_elegido}")
             if getattr(item, 'hielo_elegido', None): ops.append(f"Hielo: {item.hielo_elegido}")
+            
+            # Formato para la lista de items impresa
+            texto_opciones = f" ({' | '.join(ops)})" if ops else ""
+            lista_items_impresos.append(f"{item.cantidad}x {detalle_texto}{texto_opciones}")
             
             if ops: detalle_texto += f" ({' | '.join(ops)})"
             
@@ -553,21 +558,23 @@ def api_pedidos_pendientes(request):
         # 🔥 ALERTA GIGANTE PARA EL TICKET DE COCINA
         texto_pago = p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO"
         if p.tipo_pago == 'efectivo' and p.estado == 'pendiente':
-            texto_pago = "EFECTIVO - *** PENDIENTE DE PAGO ***"
+            texto_pago = "EFECTIVO - *** FALTA PAGAR ***"
 
+        # 🔥 AGREGAMOS LOS DATOS COMPLETOS PARA EL TICKET
         data.append({
             'id': p.id,
             'hora': hora_pedido,
             'cliente': p.nombre_cliente or "Sin Nombre",
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
             'mesa': p.numero_mesa if p.numero_mesa else '-',
-            'pago': texto_pago,  # Mandamos el texto modificado a la impresora
+            'pago': texto_pago,
+            'total': f"${p.total:.2f}",
+            'lista_items': lista_items_impresos,
             'items_cocina': items_cocina,
             'items_barra': items_barra
         })
     
     return JsonResponse({'status': 'ok', 'pedidos': data})
-
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
     if request.method == 'POST':

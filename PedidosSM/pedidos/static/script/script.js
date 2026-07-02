@@ -250,7 +250,8 @@ function validarYEnviar(event) {
                     confirmButtonColor: '#1e7b45', 
                     allowOutsideClick: false
                 }).then(() => { 
-                    window.location.href = `/seguimiento/${datos.pedido_id}/`; 
+                    // 🔥 ACÁ ESTÁ LA CORRECCIÓN DEL 404 🔥
+                    window.location.href = `/exito/${datos.pedido_id}/`; 
                 });
             }
         } else {
