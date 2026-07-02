@@ -7,7 +7,7 @@
     <title>{% block title %}Buffet San Martín{% endblock %}</title>
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=13">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=14">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -32,7 +32,18 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
-<body>
+
+<!-- Le ponemos la clase bloquear-scroll para que nadie baje hasta que cargue -->
+<body class="bloquear-scroll">
+
+    <!-- ==========================================
+         PANTALLA DE CARGA INICIAL
+         ========================================== -->
+    <div id="pantalla-carga">
+        <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="gif-carga">
+        <div class="texto-carga">CARGANDO...</div>
+    </div>
+
     <nav class="navbar">
         <div class="nav-container">
             <a href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}" class="marca">
@@ -114,10 +125,7 @@
                     <input type="text" id="nombre_cliente" class="input-grande" placeholder="Ej: Lionel Messi" required>
                 </div>
 
-                <div class="form-group">
-                    <label>Teléfono (Opcional):</label>
-                    <input type="tel" id="telefono_cliente" class="input-grande" placeholder="Ej: 1122334455">
-                </div>
+                <!-- Se eliminó el campo de teléfono -->
 
                 <h3 class="seccion-titulo">¿Cómo te lo entregamos?</h3>
                 <div class="opciones-grid">
@@ -156,13 +164,16 @@
                             <span class="texto">Mercado Pago</span>
                         </div>
                     </label>
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="nave">
+                    
+                    <!-- Opción Nave DESHABILITADA (En gris y no se puede clickear) -->
+                    <label class="opcion-card" style="opacity: 0.5; cursor: not-allowed; filter: grayscale(100%);">
+                        <input type="radio" name="tipo_pago" value="nave" disabled>
                         <div class="opcion-contenido">
                             <span class="emoji">🏦</span>
-                            <span class="texto">MODO / Nave</span>
+                            <span class="texto">MODO (Pausado)</span>
                         </div>
                     </label>
+
                     <label class="opcion-card">
                         <input type="radio" name="tipo_pago" value="efectivo">
                         <div class="opcion-contenido">
@@ -184,5 +195,27 @@
 
     <script src="{% static 'script/script.js' %}?v=13"></script>
     {% block extra_js %}{% endblock %}
+
+    <!-- ==========================================
+         SCRIPT PARA OCULTAR LA PANTALLA DE CARGA
+         ========================================== -->
+    <script>
+        // El evento 'load' se dispara SOLAMENTE cuando todas las imágenes y recursos terminaron de descargar
+        window.addEventListener('load', function() {
+            const preloader = document.getElementById('pantalla-carga');
+            if (preloader) {
+                // Se desvanece suavemente gracias a la transición CSS
+                preloader.style.opacity = '0';
+                preloader.style.visibility = 'hidden';
+                // Liberamos el scroll para que puedan navegar el menú
+                document.body.classList.remove('bloquear-scroll');
+                
+                // Lo borramos del HTML para que no estorbe de fondo
+                setTimeout(() => {
+                    preloader.remove();
+                }, 600);
+            }
+        });
+    </script>
 </body>
 </html>
