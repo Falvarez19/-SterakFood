@@ -200,11 +200,13 @@ function validarYEnviar(event) {
     
     if (comentariosFinales !== "") nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99); 
 
-    // 🔥 EL NUEVO MODAL DE CARGA CON EL JUGADOR CORRIENDO (VERSIÓN MP4) 🔥
+    // 🔥 MODAL DE CARGA CON EL JUGADOR CORRIENDO (VERSIÓN GIF) 🔥
     Swal.fire({
         title: 'Procesando...',
         text: '¡Llevando el pedido a toda velocidad!',
-        html: '<video src="/static/img/corriendo.mp4" autoplay loop muted playsinline disablePictureInPicture style="width: 120px; border-radius: 10px;"></video>',
+        imageUrl: '/static/img/corriendo.gif', // Volvemos a usar la imagen GIF
+        imageWidth: 120,
+        imageHeight: 120,
         showConfirmButton: false,
         allowOutsideClick: false, 
         allowEscapeKey: false,
