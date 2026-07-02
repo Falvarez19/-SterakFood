@@ -342,7 +342,7 @@ def webhook_mercadopago(request):
                 pago_info = mp_response.json()
                 
                 # 🔥 EL WEBHOOK TIENE LA PALABRA FINAL. 
-                # Solo él puede cambiar el estado a "preparacion" para que se imprima[cite: 2].
+                # Solo él puede cambiar el estado a "preparacion" para que se imprima.
                 if pago_info.get("status") == "approved":
                     pedido_id = pago_info.get("external_reference")
                     pedido = Pedido.objects.get(id=pedido_id)
@@ -511,8 +511,15 @@ def eliminar_todo_historial(request):
 # ==========================================================================
 
 def api_pedidos_pendientes(request):
-    # 🔥 BLINDAJE DE TICKETERA: La impresora local SOLO ve los pedidos que el webhook aprobó y pasó a 'preparacion'.
-    pedidos_nuevos = Pedido.objects.filter(estado__in=['preparacion', 'listo'], impreso_caja=False)[cite: 2]
+    from django.db.models import Q
+    
+    # 🔥 AHORA LA TICKETERA VE: 
+    # 1. Pedidos en preparación/listos
+    # 2. O Pedidos pendientes que sean en EFECTIVO
+    pedidos_nuevos = Pedido.objects.filter(
+        Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
+        impreso_caja=False
+    )
     data = []
     
     for p in pedidos_nuevos:
@@ -543,13 +550,18 @@ def api_pedidos_pendientes(request):
 
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
 
+        # 🔥 ALERTA GIGANTE PARA EL TICKET DE COCINA
+        texto_pago = p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO"
+        if p.tipo_pago == 'efectivo' and p.estado == 'pendiente':
+            texto_pago = "EFECTIVO - *** PENDIENTE DE PAGO ***"
+
         data.append({
             'id': p.id,
             'hora': hora_pedido,
             'cliente': p.nombre_cliente or "Sin Nombre",
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
             'mesa': p.numero_mesa if p.numero_mesa else '-',
-            'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
+            'pago': texto_pago,  # Mandamos el texto modificado a la impresora
             'items_cocina': items_cocina,
             'items_barra': items_barra
         })
