@@ -6,11 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>{% block title %}Buffet San Martín{% endblock %}</title>
 
-    <!-- 🔥 PRECARGA DEL GIF 🔥 -->
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=15">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=16">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -38,11 +37,8 @@
 
 <body class="bloquear-scroll">
 
-    <!-- ==========================================
-         PANTALLA DE CARGA INICIAL (VERSIÓN GIF)
-         ========================================== -->
     <div id="pantalla-carga">
-        <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="gif-carga" style="box-shadow: 0px 5px 15px rgba(0,0,0,0.4);">
+        <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="gif-carga" style="opacity: 0; transition: opacity 0.3s ease;" onload="this.style.opacity=1">
         <div class="texto-carga">CARGANDO...</div>
     </div>
 
@@ -186,7 +182,7 @@
         </div>
     </div>
 
-    <script src="{% static 'script/script.js' %}?v=15"></script>
+    <script src="{% static 'script/script.js' %}?v=16"></script>
     {% block extra_js %}{% endblock %}
 
     <script>

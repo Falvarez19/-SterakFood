@@ -204,9 +204,8 @@ function validarYEnviar(event) {
     Swal.fire({
         title: 'Procesando...',
         text: '¡Llevando el pedido a toda velocidad!',
-        imageUrl: '/static/img/corriendo.gif', // Volvemos a usar la imagen GIF
+        imageUrl: '/static/img/corriendo.gif',
         imageWidth: 120,
-        imageHeight: 120,
         showConfirmButton: false,
         allowOutsideClick: false, 
         allowEscapeKey: false,
