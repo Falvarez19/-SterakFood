@@ -4,39 +4,39 @@
     <meta charset="UTF-8">
     <title>Ticket Mesa {{ pedido.numero_mesa|default:"Mostrador" }}</title>
     <style>
+        /* 🔥 REGLAS ESTRICTAS PARA IMPRESORA TÉRMICA 80MM 🔥 */
+        @page { 
+            size: 80mm auto; 
+            margin: 0; 
+        }
         body {
-            /* Tipografía clásica de ticketera */
             font-family: 'Courier New', Courier, monospace;
-            width: 300px; /* Ancho estándar de ticketera 80mm */
+            width: 72mm; /* Dejamos un margen de seguridad interno */
             margin: 0 auto;
-            padding: 10px;
+            padding: 2mm 4mm;
             color: #000;
-            font-size: 14px;
+            font-size: 12px; /* Letra bien compacta para ahorrar papel */
             background: white;
+            line-height: 1.2;
         }
         .centrado { text-align: center; }
-        .linea { border-bottom: 1px dashed #000; margin: 10px 0; }
+        .linea { border-bottom: 1px dashed #000; margin: 6px 0; }
         .flex-between { display: flex; justify-content: space-between; }
-        h2, h3 { margin: 5px 0; font-weight: normal; }
-        .item-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5px;}
-        .item-qty { width: 25px; }
-        .item-name { flex: 1; padding-right: 10px; text-transform: capitalize;}
-        .item-price { white-space: nowrap; }
-        .opciones { font-size: 12px; margin-left: 25px; display: block; text-transform: lowercase; }
+        h2, h3 { margin: 2px 0; font-size: 14px; font-weight: bold; }
         
-        /* Esto elimina márgenes extra al momento de imprimir */
-        @media print {
-            @page { margin: 0; }
-            body { margin: 0; padding: 10px; width: 100%; }
-        }
+        .item-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3px;}
+        .item-qty { width: 20px; font-weight: bold;}
+        .item-name { flex: 1; padding-right: 5px; text-transform: uppercase;}
+        .item-price { white-space: nowrap; }
+        .opciones { font-size: 10px; margin-left: 20px; display: block; text-transform: lowercase; }
     </style>
 </head>
 <body onload="window.print()">
     
     <div class="centrado">
-        <h2 style="font-size: 1.5rem;">mesa {{ pedido.numero_mesa|default:"-" }}</h2>
-        <h3 style="font-size: 1.2rem;">C{{ pedido.id|stringformat:"010d" }}</h3>
-        <h3 style="font-size: 1.2rem;">{{ pedido.tipo_entrega|upper }}</h3>
+        <h2>MESA {{ pedido.numero_mesa|default:"-" }}</h2>
+        <h3>C{{ pedido.id|stringformat:"010d" }}</h3>
+        <h3>{{ pedido.tipo_entrega|upper }}</h3>
     </div>
     
     <div class="linea"></div>
@@ -58,7 +58,7 @@
         <span class="item-name">
             {{ item.nombre }}
             {% for op in item.opciones %}
-                <span class="opciones">{{ op }}</span>
+                <span class="opciones">-> {{ op }}</span>
             {% endfor %}
         </span>
         <span class="item-price">${{ item.subtotal }}</span>
@@ -67,24 +67,26 @@
     
     <div class="linea"></div>
     
-    <h2 class="centrado" style="font-size: 1.4rem; font-weight: bold;">TOTAL ${{ pedido.total }}</h2>
+    <h2 class="centrado" style="font-size: 16px;">TOTAL ${{ pedido.total }}</h2>
     
     <div class="linea"></div>
     
-    <div class="flex-between" style="color: #333;">
+    <div class="flex-between">
         <span>Propina Sugerida: 10%</span>
         <span>${{ propina }}</span>
     </div>
-    <div class="flex-between" style="margin-top: 5px;">
-        <span>Total con Propina Sugerida</span>
+    <div class="flex-between" style="font-weight: bold; margin-top: 3px;">
+        <span>Total c/ Propina</span>
         <span>${{ total_con_propina }}</span>
     </div>
     
-    <br><br>
-    <div class="centrado" style="font-size: 11px;">
-        TICKET NO VALIDO COMO FACTURA
+    <br>
+    <div class="centrado" style="font-size: 10px;">
+        *** TICKET NO VALIDO COMO FACTURA ***
     </div>
+    <br>
 
+    <!-- Se cierra sola la pestaña tras imprimir -->
     <script>
         window.onafterprint = function() {
             window.close();

@@ -139,12 +139,26 @@ function cerrarModalEntrega() {
 }
 
 function toggleFormularioMesa() {
-    const opcionMesa = document.querySelector('input[name="tipo_entrega"][value="mesa"]');
+    const opcionMesa = document.querySelector('input[name="tipo_entrega"]:checked');
     const formMesa = document.getElementById('form-mesa');
+    const formTelefono = document.getElementById('form-telefono');
     
-    // 🔥 Ya no bloqueamos la mesa si es en efectivo, el cliente es libre de elegir.
+    // Verificamos si el radio de Efectivo está chequeado
+    const pagoEfectivo = document.querySelector('input[name="tipo_pago"][value="efectivo"]');
+    const esEfectivo = pagoEfectivo ? pagoEfectivo.checked : false;
+
+    if (formTelefono) {
+        if (esEfectivo) {
+            formTelefono.classList.remove('oculto');
+            formTelefono.style.display = 'flex';
+        } else {
+            formTelefono.classList.add('oculto');
+            formTelefono.style.display = 'none';
+        }
+    }
+
     if (formMesa) {
-        if (opcionMesa && opcionMesa.checked) {
+        if (opcionMesa && opcionMesa.value === 'mesa') {
             formMesa.classList.remove('oculto');
             formMesa.style.display = 'flex';
         } else {
@@ -155,7 +169,7 @@ function toggleFormularioMesa() {
 }
 
 // ==========================================================================
-// MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO / NAVE
+// MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO / NAVE / WA
 // ==========================================================================
 
 function validarYEnviar(event) {
@@ -185,6 +199,11 @@ function validarYEnviar(event) {
         return; 
     }
 
+    if (tipoPago === 'efectivo' && telefonoCliente === "") {
+        Swal.fire({ icon: 'warning', title: 'Teléfono requerido', text: 'Por favor dejanos tu WhatsApp para coordinar el pago.', confirmButtonColor: '#1e7b45' }); 
+        return; 
+    }
+
     if (tipoEntrega === 'mesa') {
         numeroMesa = document.getElementById('numero_mesa').value.trim();
         if (numeroMesa === "") { 
@@ -196,12 +215,14 @@ function validarYEnviar(event) {
     let comentariosFinales = comentarios;
     if (tipoEntrega === 'mesa') {
         const checkArmar = document.getElementById('armar_mesa');
-        if (checkArmar && checkArmar.checked) comentariosFinales = comentariosFinales ? comentariosFinales + " | 🍽️ FALTA ARMAR MESA" : "🍽️ FALTA ARMAR MESA";
+        // 🔥 SIN EMOJI PARA QUE LA IMPRESORA NO PONGA "??" 🔥
+        if (checkArmar && checkArmar.checked) {
+            comentariosFinales = comentariosFinales ? comentariosFinales + " | FALTA ARMAR MESA" : "FALTA ARMAR MESA";
+        }
     }
     
     if (comentariosFinales !== "") nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99); 
 
-    // 🔥 MODAL DE CARGA CON EL JUGADOR CORRIENDO (VERSIÓN GIF) 🔥
     Swal.fire({
         title: 'Procesando...',
         text: '¡Llevando el pedido a toda velocidad!',
@@ -242,17 +263,29 @@ function validarYEnviar(event) {
                         confirmButtonColor: '#103b70'
                     });
                 }
-            } else {
+            } else if (tipoPago === 'efectivo') {
+                let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : `pedí para retirar en el mostrador`;
+                let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
+                
+                // ⚠️ ACORDATE DE CAMBIAR ESTE NÚMERO
+                let numeroBuffet = "5491100000000"; 
+                let linkWa = `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}`;
+
                 Swal.fire({
                     title: '¡Pedido Registrado!', 
-                    text: 'Acercate a la caja a abonar en efectivo para que empecemos a prepararlo. ¡Te esperamos!', 
+                    text: 'Toca el botón para enviarnos un WhatsApp y confirmarnos tu pago.', 
                     icon: 'success',
-                    confirmButtonText: 'Ver estado del pedido', 
-                    confirmButtonColor: '#1e7b45', 
+                    confirmButtonText: 'Enviar WhatsApp 💬', 
+                    confirmButtonColor: '#25D366', 
                     allowOutsideClick: false
                 }).then(() => { 
-                    window.location.href = `/exito/${datos.pedido_id}/`; // Ya va a exito, no al seguimiento 404.
+                    window.open(linkWa, '_blank'); 
+                    setTimeout(() => {
+                        window.location.href = `/seguimiento/${datos.pedido_id}/`; 
+                    }, 500);
                 });
+            } else {
+                window.location.href = `/seguimiento/${datos.pedido_id}/`;
             }
         } else {
             Swal.fire({ icon: 'error', title: 'Oops...', text: "Error: " + datos.mensaje });
@@ -580,7 +613,6 @@ function procesarCambioEstado(elemento, nuevoEstado) {
                 tr.style.borderLeft = '5px solid var(--verde-sanmartin, #28a745)';
                 if(etiqueta) { etiqueta.innerText = '¡Listo!'; etiqueta.style.background = 'var(--verde-sanmartin, #28a745)'; etiqueta.style.color = 'white'; }
             } else if (nuevoEstado === 'entregado') {
-                // 🔥 LÓGICA DEL NUEVO BOTÓN ENTREGADO 🔥
                 tr.style.opacity = '0.5';
                 tr.style.borderLeft = '5px solid var(--texto-mutado, #6c757d)';
                 if(etiqueta) { etiqueta.innerText = 'Entregado'; etiqueta.style.background = 'var(--texto-mutado, #6c757d)'; etiqueta.style.color = 'white'; }
@@ -683,26 +715,22 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
     if (deferredPrompt) {
-        // ANDROID: Instalación directa sin preguntas previas
         deferredPrompt.prompt();
         deferredPrompt = null;
         document.getElementById('btn-instalar-nav').style.display = 'none';
     } 
     else if (isIOS) {
-        // IOS: Contamos los clics
         clicsIOS++;
         localStorage.setItem('clicsIOS', clicsIOS);
 
         if (clicsIOS >= 1) {
             alert("Para tener el Buffet en tu inicio: Tocá el botón 'Compartir' (el cuadrado con la flecha) y elegí 'Agregar al inicio'.");
         } else {
-            // Opcional: algún feedback visual breve o nada
             console.log("Intento de instalación iOS: " + clicsIOS);
         }
     }
 });
 
-// Ocultar botón si ya está instalada
 window.addEventListener('appinstalled', () => {
     document.getElementById('btn-instalar-nav').style.display = 'none';
 });
@@ -712,16 +740,11 @@ window.addEventListener('appinstalled', () => {
 // ==========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     const themeToggle = document.getElementById('theme-toggle');
-    
-    // 1. Cargar preferencia guardada inmediatamente (Por defecto Dark)
     const currentTheme = localStorage.getItem('theme') || 'dark';
     document.body.setAttribute('data-theme', currentTheme);
     
-    // 2. Sincronizar el botoncito visual con el tema actual
     if(themeToggle) {
         themeToggle.checked = (currentTheme === 'dark');
-        
-        // 3. Escuchar cada vez que el usuario hace clic en el sol/luna
         themeToggle.addEventListener('change', () => {
             const newTheme = themeToggle.checked ? 'dark' : 'light';
             document.body.setAttribute('data-theme', newTheme);

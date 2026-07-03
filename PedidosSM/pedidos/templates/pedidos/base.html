@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>{% block title %}Buffet San Martín{% endblock %}</title>
 
+    <!-- 🔥 PRECARGA DEL GIF 🔥 -->
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=16">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=17">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -90,8 +91,7 @@
             <button type="button" class="btn-cerrar" onclick="cerrarCarrito()">×</button>
         </div>
         
-        <div id="carrito-items" class="carrito-items">
-        </div>
+        <div id="carrito-items" class="carrito-items"></div>
         
         <div class="carrito-footer">
             <div style="display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 1.2rem;">
@@ -148,7 +148,8 @@
                 <h3 class="seccion-titulo">¿Cómo vas a pagar?</h3>
                 <div class="opciones-grid">
                     <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="mercadopago" checked>
+                        <!-- 🔥 Agregado onchange explícito 🔥 -->
+                        <input type="radio" name="tipo_pago" value="mercadopago" onchange="toggleFormularioMesa()" checked>
                         <div class="opcion-contenido">
                             <span class="emoji">📱</span>
                             <span class="texto">Mercado Pago</span>
@@ -164,7 +165,8 @@
                     </label>
 
                     <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="efectivo">
+                        <!-- 🔥 Agregado onchange explícito 🔥 -->
+                        <input type="radio" name="tipo_pago" value="efectivo" onchange="toggleFormularioMesa()">
                         <div class="opcion-contenido">
                             <span class="emoji">💵</span>
                             <span class="texto">Efectivo en Caja</span>
@@ -187,7 +189,7 @@
         </div>
     </div>
 
-    <script src="{% static 'script/script.js' %}?v=16"></script>
+    <script src="{% static 'script/script.js' %}?v=17"></script>
     {% block extra_js %}{% endblock %}
 
     <script>
