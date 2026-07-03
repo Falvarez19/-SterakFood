@@ -268,7 +268,7 @@ function validarYEnviar(event) {
                 let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
                 
                 // ⚠️ ACORDATE DE CAMBIAR ESTE NÚMERO
-                let numeroBuffet = "5491100000000"; 
+                let numeroBuffet = "5491178246455"; 
                 let linkWa = `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}`;
 
                 Swal.fire({
