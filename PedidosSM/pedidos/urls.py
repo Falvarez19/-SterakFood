@@ -59,6 +59,7 @@ urlpatterns = [
     # ==========================================
     path('api/pedidos-pendientes/', views.api_pedidos_pendientes, name='api_pedidos_pendientes'),
     path('api/marcar-impreso/<int:pedido_id>/', views.api_marcar_impreso, name='api_marcar_impreso'),
+    path('ticket-mesa/<int:pedido_id>/', views.ticket_mesa, name='ticket_mesa'),
 
     # ==========================================
     # 5. volviendolo una app

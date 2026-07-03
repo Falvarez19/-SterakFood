@@ -8,6 +8,7 @@
 
 {% block content %}
 
+<audio id="audio-beep" src="https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg" preload="auto"></audio>
 
 <div style="background: var(--fondo-card); padding: 20px; border-radius: 12px; border: 2px solid var(--azul-sanmartin); margin-bottom: 25px; text-align: center;">
     <h2 style="margin-top: 0;">Interruptor Maestro del Buffet</h2>
@@ -18,7 +19,7 @@
        style="font-size: 1.2rem; padding: 15px 30px;">
        {{ buffet_habilitado|yesno:"🔴 DESACTIVAR PEDIDOS,🟢 ACTIVAR PEDIDOS" }}
     </a>
-
+</div>
     
 <div class="container dash-container">
     <h1 style="margin-bottom: 20px; font-size: 1.8rem;">Tablero de Control 🚀</h1>
@@ -30,7 +31,6 @@
     </div>
 
     <div id="tab-pedidos" class="tab-content">
-        <!-- (Tu código de pedidos se mantiene igual) -->
         <div style="background: var(--fondo-card); padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--borde);">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <h3 style="margin: 0;">Historial del día</h3>
@@ -43,6 +43,7 @@
                 {% endfor %}
             </div>
         </div>
+        
         <table class="tabla-panel">
             <thead>
                 <tr>
@@ -59,15 +60,52 @@
                             <strong>#{{ pedido.id }}</strong><br>
                             <span class="badge-estado badge-{{ pedido.estado }}">{{ pedido.get_estado_display }}</span><br>
                             <small style="display:block; margin-top:4px; font-weight: bold; color: var(--azul-sanmartin);">🕒 {{ pedido.fecha_creacion|date:"H:i" }} hs</small>
+                            <small style="display:block; margin-top:2px;">{{ pedido.tipo_pago|upper }}</small>
                         </td>
-                        <td>{% for item in pedido.items.all %}{{ item.cantidad }}x {{ item.producto.nombre }}<br>{% endfor %}</td>
+                        
+                        <td>
+                            <details style="cursor: pointer; background: rgba(0,0,0,0.03); padding: 5px 10px; border-radius: 8px;">
+                                <summary style="font-weight: bold; color: var(--azul-sanmartin); outline: none;">
+                                    ▶ Ver pedido ({{ pedido.items.count }} ítems)
+                                </summary>
+                                <div style="margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--dorado-sanmartin);">
+                                    {% for item in pedido.items.all %}
+                                        <div style="margin-bottom: 6px;">
+                                            <strong>{{ item.cantidad }}x</strong> {{ item.producto.nombre }}
+                                            {% if item.variante_elegida or item.guarnicion_elegida or item.adicional_elegido or item.punto_coccion_elegido %}
+                                                <br><small style="color: var(--texto-mutado);">
+                                                    {{ item.variante_elegida }} {{ item.guarnicion_elegida }} {{ item.punto_coccion_elegido }} {{ item.adicional_elegido }}
+                                                </small>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                    <div style="margin-top: 10px; font-size: 0.85rem; color: var(--texto-mutado);">
+                                        <strong>Cliente:</strong> {{ pedido.nombre_cliente }}<br>
+                                        <strong>Entrega:</strong> {{ pedido.tipo_entrega }} {% if pedido.numero_mesa %}(Mesa {{ pedido.numero_mesa }}){% endif %}<br>
+                                        {% if pedido.telefono_cliente %}<strong>Tel:</strong> {{ pedido.telefono_cliente }}{% endif %}
+                                    </div>
+                                </div>
+                            </details>
+                        </td>
+
                         <td><strong>${{ pedido.total }}</strong></td>
                         <td>
-                            {% if pedido.estado == 'preparacion' or pedido.estado == 'pendiente' %}
-                                <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'listo' %}" class="btn-panel btn-verde" onclick="cambiarEstadoAjax(event, this, 'listo')">✅ Listo</a>
-                                <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'preparacion' %}" class="btn-panel btn-amarillo" onclick="cambiarEstadoAjax(event, this, 'preparacion')">🍳 Prep</a>
-                                <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}" class="btn-panel btn-rojo" onclick="cambiarEstadoAjax(event, this, 'cancelado', true)">❌</a>
-                            {% endif %}
+                            <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                                {% if pedido.estado == 'pendiente' or pedido.estado == 'preparacion' %}
+                                    <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'listo' %}" class="btn-panel btn-verde" onclick="cambiarEstadoAjax(event, this, 'listo')">✅ Listo</a>
+                                    <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'preparacion' %}" class="btn-panel btn-amarillo" onclick="cambiarEstadoAjax(event, this, 'preparacion')">🍳 Prep</a>
+                                {% endif %}
+                                
+                                {% if pedido.estado == 'listo' %}
+                                    <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'entregado' %}" class="btn-panel btn-gris" onclick="cambiarEstadoAjax(event, this, 'entregado')">✔️ Entregado</a>
+                                {% endif %}
+                                
+                                <a href="{% url 'pedidos:ticket_mesa' pedido.id %}" target="_blank" class="btn-panel btn-azul" title="Imprimir Control de Mesa" style="padding: 6px 10px;">🖨️ Cuenta</a>
+
+                                {% if pedido.estado != 'cancelado' and pedido.estado != 'entregado' %}
+                                    <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}" class="btn-panel btn-rojo" style="padding: 6px 10px;" onclick="cambiarEstadoAjax(event, this, 'cancelado', true)">❌</a>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                 {% endfor %}
@@ -75,7 +113,6 @@
         </table>
     </div>
 
-    <!-- AQUÍ EMPIEZA TU SECCIÓN DE MENÚ INTEGRADA -->
     <div id="tab-menu" class="tab-content">
         <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
             <a href="{% url 'pedidos:agregar_producto' %}" class="btn-panel btn-verde" style="font-weight: bold; padding: 8px 15px; font-size: 1.1rem;">
@@ -141,4 +178,45 @@
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Hacemos que la tabla se actualice sola cada 10 segundos
+        setInterval(() => {
+            // Solo actualizamos si estamos en la pestaña de pedidos para no interrumpir la edición del menú
+            if(document.getElementById('tab-pedidos').style.display !== 'none') {
+                fetch(window.location.href)
+                .then(res => res.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const nuevaLista = doc.getElementById('lista-pedidos');
+                    const listaActual = document.getElementById('lista-pedidos');
+                    
+                    if(nuevaLista && listaActual) {
+                        const countNuevos = nuevaLista.querySelectorAll('.fila-pedido').length;
+                        const countActuales = listaActual.querySelectorAll('.fila-pedido').length;
+                        
+                        // Si hay más pedidos ahora que hace 10 segundos, hacemos sonar la alarma
+                        if(countNuevos > countActuales) {
+                            document.getElementById('audio-beep').play().catch(e => console.log('El navegador bloqueó el audio automático', e));
+                            
+                            Swal.fire({
+                                toast: true,
+                                position: 'top-end',
+                                icon: 'info',
+                                title: '¡Nuevo pedido recibido!',
+                                showConfirmButton: false,
+                                timer: 4000
+                            });
+                        }
+                        
+                        // Actualizamos el HTML de la lista sin recargar la página entera
+                        listaActual.innerHTML = nuevaLista.innerHTML;
+                    }
+                });
+            }
+        }, 10000); 
+    });
+</script>
+
 {% endblock %}

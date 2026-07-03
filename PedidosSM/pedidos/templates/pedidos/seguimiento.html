@@ -139,8 +139,8 @@
         else if (estado === 'preparacion') {
             barraEstado.style.backgroundColor = '#ffc107'; barraEstado.style.color = '#000';
             // ACA INYECTAMOS EL GIF DEL JUGADOR
-            iconoVisual.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" style="width: 100px; height: auto; border-radius: 10px; margin-bottom: 10px;">'; 
-            iconoVisual.className = 'icono-estado'; // Quitamos la clase 'animacion-pulso' porque el GIF ya tiene movimiento
+            iconoVisual.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" style="width: 100px; height: auto; margin-bottom: 10px;">'; 
+            iconoVisual.className = 'icono-estado'; 
             textoEstado.innerHTML = '¡En preparación! Marchando tu pedido a toda velocidad.';
         } 
         else if (estado === 'demorado') {

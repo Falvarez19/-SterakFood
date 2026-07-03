@@ -126,7 +126,6 @@ def ver_carrito(request):
             precio_base = float(prod.precio)
             total_extras = 0
             
-            # 🔥 MOTOR MATEMÁTICO BIDIRECCIONAL: Suma (+X) y Resta (-X)
             opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
             for clave in opciones_elegidas:
                 texto_opcion = data.get(clave, '')
@@ -135,7 +134,6 @@ def ver_carrito(request):
                         precios_pos = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
                         for p in precios_pos:
                             total_extras += float(p)
-                    # Detecta descuentos como "Sin Guarnición (-2500)"
                     if "(-" in texto_opcion:
                         precios_neg = re.findall(r'\(\-(\d+(?:\.\d+)?)\)', texto_opcion)
                         for n in precios_neg:
@@ -222,7 +220,6 @@ def procesar_pedido(request):
     puesto_slug = request.session.get('puesto_carrito')
     punto_venta = PuntoVenta.objects.filter(slug=puesto_slug).first() if puesto_slug else None
 
-    # Todos nacen en pendiente.
     estado_inicial = 'pendiente' 
 
     pedido = Pedido.objects.create(
@@ -235,7 +232,6 @@ def procesar_pedido(request):
     for llave, data in carrito.items():
         prod = get_object_or_404(Producto, id=int(data['producto_id']))
         
-        # 🔥 EL MISMO MOTOR MATEMÁTICO BIDIRECCIONAL AL COMPRAR
         total_extras = 0
         opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
         for clave in opciones_elegidas:
@@ -270,7 +266,6 @@ def procesar_pedido(request):
     mp_id = None
     nave_url = None
 
-    # INTEGRACIÓN DE MERCADO PAGO
     if pago == 'mercadopago':
         try:
             sdk = mercadopago.SDK("APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326")
@@ -280,7 +275,6 @@ def procesar_pedido(request):
                 "back_urls": { 
                     "success": f"https://{host}/exito/{pedido.id}/", 
                     "failure": f"https://{host}/", 
-                    # 🔥 Ahora los pagos en estado "Pending" (transferencias) apuntan también al seguimiento
                     "pending": f"https://{host}/exito/{pedido.id}/" 
                 },
                 "auto_return": "approved", "external_reference": str(pedido.id),
@@ -290,7 +284,6 @@ def procesar_pedido(request):
             mp_id = res.get("response", {}).get("id")
         except Exception as e: print(f"Error MP: {e}")
 
-    # INTEGRACIÓN DE NAVE / MODO
     elif pago == 'nave':
         try:
             host = request.get_host()
@@ -341,8 +334,6 @@ def webhook_mercadopago(request):
                 mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
                 pago_info = mp_response.json()
                 
-                # 🔥 EL WEBHOOK TIENE LA PALABRA FINAL. 
-                # Solo él puede cambiar el estado a "preparacion" para que se imprima.
                 if pago_info.get("status") == "approved":
                     pedido_id = pago_info.get("external_reference")
                     pedido = Pedido.objects.get(id=pedido_id)
@@ -357,20 +348,16 @@ def webhook_mercadopago(request):
 
 def pago_exitoso(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
-    # 🔥 Le quitamos el permiso de aprobar el pedido a esta vista.
-    # El usuario entra acá a ver su progreso, pero su pedido sigue "Pendiente" hasta que el Webhook reciba el ok del pago.
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 @csrf_exempt
 def webhook_nave(request):
     if request.method == 'POST':
-        # TODO: Lógica de conexión con la API de Nave
         return JsonResponse({"status": "ok"}, status=200)
     return JsonResponse({"error": "Método no permitido"}, status=405)
 
 def pago_exitoso_nave(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
-    # 🔥 Le quitamos el permiso de aprobar el pedido a esta vista también.
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 
@@ -390,7 +377,6 @@ def login_dashboard(request):
 def panel_control(request):
     if not request.session.get('dashboard_auth'): return redirect('pedidos:login_dashboard')
     
-    # 1. Buscamos la configuración (si no existe, la crea sola)
     from .models import Configuracion
     config, created = Configuracion.objects.get_or_create(id=1)
 
@@ -409,7 +395,6 @@ def panel_control(request):
         'categorias': Categoria.objects.all(), 
         'filtro_categoria': filtro_categoria, 
         'filtro_puesto': filtro_puesto,
-        # 2. Le pasamos el estado actual al botón del HTML
         'buffet_habilitado': config.buffet_habilitado,
     })
 
@@ -419,7 +404,6 @@ def panel_control(request):
 
 def agregar_producto(request):
     if request.method == 'POST':
-        # request.FILES es clave para que guarde la imagen en el disco
         form = ProductoForm(request.POST, request.FILES)
         if form.is_valid():
             form.save()
@@ -513,9 +497,7 @@ def eliminar_todo_historial(request):
 def api_pedidos_pendientes(request):
     from django.db.models import Q
     
-    # 🔥 AHORA LA TICKETERA VE: 
-    # 1. Pedidos en preparación/listos
-    # 2. O Pedidos pendientes que sean en EFECTIVO
+    # 🔥 LA TICKETERA VE: Pedidos listos/preparación O pendientes en efectivo
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
@@ -525,7 +507,7 @@ def api_pedidos_pendientes(request):
     for p in pedidos_nuevos:
         items_cocina = []
         items_barra = []
-        lista_items_impresos = [] # 🔥 Nueva lista para el ticket
+        items_caja = []  # 🔥 La lista detallada para tu Ticket de Cobro
         
         for item in p.items.all():
             detalle_texto = item.producto.nombre
@@ -539,13 +521,17 @@ def api_pedidos_pendientes(request):
             if getattr(item, 'adicional_elegido', None): ops.append(f"Extra: {item.adicional_elegido}")
             if getattr(item, 'hielo_elegido', None): ops.append(f"Hielo: {item.hielo_elegido}")
             
-            # Formato para la lista de items impresa
             texto_opciones = f" ({' | '.join(ops)})" if ops else ""
-            lista_items_impresos.append(f"{item.cantidad}x {detalle_texto}{texto_opciones}")
+            descripcion_completa = f"{item.cantidad}x {detalle_texto}{texto_opciones}"
             
-            if ops: detalle_texto += f" ({' | '.join(ops)})"
+            # 🔥 Guardamos el precio del item para el ticket de la caja
+            subtotal_item = item.cantidad * item.precio_unitario
+            items_caja.append({
+                'descripcion': descripcion_completa,
+                'subtotal': f"${subtotal_item:.2f}"
+            })
             
-            item_data = {'nombre': detalle_texto, 'cantidad': item.cantidad}
+            item_data = {'nombre': detalle_texto + texto_opciones, 'cantidad': item.cantidad}
             
             cat_nombre = item.producto.categoria.nombre.lower() if item.producto.categoria else ""
             if "bebida" in cat_nombre or "cafe" in cat_nombre or "café" in cat_nombre or "cafeteria" in cat_nombre:
@@ -554,27 +540,26 @@ def api_pedidos_pendientes(request):
                 items_cocina.append(item_data)
 
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
+        
+        # 🔥 EL INTERRUPTOR PARA TU SCRIPT DE IMPRESIÓN LOCAL
+        imprimir_cobro = (p.tipo_pago == 'efectivo' and p.estado == 'pendiente')
 
-        # 🔥 ALERTA GIGANTE PARA EL TICKET DE COCINA
-        texto_pago = p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO"
-        if p.tipo_pago == 'efectivo' and p.estado == 'pendiente':
-            texto_pago = "EFECTIVO - *** FALTA PAGAR ***"
-
-        # 🔥 AGREGAMOS LOS DATOS COMPLETOS PARA EL TICKET
         data.append({
             'id': p.id,
             'hora': hora_pedido,
             'cliente': p.nombre_cliente or "Sin Nombre",
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
             'mesa': p.numero_mesa if p.numero_mesa else '-',
-            'pago': texto_pago,
+            'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
             'total': f"${p.total:.2f}",
-            'lista_items': lista_items_impresos,
+            'imprimir_ticket_cobro': imprimir_cobro,  # Le dice a la impresora que saque el 3er ticket
+            'items_caja': items_caja,                 # El contenido del 3er ticket
             'items_cocina': items_cocina,
             'items_barra': items_barra
         })
     
     return JsonResponse({'status': 'ok', 'pedidos': data})
+
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
     if request.method == 'POST':
@@ -593,13 +578,12 @@ def estado_pedido_api(request, pedido_id):
             'success': True,
             'estado': pedido.estado,
             'tipo_entrega': pedido.tipo_entrega,
-            'tipo_pago': pedido.tipo_pago  # <-- ¡Agregamos esto!
+            'tipo_pago': pedido.tipo_pago  
         })
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
 
 def seguimiento_pedido(request, pedido_id):
-    """Vista para que los clientes que pagan en efectivo puedan ver la pantalla"""
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
@@ -608,10 +592,48 @@ def cambiar_estado_global(request):
         return redirect('pedidos:login_dashboard')
     
     from .models import Configuracion 
-    # get_or_create evita el Error 500 creando la fila si no existe
     config, created = Configuracion.objects.get_or_create(id=1)
     
     config.buffet_habilitado = not config.buffet_habilitado
     config.save()
     
     return redirect('pedidos:panel_control')
+
+# 🔥 NUEVA FUNCIÓN PARA EL TICKET DE MESA 🔥
+def ticket_mesa(request, pedido_id):
+    """Genera el control de mesa imprimible en HTML"""
+    if not request.session.get('dashboard_auth'): 
+        return redirect('pedidos:login_dashboard')
+        
+    pedido = get_object_or_404(Pedido, id=pedido_id)
+    
+    # Cálculos de propina
+    total_float = float(pedido.total)
+    propina = total_float * 0.10
+    total_con_propina = total_float + propina
+    
+    # Formatear items con sus opciones
+    items_ticket = []
+    for item in pedido.items.all():
+        ops = [v for v in [item.variante_elegida, item.guarnicion_elegida, 
+                           item.punto_coccion_elegido, item.relleno_elegido, 
+                           item.salsa_elegida, item.adicional_elegido, 
+                           item.hielo_elegido] if v]
+        
+        items_ticket.append({
+            'cantidad': item.cantidad,
+            'nombre': item.producto.nombre,
+            'opciones': ops,
+            'subtotal': f"{item.cantidad * item.precio_unitario:.2f}"
+        })
+    
+    contexto = {
+        'pedido': pedido,
+        'items_ticket': items_ticket,
+        'propina': f"{propina:.2f}",
+        'total_con_propina': f"{total_con_propina:.2f}",
+        'fecha': localtime(pedido.fecha_creacion).strftime('%d-%m-%Y'),
+        'hora': localtime(pedido.fecha_creacion).strftime('%H:%M:%S')
+    }
+    
+    return render(request, 'pedidos/ticket_mesa.html', contexto)

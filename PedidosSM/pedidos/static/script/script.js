@@ -142,6 +142,7 @@ function toggleFormularioMesa() {
     const opcionMesa = document.querySelector('input[name="tipo_entrega"][value="mesa"]');
     const formMesa = document.getElementById('form-mesa');
     
+    // 🔥 Ya no bloqueamos la mesa si es en efectivo, el cliente es libre de elegir.
     if (formMesa) {
         if (opcionMesa && opcionMesa.checked) {
             formMesa.classList.remove('oculto');
@@ -250,8 +251,7 @@ function validarYEnviar(event) {
                     confirmButtonColor: '#1e7b45', 
                     allowOutsideClick: false
                 }).then(() => { 
-                    // 🔥 ACÁ ESTÁ LA CORRECCIÓN DEL 404 🔥
-                    window.location.href = `/exito/${datos.pedido_id}/`; 
+                    window.location.href = `/exito/${datos.pedido_id}/`; // Ya va a exito, no al seguimiento 404.
                 });
             }
         } else {
@@ -579,6 +579,11 @@ function procesarCambioEstado(elemento, nuevoEstado) {
             } else if (nuevoEstado === 'listo') {
                 tr.style.borderLeft = '5px solid var(--verde-sanmartin, #28a745)';
                 if(etiqueta) { etiqueta.innerText = '¡Listo!'; etiqueta.style.background = 'var(--verde-sanmartin, #28a745)'; etiqueta.style.color = 'white'; }
+            } else if (nuevoEstado === 'entregado') {
+                // 🔥 LÓGICA DEL NUEVO BOTÓN ENTREGADO 🔥
+                tr.style.opacity = '0.5';
+                tr.style.borderLeft = '5px solid var(--texto-mutado, #6c757d)';
+                if(etiqueta) { etiqueta.innerText = 'Entregado'; etiqueta.style.background = 'var(--texto-mutado, #6c757d)'; etiqueta.style.color = 'white'; }
                 if(contenedorBotones) contenedorBotones.style.display = 'none'; 
             } else if (nuevoEstado === 'demorado') {
                 if(etiqueta) { etiqueta.innerText = 'Demorado'; etiqueta.style.background = '#fd7e14'; etiqueta.style.color = 'white'; }
@@ -590,7 +595,11 @@ function procesarCambioEstado(elemento, nuevoEstado) {
                 elemento.style.pointerEvents = 'auto';
             }
         }
-    }).catch(error => { elemento.innerHTML = textoOriginal; elemento.style.pointerEvents = 'auto'; Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error de conexión.' }); });
+    }).catch(error => { 
+        elemento.innerHTML = textoOriginal; 
+        elemento.style.pointerEvents = 'auto'; 
+        Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error de conexión.' }); 
+    });
 }
 
 function editarPrecioAjax(event, form) {
