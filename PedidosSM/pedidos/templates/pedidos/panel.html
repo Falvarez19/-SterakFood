@@ -99,8 +99,6 @@
                                 {% if pedido.estado == 'listo' %}
                                     <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'entregado' %}" class="btn-panel btn-gris" onclick="cambiarEstadoAjax(event, this, 'entregado')">✔️ Entregado</a>
                                 {% endif %}
-                                
-                                <a href="{% url 'pedidos:ticket_mesa' pedido.id %}" target="_blank" class="btn-panel btn-azul" title="Imprimir Control de Mesa" style="padding: 6px 10px;">🖨️ Cuenta</a>
 
                                 {% if pedido.estado != 'cancelado' and pedido.estado != 'entregado' %}
                                     <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}" class="btn-panel btn-rojo" style="padding: 6px 10px;" onclick="cambiarEstadoAjax(event, this, 'cancelado', true)">❌</a>
@@ -210,7 +208,6 @@
                             });
                         }
                         
-                        // Actualizamos el HTML de la lista sin recargar la página entera
                         listaActual.innerHTML = nuevaLista.innerHTML;
                     }
                 });
