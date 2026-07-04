@@ -73,9 +73,7 @@
                                         <div style="margin-bottom: 6px;">
                                             <strong>{{ item.cantidad }}x</strong> {{ item.producto.nombre }}
                                             {% if item.variante_elegida or item.guarnicion_elegida or item.adicional_elegido or item.punto_coccion_elegido %}
-                                                <br><small style="color: var(--texto-mutado);">
-                                                    {{ item.variante_elegida }} {{ item.guarnicion_elegida }} {{ item.punto_coccion_elegido }} {{ item.adicional_elegido }}
-                                                </small>
+                                                <br><small style="color: var(--texto-mutado);">{{ item.variante_elegida }} {{ item.guarnicion_elegida }} {{ item.punto_coccion_elegido }} {{ item.adicional_elegido }}</small>
                                             {% endif %}
                                         </div>
                                     {% endfor %}
@@ -182,7 +180,7 @@
 </div>
 
 <script>
-    // 🔥 NUEVA FUNCIÓN AGREGADA ACÁ 🔥
+    // 🔥 SCRIPT PARA ENVIAR ORDEN DE IMPRESIÓN AL SERVIDOR 🔥
     function imprimirCuentaDirecto(url) {
         fetch(url)
             .then(response => response.json())
@@ -195,9 +193,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", function() {
-        // Hacemos que la tabla se actualice sola cada 10 segundos
         setInterval(() => {
-            // Solo actualizamos si estamos en la pestaña de pedidos para no interrumpir la edición del menú
             if(document.getElementById('tab-pedidos').style.display !== 'none') {
                 fetch(window.location.href)
                 .then(res => res.text())
@@ -210,9 +206,8 @@
                         const countNuevos = nuevaLista.querySelectorAll('.fila-pedido').length;
                         const countActuales = listaActual.querySelectorAll('.fila-pedido').length;
                         
-                        // Si hay más pedidos ahora que hace 10 segundos, hacemos sonar la alarma
                         if(countNuevos > countActuales) {
-                            document.getElementById('audio-beep').play().catch(e => console.log('El navegador bloqueó el audio automático', e));
+                            document.getElementById('audio-beep').play().catch(e => console.log('El navegador bloqueó el audio', e));
                             
                             Swal.fire({
                                 toast: true,
