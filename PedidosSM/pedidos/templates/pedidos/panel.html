@@ -8,7 +8,6 @@
 
 {% block content %}
 
-<!-- 🔥 AUDIO PARA ALERTAS DEL DASHBOARD 🔥 -->
 <audio id="audio-beep" src="https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg" preload="auto"></audio>
 
 <div style="background: var(--fondo-card); padding: 20px; border-radius: 12px; border: 2px solid var(--azul-sanmartin); margin-bottom: 25px; text-align: center;">
@@ -64,7 +63,6 @@
                             <small style="display:block; margin-top:2px;">{{ pedido.tipo_pago|upper }}</small>
                         </td>
                         
-                        <!-- 🔥 DESGLOSE DEL PEDIDO (Acordeón) 🔥 -->
                         <td>
                             <details style="cursor: pointer; background: rgba(0,0,0,0.03); padding: 5px 10px; border-radius: 8px;">
                                 <summary style="font-weight: bold; color: var(--azul-sanmartin); outline: none;">
@@ -102,8 +100,9 @@
                                     <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'entregado' %}" class="btn-panel btn-gris" onclick="cambiarEstadoAjax(event, this, 'entregado')">✔️ Entregado</a>
                                 {% endif %}
                                 
-                                <!-- 🔥 BOTÓN DE CUENTA INTEGRADO 🔥 -->
-                                <a href="{% url 'pedidos:ticket_mesa' pedido.id %}" target="_blank" class="btn-panel btn-azul" title="Imprimir Control de Mesa" style="padding: 6px 10px;">🖨️ Cuenta</a>
+                                <button class="btn-panel btn-azul" 
+                                        onclick="imprimirCuentaDirecto('{% url 'pedidos:ticket_mesa' pedido.id %}')" 
+                                        style="padding: 6px 10px;">🖨️ Cuenta</button>
 
                                 {% if pedido.estado != 'cancelado' and pedido.estado != 'entregado' %}
                                     <a href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}" class="btn-panel btn-rojo" style="padding: 6px 10px;" onclick="cambiarEstadoAjax(event, this, 'cancelado', true)">❌</a>
@@ -116,7 +115,6 @@
         </table>
     </div>
 
-    <!-- PESTAÑA MENÚ -->
     <div id="tab-menu" class="tab-content">
         <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
             <a href="{% url 'pedidos:agregar_producto' %}" class="btn-panel btn-verde" style="font-weight: bold; padding: 8px 15px; font-size: 1.1rem;">
@@ -168,7 +166,6 @@
         {% endfor %}
     </div>
 
-    <!-- PESTAÑA MOSTRADORES -->
     <div id="tab-mostradores" class="tab-content">
         <div class="panel-grid-mostradores">
             {% for puesto in puestos %}
@@ -184,10 +181,23 @@
     </div>
 </div>
 
-<!-- 🔥 SCRIPT DE ACTUALIZACIÓN EN TIEMPO REAL DEL DASHBOARD 🔥 -->
 <script>
+    // 🔥 NUEVA FUNCIÓN AGREGADA ACÁ 🔥
+    function imprimirCuentaDirecto(url) {
+        fetch(url)
+            .then(response => response.json())
+            .then(data => {
+                if(data.status === 'ok') {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Enviando cuenta a impresora...', showConfirmButton: false, timer: 2000 });
+                }
+            })
+            .catch(err => console.error("Error al imprimir:", err));
+    }
+
     document.addEventListener("DOMContentLoaded", function() {
+        // Hacemos que la tabla se actualice sola cada 10 segundos
         setInterval(() => {
+            // Solo actualizamos si estamos en la pestaña de pedidos para no interrumpir la edición del menú
             if(document.getElementById('tab-pedidos').style.display !== 'none') {
                 fetch(window.location.href)
                 .then(res => res.text())
@@ -200,6 +210,7 @@
                         const countNuevos = nuevaLista.querySelectorAll('.fila-pedido').length;
                         const countActuales = listaActual.querySelectorAll('.fila-pedido').length;
                         
+                        // Si hay más pedidos ahora que hace 10 segundos, hacemos sonar la alarma
                         if(countNuevos > countActuales) {
                             document.getElementById('audio-beep').play().catch(e => console.log('El navegador bloqueó el audio automático', e));
                             

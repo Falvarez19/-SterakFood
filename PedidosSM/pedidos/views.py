@@ -507,7 +507,7 @@ def api_pedidos_pendientes(request):
     for p in pedidos_nuevos:
         items_cocina = []
         items_barra = []
-        items_caja = []  # 🔥 La lista detallada para tu Ticket de Cobro
+        items_caja = []  
         
         for item in p.items.all():
             detalle_texto = item.producto.nombre
@@ -524,7 +524,6 @@ def api_pedidos_pendientes(request):
             texto_opciones = f" ({' | '.join(ops)})" if ops else ""
             descripcion_completa = f"{item.cantidad}x {detalle_texto}{texto_opciones}"
             
-            # 🔥 Guardamos el precio del item para el ticket de la caja
             subtotal_item = item.cantidad * item.precio_unitario
             items_caja.append({
                 'descripcion': descripcion_completa,
@@ -541,8 +540,8 @@ def api_pedidos_pendientes(request):
 
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
         
-        # 🔥 EL INTERRUPTOR PARA TU SCRIPT DE IMPRESIÓN LOCAL
-        imprimir_cobro = (p.tipo_pago == 'efectivo' and p.estado == 'pendiente')
+        # 🔥 Imprime la cuenta en efectivo o siempre que pidan una "Cuenta"
+        imprimir_cobro = (p.tipo_pago == 'efectivo' and p.estado == 'pendiente') or True 
 
         data.append({
             'id': p.id,
@@ -552,8 +551,8 @@ def api_pedidos_pendientes(request):
             'mesa': p.numero_mesa if p.numero_mesa else '-',
             'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
             'total': f"${p.total:.2f}",
-            'imprimir_ticket_cobro': imprimir_cobro,  # Le dice a la impresora que saque el 3er ticket
-            'items_caja': items_caja,                 # El contenido del 3er ticket
+            'imprimir_ticket_cobro': imprimir_cobro,  
+            'items_caja': items_caja,                 
             'items_cocina': items_cocina,
             'items_barra': items_barra
         })
@@ -599,41 +598,17 @@ def cambiar_estado_global(request):
     
     return redirect('pedidos:panel_control')
 
-# 🔥 NUEVA FUNCIÓN PARA EL TICKET DE MESA 🔥
+# 🔥 NUEVA FUNCIÓN PARA EL TICKET DE MESA (IMPRESIÓN SILENCIOSA) 🔥
 def ticket_mesa(request, pedido_id):
-    """Genera el control de mesa imprimible en HTML"""
+    """Marca el pedido para que la ticketera en Python lo imprima automáticamente sin abrir nada"""
     if not request.session.get('dashboard_auth'): 
-        return redirect('pedidos:login_dashboard')
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
         
     pedido = get_object_or_404(Pedido, id=pedido_id)
     
-    # Cálculos de propina
-    total_float = float(pedido.total)
-    propina = total_float * 0.10
-    total_con_propina = total_float + propina
+    # Al marcar esto como False, la API lo vuelve a mandar a la cola de impresión
+    pedido.impreso_caja = False 
+    pedido.save()
     
-    # Formatear items con sus opciones
-    items_ticket = []
-    for item in pedido.items.all():
-        ops = [v for v in [item.variante_elegida, item.guarnicion_elegida, 
-                           item.punto_coccion_elegido, item.relleno_elegido, 
-                           item.salsa_elegida, item.adicional_elegido, 
-                           item.hielo_elegido] if v]
-        
-        items_ticket.append({
-            'cantidad': item.cantidad,
-            'nombre': item.producto.nombre,
-            'opciones': ops,
-            'subtotal': f"{item.cantidad * item.precio_unitario:.2f}"
-        })
-    
-    contexto = {
-        'pedido': pedido,
-        'items_ticket': items_ticket,
-        'propina': f"{propina:.2f}",
-        'total_con_propina': f"{total_con_propina:.2f}",
-        'fecha': localtime(pedido.fecha_creacion).strftime('%d-%m-%Y'),
-        'hora': localtime(pedido.fecha_creacion).strftime('%H:%M:%S')
-    }
-    
-    return render(request, 'pedidos/ticket_mesa.html', contexto)
+    # Devolvemos un OK silencioso para que el navegador no abra ninguna página extra
+    return JsonResponse({'status': 'ok'})
