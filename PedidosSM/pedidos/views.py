@@ -8,32 +8,28 @@ from django.http import JsonResponse
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.timezone import localtime  
+from django.core.cache import cache  
 from .forms import ProductoForm
-from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria
+from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion
 from django.core.exceptions import PermissionDenied
 
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
 # ==========================================================================
 
-def verificar_buffet_abierto(view_func):
-    from functools import wraps
-    from .models import Configuracion
-    
-    @wraps(view_func)
-    def wrapper(request, *args, **kwargs):
-        config = Configuracion.objects.first()
-        if config and not config.buffet_habilitado:
-            return render(request, 'pedidos/cerrado.html')
-        return view_func(request, *args, **kwargs)
-    return wrapper
-
 def bienvenida(request):
+    config = Configuracion.objects.first()
+    buffet_habilitado = config.buffet_habilitado if config else True
     puestos = PuntoVenta.objects.filter(abierto=True)
-    return render(request, 'pedidos/bienvenida.html', {'puestos': puestos})
+    return render(request, 'pedidos/bienvenida.html', {
+        'puestos': puestos,
+        'buffet_habilitado': buffet_habilitado
+    })
 
-@verificar_buffet_abierto
 def inicio(request):
+    config = Configuracion.objects.first()
+    buffet_habilitado = config.buffet_habilitado if config else True
+    
     puestos = PuntoVenta.objects.all()
     puesto_slug = request.GET.get('puesto')
     
@@ -53,7 +49,12 @@ def inicio(request):
         request.session.modified = True
 
     productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).order_by('categoria__nombre')
-    return render(request, 'pedidos/inicio.html', {'puestos': puestos, 'puesto_activo': puesto_activo, 'productos': productos})
+    return render(request, 'pedidos/inicio.html', {
+        'puestos': puestos, 
+        'puesto_activo': puesto_activo, 
+        'productos': productos,
+        'buffet_habilitado': buffet_habilitado
+    })
 
 
 # ==========================================================================
@@ -69,6 +70,10 @@ def obtener_carrito_seguro(request):
     return carrito
 
 def agregar_al_carrito(request, producto_id):
+    config = Configuracion.objects.first()
+    if config and not config.buffet_habilitado:
+        return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están desactivados temporalmente.'})
+
     producto = get_object_or_404(Producto, id=producto_id)
     
     variante = request.GET.get('variante', '')
@@ -209,6 +214,11 @@ def limpiar_carrito(request):
 # ==========================================================================
 
 def procesar_pedido(request):
+    # Validacion extra por seguridad
+    config = Configuracion.objects.first()
+    if config and not config.buffet_habilitado:
+        return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
+
     carrito = obtener_carrito_seguro(request)
     if not carrito: return JsonResponse({'status': 'error', 'mensaje': 'El carrito está vacío'})
 
@@ -377,7 +387,6 @@ def login_dashboard(request):
 def panel_control(request):
     if not request.session.get('dashboard_auth'): return redirect('pedidos:login_dashboard')
     
-    from .models import Configuracion
     config, created = Configuracion.objects.get_or_create(id=1)
 
     pedidos = Pedido.objects.all().order_by('-fecha_creacion')
@@ -397,10 +406,6 @@ def panel_control(request):
         'filtro_puesto': filtro_puesto,
         'buffet_habilitado': config.buffet_habilitado,
     })
-
-# ==========================================
-# VISTAS DE CREACIÓN Y EDICIÓN DE PRODUCTOS
-# ==========================================
 
 def agregar_producto(request):
     if request.method == 'POST':
@@ -497,7 +502,6 @@ def eliminar_todo_historial(request):
 def api_pedidos_pendientes(request):
     from django.db.models import Q
     
-    # 🔥 LA TICKETERA VE: Pedidos listos/preparación O pendientes en efectivo
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
@@ -540,8 +544,13 @@ def api_pedidos_pendientes(request):
 
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
         
-        # 🔥 Imprime la cuenta en efectivo o siempre que pidan una "Cuenta"
-        imprimir_cobro = (p.tipo_pago == 'efectivo' and p.estado == 'pendiente') or True 
+        es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}')
+        if es_solo_cuenta:
+            items_cocina = [] 
+            items_barra = []   
+            imprimir_cobro = True
+        else:
+            imprimir_cobro = (p.tipo_pago == 'efectivo' and p.estado == 'pendiente')
 
         data.append({
             'id': p.id,
@@ -566,6 +575,7 @@ def api_marcar_impreso(request, pedido_id):
             pedido = Pedido.objects.get(id=pedido_id)
             pedido.impreso_caja = True
             pedido.save()
+            cache.delete(f'solo_cuenta_{pedido_id}')
             return JsonResponse({'status': 'ok'})
         except Pedido.DoesNotExist: return JsonResponse({'status': 'error', 'mensaje': 'Pedido no encontrado'})
     return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
@@ -582,33 +592,21 @@ def estado_pedido_api(request, pedido_id):
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
 
-def seguimiento_pedido(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
-    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
-
 def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'): 
         return redirect('pedidos:login_dashboard')
     
-    from .models import Configuracion 
     config, created = Configuracion.objects.get_or_create(id=1)
-    
     config.buffet_habilitado = not config.buffet_habilitado
     config.save()
-    
     return redirect('pedidos:panel_control')
 
-# 🔥 NUEVA FUNCIÓN PARA EL TICKET DE MESA (IMPRESIÓN SILENCIOSA) 🔥
 def ticket_mesa(request, pedido_id):
-    """Marca el pedido para que la ticketera en Python lo imprima automáticamente sin abrir nada"""
     if not request.session.get('dashboard_auth'): 
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
         
     pedido = get_object_or_404(Pedido, id=pedido_id)
-    
-    # Al marcar esto como False, la API lo vuelve a mandar a la cola de impresión
+    cache.set(f'solo_cuenta_{pedido.id}', True, timeout=120)
     pedido.impreso_caja = False 
     pedido.save()
-    
-    # Devolvemos un OK silencioso para que el navegador no abra ninguna página extra
     return JsonResponse({'status': 'ok'})
