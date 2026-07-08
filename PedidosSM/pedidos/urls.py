@@ -34,6 +34,9 @@ urlpatterns = [
     path('procesar/', views.procesar_pedido, name='procesar_pedido'),
     path('exito/<int:pedido_id>/', views.pago_exitoso, name='pago_exitoso'),    
     path('api/pedido/<int:pedido_id>/estado/', views.estado_pedido_api, name='api_estado_pedido'),
+    
+    # 🔥 ACÁ ESTÁ LA RUTA QUE TE FALTABA PARA EVITAR EL 404 🔥
+    path('seguimiento/<int:pedido_id>/', views.seguimiento_pedido, name='seguimiento_pedido'),
 
     # ==========================================
     # 4. RUTAS DEL DASHBOARD (PANEL DE CONTROL)
@@ -62,10 +65,8 @@ urlpatterns = [
     path('ticket-mesa/<int:pedido_id>/', views.ticket_mesa, name='ticket_mesa'),
 
     # ==========================================
-    # 5. volviendolo una app
+    # 6. VOLVIENDOLO UNA APP
     # ==========================================
-
-
     path('manifest.json', TemplateView.as_view(template_name='manifest.json', content_type='application/json')),
     path('sw.js', TemplateView.as_view(template_name='sw.js', content_type='application/javascript')),
 
