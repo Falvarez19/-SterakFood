@@ -214,7 +214,6 @@ def limpiar_carrito(request):
 # ==========================================================================
 
 def procesar_pedido(request):
-    # Validacion extra por seguridad
     config = Configuracion.objects.first()
     if config and not config.buffet_habilitado:
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
@@ -591,6 +590,11 @@ def estado_pedido_api(request, pedido_id):
         })
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
+
+# 🔥 AQUÍ ESTÁ LA FUNCIÓN QUE FALTABA 🔥
+def seguimiento_pedido(request, pedido_id):
+    pedido = get_object_or_404(Pedido, id=pedido_id)
+    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'): 
