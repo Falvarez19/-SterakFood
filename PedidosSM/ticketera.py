@@ -27,6 +27,8 @@ def hacer_ruido():
 # TICKET DE COCINA Y BARRA (Mantenemos el formato grande para empleados)
 # ====================================================================
 def imprimir_ticket(impresora, pedido, tipo_ticket, items):
+    impresora.text('\x1b\x40') # 🔥 RESETEA LA MEMORIA DE LA IMPRESORA 🔥
+    
     impresora.set(align='center', font='a', bold=True, double_height=True, double_width=False)
     impresora.text(f"--- {tipo_ticket} ---\n")
     impresora.set(align='center', font='a', bold=True, double_height=False, double_width=False)
@@ -83,35 +85,32 @@ def imprimir_ticket(impresora, pedido, tipo_ticket, items):
     impresora.cut()
 
 # ====================================================================
-# 🔥 TICKET DE CUENTA IDENTICO A LA FOTO REFERENCIA 🔥
+# 🔥 TICKET DE CUENTA SÚPER COMPACTO Y SIN PROPINA 🔥
 # ====================================================================
 def imprimir_ticket_cobro(impresora, pedido):
-    # Todo a la izquierda, tipografía estándar, sin altura doble
-    impresora.set(align='left', font='a', bold=False, double_height=False, double_width=False)
+    impresora.text('\x1b\x40') # 🔥 RESETEA LA MEMORIA DE LA IMPRESORA 🔥
     
-    # 1. Fecha y Hora
-    fecha_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-    impresora.text(f"Fecha: {fecha_str}\n\n")
+    # Todo a la izquierda, tipografía estándar obligatoria
+    impresora.set(align='center', font='a', bold=False, double_height=False, double_width=False)
     
-    # 2. Mesa y Mozo (Negrita)
+    # 1. Encabezado limpio
     impresora.set(bold=True)
-    impresora.text(f"MESA: {pedido.get('mesa', '?')} MOZO: CAJA\n")
+    impresora.text("BUFFET SAN MARTIN\n")
     impresora.set(bold=False)
     
-    # 3. ID de Pedido
-    impresora.text(f"#{pedido.get('id', '000000')}\n\n")
-    
-    # 4. Encabezados de Tabla
-    impresora.text("Cant./Precio Unit.  (%IVA)\n")
-    
-    cabecera_desc = "Descripción [%BI]"
-    cabecera_imp = "IMPORTE"
-    espacios_cab = ANCHO_TICKET - len(cabecera_desc) - len(cabecera_imp)
-    impresora.text(cabecera_desc + (" " * max(1, espacios_cab)) + cabecera_imp + "\n")
+    fecha_str = datetime.now().strftime("%d/%m/%y %H:%M")
+    impresora.text(f"{fecha_str} | Pedido #{pedido.get('id', '')}\n")
+    impresora.text(f"MESA: {pedido.get('mesa', '?')} | MOZO: CAJA\n")
     
     impresora.text("-" * ANCHO_TICKET + "\n")
     
-    # 5. Listado de Productos
+    # 2. Cabecera de la tabla
+    impresora.set(align='left', bold=True)
+    impresora.text("Cant Detalle             Importe\n")
+    impresora.set(bold=False)
+    impresora.text("-" * ANCHO_TICKET + "\n")
+    
+    # 3. Listado de Productos
     items = pedido.get('items_caja', [])
     for item in items:
         desc = item['descripcion'] 
@@ -125,57 +124,51 @@ def imprimir_ticket_cobro(impresora, pedido):
             cant_str = "1"
             detalle_str = desc.upper()
             
+        # Formato de cantidad sin ceros inútiles (1.00 -> 1)
         try:
             cant_float = float(cant_str)
+            cant_format = f"{cant_float:.0f}" if cant_float.is_integer() else f"{cant_float:.1f}"
         except:
-            cant_float = 1.0
+            cant_format = cant_str[:3]
             
-        # Parseamos el importe total del item
+        # Parseamos el importe
         importe_num = item['subtotal'].replace('$', '').replace(',', '').strip()
         try:
-            importe_float = float(importe_num)
+            importe_str = f"{float(importe_num):.2f}"
         except:
-            importe_float = 0.0
+            importe_str = importe_num
             
-        # Calculamos precio unitario
-        precio_unitario = importe_float / cant_float if cant_float > 0 else 0.0
-        
-        # --- LÍNEA 1: "3.0000 x 3500.0000     (21.00)" ---
-        linea1_izq = f"{cant_float:.4f} x {precio_unitario:.4f}"
-        linea1_der = "(21.00)"
-        espacios_1 = ANCHO_TICKET - len(linea1_izq) - len(linea1_der)
-        impresora.text(linea1_izq + (" " * max(1, espacios_1)) + linea1_der + "\n")
-        
-        # --- LÍNEA 2: "GASEOSA               10500.00" ---
-        importe_str = f"{importe_float:.2f}"
         len_importe = len(importe_str)
-        espacio_detalle = ANCHO_TICKET - len_importe - 1
+        # Cantidad ocupa 4 espacios, el importe lo suyo, calculamos el medio
+        espacio_detalle = ANCHO_TICKET - 4 - 1 - len_importe - 1
         
         if len(detalle_str) > espacio_detalle:
-            # Si el detalle incluye opciones extras y no entra, lo baja un renglón
+            # Si es largo, lo divide en renglones
             lineas_detalle = textwrap.wrap(detalle_str, width=espacio_detalle)
-            impresora.text(f"{lineas_detalle[0].ljust(espacio_detalle)} {importe_str}\n")
+            impresora.text(f"{cant_format:<4} {lineas_detalle[0].ljust(espacio_detalle)} {importe_str:>{len_importe}}\n")
             for l in lineas_detalle[1:]:
-                impresora.text(f"{l}\n") 
+                impresora.text(f"     {l}\n") 
         else:
-            impresora.text(f"{detalle_str.ljust(espacio_detalle)} {importe_str}\n")
+            # Si entra, lo pone en una sola línea
+            impresora.text(f"{cant_format:<4} {detalle_str.ljust(espacio_detalle)} {importe_str:>{len_importe}}\n")
             
-    # 6. TOTAL (Negrita y alineado a la derecha sin propina)
-    impresora.text("\n")
+    # 4. TOTAL Y CIERRE RÁPIDO
+    impresora.text("-" * ANCHO_TICKET + "\n")
+    
     total_str = str(pedido.get('total', '0')).replace('$', '').replace(',', '.')
     try: 
         total_float = float(total_str)
     except: 
         total_float = 0.0
         
-    impresora.set(bold=True)
-    lbl_total = "TOTAL"
-    total_format = f"{total_float:.2f}"
-    espacios_tot = ANCHO_TICKET - len(lbl_total) - len(total_format)
-    impresora.text(lbl_total + (" " * max(1, espacios_tot)) + total_format + "\n")
+    impresora.set(align='right', bold=True)
+    impresora.text(f"TOTAL: $ {total_float:.2f}\n")
+    
+    impresora.set(align='center', bold=False)
+    impresora.text("-" * ANCHO_TICKET + "\n")
+    impresora.text("NO VALIDO COMO FACTURA\n")
     
     # Cortar papel limpio
-    impresora.set(bold=False)
     impresora.text("\n\n\n\n")
     impresora.cut()
 
@@ -198,7 +191,6 @@ def procesar_pedidos():
                             # 🔥 IMPRIME EN COCINA 🔥
                             if len(pedido.get('items_cocina', [])) > 0:
                                 try:
-                                    # Cuando tengas la de red, usá: Network(IP_COCINA)
                                     imp_cocina = Win32Raw(IMPRESORA_CAJA)
                                     imprimir_ticket(imp_cocina, pedido, "COCINA", pedido['items_cocina'])
                                     imp_cocina.close()
@@ -208,7 +200,6 @@ def procesar_pedidos():
                             # 🔥 IMPRIME EN BARRA 🔥
                             if len(pedido.get('items_barra', [])) > 0:
                                 try:
-                                    # Cuando tengas la de red, usá: Network(IP_BARRA)
                                     imp_barra = Win32Raw(IMPRESORA_CAJA)
                                     imprimir_ticket(imp_barra, pedido, "BARRA / CAFE", pedido['items_barra'])
                                     imp_barra.close()
