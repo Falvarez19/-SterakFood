@@ -2,18 +2,18 @@ import time
 import requests
 import winsound
 import textwrap 
-import threading # 🔥 PARA CORRER EN SEGUNDO PLANO 🔥
+import threading 
 from datetime import datetime
 from escpos.printer import Win32Raw, Network 
-from PIL import Image, ImageDraw # 🔥 PARA EL ÍCONO 🔥
-import pystray # 🔥 PARA LA BANDEJA DEL RELOJ 🔥
+from PIL import Image, ImageDraw 
+import pystray 
 
 URL_PENDIENTES = "https://buffetclubsm.com.ar/api/pedidos-pendientes/"
 URL_MARCAR = "https://buffetclubsm.com.ar/api/marcar-impreso/"
 
 IMPRESORA_CAJA = "FACTURA_PYTHON"
-IP_COCINA      = "192.168.0.100" 
-IP_BARRA       = "192.168.200.198" 
+IP_COCINA      = "192.168.0.100" # (Todavía pendiente de configurar)
+IP_BARRA       = "192.168.200.198" # 🔥 ¡NUEVA IP DE LA BARRA ACTUALIZADA! 🔥
 ANCHO_TICKET = 32 
 
 # Variable global para prender/apagar
@@ -159,6 +159,7 @@ def bucle_impresion():
                     for pedido in datos['pedidos']:
                         hacer_ruido()
                         
+                        # IMPRIME EN COCINA (Sigue en USB hasta que tengas la IP)
                         if len(pedido.get('items_cocina', [])) > 0:
                             try:
                                 imp_cocina = Win32Raw(IMPRESORA_CAJA)
@@ -166,13 +167,15 @@ def bucle_impresion():
                                 imp_cocina.close()
                             except Exception: pass
                                 
+                        # 🔥 IMPRIME EN BARRA (Ahora va por RED a la IP nueva) 🔥
                         if len(pedido.get('items_barra', [])) > 0:
                             try:
-                                imp_barra = Win32Raw(IMPRESORA_CAJA)
+                                imp_barra = Network(IP_BARRA)
                                 imprimir_ticket(imp_barra, pedido, "BARRA / CAFE", pedido['items_barra'])
                                 imp_barra.close()
                             except Exception: pass
                                 
+                        # IMPRIME LA CUENTA EN LA CAJA (Sigue en USB)
                         if pedido.get('imprimir_ticket_cobro'):
                             try:
                                 imp_caja = Win32Raw(IMPRESORA_CAJA)
@@ -207,11 +210,9 @@ def iniciar_tray():
     
     icono = pystray.Icon("ticketera", crear_imagen_icono(), "Ticketera Buffet SM", menu)
     
-    # Arrancamos las impresiones en un hilo separado
     hilo = threading.Thread(target=bucle_impresion, daemon=True)
     hilo.start()
     
-    # Mostramos el ícono en el reloj
     icono.run()
 
 if __name__ == "__main__":
