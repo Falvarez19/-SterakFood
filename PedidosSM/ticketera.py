@@ -13,7 +13,7 @@ URL_MARCAR = "https://buffetclubsm.com.ar/api/marcar-impreso/"
 
 IMPRESORA_CAJA = "FACTURA_PYTHON"
 IP_COCINA      = "192.168.0.100" 
-IP_BARRA       = "192.168.0.101" 
+IP_BARRA       = "192.168.200.198" 
 ANCHO_TICKET = 32 
 
 # Variable global para prender/apagar
