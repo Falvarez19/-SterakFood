@@ -12,8 +12,8 @@ URL_PENDIENTES = "https://buffetclubsm.com.ar/api/pedidos-pendientes/"
 URL_MARCAR = "https://buffetclubsm.com.ar/api/marcar-impreso/"
 
 IMPRESORA_CAJA = "FACTURA_PYTHON"
-IP_COCINA      = "192.168.200.250" # (Todavía pendiente de configurar)
-IP_BARRA       = "192.168.200.198" # 🔥 ¡NUEVA IP DE LA BARRA ACTUALIZADA! 🔥
+IP_COCINA      = "192.168.200.250" # IP de la cocina
+IP_BARRA       = "192.168.200.198" # IP de la barra
 ANCHO_TICKET = 32 
 
 # Variable global para prender/apagar
@@ -159,21 +159,23 @@ def bucle_impresion():
                     for pedido in datos['pedidos']:
                         hacer_ruido()
                         
-                        # IMPRIME EN COCINA (Sigue en USB hasta que tengas la IP)
+                        # 🔥 IMPRIME EN COCINA (AHORA SÍ VA POR RED A LA IP) 🔥
                         if len(pedido.get('items_cocina', [])) > 0:
                             try:
-                                imp_cocina = Win32Raw(IMPRESORA_CAJA)
+                                imp_cocina = Network(IP_COCINA) # Acá estaba el error, ya está arreglado
                                 imprimir_ticket(imp_cocina, pedido, "COCINA", pedido['items_cocina'])
                                 imp_cocina.close()
-                            except Exception: pass
+                            except Exception as e: 
+                                print(f"Error en cocina: {e}")
                                 
-                        # 🔥 IMPRIME EN BARRA (Ahora va por RED a la IP nueva) 🔥
+                        # 🔥 IMPRIME EN BARRA (Va por RED a la IP de la barra) 🔥
                         if len(pedido.get('items_barra', [])) > 0:
                             try:
                                 imp_barra = Network(IP_BARRA)
                                 imprimir_ticket(imp_barra, pedido, "BARRA / CAFE", pedido['items_barra'])
                                 imp_barra.close()
-                            except Exception: pass
+                            except Exception as e: 
+                                print(f"Error en barra: {e}")
                                 
                         # IMPRIME LA CUENTA EN LA CAJA (Sigue en USB)
                         if pedido.get('imprimir_ticket_cobro'):
@@ -181,7 +183,8 @@ def bucle_impresion():
                                 imp_caja = Win32Raw(IMPRESORA_CAJA)
                                 imprimir_ticket_cobro(imp_caja, pedido)
                                 imp_caja.close()
-                            except Exception: pass
+                            except Exception as e: 
+                                print(f"Error en caja: {e}")
 
                         requests.post(f"{URL_MARCAR}{pedido['id']}/", timeout=10)
         except Exception: 
