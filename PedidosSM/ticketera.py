@@ -12,7 +12,7 @@ URL_PENDIENTES = "https://buffetclubsm.com.ar/api/pedidos-pendientes/"
 URL_MARCAR = "https://buffetclubsm.com.ar/api/marcar-impreso/"
 
 IMPRESORA_CAJA = "FACTURA_PYTHON"
-IP_COCINA      = "192.168.0.100" # (Todavía pendiente de configurar)
+IP_COCINA      = "192.168.200.250" # (Todavía pendiente de configurar)
 IP_BARRA       = "192.168.200.198" # 🔥 ¡NUEVA IP DE LA BARRA ACTUALIZADA! 🔥
 ANCHO_TICKET = 32 
 
