@@ -48,7 +48,7 @@ def inicio(request):
         request.session['puesto_carrito'] = puesto_slug
         request.session.modified = True
 
-    productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).order_by('categoria__nombre')
+    productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).select_related('categoria').order_by('categoria__nombre')
     return render(request, 'pedidos/inicio.html', {
         'puestos': puestos, 
         'puesto_activo': puesto_activo, 
