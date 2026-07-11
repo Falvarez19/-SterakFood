@@ -1,61 +1,77 @@
-# 🍔 Buffet Club San Martín - Sistema de Pedidos y Gestión (PWA)
+🍔 Buffet Club San Martín - Sistema de Pedidos y Gestión
+Sistema integral de gestión gastronómica desarrollado para optimizar la toma de pedidos, el procesamiento de pagos y la comunicación directa con cocina y barra mediante hardware dedicado.
 
-Sistema integral de gestión gastronómica desarrollado para optimizar la toma de pedidos, el procesamiento de pagos y la comunicación directa con la cocina en el Buffet del Club San Martín. 
+🔗 Acceso al Proyecto
+Podés ver el sistema funcionando en tiempo real acá:
+👉 https://buffetclubsm.onrender.com
 
-El proyecto dejó de ser un simple menú digital para convertirse en un software de nivel comercial que combina un backend robusto en Django, una interfaz de usuario fluida (instalable en dispositivos móviles) y un microservicio en Python para la impresión automática de comandas en hardware físico.
+Nota: Al ser una PWA, podés abrir este link desde tu celular, tocar los tres puntitos del navegador y seleccionar "Instalar aplicación" para tenerlo como un acceso directo en tu pantalla de inicio.
 
-## 🚀 Características Principales
+🚀 Características Principales
+Arquitectura Híbrida: Combina un backend en Django (gestión de nube) con un agente local en Python que gestiona la impresión física.
 
-* **Progressive Web App (PWA):** Interfaz móvil instalable, responsive y con soporte para Dark/Light Mode.
-* **Carrito de Compras Dinámico:** Sistema de selección de productos con motor matemático bidireccional (Regex) para sumar extras y aplicar descuentos (ej. opciones con/sin guarnición) en tiempo real sin recargar el DOM.
-* **Integración Fintech:** Procesamiento de pagos automatizado a través de la API y Webhooks de **MercadoPago**.
-* **Gestión de Hardware (Ticketeras):** Endpoint dedicado que alimenta un script local (`python-escpos`) para separar automáticamente los ítems de una orden e imprimir comandas individuales para "Cocina" y "Barra".
-* **Notificaciones por WhatsApp:** Ruteo de confirmaciones y estados de pedido directamente al WhatsApp del buffet y del cliente, incluyendo manejo de excepciones para evitar bloqueos del sistema.
-* **Dashboard Administrativo:** Panel de control para cambiar disponibilidad de productos, precios y aperturas/cierres de puestos en vivo mediante AJAX.
+Progressive Web App (PWA): Interfaz móvil instalable, responsive y optimizada.
 
-## 🛠️ Tecnologías y Herramientas
+Lógica de Descuentos Inteligente: Aplicación automática de un 10% OFF en efectivo los fines de semana (Sáb/Dom) de 12:00 a 15:00 hs.
 
-* **Backend:** Python 3, Django
-* **Frontend:** JavaScript Vanilla, HTML5, CSS3 (CSS Grid/Flexbox)
-* **Base de Datos:** SQLite / PostgreSQL (según entorno)
-* **Librerías / APIs:** `mercadopago`, `requests`, SweetAlert2, `python-escpos`
-* **Arquitectura:** Patrón MVT (Model-View-Template), peticiones asíncronas (Fetch API).
+Gestión de Hardware (Ticketeras): Microservicio propio (ticketera.py) que rutea comandas a Cocina (IP), Barra (IP) y Caja (USB) en tiempo real.
 
-## 🗄️ Estructura de la Base de Datos (Modelos)
+Integración Fintech: Procesamiento de pagos vía MercadoPago con Webhooks automáticos.
 
-El sistema está diseñado con una base de datos relacional pensada para la escalabilidad de un local con múltiples puntos de venta:
+Panel de Control Pro: Tablero administrativo con actualización en tiempo real (AJAX) y control de stock/precios dinámicos.
 
-* **`Categoria` & `Producto`:** Organización del menú. Los productos tienen precios base y campos de texto para configurar opciones dinámicas (variantes, guarniciones, puntos de cocción).
-* **`PuntoVenta`:** Permite manejar distintos sectores físicos (ej. Kiosco, Parrilla, Barra) de forma independiente, pudiendo abrir o cerrar cada uno y filtrando los productos que ofrecen.
-* **`Pedido`:** Almacena la cabecera de la orden (datos del cliente, tipo de entrega, mesa, estado del pago, total) y registra el identificador de MercadoPago.
-* **`DetallePedido`:** Tabla transaccional que guarda una "fotografía" exacta de lo que pidió el cliente (precio en ese momento, extras elegidos y cantidad), conectada al Pedido mediante una clave foránea (ForeignKey).
+🏗️ Arquitectura Técnica
+El sistema se divide en dos capas de software:
 
-## ⚙️ Instalación y Despliegue Local
+Backend (Django):
 
-1. Clonar el repositorio:
-bash
-   `git clone https://github.com/Falvarez19/PedidosSM.git`
-2. Crear y activar un entorno virtual:
-    `python -m venv venv
-   source venv/Scripts/activate  # En Windows`
-3. Instalar dependencias
-    `pip install -r requirements.txt`
-4. Aplicar las migraciones de la base de datos:
-   `python manage.py makemigrations
-   python manage.py migrate`
-5.Iniciar el servidor local:
-  `python manage.py runserver`
-6. 🖨️ Módulo de Impresión Térmica
-  El sistema cuenta con un servicio local para manejar la impresora térmica sin depender de configuraciones complejas en la nube:
-  Asegurarse de tener conectada la impresora en la red local o por USB.
-  Ejecutar el script listener (se quedará escuchando nuevos pedidos aprobados):
-   ` python ticketera.py`
+Motor de Carrito: Basado en sesiones, permite configurar opciones personalizadas (guarniciones, puntos de cocción) mediante llaves dinámicas.
 
+Optimización: Uso de select_related para reducir consultas a la base de datos y mejorar la carga en móviles.
 
-Backend Developer (Python/Django)
+Seguridad: Panel administrativo con acceso restringido mediante PIN y sesiones de expiración inmediata al cerrar el navegador.
 
-Mi LinkedIn
+Agente Local (Python Agent):
 
-Mi Portafolio
+Escucha en Segundo Plano: El agente consulta la API de Django cada 5 segundos.
 
-Este proyecto fue diseñado para resolver problemas logísticos reales en un entorno de alta demanda, minimizando tiempos de espera, errores de comanda y digitalizando por completo el flujo de ventas.
+Routing: Diferencia entre impresoras USB (Win32Raw) e impresoras de red (Network) según el puesto de venta.
+
+Renderizado Térmico: Motor matemático propio que alinea textos y precios en tickets de 58mm (32 caracteres de ancho) sin utilizar librerías de terceros complejas para el diseño.
+
+⚙️ Instalación y Despliegue
+1. Backend (Django)
+Clonar: git clone [https://github.com/Falvarez19/PedidosSM.git](https://github.com/Falvarez19/PedidosSM.git)
+
+Instalar dependencias: pip install -r requirements.txt
+
+Migrar: python manage.py makemigrations && python manage.py migrate
+
+Correr: python manage.py runserver
+
+2. Agente Local (Ticketera)
+Para el funcionamiento de las impresoras:
+
+Instalar librerías: pip install pystray pillow requests escpos
+
+El script ticketera.py debe estar en la PC de caja.
+
+Ejecutar mediante iniciar_ticketera.bat (configurado como proceso oculto para iniciar con Windows).
+
+🗄️ Modelos de Datos Clave
+Pedido: Registra el flujo financiero y el estado de impresión (impreso_caja).
+
+DetallePedido: "Fotografía" del pedido (precio congelado al momento de la compra + extras).
+
+Configuracion: Permite activar/desactivar el buffet globalmente mediante un "Interruptor Maestro" en el panel.
+
+🛠️ Tecnologías
+Backend: Python / Django.
+
+Frontend: JS Vanilla / HTML5 / CSS3.
+
+Hardware: python-escpos para comunicación con ticketeras.
+
+Infraestructura: Render.com (Nube).
+
+Desarrollado para el Buffet del Club San Martín. Optimizado para alta demanda y operaciones en tiempo real.
