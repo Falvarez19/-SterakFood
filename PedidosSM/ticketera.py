@@ -137,8 +137,25 @@ def imprimir_ticket_cobro(impresora, pedido):
     try: total_float = float(total_str)
     except: total_float = 0.0
         
-    impresora.set(align='right', bold=True)
-    impresora.text(f"TOTAL: $ {total_float:.2f}\n")
+    # 🔥 LÓGICA DE DESCUENTO 10% EFECTIVO (Sábado/Domingo 12-15hs) 🔥
+    es_efectivo = "EFECTIVO" in str(pedido.get('pago', '')).upper()
+    ahora = datetime.now()
+    es_finde = ahora.weekday() in [5, 6]
+    es_horario = 12 <= ahora.hour < 15
+    
+    if es_efectivo and es_finde and es_horario:
+        descuento = total_float * 0.10
+        total_final = total_float - descuento
+        
+        impresora.set(align='right', bold=False)
+        impresora.text(f"SUBTOTAL: $ {total_float:.2f}\n")
+        impresora.text(f"DESC. 10% EFECTIVO: -$ {descuento:.2f}\n")
+        impresora.set(bold=True)
+        impresora.text(f"TOTAL A PAGAR: $ {total_final:.2f}\n")
+    else:
+        impresora.set(align='right', bold=True)
+        impresora.text(f"TOTAL: $ {total_float:.2f}\n")
+    
     impresora.set(align='center', bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n")
     impresora.text("NO VALIDO COMO FACTURA\n")

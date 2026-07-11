@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.timezone import localtime  
+from django.utils import timezone # 🔥 IMPORTANTE PARA EL RELOJ DEL DESCUENTO 🔥
 from django.core.cache import cache  
 from .forms import ProductoForm
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion
@@ -30,6 +31,12 @@ def inicio(request):
     config = Configuracion.objects.first()
     buffet_habilitado = config.buffet_habilitado if config else True
     
+    # 🔥 MAGIA: LÓGICA AUTOMÁTICA DEL DESCUENTO 🔥
+    hora_actual = timezone.localtime(timezone.now())
+    es_finde = hora_actual.weekday() in [5, 6]  # 5 = Sábado, 6 = Domingo
+    es_horario = 12 <= hora_actual.hour < 15    # De 12:00 a 14:59 hs
+    descuento_activo = es_finde and es_horario
+    
     puestos = PuntoVenta.objects.all()
     puesto_slug = request.GET.get('puesto')
     
@@ -48,12 +55,15 @@ def inicio(request):
         request.session['puesto_carrito'] = puesto_slug
         request.session.modified = True
 
+    # 🔥 OPTIMIZACIÓN: select_related para que cargue rapidísimo 🔥
     productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).select_related('categoria').order_by('categoria__nombre')
+    
     return render(request, 'pedidos/inicio.html', {
         'puestos': puestos, 
         'puesto_activo': puesto_activo, 
         'productos': productos,
-        'buffet_habilitado': buffet_habilitado
+        'buffet_habilitado': buffet_habilitado,
+        'descuento_activo': descuento_activo # Le avisa al HTML si mostrar o no el cartel
     })
 
 
@@ -379,6 +389,10 @@ def login_dashboard(request):
     if request.method == 'POST':
         if request.POST.get('pin') == '5968':
             request.session['dashboard_auth'] = True
+            
+            # 🔥 MAGIA: ESTO HACE QUE LA SESIÓN DEL PANEL EXPIRE AL CERRAR EL NAVEGADOR 🔥
+            request.session.set_expiry(0) 
+            
             return redirect('pedidos:panel_control')
         else: messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html')
@@ -485,6 +499,11 @@ def actualizar_producto_puestos(request, producto_id):
 def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     pedido.estado = nuevo_estado
+    
+    if nuevo_estado == 'preparacion':
+        pedido.impreso_caja = False
+        cache.delete(f'solo_cuenta_{pedido.id}') 
+        
     pedido.save()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
@@ -591,7 +610,6 @@ def estado_pedido_api(request, pedido_id):
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
 
-# 🔥 AQUÍ ESTÁ LA FUNCIÓN QUE FALTABA 🔥
 def seguimiento_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
