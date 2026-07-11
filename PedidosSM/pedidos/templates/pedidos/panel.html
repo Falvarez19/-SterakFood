@@ -134,9 +134,10 @@
                                         {{ producto.nombre }}
                                     </td>
                                     <td>
-                                        <form onsubmit="editarPrecioAjax(event, this)" action="{% url 'pedidos:editar_precio' producto.id %}" style="display: flex; gap: 5px;">
+                                        <form onsubmit="editarPrecioAjax(event, this)" action="{% url 'pedidos:editar_precio' producto.id %}" style="display: flex; gap: 5px; align-items: center;">
                                             {% csrf_token %}
                                             <input type="text" inputmode="decimal" name="precio" value="{{ producto.precio }}" style="width: 90px; background-color: #2b2b2b; color: #ffffff; border: 1px solid #555; border-radius: 4px; padding: 5px 8px; text-align: center; font-weight: bold; font-size: 1rem;" required>
+                                            <button type="submit" class="btn-panel btn-azul">OK</button>
                                         </form>
                                     </td>
                                     <td>
