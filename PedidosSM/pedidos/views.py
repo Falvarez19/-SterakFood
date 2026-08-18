@@ -656,7 +656,7 @@ def descargar_backup_secreto(request):
     try:
         # 1. Arma un JSON con todo tu menú actualizado
         with open(json_path, 'w', encoding='utf-8') as f:
-            call_command('dumpdata', 'pedidos.Categoria', 'pedidos.Producto', indent=4, stdout=f)
+            call_command('dumpdata', 'pedidos', indent=4, stdout=f)
         
         # 2. Comprime ese JSON junto con todas las fotos de la carpeta "media"
         with tarfile.open(tar_path, "w:gz") as tar:
