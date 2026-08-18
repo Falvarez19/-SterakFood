@@ -632,3 +632,15 @@ def ticket_mesa(request, pedido_id):
     pedido.impreso_caja = False 
     pedido.save()
     return JsonResponse({'status': 'ok'})
+
+#descargar backup menu
+def descargar_backup_secreto(request):
+    # Ruta del archivo comprimido que creamos en la terminal de Render
+    ruta_archivo = os.path.join(settings.BASE_DIR, 'backup_completo.tar.gz')
+    
+    if os.path.exists(ruta_archivo):
+        with open(ruta_archivo, 'rb') as fh:
+            response = HttpResponse(fh.read(), content_type="application/x-tar")
+            response['Content-Disposition'] = 'inline; filename=' + os.path.basename(ruta_archivo)
+            return response
+    raise Http404("El archivo de respaldo no existe.")

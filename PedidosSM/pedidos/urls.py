@@ -3,7 +3,6 @@ from django.contrib import admin
 from django.urls import path
 from . import views
 
-
 app_name = 'pedidos'
 
 urlpatterns = [
@@ -56,6 +55,9 @@ urlpatterns = [
     path('dashboard/producto/nuevo/', views.agregar_producto, name='agregar_producto'),
     path('dashboard/producto/editar/<int:producto_id>/', views.editar_producto, name='editar_producto'),
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
+    
+    # 🔥 NUEVA RUTA PARA DESCARGAR EL BACKUP 🔥
+    path('dashboard/backup/', views.descargar_backup_secreto, name='descargar_backup'),
 
     # ==========================================
     # 5. API PARA TICKETERA LOCAL (NUEVO)
