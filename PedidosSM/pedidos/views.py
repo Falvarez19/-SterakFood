@@ -3,8 +3,12 @@ import re
 import requests
 import urllib.parse
 import mercadopago
+import os
+import tarfile
+from django.conf import settings
+from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.timezone import localtime  
@@ -459,11 +463,17 @@ def eliminar_producto(request, producto_id):
 def editar_precio(request, producto_id):
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
-        prod.precio = request.POST.get('precio')
+        
+        # 🔥 EL TRUCO: Reemplazamos la coma por punto antes de guardar
+        precio_limpio = request.POST.get('precio', '').replace(',', '.')
+        
+        prod.precio = precio_limpio
         prod.save()
-        if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok'})
+        
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest': 
+            return JsonResponse({'status': 'ok'})
+            
     return redirect('pedidos:panel_control')
-
 def cambiar_estado_puesto(request, puesto_id):
     puesto = get_object_or_404(PuntoVenta, id=puesto_id)
     puesto.abierto = not puesto.abierto
@@ -633,14 +643,36 @@ def ticket_mesa(request, pedido_id):
     pedido.save()
     return JsonResponse({'status': 'ok'})
 
-#descargar backup menu
+#descargar backup menu (Versión Automática)
 def descargar_backup_secreto(request):
-    # Ruta del archivo comprimido que creamos en la terminal de Render
-    ruta_archivo = os.path.join(settings.BASE_DIR, 'backup_completo.tar.gz')
+    # Por seguridad: si no está logueado en el panel, lo saca
+    if not request.session.get('dashboard_auth'): 
+        raise Http404("No estás autorizado para descargar el respaldo.")
+
+    base_dir = settings.BASE_DIR
+    json_path = os.path.join(base_dir, 'backup_automatico.json')
+    tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
     
-    if os.path.exists(ruta_archivo):
-        with open(ruta_archivo, 'rb') as fh:
-            response = HttpResponse(fh.read(), content_type="application/x-tar")
-            response['Content-Disposition'] = 'inline; filename=' + os.path.basename(ruta_archivo)
-            return response
-    raise Http404("El archivo de respaldo no existe.")
+    try:
+        # 1. Arma un JSON con todo tu menú actualizado
+        with open(json_path, 'w', encoding='utf-8') as f:
+            call_command('dumpdata', 'pedidos.Categoria', 'pedidos.Producto', indent=4, stdout=f)
+        
+        # 2. Comprime ese JSON junto con todas las fotos de la carpeta "media"
+        with tarfile.open(tar_path, "w:gz") as tar:
+            if os.path.exists(os.path.join(base_dir, 'media')):
+                tar.add(os.path.join(base_dir, 'media'), arcname='media')
+            if os.path.exists(json_path):
+                tar.add(json_path, arcname='backup.json')
+                
+        # 3. Fuerza la descarga en el navegador
+        if os.path.exists(tar_path):
+            with open(tar_path, 'rb') as fh:
+                response = HttpResponse(fh.read(), content_type="application/x-tar")
+                response['Content-Disposition'] = 'attachment; filename=backup_buffet_completo.tar.gz'
+                return response
+                
+    except Exception as e:
+        print(f"Error generando backup: {e}")
+        
+    raise Http404("Hubo un error al generar el archivo de respaldo.")
