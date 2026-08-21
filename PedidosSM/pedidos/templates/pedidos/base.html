@@ -37,8 +37,9 @@
 
 <body class="bloquear-scroll">
 
+    <!-- 🔥 PANTALLA DE CARGA CORREGIDA: Sin opacity:0 para que salga al instante 🔥 -->
     <div id="pantalla-carga">
-        <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="gif-carga" style="opacity: 0; transition: opacity 0.3s ease;" onload="this.style.opacity=1">
+        <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="gif-carga">
         <div class="texto-carga">CARGANDO...</div>
     </div>
 

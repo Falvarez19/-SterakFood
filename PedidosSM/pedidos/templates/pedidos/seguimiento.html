@@ -57,7 +57,7 @@
     let sonidoHabilitado = false;
     let notificacionesHabilitadas = false;
 
-    // EL CARTEL AUTOMÁTICO INICIAL
+    // EL CARTEL AUTOMÁTICO INICIAL CON SWEETALERT
     document.addEventListener("DOMContentLoaded", function() {
         if (!sessionStorage.getItem('alertasPedidas_' + pedidoId)) {
             Swal.fire({
@@ -107,21 +107,30 @@
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    if (estadoAnterior !== null && estadoAnterior !== data.estado) {
-                        let tituloPush = "Buffet San Martín";
-                        let mensajePush = "👨‍🍳 Actualización de tu pedido.";
+                    // 🔥 ACÁ ESTÁ LA MAGIA 🔥
+                    // Ahora todo el bloque de actualización está protegido.
+                    // Solo se ejecuta si el estado en la base de datos realmente cambió.
+                    if (estadoAnterior !== data.estado) {
                         
-                        if (data.estado === 'listo') mensajePush = '✅ ¡Tu pedido está listo!';
-                        if (data.estado === 'demorado') mensajePush = '🔥 Mucha demanda. Tardará un poco más.';
+                        // Esto manda la alerta de sonido/vibración (solo si no es la carga inicial)
+                        if (estadoAnterior !== null) {
+                            let tituloPush = "Buffet San Martín";
+                            let mensajePush = "👨‍🍳 Actualización de tu pedido.";
+                            
+                            if (data.estado === 'listo') mensajePush = '✅ ¡Tu pedido está listo!';
+                            if (data.estado === 'demorado') mensajePush = '🔥 Mucha demanda. Tardará un poco más.';
 
-                        if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]); 
-                        if (notificacionesHabilitadas && Notification.permission === "granted") {
-                            try { new Notification(tituloPush, { body: mensajePush }); } catch(e) {}
+                            if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]); 
+                            if (notificacionesHabilitadas && Notification.permission === "granted") {
+                                try { new Notification(tituloPush, { body: mensajePush }); } catch(e) {}
+                            }
+                            if (sonidoHabilitado) sonidoNotificacion.play().catch(e => console.log(e)); 
                         }
-                        if (sonidoHabilitado) sonidoNotificacion.play().catch(e => console.log(e)); 
+                        
+                        // Como el estado cambió, actualizamos los textos y el GIF
+                        actualizarInterfaz(data.estado, data.tipo_entrega, data.tipo_pago);
+                        estadoAnterior = data.estado;
                     }
-                    estadoAnterior = data.estado;
-                    actualizarInterfaz(data.estado, data.tipo_entrega, data.tipo_pago); 
                 }
             });
     }
@@ -147,7 +156,7 @@
             step2.classList.add('active');
             statusIcon.className = 'icon-container pulse-preparacion';
             
-            // 🔥 ACÁ ESTÁ TU GIF CORRIENDO CON EL RECORTE CIRCULAR PERFECTO 🔥
+            // 🔥 GIF del jugador corriendo
             statusIcon.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">'; 
             
             statusTitle.innerHTML = '¡En Preparación!';
