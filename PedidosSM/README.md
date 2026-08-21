@@ -3,7 +3,7 @@ Sistema integral de gestión gastronómica desarrollado para optimizar la toma d
 
 🔗 Acceso al Proyecto
 Podés ver el sistema funcionando en tiempo real acá:
-👉 https://buffetclubsm.onrender.com
+👉 buffetclubsm.com.ar
 
 Nota: Al ser una PWA, podés abrir este link desde tu celular, tocar los tres puntitos del navegador y seleccionar "Instalar aplicación" para tenerlo como un acceso directo en tu pantalla de inicio.
 
