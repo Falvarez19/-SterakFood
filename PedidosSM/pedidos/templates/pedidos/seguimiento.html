@@ -1,42 +1,56 @@
 {% extends 'pedidos/base.html' %}
 
-{% block content %}
-<div class="container" style="text-align: center; margin-top: 50px;">
-    <h2>Pedido Nº {{ pedido.id }}</h2>
-    <p style="color: #6c757d;">Te avisaremos por acá cuando tu comida esté lista.</p>
+{% block title %}Seguimiento | Pedido #{{ pedido.id }}{% endblock %}
 
-    <div id="barra-estado" style="
-        padding: 30px 20px; 
-        margin: 30px auto; 
-        max-width: 400px; 
-        border-radius: 15px; 
-        background-color: #f8f9fa;
-        color: #333;
-        transition: all 0.5s ease;
-        box-shadow: 0 8px 15px rgba(0,0,0,0.1);
-    ">
-        <div id="icono-visual"><div class="loader"></div></div>
-        <div id="texto-estado" style="font-size: 1.2rem; font-weight: bold;">
-            Conectando con la cocina...
-        </div>
+{% block content %}
+<div class="seguimiento-wrapper">
+    <div class="order-header">
+        <h1 class="order-number">Pedido Nº {{ pedido.id }}</h1>
+        <p class="order-subtitle">Te avisaremos por acá cuando tu comida esté lista.</p>
     </div>
 
-    <button id="btn-sonido" onclick="habilitarAlertas()" style="
-        margin-top: 10px; padding: 12px 25px; border-radius: 25px; 
-        border: 1px solid #ccc; background-color: #fff; color: #555;
-        cursor: pointer; font-size: 0.95rem; font-weight: bold;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: all 0.3s;
-    ">
-        🔕 Tocar para activar notificaciones
-    </button>
+    <!-- TARJETA PRINCIPAL -->
+    <div id="statusCard" class="status-card pendiente">
+        <div id="statusIcon" class="icon-container">
+            <div class="loader-modern"></div>
+        </div>
+        
+        <h2 id="statusTitle" class="status-title">Conectando...</h2>
+        <p id="statusDesc" class="status-desc">Aguardá un instante por favor.</p>
+
+        <button id="btn-sonido" class="btn-notificaciones" onclick="habilitarAlertas()">
+            🔕 Tocar para activar notificaciones
+        </button>
+    </div>
+
+    <!-- BARRA DE PROGRESO -->
+    <div class="stepper">
+        <div id="step1" class="step">
+            <div class="step-dot">1</div>
+            <span class="step-label">Recibido</span>
+        </div>
+        <div id="step2" class="step">
+            <div class="step-dot">2</div>
+            <span class="step-label">Cocina</span>
+        </div>
+        <div id="step3" class="step">
+            <div class="step-dot">3</div>
+            <span class="step-label">Listo</span>
+        </div>
+    </div>
 </div>
 
 <script>
     const pedidoId = "{{ pedido.id }}";
-    const barraEstado = document.getElementById('barra-estado');
-    const iconoVisual = document.getElementById('icono-visual');
-    const textoEstado = document.getElementById('texto-estado');
+    const statusCard = document.getElementById('statusCard');
+    const statusIcon = document.getElementById('statusIcon');
+    const statusTitle = document.getElementById('statusTitle');
+    const statusDesc = document.getElementById('statusDesc');
     
+    const step1 = document.getElementById('step1');
+    const step2 = document.getElementById('step2');
+    const step3 = document.getElementById('step3');
+
     const sonidoNotificacion = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
     
     let estadoAnterior = null; 
@@ -47,11 +61,13 @@
     document.addEventListener("DOMContentLoaded", function() {
         if (!sessionStorage.getItem('alertasPedidas_' + pedidoId)) {
             Swal.fire({
-                title: '¡No te pierdas tu pedido!',
-                text: 'Aceptá las notificaciones y dejá el celular en la mesa. Te vamos a avisar apenas la comida esté lista.',
+                title: '¡No te pierdas tu comida!',
+                text: 'Aceptá las notificaciones y dejá el celular en la mesa. Te vamos a avisar apenas esté lista.',
                 icon: 'bell',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)',
                 confirmButtonText: 'Activar Alertas 🔔',
-                confirmButtonColor: '#198754',
+                confirmButtonColor: 'var(--verde-sanmartin)',
                 allowOutsideClick: false
             }).then((result) => {
                 if (result.isConfirmed) {
@@ -80,9 +96,10 @@
         }
 
         const btn = document.getElementById('btn-sonido');
-        btn.innerHTML = '🔔 Alertas Activadas (Podés dejar el celular en la mesa)';
-        btn.style.backgroundColor = '#e8f5e9'; 
-        btn.style.borderColor = '#198754'; btn.style.color = '#198754';
+        btn.innerHTML = '🔔 Alertas Activadas (Dejá el celu en la mesa)';
+        btn.style.backgroundColor = 'rgba(25, 135, 84, 0.2)'; 
+        btn.style.borderColor = '#198754'; 
+        btn.style.color = '#198754';
     }
 
     function revisarEstado() {
@@ -104,38 +121,52 @@
                         if (sonidoHabilitado) sonidoNotificacion.play().catch(e => console.log(e)); 
                     }
                     estadoAnterior = data.estado;
-                    actualizarBarra(data.estado, data.tipo_entrega, data.tipo_pago); 
+                    actualizarInterfaz(data.estado, data.tipo_entrega, data.tipo_pago); 
                 }
             });
     }
 
-    function actualizarBarra(estado, tipoEntrega, tipoPago) { 
+    function actualizarInterfaz(estado, tipoEntrega, tipoPago) { 
+        statusCard.className = 'status-card ' + estado;
+        step1.className = 'step'; step2.className = 'step'; step3.className = 'step';
+
         if (estado === 'pendiente') {
-            barraEstado.style.backgroundColor = '#f8f9fa'; barraEstado.style.color = '#333';
+            step1.classList.add('active');
             if (tipoPago === 'efectivo') {
-                iconoVisual.innerHTML = '💵'; iconoVisual.className = 'icono-estado animacion-pulso';
-                textoEstado.innerHTML = 'Acercate a pagar en el mostrador para empezar a preparar tu pedido.';
+                statusIcon.innerHTML = '<div style="font-size: 3.5rem;">💵</div>';
+                statusTitle.innerHTML = 'Pago Pendiente';
+                statusDesc.innerHTML = 'Acercate a pagar en el mostrador para empezar a preparar tu pedido.';
             } else {
-                iconoVisual.innerHTML = '<div class="loader"></div>'; iconoVisual.className = 'icono-estado';
-                textoEstado.innerHTML = 'Esperando confirmación del pago online...';
+                statusIcon.innerHTML = '<div class="loader-modern"></div>';
+                statusTitle.innerHTML = 'Orden Recibida';
+                statusDesc.innerHTML = 'Esperando confirmación del pago online...';
             }
         } 
         else if (estado === 'preparacion') {
-            barraEstado.style.backgroundColor = '#ffc107'; barraEstado.style.color = '#000';
-            iconoVisual.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" style="width: 100px; height: auto; margin-bottom: 10px;">'; 
-            iconoVisual.className = 'icono-estado'; 
-            textoEstado.innerHTML = '¡En preparación! Marchando tu pedido a toda velocidad.';
+            step1.classList.add('done');
+            step2.classList.add('active');
+            statusIcon.className = 'icon-container pulse-preparacion';
+            
+            // 🔥 ACÁ ESTÁ TU GIF CORRIENDO CON EL RECORTE CIRCULAR PERFECTO 🔥
+            statusIcon.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">'; 
+            
+            statusTitle.innerHTML = '¡En Preparación!';
+            statusDesc.innerHTML = 'Marchando tu pedido a toda velocidad.';
         } 
         else if (estado === 'demorado') {
-            barraEstado.style.backgroundColor = '#fd7e14'; 
-            barraEstado.style.color = '#fff';
-            iconoVisual.innerHTML = '🔥'; iconoVisual.className = 'icono-estado animacion-pulso';
-            textoEstado.innerHTML = 'Estamos con mucha demanda. Tu pedido tardará un poco más de lo normal. ¡Gracias por la paciencia!';
+            step1.classList.add('done');
+            step2.classList.add('active');
+            statusIcon.className = 'icon-container pulse-demorado';
+            statusIcon.innerHTML = '<div style="font-size: 4rem;">🔥</div>';
+            statusTitle.innerHTML = 'Alta Demanda';
+            statusDesc.innerHTML = 'Estamos a tope. Tu pedido tardará un poco más. ¡Gracias por la paciencia!';
         }
         else if (estado === 'listo') {
-            barraEstado.style.backgroundColor = '#198754'; barraEstado.style.color = '#fff';
-            iconoVisual.innerHTML = '✅'; iconoVisual.className = 'icono-estado'; 
-            textoEstado.innerHTML = (tipoEntrega === 'mesa') ? '¡LISTO! Ya te lo estamos llevando a la mesa.' : '¡TU PEDIDO ESTÁ LISTO! Vení a retirarlo por la barra.';
+            step1.classList.add('done'); step2.classList.add('done'); step3.classList.add('active');
+            statusIcon.className = 'icon-container';
+            statusIcon.innerHTML = '<div style="font-size: 4rem;">✅</div>';
+            statusTitle.innerHTML = (tipoEntrega === 'mesa') ? '¡Listo! En camino.' : '¡Tu pedido está listo!';
+            statusDesc.innerHTML = (tipoEntrega === 'mesa') ? 'Ya te lo estamos llevando a la mesa.' : 'Vení a retirarlo por la barra. ¡Que lo disfrutes!';
         }
     }
 

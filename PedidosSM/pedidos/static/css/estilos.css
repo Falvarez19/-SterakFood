@@ -1,7 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap');
-
 /* ==========================================================================
-   1. VARIABLES DE COLOR Y TEMA - CLUB SAN MARTIN
+   1. VARIABLES DE COLOR Y TEMA - CLUB SAN MARTÍN
    ========================================================================== */
 :root {
     --azul-sanmartin: #103b70; 
@@ -68,26 +66,24 @@ body {
     align-items: center;
 }
 .marca { display: flex; align-items: center; gap: 15px; text-decoration: none; }
-.nav-logo { height: 80px; width: auto; transform: scale(1.6); transform-origin: left center; }
+
+/* 🔥 ACÁ SE CORRIGIÓ EL TAMAÑO DEL ESCUDO 🔥 */
+.nav-logo { height: 50px; width: auto; } 
 .nav-acciones { display: flex; align-items: center; gap: 15px; }
 
+/* 🔥 ACÁ SE CORRIGIÓ LA LETRA DEL NAVBAR 🔥 */
 .logo-texto {
-    font-family: 'Caveat', cursive; 
-    font-size: 2.2rem; 
+    font-family: inherit; 
+    font-size: 1.4rem; 
+    font-weight: 800;
     color: var(--azul-sanmartin); 
     text-transform: none; 
     line-height: 1;
-    margin-top: 15px; 
-    margin-left: 45px; 
-    transform: rotate(-3deg); 
-    filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.1));
+    margin: 0; 
+    margin-left: 5px;
 }
 [data-theme='dark'] .logo-texto {
     color: var(--dorado-sanmartin) !important; 
-    filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.5));
-    background: linear-gradient(45deg, var(--dorado-sanmartin), #dfb23e) !important;
-    -webkit-background-clip: text !important;
-    -webkit-text-fill-color: transparent !important;
 }
 
 .hero {
@@ -388,16 +384,16 @@ input:checked + .slider:before { transform: translateX(21px); }
     outline: none;
     cursor: pointer;
     list-style: none;
-    background: rgba(255, 133, 51, 0.1);
+    background: rgba(212, 163, 115, 0.1);
     padding: 8px 12px;
     border-radius: 8px;
     display: inline-block;
-    border: 1px solid rgba(255, 133, 51, 0.2);
+    border: 1px solid rgba(212, 163, 115, 0.2);
     transition: all 0.2s ease;
 }
 
 .order-details-box summary:hover {
-    background: rgba(255, 133, 51, 0.2);
+    background: rgba(212, 163, 115, 0.2);
 }
 
 .order-details-box summary::-webkit-details-marker { 
@@ -489,15 +485,12 @@ input:checked + .slider:before { transform: translateX(21px); }
 [data-theme='dark'] .panel-tab-btn.active { color: var(--dorado-sanmartin); border-bottom-color: var(--dorado-sanmartin); }
 .tab-content { display: none; animation: fadeIn 0.3s; }
 
-/* =========================================
-   GLOW UP: CARRITO NAVBAR
-   ========================================= */
-.btn-nav-cart-premium {
-    background: rgba(255, 102, 0, 0.1) !important; /* Fondo naranja súper sutil */
+.btn-nav-cart-icon {
+    background: rgba(212, 163, 115, 0.1) !important;
     border: 1px solid var(--dorado-sanmartin) !important;
-    color: var(--dorado-sanmartin) !important; /* Icono color naranja */
+    color: var(--dorado-sanmartin) !important; 
     padding: 8px 14px !important;
-    border-radius: 12px !important; /* Cuadrado con bordes suaves */
+    border-radius: 12px !important; 
     cursor: pointer !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -506,17 +499,17 @@ input:checked + .slider:before { transform: translateX(21px); }
     transition: all 0.3s ease !important;
 }
 
-.btn-nav-cart-premium:hover {
+.btn-nav-cart-icon:hover {
     background: var(--dorado-sanmartin) !important;
-    color: #111111 !important; /* El icono se pone oscuro al pasar el mouse */
+    color: #111111 !important; 
     transform: scale(1.05) !important;
 }
 
-.badge-flotante-premium {
+.badge-flotante {
     position: absolute !important;
     top: -8px !important;
     right: -8px !important;
-    background-color: var(--error) !important; /* Rojo alerta */
+    background-color: var(--error) !important; 
     color: white !important;
     font-size: 0.75rem !important;
     font-weight: 900 !important;
@@ -526,25 +519,20 @@ input:checked + .slider:before { transform: translateX(21px); }
     align-items: center !important;
     justify-content: center !important;
     border-radius: 50% !important;
-    border: 2px solid var(--card-bg) !important; /* Margen para que no se pegue al botón */
+    border: 2px solid var(--card-bg) !important; 
     box-shadow: 0 2px 5px rgba(0,0,0,0.3) !important;
 }
 
-/* =========================================
-   GLOW UP: FORMULARIOS DE PRODUCTO
-   ========================================= */
-
-/* Estilos para inputs, selects y textareas */
 input[type="text"],
 input[type="number"],
 select,
 textarea {
     width: 100%;
     padding: 12px 15px;
-    background-color: var(--bg-color); /* Usa el fondo sutil del tema */
+    background-color: var(--bg-color); 
     border: 1px solid var(--borde);
     color: var(--text-color);
-    border-radius: 8px; /* Bordes redondeados modernos */
+    border-radius: 8px; 
     font-family: inherit;
     font-size: 0.95rem;
     transition: all 0.3s ease;
@@ -552,18 +540,16 @@ textarea {
     margin-bottom: 15px;
 }
 
-/* Efecto al hacer clic (Foco) */
 input[type="text"]:focus,
 input[type="number"]:focus,
 select:focus,
 textarea:focus {
     outline: none;
     border-color: var(--dorado-sanmartin);
-    box-shadow: 0 0 0 3px rgba(255, 133, 51, 0.15);
+    box-shadow: 0 0 0 3px rgba(212, 163, 115, 0.15);
     background-color: var(--card-bg);
 }
 
-/* Botón de subir archivo más prolijo */
 input[type="file"] {
     padding: 10px;
     background-color: var(--bg-color);
@@ -576,26 +562,12 @@ input[type="file"] {
     margin-bottom: 15px;
 }
 
-/* Selector múltiple de Puntos de Venta (para que no se vea feo) */
-select[multiple] {
-    height: auto;
-    min-height: 100px;
-    padding: 8px;
-}
-
-select[multiple] option {
-    padding: 8px 12px;
-    border-radius: 4px;
-    margin-bottom: 2px;
-}
-
-select[multiple] option:checked {
-    background-color: var(--dorado-sanmartin);
-    color: #000;
-}
+select[multiple] { height: auto; min-height: 100px; padding: 8px; }
+select[multiple] option { padding: 8px 12px; border-radius: 4px; margin-bottom: 2px; }
+select[multiple] option:checked { background-color: var(--dorado-sanmartin); color: #000; }
 
 /* ==========================================================================
-   11. ESTILOS DE SEGUIMIENTO
+   11. ESTILOS DE SEGUIMIENTO (Movidos del HTML)
    ========================================================================== */
 .loader {
     border: 4px solid #e9ecef;
@@ -606,18 +578,22 @@ select[multiple] option:checked {
     animation: spin 1s linear infinite;
     margin: 0 auto 10px auto;
 }
+
 @keyframes spin { 
     0% { transform: rotate(0deg); } 
     100% { transform: rotate(360deg); } 
 }
+
 .icono-estado { 
     font-size: 3.5rem; 
     margin-bottom: 10px; 
     display: block; 
 }
+
 .animacion-pulso { 
     animation: pulse 1.5s infinite; 
 }
+
 @keyframes pulse { 
     0% { transform: scale(1); } 
     50% { transform: scale(1.15); } 
