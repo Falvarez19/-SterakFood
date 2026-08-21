@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap');
+
 /* ==========================================================================
    1. VARIABLES DE COLOR Y TEMA - CLUB SAN MARTÍN
    ========================================================================== */
@@ -66,20 +68,17 @@ body {
     align-items: center;
 }
 .marca { display: flex; align-items: center; gap: 15px; text-decoration: none; }
-
-/* 🔥 ACÁ SE CORRIGIÓ EL TAMAÑO DEL ESCUDO 🔥 */
-.nav-logo { height: 50px; width: auto; } 
+.nav-logo { height: 50px; width: auto; }
 .nav-acciones { display: flex; align-items: center; gap: 15px; }
 
-/* 🔥 ACÁ SE CORRIGIÓ LA LETRA DEL NAVBAR 🔥 */
 .logo-texto {
-    font-family: inherit; 
-    font-size: 1.4rem; 
+    font-family: inherit;
+    font-size: 1.4rem;
     font-weight: 800;
-    color: var(--azul-sanmartin); 
-    text-transform: none; 
+    color: var(--azul-sanmartin);
+    text-transform: none;
     line-height: 1;
-    margin: 0; 
+    margin: 0;
     margin-left: 5px;
 }
 [data-theme='dark'] .logo-texto {
@@ -187,12 +186,12 @@ input:checked + .slider:before { transform: translateX(21px); }
     transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
 }
 [data-theme='dark'] .tarjeta-producto {
-    border: 1px solid rgba(255, 102, 0, 0.1) !important;
+    border: 1px solid rgba(212, 163, 115, 0.2) !important;
     box-shadow: 0 8px 20px rgba(0,0,0,0.4) !important;
 }
 .tarjeta-producto:hover {
     border-color: var(--dorado-sanmartin) !important;
-    box-shadow: 0 8px 25px rgba(255, 102, 0, 0.15) !important;
+    box-shadow: 0 8px 25px rgba(212, 163, 115, 0.15) !important;
     transform: translateY(-4px) !important;
 }
 
@@ -312,7 +311,14 @@ input:checked + .slider:before { transform: translateX(21px); }
    9. PANTALLA DE CARGA Y SEGUIMIENTO
    ========================================================================== */
 #pantalla-carga { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: linear-gradient(135deg, var(--verde-sanmartin) 33.3%, var(--blanco) 33.3%, var(--blanco) 66.6%, var(--azul-sanmartin) 66.6%); z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.6s ease, visibility 0.6s ease; }
-.gif-carga { width: 120px; height: auto; border-radius: 10px; margin-bottom: 20px; background-color: transparent; }
+.gif-carga { 
+    width: 120px; 
+    height: 120px; 
+    object-fit: cover;
+    border-radius: 10px; 
+    margin-bottom: 20px; 
+    background-color: rgba(0, 0, 0, 0.1); 
+}
 .texto-carga { color: var(--dorado-sanmartin); font-size: 1.5rem; font-weight: 900; font-family: sans-serif; letter-spacing: 2px; animation: latido 1.5s infinite; text-shadow: 2px 2px 4px rgba(0,0,0,0.8), -1px -1px 2px rgba(0,0,0,0.9); }
 @keyframes latido { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 .btn-cargando { color: transparent !important; pointer-events: none; background-color: #145c32; }
