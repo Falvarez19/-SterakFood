@@ -678,7 +678,46 @@ def descargar_backup_secreto(request):
     raise Http404("Hubo un error al generar el archivo de respaldo.")
 
 # ==========================================================================
-# MÓDULO 6: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
+# MÓDULO 6: BACKUP
+# ==========================================================================
+
+#descargar backup menu (Versión Automática)
+def descargar_backup_secreto(request):
+    # Por seguridad: si no está logueado en el panel, lo saca
+    if not request.session.get('dashboard_auth'): 
+        raise Http404("No estás autorizado para descargar el respaldo.")
+
+    base_dir = settings.BASE_DIR
+    json_path = os.path.join(base_dir, 'backup_automatico.json')
+    tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
+    
+    try:
+        # 1. Arma un JSON con todo tu menú actualizado
+        with open(json_path, 'w', encoding='utf-8') as f:
+            call_command('dumpdata', 'pedidos', indent=4, stdout=f)
+        
+        # 2. Comprime ese JSON junto con todas las fotos de la carpeta "media"
+        with tarfile.open(tar_path, "w:gz") as tar:
+            if os.path.exists(os.path.join(base_dir, 'media')):
+                tar.add(os.path.join(base_dir, 'media'), arcname='media')
+            if os.path.exists(json_path):
+                tar.add(json_path, arcname='backup.json')
+                
+        # 3. Fuerza la descarga en el navegador
+        if os.path.exists(tar_path):
+            with open(tar_path, 'rb') as fh:
+                response = HttpResponse(fh.read(), content_type="application/x-tar")
+                response['Content-Disposition'] = 'attachment; filename=backup_buffet_completo.tar.gz'
+                return response
+                
+    except Exception as e:
+        print(f"Error generando backup: {e}")
+        
+    raise Http404("Hubo un error al generar el archivo de respaldo.")
+
+
+# ==========================================================================
+# MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
 # ==========================================================================
 def api_resumen_ventas(request):
     if not request.session.get('dashboard_auth'):
