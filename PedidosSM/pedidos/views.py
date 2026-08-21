@@ -676,3 +676,81 @@ def descargar_backup_secreto(request):
         print(f"Error generando backup: {e}")
         
     raise Http404("Hubo un error al generar el archivo de respaldo.")
+
+# ==========================================================================
+# MÓDULO 6: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
+# ==========================================================================
+def api_resumen_ventas(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
+    
+    # Filtramos pedidos válidos (ignoramos los cancelados)
+    pedidos_validos = Pedido.objects.exclude(estado='cancelado')
+    puestos = PuntoVenta.objects.all()
+    
+    datos_mostradores = []
+    gran_total = 0
+    
+    # Iteramos por cada mostrador que tengas creado
+    for puesto in puestos:
+        pedidos_puesto = pedidos_validos.filter(punto_venta=puesto)
+        
+        # Ignoramos los mostradores que no tuvieron ventas hoy para mantener el panel limpio
+        if not pedidos_puesto.exists():
+            continue
+            
+        total_ventas = sum(p.total for p in pedidos_puesto)
+        gran_total += total_ventas
+        cantidad_pedidos = pedidos_puesto.count()
+        
+        ventas_efectivo = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'efectivo')
+        ventas_mp = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'mercadopago')
+        ventas_nave = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'nave')
+        
+        # Contamos los productos específicos vendidos en ESTE mostrador
+        detalles = DetallePedido.objects.filter(pedido__in=pedidos_puesto)
+        productos_vendidos = {}
+        for d in detalles:
+            nombre = d.producto.nombre
+            productos_vendidos[nombre] = productos_vendidos.get(nombre, 0) + d.cantidad
+            
+        # Ordenamos de mayor a menor
+        productos_ordenados = sorted(productos_vendidos.items(), key=lambda x: x[1], reverse=True)
+        
+        datos_mostradores.append({
+            'nombre': puesto.nombre,
+            'total_ventas': float(total_ventas),
+            'cantidad_pedidos': cantidad_pedidos,
+            'efectivo': float(ventas_efectivo),
+            'mercadopago': float(ventas_mp),
+            'nave': float(ventas_nave),
+            'productos': [{'nombre': k, 'cantidad': v} for k, v in productos_ordenados]
+        })
+
+    # Por si quedó algún pedido "huérfano" sin mostrador asignado
+    pedidos_sin_puesto = pedidos_validos.filter(punto_venta__isnull=True)
+    if pedidos_sin_puesto.exists():
+        total_ventas = sum(p.total for p in pedidos_sin_puesto)
+        gran_total += total_ventas
+        detalles = DetallePedido.objects.filter(pedido__in=pedidos_sin_puesto)
+        productos_vendidos = {}
+        for d in detalles:
+            nombre = d.producto.nombre
+            productos_vendidos[nombre] = productos_vendidos.get(nombre, 0) + d.cantidad
+        productos_ordenados = sorted(productos_vendidos.items(), key=lambda x: x[1], reverse=True)
+        
+        datos_mostradores.append({
+            'nombre': 'General / Sin Asignar',
+            'total_ventas': float(total_ventas),
+            'cantidad_pedidos': pedidos_sin_puesto.count(),
+            'efectivo': float(sum(p.total for p in pedidos_sin_puesto if p.tipo_pago == 'efectivo')),
+            'mercadopago': float(sum(p.total for p in pedidos_sin_puesto if p.tipo_pago == 'mercadopago')),
+            'nave': float(sum(p.total for p in pedidos_sin_puesto if p.tipo_pago == 'nave')),
+            'productos': [{'nombre': k, 'cantidad': v} for k, v in productos_ordenados]
+        })
+
+    return JsonResponse({
+        'status': 'ok',
+        'gran_total': float(gran_total),
+        'mostradores': datos_mostradores
+    })

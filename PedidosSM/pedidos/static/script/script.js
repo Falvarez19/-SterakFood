@@ -838,6 +838,7 @@ function confirmarCierreYLimpiar() {
         color: 'var(--text-color)'
     }).then((result) => {
         if (result.isConfirmed) {
+            // Como esto está en un .js externo, usamos la URL directa en vez del tag de Django
             window.location.href = "/dashboard/eliminar-todo/";
         }
     });
