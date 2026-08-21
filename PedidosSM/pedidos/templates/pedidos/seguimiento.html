@@ -1,22 +1,6 @@
 {% extends 'pedidos/base.html' %}
 
 {% block content %}
-<style>
-    .loader {
-        border: 4px solid #e9ecef;
-        border-top: 4px solid #dfb23e; 
-        border-radius: 50%;
-        width: 50px;
-        height: 50px;
-        animation: spin 1s linear infinite;
-        margin: 0 auto 10px auto;
-    }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    .icono-estado { font-size: 3.5rem; margin-bottom: 10px; display: block; }
-    .animacion-pulso { animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
-</style>
-
 <div class="container" style="text-align: center; margin-top: 50px;">
     <h2>Pedido Nº {{ pedido.id }}</h2>
     <p style="color: #6c757d;">Te avisaremos por acá cuando tu comida esté lista.</p>
@@ -138,7 +122,6 @@
         } 
         else if (estado === 'preparacion') {
             barraEstado.style.backgroundColor = '#ffc107'; barraEstado.style.color = '#000';
-            // ACA INYECTAMOS EL GIF DEL JUGADOR
             iconoVisual.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" style="width: 100px; height: auto; margin-bottom: 10px;">'; 
             iconoVisual.className = 'icono-estado'; 
             textoEstado.innerHTML = '¡En preparación! Marchando tu pedido a toda velocidad.';

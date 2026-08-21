@@ -752,3 +752,93 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+// ==========================================================================
+// MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
+// ==========================================================================
+function abrirCierreCaja() {
+    fetch('/api/resumen-ventas/')
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'ok') {
+                document.getElementById('gran-total-cierre').innerText = '$' + data.gran_total.toLocaleString('es-AR', {minimumFractionDigits: 2});
+                
+                let htmlMostradores = '';
+                
+                if(data.mostradores.length === 0) {
+                    htmlMostradores = '<p style="text-align:center; color: var(--texto-mutado);">No hay ventas registradas en este turno.</p>';
+                } else {
+                    data.mostradores.forEach(m => {
+                        // 1. Armar la lista de productos
+                        let htmlProductos = '';
+                        if(m.productos.length > 0) {
+                            m.productos.forEach(p => {
+                                htmlProductos += `
+                                <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 5px; border-bottom: 1px dashed var(--borde); padding-bottom: 4px; color: var(--text-color);">
+                                    <span>${p.nombre}</span> <strong>x${p.cantidad}</strong>
+                                </div>`;
+                            });
+                        } else {
+                            htmlProductos = '<span style="color: var(--texto-mutado); font-size: 0.85rem;">Sin productos vendidos.</span>';
+                        }
+
+                        // 2. Armar el cajón de este mostrador
+                        htmlMostradores += `
+                        <details class="panel-accordion" style="margin-bottom: 12px; border: 1px solid var(--borde); background: var(--bg-color); border-radius: 8px;">
+                            <summary style="padding: 12px 15px; font-size: 1.05rem; border-left: 4px solid var(--dorado-sanmartin); background: transparent; cursor: pointer;">
+                                <div style="display: flex; justify-content: space-between; width: 100%; align-items: center; padding-right: 10px;">
+                                    <span style="font-weight: 800;">🏪 ${m.nombre}</span>
+                                    <strong style="color: var(--verde-sanmartin);">$${m.total_ventas.toLocaleString('es-AR')}</strong>
+                                </div>
+                            </summary>
+                            <div style="padding: 15px; border-top: 1px solid var(--borde);">
+                                
+                                <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                                    <div style="flex: 1; text-align: center; background: var(--card-bg); padding: 10px; border-radius: 8px; border: 1px solid var(--borde);">
+                                        <small style="color: var(--texto-mutado); display: block; font-size: 0.75rem; text-transform: uppercase;">Pedidos</small>
+                                        <strong style="color: var(--text-color); font-size: 1.3rem;">${m.cantidad_pedidos}</strong>
+                                    </div>
+                                    <div style="flex: 1.5; background: var(--card-bg); padding: 10px; border-radius: 8px; border: 1px solid var(--borde); font-size: 0.85rem;">
+                                        <div style="display: flex; justify-content: space-between; color: var(--text-color);"><span>💵 Efectivo:</span> <strong>$${m.efectivo.toLocaleString('es-AR')}</strong></div>
+                                        <div style="display: flex; justify-content: space-between; color: var(--text-color);"><span>📱 MP:</span> <strong>$${m.mercadopago.toLocaleString('es-AR')}</strong></div>
+                                        <div style="display: flex; justify-content: space-between; color: var(--text-color);"><span>🚀 Nave:</span> <strong>$${m.nave.toLocaleString('es-AR')}</strong></div>
+                                    </div>
+                                </div>
+                                
+                                <h4 style="margin-top: 0; margin-bottom: 10px; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--borde); padding-bottom: 5px;">🍔 Desglose de Productos</h4>
+                                ${htmlProductos}
+                            </div>
+                        </details>
+                        `;
+                    });
+                }
+                
+                document.getElementById('contenedor-mostradores').innerHTML = htmlMostradores;
+                document.getElementById('modalCierre').classList.add('activo');
+            }
+        })
+        .catch(error => console.error("Error al obtener cierre:", error));
+}
+
+function cerrarCierreCaja() {
+    document.getElementById('modalCierre').classList.remove('activo');
+}
+
+function confirmarCierreYLimpiar() {
+    Swal.fire({
+        title: '¿Seguro que querés cerrar el turno?',
+        text: "Esto va a borrar todos los pedidos del panel para arrancar de cero mañana.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--error)',
+        cancelButtonColor: 'var(--texto-mutado)',
+        confirmButtonText: 'Sí, Cerrar Turno',
+        cancelButtonText: 'Cancelar',
+        background: 'var(--card-bg)',
+        color: 'var(--text-color)'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            window.location.href = "/dashboard/eliminar-todo/";
+        }
+    });
+}
