@@ -673,3 +673,10 @@ select[multiple] option:checked { background-color: var(--dorado-sanmartin); col
     filter: grayscale(100%) !important;
     pointer-events: none !important;
 }
+
+/* =========================================
+   PARCHE ALERTAS (Siempre al frente)
+   ========================================= */
+.swal2-container {
+    z-index: 99999 !important;
+}
