@@ -122,6 +122,7 @@ function vaciarCarritoTotal() {
         }
     });
 }
+
 // ==========================================================================
 // MÓDULO 2: CHECKOUT Y PREPARACIÓN DEL MODAL DE ENTREGA
 // ==========================================================================
@@ -150,7 +151,6 @@ function abrirModalEntrega() {
         if(labelMesa) labelMesa.style.display = 'block'; 
     }
     
-    // 🔥 FORZAMOS LA SINCRONIZACIÓN AL ABRIR EL MODAL 🔥
     toggleFormularioMesa();
 }
 
@@ -166,7 +166,6 @@ function toggleFormularioMesa() {
     const formMesa = document.getElementById('form-mesa');
     const formTelefono = document.getElementById('form-telefono');
 
-    // Muestra el teléfono solo si es Efectivo
     if (formTelefono) {
         if (pagoEfectivo && pagoEfectivo.value === 'efectivo') {
             formTelefono.classList.remove('oculto');
@@ -177,7 +176,6 @@ function toggleFormularioMesa() {
         }
     }
 
-    // Muestra la mesa solo si es "Llevar a mi Mesa"
     if (formMesa) {
         if (opcionMesa && opcionMesa.value === 'mesa') {
             formMesa.classList.remove('oculto');
@@ -236,7 +234,6 @@ function validarYEnviar(event) {
     let comentariosFinales = comentarios;
     if (tipoEntrega === 'mesa') {
         const checkArmar = document.getElementById('armar_mesa');
-        // 🔥 SIN EMOJI PARA QUE LA IMPRESORA NO PONGA "??" 🔥
         if (checkArmar && checkArmar.checked) {
             comentariosFinales = comentariosFinales ? comentariosFinales + " | FALTA ARMAR MESA" : "FALTA ARMAR MESA";
         }
@@ -288,7 +285,6 @@ function validarYEnviar(event) {
                 let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : `pedí para retirar en el mostrador`;
                 let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
                 
-                // ⚠️ ACORDATE DE CAMBIAR ESTE NÚMERO
                 let numeroBuffet = "5491178246455"; 
                 let linkWa = `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}`;
 
@@ -859,7 +855,6 @@ function confirmarCierreYLimpiar() {
         color: 'var(--text-color)'
     }).then((result) => {
         if (result.isConfirmed) {
-            // Como esto está en un .js externo, usamos la URL directa en vez del tag de Django
             window.location.href = "/dashboard/eliminar-todo/";
         }
     });

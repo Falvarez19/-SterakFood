@@ -118,23 +118,31 @@
         </table>
     </div>
 
-    <!-- 🍔 PESTAÑA: MENÚ -->
+    <!-- 🍔 PESTAÑA: MENÚ (¡AHORA CON FILTROS MÁGICOS!) -->
     <div id="tab-menu" class="tab-content">
-        <div style="display: flex; justify-content: flex-end; margin-bottom: 20px;">
-            <a href="{% url 'pedidos:agregar_producto' %}" class="btn-panel btn-verde" style="font-weight: 800; padding: 10px 20px; font-size: 1.1rem; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
+            
+            <div class="filtros-mostrador" style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; flex: 1;">
+                <button class="btn-panel btn-azul active btn-filtro-menu" onclick="filtrarMenu('todos', this)" style="min-width: max-content; border-radius: 20px;">Todos</button>
+                {% for puesto in puestos %}
+                    <button class="btn-panel btn-gris btn-filtro-menu" onclick="filtrarMenu('{{ puesto.id }}', this)" style="min-width: max-content; border-radius: 20px;">{{ puesto.nombre }}</button>
+                {% endfor %}
+            </div>
+
+            <a href="{% url 'pedidos:agregar_producto' %}" class="btn-panel btn-verde" style="font-weight: 800; padding: 10px 20px; font-size: 1.1rem; border-radius: 8px; white-space: nowrap;">
                 + NUEVO PRODUCTO
             </a>
         </div>
 
         {% regroup productos by categoria.nombre as categorias_lista %}
         {% for categoria in categorias_lista %}
-            <details class="panel-accordion">
+            <details class="panel-accordion categoria-menu">
                 <summary>{{ categoria.grouper }}</summary>
                 <div class="accordion-body">
                     <table class="tabla-panel tabla-menu" style="margin-bottom: 0;">
                         <tbody>
                             {% for producto in categoria.list %}
-                                <tr>
+                                <tr class="fila-producto-menu" data-puestos="{% for p in producto.puntos_venta.all %}{{ p.id }},{% endfor %}">
                                     <td style="width: 40%;">
                                         <small style="color: var(--texto-mutado); margin-right: 8px; font-weight: bold;">[{{ producto.orden }}]</small> 
                                         <strong>{{ producto.nombre }}</strong>
@@ -207,7 +215,6 @@
                 Recaudación Total: <strong id="gran-total-cierre" style="color: var(--verde-sanmartin); font-size: 1.3rem;">$0</strong>
             </p>
             
-            <!-- ACÁ SE INYECTAN LOS MOSTRADORES SEPARADOS -->
             <div id="contenedor-mostradores" style="max-height: 55vh; overflow-y: auto; margin-bottom: 20px; padding-right: 5px;">
                 <!-- JS rellena esto dinámicamente -->
             </div>
@@ -218,10 +225,9 @@
         </div>
     </div>
 
-</div> <!-- Cierre dash-container -->
+</div>
 
 <script>
-    // 🔥 SCRIPT PARA ENVIAR ORDEN DE IMPRESIÓN AL SERVIDOR 🔥
     function imprimirCuentaDirecto(url) {
         fetch(url)
             .then(response => response.json())
@@ -233,8 +239,34 @@
             .catch(err => console.error("Error al imprimir:", err));
     }
 
-    // Auto-recarga de pedidos sin molestar al usuario
+    // LÓGICA DE FILTRADO PARA EL MENÚ
+    function filtrarMenu(puestoId, btnActivo) {
+        const contenedor = btnActivo.parentElement;
+        contenedor.querySelectorAll('button').forEach(btn => {
+            btn.classList.remove('btn-azul', 'active');
+            btn.classList.add('btn-gris');
+        });
+        btnActivo.classList.remove('btn-gris');
+        btnActivo.classList.add('btn-azul', 'active');
+
+        document.querySelectorAll('.categoria-menu').forEach(categoria => {
+            let productosVisibles = 0;
+            categoria.querySelectorAll('.fila-producto-menu').forEach(fila => {
+                const puestos = fila.getAttribute('data-puestos');
+                if (puestoId === 'todos' || puestos.includes(puestoId + ',')) {
+                    fila.style.display = '';
+                    productosVisibles++;
+                } else {
+                    fila.style.display = 'none';
+                }
+            });
+            // Oculta la categoría si no quedó ningún producto visible
+            categoria.style.display = productosVisibles === 0 ? 'none' : 'block';
+        });
+    }
+
     document.addEventListener("DOMContentLoaded", function() {
+        // Auto-recarga de pedidos sin molestar
         setInterval(() => {
             if(document.getElementById('tab-pedidos').style.display !== 'none') {
                 fetch(window.location.href)
@@ -257,6 +289,14 @@
                 });
             }
         }, 10000); 
+
+        // 🔥 AUTO-SEPARAR EL MENÚ: Hace clic solo en el primer mostrador (ej: Buffet)
+        setTimeout(() => {
+            const botonesMenu = document.querySelectorAll('.btn-filtro-menu');
+            if(botonesMenu.length > 1) {
+                botonesMenu[1].click(); // El [0] es "Todos", el [1] es el primer mostrador real
+            }
+        }, 100);
     });
 </script>
 {% endblock %}
