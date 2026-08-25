@@ -25,6 +25,36 @@ document.addEventListener("DOMContentLoaded", function() {
 function agregarAlCarrito(productoId) {
     const parametros = new URLSearchParams(window.location.search);
     const puesto = parametros.get('puesto') || '';
+    const hora = new Date().getHours(); // Saca la hora actual de 0 a 23
+
+    // 🔥 REGLA DE HORARIO FOODTRUCK (10:00 a 18:00hs) 🔥
+    if (puesto === 'foodtruck') {
+        if (hora < 10 || hora >= 18) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Foodtruck Cerrado 🌙',
+                text: 'El Foodtruck solo toma pedidos de 10:00 a 18:00 hs.',
+                confirmButtonColor: '#dfb23e',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
+            return; // Corta la función acá, no lo deja agregar
+        }
+    } 
+    // 🔥 REGLA DE HORARIO BUFFET (08:00 a 19:00hs) 🔥
+    else {
+        if (hora < 8 || hora >= 19) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Buffet Cerrado 🌙',
+                text: 'El Buffet toma pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
+                confirmButtonColor: '#dfb23e',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
+            return;
+        }
+    }
 
     fetch(`/carrito/agregar/${productoId}/?puesto=${puesto}`)
         .then(respuesta => respuesta.json())
@@ -134,16 +164,31 @@ function abrirModalEntrega() {
         return; 
     }
 
+    const parametros = new URLSearchParams(window.location.search);
+    const puestoActual = parametros.get('puesto') || ''; 
+    const hora = new Date().getHours();
+
+    // 🔥 DOBLE CHEQUEO DE HORARIO AL INTENTAR ABRIR EL CHECKOUT 🔥
+    if (puestoActual === 'foodtruck') {
+        if (hora < 10 || hora >= 18) {
+            Swal.fire({ icon: 'warning', title: 'Foodtruck Cerrado 🌙', text: 'Solo tomamos pedidos de 10:00 a 18:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+            return;
+        }
+    } else {
+        if (hora < 8 || hora >= 19) {
+            Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'El Buffet toma pedidos de 08:00 a 19:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+            return;
+        }
+    }
+
     cerrarCarrito(); 
     document.getElementById('modal-entrega').classList.add('activo');
     document.body.style.overflow = 'hidden'; 
 
-    const parametros = new URLSearchParams(window.location.search);
-    const puestoActual = parametros.get('puesto') || ''; 
     const labelMesa = document.getElementById('label-mesa');
     const radioMostrador = document.querySelector('input[name="tipo_entrega"][value="mostrador"]');
-
     const puestosSinMesa = ['kiosco', 'barra', 'parrilla', 'foodtruck'];
+    
     if (puestosSinMesa.includes(puestoActual)) {
         if(labelMesa) labelMesa.style.display = 'none';
         if(radioMostrador) radioMostrador.checked = true; 
@@ -184,6 +229,36 @@ function toggleFormularioMesa() {
             formMesa.classList.add('oculto');
             formMesa.style.display = 'none';
         }
+    }
+
+    // 🔥 CÁLCULO DEL 10% DE DESCUENTO VISUAL 🔥
+    const totalTexto = document.getElementById('carrito-precio-total').innerText;
+    const totalOriginal = parseFloat(totalTexto) || 0;
+    let totalFinal = totalOriginal;
+    
+    const avisoDescuento = document.getElementById('modal-descuento-aviso');
+    const modalTotalFinal = document.getElementById('modal-total-final');
+    const modalTotalOriginal = document.getElementById('modal-total-original');
+
+    const parametros = new URLSearchParams(window.location.search);
+    const puestoActual = parametros.get('puesto') || '';
+
+    // Si está en el foodtruck y marcó Efectivo, aplicamos 10%
+    if (puestoActual === 'foodtruck' && pagoEfectivo && pagoEfectivo.value === 'efectivo') {
+        totalFinal = totalOriginal * 0.90; 
+        
+        if(avisoDescuento) avisoDescuento.style.display = 'inline-block';
+        if(modalTotalOriginal) {
+            modalTotalOriginal.style.display = 'inline';
+            modalTotalOriginal.innerText = '$' + totalOriginal.toFixed(2);
+        }
+    } else {
+        if(avisoDescuento) avisoDescuento.style.display = 'none';
+        if(modalTotalOriginal) modalTotalOriginal.style.display = 'none';
+    }
+
+    if (modalTotalFinal) {
+        modalTotalFinal.innerText = '$' + totalFinal.toFixed(2);
     }
 }
 
@@ -460,7 +535,21 @@ function agregarConOpciones(productoId) {
     const contenedor = document.querySelector(`.opciones-contenedor[data-id="${productoId}"]`);
     const parametrosActuales = new URLSearchParams(window.location.search);
     const puesto = parametrosActuales.get('puesto') || '';
+    const hora = new Date().getHours();
     
+    // 🔥 REGLA DE HORARIO PARA PRODUCTOS PERSONALIZADOS 🔥
+    if (puesto === 'foodtruck') {
+        if (hora < 10 || hora >= 18) {
+            Swal.fire({ icon: 'warning', title: 'Foodtruck Cerrado 🌙', text: 'El Foodtruck solo toma pedidos de 10:00 a 18:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+            return;
+        }
+    } else {
+        if (hora < 8 || hora >= 19) {
+            Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'El Buffet toma pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+            return;
+        }
+    }
+
     let fetchParams = new URLSearchParams();
     if (puesto) fetchParams.append('puesto', puesto);
     
@@ -786,7 +875,6 @@ function abrirCierreCaja() {
                     htmlMostradores = '<p style="text-align:center; color: var(--texto-mutado);">No hay ventas registradas en este turno.</p>';
                 } else {
                     data.mostradores.forEach(m => {
-                        // 1. Armar la lista de productos
                         let htmlProductos = '';
                         if(m.productos.length > 0) {
                             m.productos.forEach(p => {
@@ -799,7 +887,6 @@ function abrirCierreCaja() {
                             htmlProductos = '<span style="color: var(--texto-mutado); font-size: 0.85rem;">Sin productos vendidos.</span>';
                         }
 
-                        // 2. Armar el cajón de este mostrador
                         htmlMostradores += `
                         <details class="panel-accordion" style="margin-bottom: 12px; border: 1px solid var(--borde); background: var(--bg-color); border-radius: 8px;">
                             <summary style="padding: 12px 15px; font-size: 1.05rem; border-left: 4px solid var(--dorado-sanmartin); background: transparent; cursor: pointer;">

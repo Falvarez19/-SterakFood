@@ -190,12 +190,25 @@
                     <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Sin sal, aderezo aparte...">
                 </div>
 
+                <!-- 🔥 RECUADRO DE TOTAL Y DESCUENTO 🔥 -->
+                <div id="resumen-pago" style="margin-top: 20px; margin-bottom: 15px; background: rgba(0,0,0,0.02); padding: 15px; border-radius: 12px; border: 1px dashed var(--dorado-sanmartin); text-align: center;">
+                    <p style="margin: 0; color: var(--texto-mutado); font-weight: bold; text-transform: uppercase; font-size: 0.85rem;">Total a pagar</p>
+                    <h3 style="margin: 5px 0 0 0; font-size: 2rem; color: var(--verde-sanmartin);">
+                        <s id="modal-total-original" style="display: none; color: var(--texto-mutado); font-size: 1.2rem; margin-right: 10px;"></s>
+                        <span id="modal-total-final">$0.00</span>
+                    </h3>
+                    <div id="modal-descuento-aviso" style="display: none; margin-top: 8px; color: var(--dorado-sanmartin); font-weight: 800; font-size: 0.95rem; background: rgba(212, 163, 115, 0.15); padding: 4px 10px; border-radius: 20px;">
+                        🎉 ¡10% OFF en Efectivo aplicado!
+                    </div>
+                </div>
+
                 <button type="submit" class="btn-pagar-block">Enviar Pedido 🚀</button>
             </form>
         </div>
     </div>
 
-    <script src="{% static 'script/script.js' %}?v=19"></script>
+    <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
+    <script src="{% static 'script/script.js' %}?v=21"></script>
     {% block extra_js %}{% endblock %}
 
     <script>
