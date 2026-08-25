@@ -2,14 +2,21 @@
 // MÓDULO 1: GESTIÓN DEL CARRITO DE COMPRAS Y SESIÓN
 // ==========================================================================
 
-// Sincronizar el contador apenas carga la página
+// Sincronizar el contador apenas carga la página (Conteo manual infalible)
 document.addEventListener("DOMContentLoaded", function() {
     const badge = document.getElementById('badge-contador');
     if (badge) {
         fetch('/carrito/ver/')
             .then(res => res.json())
             .then(datos => {
-                badge.innerText = datos.total_items || '0';
+                let total = 0;
+                // Contamos a mano cada producto que haya en el carrito
+                if (datos.items && datos.items.length > 0) {
+                    datos.items.forEach(item => {
+                        total += item.cantidad;
+                    });
+                }
+                badge.innerText = total;
             })
             .catch(err => console.log('Error sincronizando carrito'));
     }
@@ -115,7 +122,6 @@ function vaciarCarritoTotal() {
         }
     });
 }
-
 // ==========================================================================
 // MÓDULO 2: CHECKOUT Y PREPARACIÓN DEL MODAL DE ENTREGA
 // ==========================================================================
