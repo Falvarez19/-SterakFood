@@ -6,7 +6,7 @@
 :root {
     --azul-sanmartin: #103b70; 
     --verde-sanmartin: #198754; 
-    --dorado-sanmartin: #d4a373; 
+    --dorado-sanmartin: #F6C055; 
     --oscuro: #1c2025;
     --gris-fondo: #f8f9fa;
     --texto-oscuro: #2b2d31;
@@ -624,9 +624,7 @@ select[multiple] option:checked { background-color: var(--dorado-sanmartin); col
 
 /* Ocultamos el círculo feo del navegador de forma limpia */
 .opcion-card input[type="radio"] {
-    position: absolute !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
+    display: none !important;
 }
 
 .opcion-contenido {

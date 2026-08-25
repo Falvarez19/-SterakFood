@@ -2,6 +2,19 @@
 // MÓDULO 1: GESTIÓN DEL CARRITO DE COMPRAS Y SESIÓN
 // ==========================================================================
 
+// Sincronizar el contador apenas carga la página
+document.addEventListener("DOMContentLoaded", function() {
+    const badge = document.getElementById('badge-contador');
+    if (badge) {
+        fetch('/carrito/ver/')
+            .then(res => res.json())
+            .then(datos => {
+                badge.innerText = datos.total_items || '0';
+            })
+            .catch(err => console.log('Error sincronizando carrito'));
+    }
+});
+
 function agregarAlCarrito(productoId) {
     const parametros = new URLSearchParams(window.location.search);
     const puesto = parametros.get('puesto') || '';
@@ -125,12 +138,14 @@ function abrirModalEntrega() {
 
     const puestosSinMesa = ['kiosco', 'barra', 'parrilla', 'foodtruck'];
     if (puestosSinMesa.includes(puestoActual)) {
-        labelMesa.style.display = 'none';
-        radioMostrador.checked = true; 
-        toggleFormularioMesa(); 
+        if(labelMesa) labelMesa.style.display = 'none';
+        if(radioMostrador) radioMostrador.checked = true; 
     } else { 
-        labelMesa.style.display = 'block'; 
+        if(labelMesa) labelMesa.style.display = 'block'; 
     }
+    
+    // 🔥 FORZAMOS LA SINCRONIZACIÓN AL ABRIR EL MODAL 🔥
+    toggleFormularioMesa();
 }
 
 function cerrarModalEntrega() {
@@ -140,15 +155,14 @@ function cerrarModalEntrega() {
 
 function toggleFormularioMesa() {
     const opcionMesa = document.querySelector('input[name="tipo_entrega"]:checked');
+    const pagoEfectivo = document.querySelector('input[name="tipo_pago"]:checked');
+    
     const formMesa = document.getElementById('form-mesa');
     const formTelefono = document.getElementById('form-telefono');
-    
-    // Verificamos si el radio de Efectivo está chequeado
-    const pagoEfectivo = document.querySelector('input[name="tipo_pago"][value="efectivo"]');
-    const esEfectivo = pagoEfectivo ? pagoEfectivo.checked : false;
 
+    // Muestra el teléfono solo si es Efectivo
     if (formTelefono) {
-        if (esEfectivo) {
+        if (pagoEfectivo && pagoEfectivo.value === 'efectivo') {
             formTelefono.classList.remove('oculto');
             formTelefono.style.display = 'flex';
         } else {
@@ -157,6 +171,7 @@ function toggleFormularioMesa() {
         }
     }
 
+    // Muestra la mesa solo si es "Llevar a mi Mesa"
     if (formMesa) {
         if (opcionMesa && opcionMesa.value === 'mesa') {
             formMesa.classList.remove('oculto');
