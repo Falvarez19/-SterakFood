@@ -981,3 +981,147 @@ function confirmarCierreYLimpiar() {
         }
     });
 }
+
+// ==========================================================================
+// MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA)
+// ==========================================================================
+function renderizarMesas() {
+    const grid = document.getElementById('grid-mesas');
+    if(!grid) return;
+    
+    let mesas = {};
+    
+    // 1. Recorremos todas las filas de la tabla de pedidos
+    document.querySelectorAll('.fila-pedido').forEach(fila => {
+        // Filtramos cancelados o ya entregados/cobrados
+        if (fila.style.display === 'none' || fila.style.opacity === '0.5' || fila.innerText.includes('Cancelado') || fila.innerText.includes('Entregado')) return;
+        
+        // Filtramos solo los que son en EFECTIVO
+        const esEfectivo = fila.querySelector('td:first-child').innerText.toUpperCase().includes('EFECTIVO');
+        if (!esEfectivo) return;
+
+        // Buscamos si dice (Mesa X)
+        const htmlDetalle = fila.querySelector('.order-details-box').innerHTML;
+        const matchMesa = htmlDetalle.match(/\(Mesa\s+([^)]+)\)/i);
+        
+        if (matchMesa) {
+            const numMesa = matchMesa[1].trim();
+            const totalTexto = fila.querySelector('td:nth-child(3)').innerText;
+            const total = parseFloat(totalTexto.replace('$', '').trim()) || 0; 
+            const idPedido = fila.id.replace('pedido-', '');
+            
+            if(!mesas[numMesa]) mesas[numMesa] = { total: 0, pedidos: [] };
+            
+            mesas[numMesa].total += total;
+            mesas[numMesa].pedidos.push(idPedido);
+        }
+    });
+
+    // 2. Dibujamos las tarjetas
+    grid.innerHTML = '';
+    if (Object.keys(mesas).length === 0) {
+        grid.innerHTML = '<div class="mesa-empty">No hay mesas activas con pagos en efectivo por el momento.</div>';
+        return;
+    }
+
+    for (let mesa in mesas) {
+        const data = mesas[mesa];
+        grid.innerHTML += `
+            <div class="mesa-card">
+                <div class="mesa-header">
+                    <h3 class="mesa-titulo">🍽️ Mesa ${mesa}</h3>
+                    <span class="mesa-badge">${data.pedidos.length} Pedido/s</span>
+                </div>
+                
+                <div class="mesa-total">$${data.total.toLocaleString('es-AR', {minimumFractionDigits: 2})}</div>
+                
+                <div class="mesa-acciones">
+                    <button onclick="dividirCuenta('${mesa}', ${data.total})" class="btn-panel btn-amarillo" style="flex: 1; padding: 12px; font-size: 1rem; border-radius: 8px;">➗ Dividir</button>
+                    <button onclick="cobrarMesa('${mesa}', '${data.pedidos.join(',')}')" class="btn-panel btn-verde" style="flex: 1; padding: 12px; font-size: 1rem; border-radius: 8px;">💵 Cobrar</button>
+                </div>
+            </div>
+        `;
+    }
+}
+
+function dividirCuenta(mesa, total) {
+    Swal.fire({
+        title: `Mesa ${mesa} - Dividir Cuenta`,
+        text: `El total de la mesa es $${total.toLocaleString('es-AR')}`,
+        input: 'number',
+        inputAttributes: { min: 2, max: 20, step: 1 },
+        inputLabel: '¿Entre cuántas personas dividimos?',
+        inputValue: 2,
+        showCancelButton: true,
+        confirmButtonColor: 'var(--azul-sanmartin)',
+        confirmButtonText: 'Calcular',
+        cancelButtonText: 'Cancelar',
+        background: 'var(--card-bg)',
+        color: 'var(--text-color)'
+    }).then((result) => {
+        if (result.isConfirmed && result.value) {
+            const personas = parseInt(result.value);
+            const porCabeza = (total / personas).toFixed(2);
+            Swal.fire({
+                icon: 'info',
+                title: `Tienen que poner $${parseFloat(porCabeza).toLocaleString('es-AR')} c/u`,
+                text: `(Dividido en ${personas} personas)`,
+                confirmButtonColor: 'var(--verde-sanmartin)',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
+        }
+    });
+}
+
+function cobrarMesa(mesa, pedidosStr) {
+    Swal.fire({
+        title: `¿Cobrar Mesa ${mesa}?`,
+        text: "Se marcarán como Entregados y Cobrados todos los pedidos acumulados de esta mesa.",
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--verde-sanmartin)',
+        cancelButtonColor: 'var(--texto-mutado)',
+        confirmButtonText: 'Sí, cobrar la mesa',
+        cancelButtonText: 'Cancelar',
+        background: 'var(--card-bg)',
+        color: 'var(--text-color)'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            Swal.fire({title: 'Cobrando mesa...', showConfirmButton: false, background: 'var(--card-bg)', color: 'var(--text-color)'});
+            
+            const pedidos = pedidosStr.split(',');
+            let fetchPromises = pedidos.map(id => {
+                const fila = document.getElementById(`pedido-${id}`);
+                const aTag = fila.querySelector('td:last-child a');
+                if (!aTag) return Promise.resolve();
+                
+                let baseHref = aTag.getAttribute('href');
+                let parts = baseHref.split('/');
+                parts[parts.length - 2] = 'entregado'; 
+                const finalUrl = parts.join('/');
+                
+                return fetch(finalUrl, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
+                    .then(res => res.json())
+                    .then(data => {
+                        if(data.status === 'ok') {
+                            fila.style.opacity = '0.5';
+                            fila.style.display = 'none'; 
+                        }
+                    });
+            });
+
+            Promise.all(fetchPromises).then(() => {
+                Swal.fire({
+                    icon: 'success', 
+                    title: '¡Mesa Cobrada!', 
+                    text: `La mesa ${mesa} ya fue liquidada.`,
+                    confirmButtonColor: 'var(--verde-sanmartin)',
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-color)'
+                });
+                renderizarMesas(); 
+            });
+        }
+    });
+}
