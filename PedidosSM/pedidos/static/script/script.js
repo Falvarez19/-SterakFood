@@ -25,7 +25,9 @@ document.addEventListener("DOMContentLoaded", function() {
 function agregarAlCarrito(productoId) {
     const parametros = new URLSearchParams(window.location.search);
     const puesto = parametros.get('puesto') || '';
-    const hora = new Date().getHours(); // Saca la hora actual de 0 a 23
+    const ahora = new Date();
+    const hora = ahora.getHours();
+    const diaSemana = ahora.getDay(); // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
 
     // 🔥 REGLA DE HORARIO FOODTRUCK (10:00 a 18:00hs) 🔥
     if (puesto === 'foodtruck') {
@@ -38,21 +40,26 @@ function agregarAlCarrito(productoId) {
                 background: 'var(--card-bg)',
                 color: 'var(--text-color)'
             });
-            return; // Corta la función acá, no lo deja agregar
+            return; 
         }
     } 
-    // 🔥 REGLA DE HORARIO BUFFET (08:00 a 19:00hs) 🔥
+    // 🔥 REGLA DE HORARIO BUFFET DINÁMICA 🔥
     else {
-        if (hora < 8 || hora >= 19) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Buffet Cerrado 🌙',
-                text: 'El Buffet toma pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
-                confirmButtonColor: '#dfb23e',
-                background: 'var(--card-bg)',
-                color: 'var(--text-color)'
-            });
-            return;
+        if (diaSemana === 1 || diaSemana === 2) { // Lunes y Martes (hasta 21hs)
+            if (hora < 8 || hora >= 21) {
+                Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                return;
+            }
+        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { // Miércoles, Jueves y Viernes (hasta 23hs)
+            if (hora < 8 || hora >= 23) {
+                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 return;
+            }
+        } else { // Sábado y Domingo (hasta 19hs)
+            if (hora < 8 || hora >= 19) {
+                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 return;
+            }
         }
     }
 
@@ -166,7 +173,9 @@ function abrirModalEntrega() {
 
     const parametros = new URLSearchParams(window.location.search);
     const puestoActual = parametros.get('puesto') || ''; 
-    const hora = new Date().getHours();
+    const ahora = new Date();
+    const hora = ahora.getHours();
+    const diaSemana = ahora.getDay();
 
     // 🔥 DOBLE CHEQUEO DE HORARIO AL INTENTAR ABRIR EL CHECKOUT 🔥
     if (puestoActual === 'foodtruck') {
@@ -175,9 +184,21 @@ function abrirModalEntrega() {
             return;
         }
     } else {
-        if (hora < 8 || hora >= 19) {
-            Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'El Buffet toma pedidos de 08:00 a 19:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
-            return;
+        if (diaSemana === 1 || diaSemana === 2) { 
+            if (hora < 8 || hora >= 21) {
+                Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos hasta las 21:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+                return;
+            }
+        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
+            if (hora < 8 || hora >= 23) {
+                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos hasta las 23:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+                 return;
+            }
+        } else { 
+            if (hora < 8 || hora >= 19) {
+                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos hasta las 19:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+                 return;
+            }
         }
     }
 
@@ -535,7 +556,9 @@ function agregarConOpciones(productoId) {
     const contenedor = document.querySelector(`.opciones-contenedor[data-id="${productoId}"]`);
     const parametrosActuales = new URLSearchParams(window.location.search);
     const puesto = parametrosActuales.get('puesto') || '';
-    const hora = new Date().getHours();
+    const ahora = new Date();
+    const hora = ahora.getHours();
+    const diaSemana = ahora.getDay();
     
     // 🔥 REGLA DE HORARIO PARA PRODUCTOS PERSONALIZADOS 🔥
     if (puesto === 'foodtruck') {
@@ -544,9 +567,21 @@ function agregarConOpciones(productoId) {
             return;
         }
     } else {
-        if (hora < 8 || hora >= 19) {
-            Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'El Buffet toma pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
-            return;
+        if (diaSemana === 1 || diaSemana === 2) { 
+            if (hora < 8 || hora >= 21) {
+                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 return;
+            }
+        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
+             if (hora < 8 || hora >= 23) {
+                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 return;
+             }
+        } else {
+             if (hora < 8 || hora >= 19) {
+                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 return;
+             }
         }
     }
 
