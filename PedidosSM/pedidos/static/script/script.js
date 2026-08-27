@@ -983,41 +983,51 @@ function confirmarCierreYLimpiar() {
 }
 
 // ==========================================================================
-// MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA)
+// MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)
 // ==========================================================================
 function renderizarMesas() {
     const grid = document.getElementById('grid-mesas');
     if(!grid) return;
-    
+
     let mesas = {};
-    
-    // 1. Recorremos todas las filas de la tabla de pedidos
+
     document.querySelectorAll('.fila-pedido').forEach(fila => {
-        // Filtramos cancelados o ya entregados/cobrados
-        if (fila.style.display === 'none' || fila.style.opacity === '0.5' || fila.innerText.includes('Cancelado') || fila.innerText.includes('Entregado')) return;
-        
-        // Filtramos solo los que son en EFECTIVO
+        // 🔥 EL FIX MÁGICO: Buscamos el estado exacto en minúsculas 🔥
+        const badge = fila.querySelector('.badge-estado');
+        if (badge) {
+            const estadoTexto = badge.innerText.toLowerCase();
+            // Si dice cancelado o entregado, NO entra en las cuentas por cobrar
+            if (estadoTexto.includes('cancelado') || estadoTexto.includes('entregado')) {
+                return;
+            }
+        }
+
+        // También evitamos las filas que ya ocultamos manualmente con display none u opacidad
+        if (fila.style.display === 'none' || fila.style.opacity === '0.5') {
+            return;
+        }
+
+        // Verificamos si es Efectivo
         const esEfectivo = fila.querySelector('td:first-child').innerText.toUpperCase().includes('EFECTIVO');
         if (!esEfectivo) return;
 
-        // Buscamos si dice (Mesa X)
+        // Buscamos la mesa
         const htmlDetalle = fila.querySelector('.order-details-box').innerHTML;
         const matchMesa = htmlDetalle.match(/\(Mesa\s+([^)]+)\)/i);
-        
+
         if (matchMesa) {
             const numMesa = matchMesa[1].trim();
             const totalTexto = fila.querySelector('td:nth-child(3)').innerText;
-            const total = parseFloat(totalTexto.replace('$', '').trim()) || 0; 
+            const total = parseFloat(totalTexto.replace('$', '').trim()) || 0;
             const idPedido = fila.id.replace('pedido-', '');
-            
+
             if(!mesas[numMesa]) mesas[numMesa] = { total: 0, pedidos: [] };
-            
+
             mesas[numMesa].total += total;
             mesas[numMesa].pedidos.push(idPedido);
         }
     });
 
-    // 2. Dibujamos las tarjetas
     grid.innerHTML = '';
     if (Object.keys(mesas).length === 0) {
         grid.innerHTML = '<div class="mesa-empty">No hay mesas activas con pagos en efectivo por el momento.</div>';
@@ -1032,9 +1042,9 @@ function renderizarMesas() {
                     <h3 class="mesa-titulo">🍽️ Mesa ${mesa}</h3>
                     <span class="mesa-badge">${data.pedidos.length} Pedido/s</span>
                 </div>
-                
+
                 <div class="mesa-total">$${data.total.toLocaleString('es-AR', {minimumFractionDigits: 2})}</div>
-                
+
                 <div class="mesa-acciones">
                     <button onclick="dividirCuenta('${mesa}', ${data.total})" class="btn-panel btn-amarillo" style="flex: 1; padding: 12px; font-size: 1rem; border-radius: 8px;">➗ Dividir</button>
                     <button onclick="cobrarMesa('${mesa}', '${data.pedidos.join(',')}')" class="btn-panel btn-verde" style="flex: 1; padding: 12px; font-size: 1rem; border-radius: 8px;">💵 Cobrar</button>
@@ -1089,38 +1099,46 @@ function cobrarMesa(mesa, pedidosStr) {
     }).then((result) => {
         if (result.isConfirmed) {
             Swal.fire({title: 'Cobrando mesa...', showConfirmButton: false, background: 'var(--card-bg)', color: 'var(--text-color)'});
-            
+
             const pedidos = pedidosStr.split(',');
             let fetchPromises = pedidos.map(id => {
                 const fila = document.getElementById(`pedido-${id}`);
+                if (!fila) return Promise.resolve();
+
                 const aTag = fila.querySelector('td:last-child a');
-                if (!aTag) return Promise.resolve();
-                
+                if (!aTag) {
+                    fila.style.opacity = '0.5';
+                    fila.style.display = 'none';
+                    return Promise.resolve();
+                }
+
                 let baseHref = aTag.getAttribute('href');
                 let parts = baseHref.split('/');
-                parts[parts.length - 2] = 'entregado'; 
+                parts[parts.length - 2] = 'entregado';
                 const finalUrl = parts.join('/');
-                
+
                 return fetch(finalUrl, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
                     .then(res => res.json())
                     .then(data => {
                         if(data.status === 'ok') {
                             fila.style.opacity = '0.5';
-                            fila.style.display = 'none'; 
+                            fila.style.display = 'none';
+                            const badge = fila.querySelector('.badge-estado');
+                            if(badge) badge.innerText = "Entregado";
                         }
                     });
             });
 
             Promise.all(fetchPromises).then(() => {
                 Swal.fire({
-                    icon: 'success', 
-                    title: '¡Mesa Cobrada!', 
+                    icon: 'success',
+                    title: '¡Mesa Cobrada!',
                     text: `La mesa ${mesa} ya fue liquidada.`,
                     confirmButtonColor: 'var(--verde-sanmartin)',
                     background: 'var(--card-bg)',
                     color: 'var(--text-color)'
                 });
-                renderizarMesas(); 
+                renderizarMesas();
             });
         }
     });
