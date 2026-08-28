@@ -7,7 +7,9 @@
 {% endblock %}
 
 {% block content %}
+<!-- 🔥 ACÁ ESTÁN LOS DOS SONIDOS: El beep normal y la alarma fuerte de EFECTIVO 🔥 -->
 <audio id="audio-beep" src="https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg" preload="auto"></audio>
+<audio id="audio-efectivo" src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
 
 <div class="container dash-container" style="margin-top: 30px;">
     
@@ -24,7 +26,7 @@
                📦 DESCARGAR BACKUP
             </a>
             <a href="javascript:void(0)" onclick="abrirCierreCaja()" class="btn-master" style="background: rgba(58, 134, 255, 0.05); border: 2px solid #3a86ff; color: #3a86ff;">
-                📊 CIERRE DE CAJA
+                 📊 CIERRE DE CAJA
             </a>
         </div>
     </div>
@@ -253,7 +255,6 @@
             .catch(err => console.error("Error al imprimir:", err));
     }
 
-    // LÓGICA DE FILTRADO PARA EL MENÚ (Migrada directo al HTML)
     function filtrarMenu(puestoId, btnActivo) {
         const contenedor = btnActivo.parentElement;
         contenedor.querySelectorAll('button').forEach(btn => {
@@ -293,9 +294,30 @@
                         const countActuales = listaActual.querySelectorAll('.fila-pedido').length;
                         
                         if(countNuevos > countActuales) {
-                            document.getElementById('audio-beep').play().catch(e => console.log('Bloqueado', e));
-                            Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: '¡Nuevo pedido recibido!', background: 'var(--card-bg)', color: 'var(--text-color)', showConfirmButton: false, timer: 4000 });
+                            // 🔥 LÓGICA DE ALARMA INTELIGENTE 🔥
+                            const diferencia = countNuevos - countActuales;
+                            let esEfectivo = false;
+                            const filasNuevas = nuevaLista.querySelectorAll('.fila-pedido');
+
+                            // Escaneamos las filas nuevas buscando la palabra "EFECTIVO"
+                            for(let i = 0; i < diferencia; i++) {
+                                if(filasNuevas[i] && filasNuevas[i].innerText.toUpperCase().includes('EFECTIVO')) {
+                                    esEfectivo = true;
+                                    break;
+                                }
+                            }
+
+                            if (esEfectivo) {
+                                // Suena la alarma de reloj mecánico fuerte y sale cartel dorado
+                                document.getElementById('audio-efectivo').play().catch(e => console.log('Bloqueado', e));
+                                Swal.fire({ toast: true, position: 'top-end', icon: 'warning', title: '¡NUEVO PAGO EN EFECTIVO! 💵', background: 'var(--dorado-sanmartin)', color: '#000', showConfirmButton: false, timer: 6000 });
+                            } else {
+                                // Suena el beep digital normal
+                                document.getElementById('audio-beep').play().catch(e => console.log('Bloqueado', e));
+                                Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: '¡Nuevo pedido recibido!', background: 'var(--card-bg)', color: 'var(--text-color)', showConfirmButton: false, timer: 4000 });
+                            }
                         }
+                        
                         listaActual.innerHTML = nuevaLista.innerHTML;
                         
                         if(document.getElementById('tab-mesas').style.display !== 'none') {
