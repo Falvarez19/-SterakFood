@@ -12,7 +12,7 @@ from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.timezone import localtime  
-from django.utils import timezone # 🔥 IMPORTANTE PARA EL RELOJ DEL DESCUENTO 🔥
+from django.utils import timezone 
 from django.core.cache import cache  
 from .forms import ProductoForm
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion
@@ -37,8 +37,8 @@ def inicio(request):
     
     # 🔥 MAGIA: LÓGICA AUTOMÁTICA DEL DESCUENTO 🔥
     hora_actual = timezone.localtime(timezone.now())
-    es_finde = hora_actual.weekday() in [5, 6]  # 5 = Sábado, 6 = Domingo
-    es_horario = 12 <= hora_actual.hour < 15    # De 12:00 a 14:59 hs
+    es_finde = hora_actual.weekday() in [5, 6]  
+    es_horario = 12 <= hora_actual.hour < 15    
     descuento_activo = es_finde and es_horario
     
     puestos = PuntoVenta.objects.all()
@@ -59,7 +59,6 @@ def inicio(request):
         request.session['puesto_carrito'] = puesto_slug
         request.session.modified = True
 
-    # 🔥 OPTIMIZACIÓN: select_related para que cargue rapidísimo 🔥
     productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).select_related('categoria').order_by('categoria__nombre')
     
     return render(request, 'pedidos/inicio.html', {
@@ -67,7 +66,7 @@ def inicio(request):
         'puesto_activo': puesto_activo, 
         'productos': productos,
         'buffet_habilitado': buffet_habilitado,
-        'descuento_activo': descuento_activo # Le avisa al HTML si mostrar o no el cartel
+        'descuento_activo': descuento_activo 
     })
 
 
@@ -280,6 +279,10 @@ def procesar_pedido(request):
             hielo_elegido=data.get('hielo', '')
         )
     
+    # 🔥 APLICAR DESCUENTO 10% EN EFECTIVO PARA FOODTRUCK 🔥
+    if pago == 'efectivo' and puesto_slug == 'foodtruck':
+        total_pedido = float(total_pedido) * 0.90
+
     pedido.total = total_pedido
     pedido.save()
 
@@ -393,10 +396,7 @@ def login_dashboard(request):
     if request.method == 'POST':
         if request.POST.get('pin') == '5968':
             request.session['dashboard_auth'] = True
-            
-            # 🔥 MAGIA: ESTO HACE QUE LA SESIÓN DEL PANEL EXPIRE AL CERRAR EL NAVEGADOR 🔥
             request.session.set_expiry(0) 
-            
             return redirect('pedidos:panel_control')
         else: messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html')
@@ -463,10 +463,7 @@ def eliminar_producto(request, producto_id):
 def editar_precio(request, producto_id):
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
-        
-        # 🔥 EL TRUCO: Reemplazamos la coma por punto antes de guardar
         precio_limpio = request.POST.get('precio', '').replace(',', '.')
-        
         prod.precio = precio_limpio
         prod.save()
         
@@ -474,6 +471,7 @@ def editar_precio(request, producto_id):
             return JsonResponse({'status': 'ok'})
             
     return redirect('pedidos:panel_control')
+
 def cambiar_estado_puesto(request, puesto_id):
     puesto = get_object_or_404(PuntoVenta, id=puesto_id)
     puesto.abierto = not puesto.abierto
@@ -573,17 +571,30 @@ def api_pedidos_pendientes(request):
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
         
         es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}')
+        imprimir_cobro = False
+
+        # 🔥 FIX: Lógica para vaciar cocina/barra si es solo ticket de cobro 🔥
         if es_solo_cuenta:
             items_cocina = [] 
             items_barra = []   
             imprimir_cobro = True
-        else:
-            imprimir_cobro = (p.tipo_pago == 'efectivo' and p.estado == 'pendiente')
+            
+        elif p.tipo_pago == 'efectivo' and p.estado == 'pendiente':
+            # Si es efectivo y recién entra, SOLO imprime el ticket de caja.
+            # Vaciamos cocina y barra para que NO salgan comandas hasta darle a "Prep".
+            items_cocina = []
+            items_barra = []
+            imprimir_cobro = True
+
+        # 🔥 FIX: Agregar el teléfono al nombre del cliente 🔥
+        nombre_final = p.nombre_cliente or "Sin Nombre"
+        if p.telefono_cliente:
+            nombre_final += f" (Tel: {p.telefono_cliente})"
 
         data.append({
             'id': p.id,
             'hora': hora_pedido,
-            'cliente': p.nombre_cliente or "Sin Nombre",
+            'cliente': nombre_final,
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
             'mesa': p.numero_mesa if p.numero_mesa else '-',
             'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
@@ -642,40 +653,6 @@ def ticket_mesa(request, pedido_id):
     pedido.impreso_caja = False 
     pedido.save()
     return JsonResponse({'status': 'ok'})
-
-#descargar backup menu (Versión Automática)
-def descargar_backup_secreto(request):
-    # Por seguridad: si no está logueado en el panel, lo saca
-    if not request.session.get('dashboard_auth'): 
-        raise Http404("No estás autorizado para descargar el respaldo.")
-
-    base_dir = settings.BASE_DIR
-    json_path = os.path.join(base_dir, 'backup_automatico.json')
-    tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
-    
-    try:
-        # 1. Arma un JSON con todo tu menú actualizado
-        with open(json_path, 'w', encoding='utf-8') as f:
-            call_command('dumpdata', 'pedidos', indent=4, stdout=f)
-        
-        # 2. Comprime ese JSON junto con todas las fotos de la carpeta "media"
-        with tarfile.open(tar_path, "w:gz") as tar:
-            if os.path.exists(os.path.join(base_dir, 'media')):
-                tar.add(os.path.join(base_dir, 'media'), arcname='media')
-            if os.path.exists(json_path):
-                tar.add(json_path, arcname='backup.json')
-                
-        # 3. Fuerza la descarga en el navegador
-        if os.path.exists(tar_path):
-            with open(tar_path, 'rb') as fh:
-                response = HttpResponse(fh.read(), content_type="application/x-tar")
-                response['Content-Disposition'] = 'attachment; filename=backup_buffet_completo.tar.gz'
-                return response
-                
-    except Exception as e:
-        print(f"Error generando backup: {e}")
-        
-    raise Http404("Hubo un error al generar el archivo de respaldo.")
 
 # ==========================================================================
 # MÓDULO 6: BACKUP

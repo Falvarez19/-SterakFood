@@ -2,7 +2,6 @@
 // MÓDULO 1: GESTIÓN DEL CARRITO DE COMPRAS Y SESIÓN
 // ==========================================================================
 
-// Sincronizar el contador apenas carga la página (Conteo manual infalible)
 document.addEventListener("DOMContentLoaded", function() {
     const badge = document.getElementById('badge-contador');
     if (badge) {
@@ -10,7 +9,6 @@ document.addEventListener("DOMContentLoaded", function() {
             .then(res => res.json())
             .then(datos => {
                 let total = 0;
-                // Contamos a mano cada producto que haya en el carrito
                 if (datos.items && datos.items.length > 0) {
                     datos.items.forEach(item => {
                         total += item.cantidad;
@@ -27,7 +25,7 @@ function agregarAlCarrito(productoId) {
     const puesto = parametros.get('puesto') || '';
     const ahora = new Date();
     const hora = ahora.getHours();
-    const diaSemana = ahora.getDay(); // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
+    const diaSemana = ahora.getDay(); 
 
     // 🔥 REGLA DE HORARIO FOODTRUCK (10:00 a 18:00hs) 🔥
     if (puesto === 'foodtruck') {
@@ -45,19 +43,40 @@ function agregarAlCarrito(productoId) {
     } 
     // 🔥 REGLA DE HORARIO BUFFET DINÁMICA 🔥
     else {
-        if (diaSemana === 1 || diaSemana === 2) { // Lunes y Martes (hasta 21hs)
+        if (diaSemana === 1 || diaSemana === 2) { 
             if (hora < 8 || hora >= 21) {
-                Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Buffet Cerrado 🌙',
+                    text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
+                    confirmButtonColor: '#dfb23e',
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-color)'
+                });
                 return;
             }
-        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { // Miércoles, Jueves y Viernes (hasta 23hs)
+        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
             if (hora < 8 || hora >= 23) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 Swal.fire({
+                     icon: 'warning',
+                     title: 'Buffet Cerrado 🌙',
+                     text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
+                     confirmButtonColor: '#dfb23e',
+                     background: 'var(--card-bg)',
+                     color: 'var(--text-color)'
+                 });
                  return;
             }
-        } else { // Sábado y Domingo (hasta 19hs)
+        } else { 
             if (hora < 8 || hora >= 19) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 Swal.fire({
+                     icon: 'warning',
+                     title: 'Buffet Cerrado 🌙',
+                     text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
+                     confirmButtonColor: '#dfb23e',
+                     background: 'var(--card-bg)',
+                     color: 'var(--text-color)'
+                 });
                  return;
             }
         }
@@ -122,19 +141,28 @@ function cargarDetalleCarrito() {
 
 function sumarItem(llave) {
     fetch(`/carrito/sumar/${llave}/`).then(res => res.json()).then(datos => {
-        if(datos.status === 'ok') { document.getElementById('badge-contador').innerText = datos.total_items; cargarDetalleCarrito(); }
+        if(datos.status === 'ok') {
+            document.getElementById('badge-contador').innerText = datos.total_items;
+            cargarDetalleCarrito();
+        }
     });
 }
 
 function restarItem(llave) {
     fetch(`/carrito/restar/${llave}/`).then(res => res.json()).then(datos => {
-        if(datos.status === 'ok') { document.getElementById('badge-contador').innerText = datos.total_items; cargarDetalleCarrito(); }
+        if(datos.status === 'ok') {
+            document.getElementById('badge-contador').innerText = datos.total_items;
+            cargarDetalleCarrito();
+        }
     });
 }
 
 function eliminarItem(llave) {
     fetch(`/carrito/eliminar/${llave}/`).then(res => res.json()).then(datos => {
-        if(datos.status === 'ok') { document.getElementById('badge-contador').innerText = datos.total_items; cargarDetalleCarrito(); }
+        if(datos.status === 'ok') {
+            document.getElementById('badge-contador').innerText = datos.total_items;
+            cargarDetalleCarrito();
+        }
     });
 }
 
@@ -167,7 +195,12 @@ function vaciarCarritoTotal() {
 function abrirModalEntrega() {
     const total = document.getElementById('carrito-precio-total').innerText;
     if (total === '0.00' || total === '0') { 
-        Swal.fire({ icon: 'info', title: 'Carrito Vacío', text: 'Agregá algo rico antes de confirmar tu pedido.', confirmButtonColor: '#1e7b45' });
+        Swal.fire({
+            icon: 'info',
+            title: 'Carrito Vacío',
+            text: 'Agregá algo rico antes de confirmar tu pedido.',
+            confirmButtonColor: '#1e7b45'
+        });
         return; 
     }
 
@@ -177,26 +210,53 @@ function abrirModalEntrega() {
     const hora = ahora.getHours();
     const diaSemana = ahora.getDay();
 
-    // 🔥 DOBLE CHEQUEO DE HORARIO AL INTENTAR ABRIR EL CHECKOUT 🔥
     if (puestoActual === 'foodtruck') {
         if (hora < 10 || hora >= 18) {
-            Swal.fire({ icon: 'warning', title: 'Foodtruck Cerrado 🌙', text: 'Solo tomamos pedidos de 10:00 a 18:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+            Swal.fire({
+                icon: 'warning',
+                title: 'Foodtruck Cerrado 🌙',
+                text: 'Solo tomamos pedidos de 10:00 a 18:00 hs.',
+                confirmButtonColor: '#dfb23e',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
             return;
         }
     } else {
         if (diaSemana === 1 || diaSemana === 2) { 
             if (hora < 8 || hora >= 21) {
-                Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos hasta las 21:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Buffet Cerrado 🌙',
+                    text: 'Hoy tomamos pedidos hasta las 21:00 hs.',
+                    confirmButtonColor: '#dfb23e',
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-color)'
+                });
                 return;
             }
         } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
             if (hora < 8 || hora >= 23) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos hasta las 23:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+                 Swal.fire({
+                     icon: 'warning',
+                     title: 'Buffet Cerrado 🌙',
+                     text: 'Hoy tomamos pedidos hasta las 23:00 hs.',
+                     confirmButtonColor: '#dfb23e',
+                     background: 'var(--card-bg)',
+                     color: 'var(--text-color)'
+                 });
                  return;
             }
         } else { 
             if (hora < 8 || hora >= 19) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos hasta las 19:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)'});
+                 Swal.fire({
+                     icon: 'warning',
+                     title: 'Buffet Cerrado 🌙',
+                     text: 'Hoy tomamos pedidos hasta las 19:00 hs.',
+                     confirmButtonColor: '#dfb23e',
+                     background: 'var(--card-bg)',
+                     color: 'var(--text-color)'
+                 });
                  return;
             }
         }
@@ -252,7 +312,6 @@ function toggleFormularioMesa() {
         }
     }
 
-    // 🔥 CÁLCULO DEL 10% DE DESCUENTO VISUAL 🔥
     const totalTexto = document.getElementById('carrito-precio-total').innerText;
     const totalOriginal = parseFloat(totalTexto) || 0;
     let totalFinal = totalOriginal;
@@ -264,10 +323,8 @@ function toggleFormularioMesa() {
     const parametros = new URLSearchParams(window.location.search);
     const puestoActual = parametros.get('puesto') || '';
 
-    // Si está en el foodtruck y marcó Efectivo, aplicamos 10%
     if (puestoActual === 'foodtruck' && pagoEfectivo && pagoEfectivo.value === 'efectivo') {
         totalFinal = totalOriginal * 0.90; 
-        
         if(avisoDescuento) avisoDescuento.style.display = 'inline-block';
         if(modalTotalOriginal) {
             modalTotalOriginal.style.display = 'inline';
@@ -291,17 +348,20 @@ function validarYEnviar(event) {
     if (event) event.preventDefault();
 
     let nombreCliente = document.getElementById('nombre_cliente').value.trim();
-    
     const telefonoInput = document.getElementById('telefono_cliente');
     const telefonoCliente = telefonoInput ? telefonoInput.value.trim() : ""; 
-    
     const comentarios = document.getElementById('comentarios_pedido') ? document.getElementById('comentarios_pedido').value.trim() : "";
     const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
     const tipoPagoElement = document.querySelector('input[name="tipo_pago"]:checked');
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
     
     if(!tipoEntregaElement || !tipoPagoElement) { 
-        Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'Por favor completá opciones de entrega y pago.', confirmButtonColor: '#1e7b45' }); 
+        Swal.fire({
+            icon: 'warning',
+            title: 'Faltan datos',
+            text: 'Por favor completá opciones de entrega y pago.',
+            confirmButtonColor: '#1e7b45'
+        });
         return; 
     }
     
@@ -310,19 +370,34 @@ function validarYEnviar(event) {
     let numeroMesa = "";
     
     if (nombreCliente === "") { 
-        Swal.fire({ icon: 'warning', title: 'Falta tu nombre', text: 'Escribí tu nombre y apellido para identificarte.', confirmButtonColor: '#1e7b45' }); 
+        Swal.fire({
+            icon: 'warning',
+            title: 'Falta tu nombre',
+            text: 'Escribí tu nombre y apellido para identificarte.',
+            confirmButtonColor: '#1e7b45'
+        });
         return; 
     }
 
     if (tipoPago === 'efectivo' && telefonoCliente === "") {
-        Swal.fire({ icon: 'warning', title: 'Teléfono requerido', text: 'Por favor dejanos tu WhatsApp para coordinar el pago.', confirmButtonColor: '#1e7b45' }); 
+        Swal.fire({
+            icon: 'warning',
+            title: 'Teléfono requerido',
+            text: 'Por favor dejanos tu WhatsApp para coordinar el pago.',
+            confirmButtonColor: '#1e7b45'
+        });
         return; 
     }
 
     if (tipoEntrega === 'mesa') {
         numeroMesa = document.getElementById('numero_mesa').value.trim();
         if (numeroMesa === "") { 
-            Swal.fire({ icon: 'warning', title: 'Número de Mesa', text: 'Ingresá el número de mesa donde estás.', confirmButtonColor: '#1e7b45' }); 
+            Swal.fire({
+                icon: 'warning',
+                title: 'Número de Mesa',
+                text: 'Ingresá el número de mesa donde estás.',
+                confirmButtonColor: '#1e7b45'
+            });
             return; 
         }
     }
@@ -335,7 +410,9 @@ function validarYEnviar(event) {
         }
     }
     
-    if (comentariosFinales !== "") nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99); 
+    if (comentariosFinales !== "") {
+        nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99);
+    }
 
     Swal.fire({
         title: 'Procesando...',
@@ -356,23 +433,35 @@ function validarYEnviar(event) {
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
 
-    fetch('/procesar/', { method: 'POST', body: formData, headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken } })
+    fetch('/procesar/', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': csrfToken
+        }
+    })
     .then(res => res.json())
     .then(datos => {
         if (datos.status === 'ok') {
             cerrarModalEntrega();
-            
             if (tipoPago === 'mercadopago') {
-                if (datos.mp_id) window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
-                else Swal.fire({ icon: 'error', title: 'Error de cobro', text: 'El servidor no generó el link de Mercado Pago.' });
-                
+                if (datos.mp_id) {
+                    window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error de cobro',
+                        text: 'El servidor no generó el link de Mercado Pago.'
+                    });
+                }
             } else if (tipoPago === 'nave') {
                 if (datos.nave_url) {
                     window.location.href = datos.nave_url;
                 } else {
                     Swal.fire({
                         title: '¡MODO / Nave!',
-                        text: 'Estamos terminando de configurar la conexión con Nave. ¡Estará lista muy pronto!',
+                        text: 'Estamos terminando de configurar la conexión con Nave.',
                         icon: 'info',
                         confirmButtonColor: '#103b70'
                     });
@@ -380,36 +469,42 @@ function validarYEnviar(event) {
             } else if (tipoPago === 'efectivo') {
                 let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : `pedí para retirar en el mostrador`;
                 let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
-                
                 let numeroBuffet = "5491178246455"; 
                 let linkWa = `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}`;
-
                 Swal.fire({
-                    title: '¡Pedido Registrado!', 
-                    text: 'Toca el botón para enviarnos un WhatsApp y confirmarnos tu pago.', 
+                    title: '¡Pedido Registrado!',
+                    text: 'Toca el botón para enviarnos un WhatsApp y confirmarnos tu pago.',
                     icon: 'success',
-                    confirmButtonText: 'Enviar WhatsApp 💬', 
-                    confirmButtonColor: '#25D366', 
+                    confirmButtonText: 'Enviar WhatsApp 💬',
+                    confirmButtonColor: '#25D366',
                     allowOutsideClick: false
                 }).then(() => { 
                     window.open(linkWa, '_blank'); 
                     setTimeout(() => {
-                        window.location.href = `/seguimiento/${datos.pedido_id}/`; 
+                        window.location.href = `/seguimiento/${datos.pedido_id}/`;
                     }, 500);
                 });
             } else {
                 window.location.href = `/seguimiento/${datos.pedido_id}/`;
             }
         } else {
-            Swal.fire({ icon: 'error', title: 'Oops...', text: "Error: " + datos.mensaje });
+            Swal.fire({
+                icon: 'error',
+                title: 'Oops...',
+                text: "Error: " + datos.mensaje
+            });
         }
-    }).catch(error => { 
-        Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.' });
+    }).catch(error => {
+        Swal.fire({
+            icon: 'error',
+            title: 'Error de red',
+            text: 'No se pudo conectar con el servidor.'
+        });
     });
 }
 
 // ==========================================================================
-// MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL (Acordeón, Radios y Checkboxes)
+// MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL
 // ==========================================================================
 
 function actualizarPrecioVisual(productoId) {
@@ -437,20 +532,17 @@ function actualizarPrecioVisual(productoId) {
     });
     
     precioElement.innerText = '$' + precioActual.toFixed(2);
-    
     precioElement.style.transition = 'all 0.3s ease';
     precioElement.style.transform = 'scale(1.15)';
     precioElement.style.color = 'var(--dorado-sanmartin)';
-    
     setTimeout(() => {
         precioElement.style.transform = 'scale(1)';
-        precioElement.style.color = ''; 
+        precioElement.style.color = '';
     }, 300);
 }
 
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.opciones-contenedor').forEach(contenedor => {
-        
         const atributos = [
             { nombre: 'Variante', valor: contenedor.dataset.variante, clave: 'variante', tipo: 'radio' },
             { nombre: 'Guarnición', valor: contenedor.dataset.guarnicion, clave: 'guarnicion', tipo: 'radio' },
@@ -462,7 +554,6 @@ document.addEventListener('DOMContentLoaded', function() {
         ];
 
         let tieneOpciones = false;
-
         const wrapper = document.createElement('div');
         wrapper.className = 'opciones-wrapper';
         wrapper.style.display = 'none'; 
@@ -476,7 +567,6 @@ document.addEventListener('DOMContentLoaded', function() {
         atributos.forEach(attr => {
             if (attr.valor && attr.valor.trim() !== '') {
                 tieneOpciones = true;
-                
                 const grupo = document.createElement('div');
                 grupo.className = `opciones-grupo grupo-${attr.clave}-${contenedor.dataset.id}`;
                 grupo.dataset.clave = attr.clave;
@@ -488,11 +578,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 attr.valor.split(',').forEach((opcion) => {
                     const label = document.createElement('label');
                     label.className = 'opcion-item';
-                    
                     const input = document.createElement('input');
                     input.type = attr.tipo;
                     input.value = opcion.trim();
-                    
                     if (attr.tipo === 'radio') {
                         input.name = `radio-${attr.clave}-${contenedor.dataset.id}`;
                     } else {
@@ -506,11 +594,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     const marcador = document.createElement('div');
                     marcador.className = 'opcion-marcador';
-
                     label.appendChild(input);
                     label.appendChild(marcador);
                     label.appendChild(document.createTextNode(opcion.trim()));
-                    
                     grupo.appendChild(label);
                 });
                 
@@ -523,7 +609,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     avisoParrilla.innerHTML = '⏱️ La carne tiene una espera de 20 a 40 min según cocción.';
                     grupo.appendChild(avisoParrilla);
                 }
-
                 wrapper.appendChild(grupo); 
             }
         });
@@ -545,7 +630,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     btnToggle.classList.remove('abierto');
                 }
             });
-
             contenedor.appendChild(btnToggle);
             contenedor.appendChild(wrapper);
         }
@@ -560,26 +644,53 @@ function agregarConOpciones(productoId) {
     const hora = ahora.getHours();
     const diaSemana = ahora.getDay();
     
-    // 🔥 REGLA DE HORARIO PARA PRODUCTOS PERSONALIZADOS 🔥
     if (puesto === 'foodtruck') {
         if (hora < 10 || hora >= 18) {
-            Swal.fire({ icon: 'warning', title: 'Foodtruck Cerrado 🌙', text: 'El Foodtruck solo toma pedidos de 10:00 a 18:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+            Swal.fire({
+                icon: 'warning',
+                title: 'Foodtruck Cerrado 🌙',
+                text: 'El Foodtruck solo toma pedidos de 10:00 a 18:00 hs.',
+                confirmButtonColor: '#dfb23e',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
             return;
         }
     } else {
         if (diaSemana === 1 || diaSemana === 2) { 
             if (hora < 8 || hora >= 21) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
-                 return;
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Buffet Cerrado 🌙',
+                    text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
+                    confirmButtonColor: '#dfb23e',
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-color)'
+                });
+                return;
             }
         } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
              if (hora < 8 || hora >= 23) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 Swal.fire({
+                     icon: 'warning',
+                     title: 'Buffet Cerrado 🌙',
+                     text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
+                     confirmButtonColor: '#dfb23e',
+                     background: 'var(--card-bg)',
+                     color: 'var(--text-color)'
+                 });
                  return;
              }
         } else {
              if (hora < 8 || hora >= 19) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                 Swal.fire({
+                     icon: 'warning',
+                     title: 'Buffet Cerrado 🌙',
+                     text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
+                     confirmButtonColor: '#dfb23e',
+                     background: 'var(--card-bg)',
+                     color: 'var(--text-color)'
+                 });
                  return;
              }
         }
@@ -602,11 +713,11 @@ function agregarConOpciones(productoId) {
         if (esRequerido) {
             const inputSeleccionado = grupo.querySelector(`input[type="radio"]:checked`);
             if (!inputSeleccionado) {
-                grupo.classList.add('error'); 
+                grupo.classList.add('error');
                 faltanOpciones = true;
             } else {
                 fetchParams.append(clave, inputSeleccionado.value);
-                if (clave === 'punto' && !esPlatoDeHuevo) teniaPuntoDeCoccion = true; 
+                if (clave === 'punto' && !esPlatoDeHuevo) teniaPuntoDeCoccion = true;
             }
         } else if (clave === 'adicional') {
             let adicionalesElegidos = [];
@@ -629,12 +740,11 @@ function agregarConOpciones(productoId) {
                 btnToggle.classList.add('abierto');
             }
         }
-        
-        Swal.fire({ 
-            icon: 'error', 
-            title: 'Falta seleccionar opciones', 
-            text: 'Por favor, seleccioná las opciones marcadas en rojo.', 
-            confirmButtonColor: '#1e7b45' 
+        Swal.fire({
+            icon: 'error',
+            title: 'Falta seleccionar opciones',
+            text: 'Por favor, seleccioná las opciones marcadas en rojo.',
+            confirmButtonColor: '#1e7b45'
         }); 
         return; 
     }
@@ -651,7 +761,6 @@ function agregarConOpciones(productoId) {
         .then(data => {
             boton.disabled = false; 
             if (data.status === 'ok') {
-                
                 if (teniaPuntoDeCoccion) {
                     Swal.fire({
                         icon: 'info',
@@ -661,10 +770,8 @@ function agregarConOpciones(productoId) {
                         timer: 5000
                     });
                 }
-
                 boton.innerText = "¡Agregado! ✔";
                 boton.style.backgroundColor = "var(--verde-sanmartin)";
-                
                 contenedor.querySelectorAll('input').forEach(input => input.checked = false);
                 actualizarPrecioVisual(productoId);
                 
@@ -676,10 +783,14 @@ function agregarConOpciones(productoId) {
                     btnToggle.classList.remove('abierto');
                 }
 
-                setTimeout(() => { boton.innerText = textoOriginal; boton.style.backgroundColor = ""; }, 1500);
-                
+                setTimeout(() => {
+                    boton.innerText = textoOriginal;
+                    boton.style.backgroundColor = "";
+                }, 1500);
                 document.getElementById('badge-contador').innerText = data.total_items;
-                if (document.getElementById('carrito-sidebar').classList.contains('abierto')) cargarDetalleCarrito();
+                if (document.getElementById('carrito-sidebar').classList.contains('abierto')) {
+                    cargarDetalleCarrito();
+                }
             }
         }).catch(error => {
             boton.disabled = false;
@@ -696,8 +807,9 @@ function abrirTab(tabId, btnElement) {
     document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
     const tabSeleccionada = document.getElementById('tab-' + tabId);
     if(tabSeleccionada) tabSeleccionada.style.display = 'block';
-    if(btnElement) btnElement.classList.add('active');
-    else {
+    if(btnElement) {
+        btnElement.classList.add('active');
+    } else {
         const btnActivo = document.getElementById('btn-tab-' + tabId);
         if(btnActivo) btnActivo.classList.add('active');
     }
@@ -713,7 +825,6 @@ document.addEventListener("DOMContentLoaded", function() {
 
 function cambiarEstadoAjax(event, elemento, nuevoEstado, requiereConfirmacion=false) {
     event.preventDefault(); 
-    
     if(requiereConfirmacion) {
         Swal.fire({
             title: '¿Seguro que querés cancelar?',
@@ -724,7 +835,9 @@ function cambiarEstadoAjax(event, elemento, nuevoEstado, requiereConfirmacion=fa
             cancelButtonColor: '#6c757d',
             confirmButtonText: 'Sí, cancelar pedido'
         }).then((result) => {
-            if (result.isConfirmed) { procesarCambioEstado(elemento, nuevoEstado); }
+            if (result.isConfirmed) {
+                procesarCambioEstado(elemento, nuevoEstado);
+            }
         });
     } else {
         procesarCambioEstado(elemento, nuevoEstado);
@@ -748,30 +861,54 @@ function procesarCambioEstado(elemento, nuevoEstado) {
             
             if(nuevoEstado === 'cancelado') {
                 tr.style.opacity = '0.5';
-                if(etiqueta) { etiqueta.innerText = 'Cancelado'; etiqueta.style.background = 'var(--error, #dc3545)'; etiqueta.style.color = 'white'; }
+                if(etiqueta) {
+                    etiqueta.innerText = 'Cancelado';
+                    etiqueta.style.background = 'var(--error, #dc3545)';
+                    etiqueta.style.color = 'white';
+                    etiqueta.className = "badge-estado badge-cancelado";
+                }
                 if(contenedorBotones) contenedorBotones.style.display = 'none'; 
             } else if (nuevoEstado === 'listo') {
                 tr.style.borderLeft = '5px solid var(--verde-sanmartin, #28a745)';
-                if(etiqueta) { etiqueta.innerText = '¡Listo!'; etiqueta.style.background = 'var(--verde-sanmartin, #28a745)'; etiqueta.style.color = 'white'; }
+                if(etiqueta) {
+                    etiqueta.innerText = '¡Listo!';
+                    etiqueta.style.background = 'var(--verde-sanmartin, #28a745)';
+                    etiqueta.style.color = 'white';
+                    etiqueta.className = "badge-estado badge-listo";
+                }
             } else if (nuevoEstado === 'entregado') {
                 tr.style.opacity = '0.5';
                 tr.style.borderLeft = '5px solid var(--texto-mutado, #6c757d)';
-                if(etiqueta) { etiqueta.innerText = 'Entregado'; etiqueta.style.background = 'var(--texto-mutado, #6c757d)'; etiqueta.style.color = 'white'; }
+                if(etiqueta) {
+                    etiqueta.innerText = 'Entregado';
+                    etiqueta.style.background = 'var(--texto-mutado, #6c757d)';
+                    etiqueta.style.color = 'white';
+                    etiqueta.className = "badge-estado badge-entregado";
+                }
                 if(contenedorBotones) contenedorBotones.style.display = 'none'; 
             } else if (nuevoEstado === 'demorado') {
-                if(etiqueta) { etiqueta.innerText = 'Demorado'; etiqueta.style.background = '#fd7e14'; etiqueta.style.color = 'white'; }
+                if(etiqueta) {
+                    etiqueta.innerText = 'Demorado';
+                    etiqueta.style.background = '#fd7e14';
+                    etiqueta.style.color = 'white';
+                }
                 elemento.innerHTML = textoOriginal;
                 elemento.style.pointerEvents = 'auto';
             } else {
-                if(etiqueta) { etiqueta.innerText = 'En Preparación'; etiqueta.style.background = 'var(--azul-sanmartin, #007bff)'; etiqueta.style.color = 'white'; }
+                if(etiqueta) {
+                    etiqueta.innerText = 'En Preparación';
+                    etiqueta.style.background = 'var(--azul-sanmartin, #007bff)';
+                    etiqueta.style.color = 'white';
+                    etiqueta.className = "badge-estado badge-preparacion";
+                }
                 elemento.innerHTML = textoOriginal;
                 elemento.style.pointerEvents = 'auto';
             }
         }
-    }).catch(error => { 
-        elemento.innerHTML = textoOriginal; 
-        elemento.style.pointerEvents = 'auto'; 
-        Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error de conexión.' }); 
+    }).catch(error => {
+        elemento.innerHTML = textoOriginal;
+        elemento.style.pointerEvents = 'auto';
+        Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error de conexión.' });
     });
 }
 
@@ -781,7 +918,14 @@ function editarPrecioAjax(event, form) {
     const originalText = btn.innerText;
     btn.innerText = '...';
     fetch(form.action, { method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'} })
-    .then(() => { btn.innerText = 'OK'; btn.style.background = 'var(--verde-sanmartin)'; setTimeout(() => { btn.innerText = originalText; btn.style.background = ''; }, 1500); });
+    .then(() => {
+        btn.innerText = 'OK';
+        btn.style.background = 'var(--verde-sanmartin)';
+        setTimeout(() => {
+            btn.innerText = originalText;
+            btn.style.background = '';
+        }, 1500);
+    });
 }
 
 function cambiarDisponibilidadAjax(event, el) {
@@ -809,7 +953,12 @@ function eliminarProductoAjax(event, el) {
     }).then((result) => {
         if (result.isConfirmed) {
             fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
-            .then(() => { const tr = el.closest('tr'); tr.style.transition = "0.3s"; tr.style.opacity = "0"; setTimeout(() => tr.remove(), 300); });
+            .then(() => {
+                const tr = el.closest('tr');
+                tr.style.transition = "0.3s";
+                tr.style.opacity = "0";
+                setTimeout(() => tr.remove(), 300);
+            });
         }
     });
 }
@@ -830,16 +979,24 @@ function ejecutarAjax(event, el) {
 }
 
 function filtrarPedidos(puestoSlug, btnActivo) {
-    document.querySelectorAll('.filtros-mostrador button').forEach(btn => { btn.classList.remove('btn-azul', 'active'); btn.classList.add('btn-gris'); });
+    document.querySelectorAll('.filtros-mostrador button').forEach(btn => {
+        btn.classList.remove('btn-azul', 'active');
+        btn.classList.add('btn-gris');
+    });
     btnActivo.classList.remove('btn-gris');
     btnActivo.classList.add('btn-azul', 'active');
-    document.querySelectorAll('.fila-pedido').forEach(fila => { fila.style.display = (puestoSlug === 'todos' || fila.getAttribute('data-puesto') === puestoSlug) ? '' : 'none'; });
+    document.querySelectorAll('.fila-pedido').forEach(fila => {
+        fila.style.display = (puestoSlug === 'todos' || fila.getAttribute('data-puesto') === puestoSlug) ? '' : 'none';
+    });
 }
 
 function actualizarPuestosAjax(event, form) {
     event.preventDefault(); 
     fetch(form.action, { method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'} })
-    .then(() => { form.style.backgroundColor = "rgba(40, 167, 69, 0.1)"; setTimeout(() => form.style.backgroundColor = "transparent", 800); })
+    .then(() => {
+        form.style.backgroundColor = "rgba(40, 167, 69, 0.1)";
+        setTimeout(() => form.style.backgroundColor = "transparent", 800);
+    })
     .catch(error => Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error al guardar los mostradores.' }));
 }
 
@@ -1098,7 +1255,12 @@ function cobrarMesa(mesa, pedidosStr) {
         color: 'var(--text-color)'
     }).then((result) => {
         if (result.isConfirmed) {
-            Swal.fire({title: 'Cobrando mesa...', showConfirmButton: false, background: 'var(--card-bg)', color: 'var(--text-color)'});
+            Swal.fire({
+                title: 'Cobrando mesa...',
+                showConfirmButton: false,
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
 
             const pedidos = pedidosStr.split(',');
             let fetchPromises = pedidos.map(id => {
@@ -1124,7 +1286,9 @@ function cobrarMesa(mesa, pedidosStr) {
                             fila.style.opacity = '0.5';
                             fila.style.display = 'none';
                             const badge = fila.querySelector('.badge-estado');
-                            if(badge) badge.innerText = "Entregado";
+                            if(badge) {
+                                badge.innerText = "Entregado";
+                            }
                         }
                     });
             });
