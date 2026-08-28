@@ -5,6 +5,7 @@ import urllib.parse
 import mercadopago
 import os
 import tarfile
+from django.db import connection # 🔥 IMPORTANTE: Necesario para resetear IDs 🔥
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
@@ -396,7 +397,10 @@ def login_dashboard(request):
     if request.method == 'POST':
         if request.POST.get('pin') == '5968':
             request.session['dashboard_auth'] = True
+            
+            # 🔥 MAGIA: ESTO HACE QUE LA SESIÓN DEL PANEL EXPIRE AL CERRAR EL NAVEGADOR 🔥
             request.session.set_expiry(0) 
+            
             return redirect('pedidos:panel_control')
         else: messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html')
@@ -463,7 +467,10 @@ def eliminar_producto(request, producto_id):
 def editar_precio(request, producto_id):
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
+        
+        # 🔥 EL TRUCO: Reemplazamos la coma por punto antes de guardar
         precio_limpio = request.POST.get('precio', '').replace(',', '.')
+        
         prod.precio = precio_limpio
         prod.save()
         
@@ -517,7 +524,21 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     return redirect('pedidos:panel_control')
 
 def eliminar_todo_historial(request):
+    # 1. Borramos todos los pedidos
     Pedido.objects.all().delete()
+    
+    # 2. 🔥 MAGIA: Le ordenamos a la base de datos que vuelva el contador a 1 🔥
+    try:
+        with connection.cursor() as cursor:
+            if connection.vendor == 'sqlite':
+                cursor.execute("DELETE FROM sqlite_sequence WHERE name='pedidos_pedido';")
+            elif connection.vendor == 'postgresql':
+                cursor.execute("ALTER SEQUENCE pedidos_pedido_id_seq RESTART WITH 1;")
+            elif connection.vendor == 'mysql':
+                cursor.execute("ALTER TABLE pedidos_pedido AUTO_INCREMENT = 1;")
+    except Exception as e:
+        print("Aviso: No se pudo reiniciar el contador de IDs:", e)
+        
     return redirect('pedidos:panel_control')
 
 
