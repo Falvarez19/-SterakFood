@@ -331,7 +331,7 @@ def procesar_pedido(request):
                 "success_url": f"https://{host}/exito-nave/{pedido.id}/"
             }
             
-            url_api_nave = "[https://api.nave.mobi/v1/checkout](https://api.nave.mobi/v1/checkout)" 
+            url_api_nave = "https://api.nave.mobi/v1/checkout" 
             res_nave = requests.post(url_api_nave, json=payload, headers=headers, timeout=10)
             
             if res_nave.status_code in [200, 201]:
@@ -359,7 +359,7 @@ def webhook_mercadopago(request):
                 payment_id = data.get("data", {}).get("id")
                 token_mp = "APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326"
                 headers = {"Authorization": f"Bearer {token_mp}"}
-                mp_response = requests.get(f"[https://api.mercadopago.com/v1/payments/](https://api.mercadopago.com/v1/payments/){payment_id}", headers=headers)
+                mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
                 pago_info = mp_response.json()
                 
                 if pago_info.get("status") == "approved":
@@ -408,9 +408,9 @@ def panel_control(request):
     
     config, created = Configuracion.objects.get_or_create(id=1)
 
-    # 🔥 FIX MÁGICO: Ocultar pagos de MP/Nave que están "Pendientes" (abandonados) 🔥
+    # 🔥 FIX MÁGICO: Filtramos con Q objects para máxima seguridad 🔥
     pedidos = Pedido.objects.exclude(
-        tipo_pago__in=['mercadopago', 'nave'], estado='pendiente'
+        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
     ).order_by('-fecha_creacion')
 
     productos = Producto.objects.all().order_by('categoria__nombre', 'nombre')
@@ -525,7 +525,6 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
 def eliminar_todo_historial(request):
     Pedido.objects.all().delete()
     
-    # 🔥 MAGIA: Reseteamos el contador de ID a 1 🔥
     try:
         with connection.cursor() as cursor:
             if connection.vendor == 'sqlite':
@@ -544,8 +543,6 @@ def eliminar_todo_historial(request):
 # ==========================================================================
 
 def api_pedidos_pendientes(request):
-    from django.db.models import Q
-    
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
@@ -591,7 +588,6 @@ def api_pedidos_pendientes(request):
         es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}')
         imprimir_cobro = False
 
-        # 🔥 FIX: Impedir doble impresión en cocina/barra 🔥
         if es_solo_cuenta:
             items_cocina = [] 
             items_barra = []   
@@ -602,7 +598,6 @@ def api_pedidos_pendientes(request):
             items_barra = []
             imprimir_cobro = True
 
-        # 🔥 FIX: Mostrar número de teléfono en el ticket de cobro 🔥
         nombre_final = p.nombre_cliente or "Sin Nombre"
         if p.telefono_cliente:
             nombre_final += f" (Tel: {p.telefono_cliente})"
@@ -711,9 +706,9 @@ def api_resumen_ventas(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
     
-    # 🔥 FIX: No sumar a la caja los pedidos de MP/Nave que están pendientes (abandonados) 🔥
+    # 🔥 FIX: Excluimos con Q objects de forma segura 🔥
     pedidos_validos = Pedido.objects.exclude(estado='cancelado').exclude(
-        tipo_pago__in=['mercadopago', 'nave'], estado='pendiente'
+        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
     )
     puestos = PuntoVenta.objects.all()
     
