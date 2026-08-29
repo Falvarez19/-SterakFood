@@ -71,6 +71,7 @@ def inicio(request):
         'descuento_activo': descuento_activo 
     })
 
+
 # ==========================================================================
 # MÓDULO 2: LÓGICA INTERNA DEL CARRITO DE COMPRAS (SESIONES)
 # ==========================================================================
@@ -330,7 +331,7 @@ def procesar_pedido(request):
                 "success_url": f"https://{host}/exito-nave/{pedido.id}/"
             }
             
-            url_api_nave = "https://api.nave.mobi/v1/checkout" 
+            url_api_nave = "[https://api.nave.mobi/v1/checkout](https://api.nave.mobi/v1/checkout)" 
             res_nave = requests.post(url_api_nave, json=payload, headers=headers, timeout=10)
             
             if res_nave.status_code in [200, 201]:
@@ -358,7 +359,7 @@ def webhook_mercadopago(request):
                 payment_id = data.get("data", {}).get("id")
                 token_mp = "APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326"
                 headers = {"Authorization": f"Bearer {token_mp}"}
-                mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
+                mp_response = requests.get(f"[https://api.mercadopago.com/v1/payments/](https://api.mercadopago.com/v1/payments/){payment_id}", headers=headers)
                 pago_info = mp_response.json()
                 
                 if pago_info.get("status") == "approved":
@@ -407,9 +408,9 @@ def panel_control(request):
     
     config, created = Configuracion.objects.get_or_create(id=1)
 
-    # 🔥 FIX: Filtro para NO ver en el panel los pagos de MP/Nave que están abandonados 🔥
+    # 🔥 FIX MÁGICO: Ocultar pagos de MP/Nave que están "Pendientes" (abandonados) 🔥
     pedidos = Pedido.objects.exclude(
-        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
+        tipo_pago__in=['mercadopago', 'nave'], estado='pendiente'
     ).order_by('-fecha_creacion')
 
     productos = Producto.objects.all().order_by('categoria__nombre', 'nombre')
@@ -590,7 +591,7 @@ def api_pedidos_pendientes(request):
         es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}')
         imprimir_cobro = False
 
-        # 🔥 FIX: Impedir doble impresión en cocina/barra para pago en efectivo 🔥
+        # 🔥 FIX: Impedir doble impresión en cocina/barra 🔥
         if es_solo_cuenta:
             items_cocina = [] 
             items_barra = []   
@@ -702,7 +703,6 @@ def descargar_backup_secreto(request):
         
     raise Http404("Hubo un error al generar el archivo de respaldo.")
 
-
 # ==========================================================================
 # MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
 # ==========================================================================
@@ -711,9 +711,9 @@ def api_resumen_ventas(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
     
-    # 🔥 FIX: No sumar a la caja los pedidos de MP/Nave que están pendientes (abandonados)
+    # 🔥 FIX: No sumar a la caja los pedidos de MP/Nave que están pendientes (abandonados) 🔥
     pedidos_validos = Pedido.objects.exclude(estado='cancelado').exclude(
-        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
+        tipo_pago__in=['mercadopago', 'nave'], estado='pendiente'
     )
     puestos = PuntoVenta.objects.all()
     
