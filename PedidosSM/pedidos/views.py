@@ -5,7 +5,8 @@ import urllib.parse
 import mercadopago
 import os
 import tarfile
-from django.db import connection # 🔥 IMPORTANTE: Necesario para resetear IDs 🔥
+from django.db import connection 
+from django.db.models import Q 
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
@@ -69,7 +70,6 @@ def inicio(request):
         'buffet_habilitado': buffet_habilitado,
         'descuento_activo': descuento_activo 
     })
-
 
 # ==========================================================================
 # MÓDULO 2: LÓGICA INTERNA DEL CARRITO DE COMPRAS (SESIONES)
@@ -397,10 +397,7 @@ def login_dashboard(request):
     if request.method == 'POST':
         if request.POST.get('pin') == '5968':
             request.session['dashboard_auth'] = True
-            
-            # 🔥 MAGIA: ESTO HACE QUE LA SESIÓN DEL PANEL EXPIRE AL CERRAR EL NAVEGADOR 🔥
             request.session.set_expiry(0) 
-            
             return redirect('pedidos:panel_control')
         else: messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html')
@@ -410,7 +407,11 @@ def panel_control(request):
     
     config, created = Configuracion.objects.get_or_create(id=1)
 
-    pedidos = Pedido.objects.all().order_by('-fecha_creacion')
+    # 🔥 FIX: Filtro para NO ver en el panel los pagos de MP/Nave que están abandonados 🔥
+    pedidos = Pedido.objects.exclude(
+        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
+    ).order_by('-fecha_creacion')
+
     productos = Producto.objects.all().order_by('categoria__nombre', 'nombre')
     
     filtro_categoria = request.GET.get('categoria')
@@ -467,10 +468,7 @@ def eliminar_producto(request, producto_id):
 def editar_precio(request, producto_id):
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
-        
-        # 🔥 EL TRUCO: Reemplazamos la coma por punto antes de guardar
         precio_limpio = request.POST.get('precio', '').replace(',', '.')
-        
         prod.precio = precio_limpio
         prod.save()
         
@@ -524,10 +522,9 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     return redirect('pedidos:panel_control')
 
 def eliminar_todo_historial(request):
-    # 1. Borramos todos los pedidos
     Pedido.objects.all().delete()
     
-    # 2. 🔥 MAGIA: Le ordenamos a la base de datos que vuelva el contador a 1 🔥
+    # 🔥 MAGIA: Reseteamos el contador de ID a 1 🔥
     try:
         with connection.cursor() as cursor:
             if connection.vendor == 'sqlite':
@@ -540,7 +537,6 @@ def eliminar_todo_historial(request):
         print("Aviso: No se pudo reiniciar el contador de IDs:", e)
         
     return redirect('pedidos:panel_control')
-
 
 # ==========================================================================
 # MÓDULO 5: API PARA LA TICKETERA LOCAL (IMPRESORA) Y PANTALLA ESTADO
@@ -594,20 +590,18 @@ def api_pedidos_pendientes(request):
         es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}')
         imprimir_cobro = False
 
-        # 🔥 FIX: Lógica para vaciar cocina/barra si es solo ticket de cobro 🔥
+        # 🔥 FIX: Impedir doble impresión en cocina/barra para pago en efectivo 🔥
         if es_solo_cuenta:
             items_cocina = [] 
             items_barra = []   
             imprimir_cobro = True
             
         elif p.tipo_pago == 'efectivo' and p.estado == 'pendiente':
-            # Si es efectivo y recién entra, SOLO imprime el ticket de caja.
-            # Vaciamos cocina y barra para que NO salgan comandas hasta darle a "Prep".
             items_cocina = []
             items_barra = []
             imprimir_cobro = True
 
-        # 🔥 FIX: Agregar el teléfono al nombre del cliente 🔥
+        # 🔥 FIX: Mostrar número de teléfono en el ticket de cobro 🔥
         nombre_final = p.nombre_cliente or "Sin Nombre"
         if p.telefono_cliente:
             nombre_final += f" (Tel: {p.telefono_cliente})"
@@ -679,9 +673,7 @@ def ticket_mesa(request, pedido_id):
 # MÓDULO 6: BACKUP
 # ==========================================================================
 
-#descargar backup menu (Versión Automática)
 def descargar_backup_secreto(request):
-    # Por seguridad: si no está logueado en el panel, lo saca
     if not request.session.get('dashboard_auth'): 
         raise Http404("No estás autorizado para descargar el respaldo.")
 
@@ -690,18 +682,15 @@ def descargar_backup_secreto(request):
     tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
     
     try:
-        # 1. Arma un JSON con todo tu menú actualizado
         with open(json_path, 'w', encoding='utf-8') as f:
             call_command('dumpdata', 'pedidos', indent=4, stdout=f)
         
-        # 2. Comprime ese JSON junto con todas las fotos de la carpeta "media"
         with tarfile.open(tar_path, "w:gz") as tar:
             if os.path.exists(os.path.join(base_dir, 'media')):
                 tar.add(os.path.join(base_dir, 'media'), arcname='media')
             if os.path.exists(json_path):
                 tar.add(json_path, arcname='backup.json')
                 
-        # 3. Fuerza la descarga en el navegador
         if os.path.exists(tar_path):
             with open(tar_path, 'rb') as fh:
                 response = HttpResponse(fh.read(), content_type="application/x-tar")
@@ -717,22 +706,23 @@ def descargar_backup_secreto(request):
 # ==========================================================================
 # MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
 # ==========================================================================
+
 def api_resumen_ventas(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
     
-    # Filtramos pedidos válidos (ignoramos los cancelados)
-    pedidos_validos = Pedido.objects.exclude(estado='cancelado')
+    # 🔥 FIX: No sumar a la caja los pedidos de MP/Nave que están pendientes (abandonados)
+    pedidos_validos = Pedido.objects.exclude(estado='cancelado').exclude(
+        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
+    )
     puestos = PuntoVenta.objects.all()
     
     datos_mostradores = []
     gran_total = 0
     
-    # Iteramos por cada mostrador que tengas creado
     for puesto in puestos:
         pedidos_puesto = pedidos_validos.filter(punto_venta=puesto)
         
-        # Ignoramos los mostradores que no tuvieron ventas hoy para mantener el panel limpio
         if not pedidos_puesto.exists():
             continue
             
@@ -744,14 +734,12 @@ def api_resumen_ventas(request):
         ventas_mp = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'mercadopago')
         ventas_nave = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'nave')
         
-        # Contamos los productos específicos vendidos en ESTE mostrador
         detalles = DetallePedido.objects.filter(pedido__in=pedidos_puesto)
         productos_vendidos = {}
         for d in detalles:
             nombre = d.producto.nombre
             productos_vendidos[nombre] = productos_vendidos.get(nombre, 0) + d.cantidad
             
-        # Ordenamos de mayor a menor
         productos_ordenados = sorted(productos_vendidos.items(), key=lambda x: x[1], reverse=True)
         
         datos_mostradores.append({
@@ -764,7 +752,6 @@ def api_resumen_ventas(request):
             'productos': [{'nombre': k, 'cantidad': v} for k, v in productos_ordenados]
         })
 
-    # Por si quedó algún pedido "huérfano" sin mostrador asignado
     pedidos_sin_puesto = pedidos_validos.filter(punto_venta__isnull=True)
     if pedidos_sin_puesto.exists():
         total_ventas = sum(p.total for p in pedidos_sin_puesto)
