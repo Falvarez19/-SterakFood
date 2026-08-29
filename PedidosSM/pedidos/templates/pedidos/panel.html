@@ -7,8 +7,8 @@
 {% endblock %}
 
 {% block content %}
-<!-- 🔥 ACÁ ESTÁ EL ÚNICO SONIDO QUE VAMOS A USAR 🔥 -->
-<audio id="audio-beep" src="https://actions.google.com/sounds/v1/doors/front_desk_bell.ogg" preload="auto"></audio>
+<!-- 🔥 ACÁ ESTÁ EL ÚNICO SONIDO QUE VAMOS A USAR (TIN FUERTE) 🔥 -->
+<audio id="audio-beep" src="https://actions.google.com/sounds/v1/alarms/ding.ogg" preload="auto"></audio>
 
 <div class="container dash-container" style="margin-top: 30px;">
     
@@ -278,27 +278,25 @@
         });
     }
 
-    // 🔥 FUNCIÓN DE SONIDO "TIN" METÁLICO 🔥
+    // 🔥 FUNCIÓN DE SONIDO "TIN" METÁLICO RÁPIDO 🔥
     function reproducirBeep(veces) {
         const audio = document.getElementById('audio-beep');
         if (!audio) return;
-        let contador = 1; 
         
-        audio.pause();
-        audio.currentTime = 0;
-        audio.volume = 1.0; 
+        let contador = 0;
         
-        audio.onended = function() {
-            if (contador < veces) {
-                contador++;
-                audio.currentTime = 0;
-                audio.play().catch(e => console.log('Bloqueado', e));
-            } else {
-                audio.onended = null; 
+        // Usamos un intervalo de 400ms para que suenen rápido y como una alerta urgente
+        let intervalo = setInterval(() => {
+            // Clonamos el audio para que el eco de la campana no se corte bruscamente
+            let sonido = audio.cloneNode();
+            sonido.volume = 1.0; 
+            sonido.play().catch(e => console.log('Sonido bloqueado por el navegador', e));
+            
+            contador++;
+            if (contador >= veces) {
+                clearInterval(intervalo);
             }
-        };
-        
-        audio.play().catch(e => console.log('Bloqueado', e));
+        }, 400); 
     }
 
     document.addEventListener("DOMContentLoaded", function() {
@@ -328,10 +326,10 @@
                             }
 
                             if (esEfectivo) {
-                                reproducirBeep(3); // Suena 3 veces para efectivo
+                                reproducirBeep(4); // 🔊 Suena 4 veces para efectivo
                                 Swal.fire({ toast: true, position: 'top-end', icon: 'warning', title: '¡NUEVO PAGO EN EFECTIVO! 💵', background: 'var(--dorado-sanmartin)', color: '#000', showConfirmButton: false, timer: 6000 });
                             } else {
-                                reproducirBeep(1); // Suena 1 vez para MP
+                                reproducirBeep(4); // 🔊 Suena 4 veces para el resto
                                 Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: '¡Nuevo pedido recibido!', background: 'var(--card-bg)', color: 'var(--text-color)', showConfirmButton: false, timer: 4000 });
                             }
                         }
