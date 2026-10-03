@@ -56,6 +56,8 @@ urlpatterns = [
     path('dashboard/producto/editar/<int:producto_id>/', views.editar_producto, name='editar_producto'),
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
+    path('salon/', views.salon, name='salon'),
+    path('salon/imprimir-ticket/', views.imprimir_ticket_salon, name='imprimir_ticket_salon'),
     
     # 🔥 NUEVA RUTA PARA DESCARGAR EL BACKUP 🔥
     path('dashboard/backup/', views.descargar_backup_secreto, name='descargar_backup'),

@@ -31,6 +31,7 @@ class Producto(models.Model):
     
     # Datos básicos
     nombre = models.CharField(max_length=200)
+    codigo_rapido = models.CharField(max_length=20, blank=True, null=True, help_text="Ej: 114 (Gaseosa), 216 (Milanesa)")
     descripcion = models.TextField(blank=True, null=True)
     precio = models.DecimalField(max_digits=10, decimal_places=2)
     disponible = models.BooleanField(default=True)

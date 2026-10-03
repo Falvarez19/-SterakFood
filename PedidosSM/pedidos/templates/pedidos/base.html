@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=19">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=40">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -36,11 +36,15 @@
 </head>
 
 <body class="bloquear-scroll">
-
-    <!-- 🔥 PANTALLA DE CARGA CORREGIDA: Sin opacity:0 para que salga al instante 🔥 -->
+    <!-- PANTALLA DE CARGA MODERNA - mantiene GIF y colores San Martín -->
     <div id="pantalla-carga">
-        <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="gif-carga">
-        <div class="texto-carga">CARGANDO...</div>
+        <div class="loader-container-sm">
+            <div class="loader-sanmartin"></div>
+            <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="loader-gif-sm">
+        </div>
+        <div class="texto-carga">
+            CARGANDO <span id="carga-porcentaje">0%</span>
+        </div>
     </div>
 
     <nav class="navbar">
@@ -208,22 +212,7 @@
     </div>
 
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
-    <script src="{% static 'script/script.js' %}?v=21"></script>
+    <script src="{% static 'script/script.js' %}?v=40"></script>
     {% block extra_js %}{% endblock %}
-
-    <script>
-        window.addEventListener('load', function() {
-            const preloader = document.getElementById('pantalla-carga');
-            if (preloader) {
-                preloader.style.opacity = '0';
-                preloader.style.visibility = 'hidden';
-                document.body.classList.remove('bloquear-scroll');
-                
-                setTimeout(() => {
-                    preloader.remove();
-                }, 600);
-            }
-        });
-    </script>
 </body>
 </html>

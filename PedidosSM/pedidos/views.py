@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation
 import json
 import re  
 import requests
@@ -6,7 +7,7 @@ import mercadopago
 import os
 import tarfile
 from django.db import connection 
-from django.db.models import Q 
+from django.db.models import Q, Sum 
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
@@ -36,21 +37,21 @@ def bienvenida(request):
 def inicio(request):
     config = Configuracion.objects.first()
     buffet_habilitado = config.buffet_habilitado if config else True
-    
-    # 🔥 MAGIA: LÓGICA AUTOMÁTICA DEL DESCUENTO 🔥
+
     hora_actual = timezone.localtime(timezone.now())
-    es_finde = hora_actual.weekday() in [5, 6]  
-    es_horario = 12 <= hora_actual.hour < 15    
+    es_finde = hora_actual.weekday() in [5, 6]
+    es_horario = 12 <= hora_actual.hour < 15
     descuento_activo = es_finde and es_horario
-    
+
     puestos = PuntoVenta.objects.all()
     puesto_slug = request.GET.get('puesto')
-    
-    if not puesto_slug: 
+
+    # Se mantiene la selección de mostrador de SistemaSM.
+    if not puesto_slug:
         return redirect('pedidos:bienvenida')
-    
+
     puesto_activo = get_object_or_404(PuntoVenta, slug=puesto_slug)
-    
+
     puesto_carrito = request.session.get('puesto_carrito')
     if puesto_carrito and puesto_carrito != puesto_slug:
         request.session['carrito'] = {}
@@ -61,16 +62,67 @@ def inicio(request):
         request.session['puesto_carrito'] = puesto_slug
         request.session.modified = True
 
-    productos = Producto.objects.filter(disponible=True, puntos_venta=puesto_activo).select_related('categoria').order_by('categoria__nombre')
-    
-    return render(request, 'pedidos/inicio.html', {
-        'puestos': puestos, 
-        'puesto_activo': puesto_activo, 
-        'productos': productos,
-        'buffet_habilitado': buffet_habilitado,
-        'descuento_activo': descuento_activo 
-    })
+    # La categoría interna "Salon" no aparece en el menú público.
+    productos = (
+        Producto.objects
+        .filter(disponible=True, puntos_venta=puesto_activo)
+        .exclude(categoria__nombre__iexact='Salon')
+        .select_related('categoria')
+        .order_by('categoria__nombre', 'orden', 'nombre')
+        .distinct()
+    )
 
+    # "Lo más vendido" real de este mostrador.
+    # Se excluyen cancelados y pagos online que siguen pendientes.
+    ventas = (
+        DetallePedido.objects
+        .filter(
+            pedido__punto_venta=puesto_activo,
+            producto__in=productos,
+        )
+        .exclude(pedido__estado='cancelado')
+        .exclude(
+            Q(pedido__tipo_pago__in=['mercadopago', 'nave'])
+            & Q(pedido__estado='pendiente')
+        )
+        .values('producto_id')
+        .annotate(cantidad_vendida=Sum('cantidad'))
+        .order_by('-cantidad_vendida')[:8]
+    )
+
+    ids_mas_vendidos = [
+        fila['producto_id']
+        for fila in ventas
+        if fila.get('producto_id')
+    ]
+
+    productos_por_id = productos.in_bulk(ids_mas_vendidos)
+    mas_vendidos = [
+        productos_por_id[producto_id]
+        for producto_id in ids_mas_vendidos
+        if producto_id in productos_por_id
+    ]
+
+    # Si todavía no hay historial suficiente, completa la franja con
+    # productos actuales para que la sección no quede vacía.
+    if len(mas_vendidos) < 6:
+        usados = {producto.id for producto in mas_vendidos}
+        for producto in productos:
+            if producto.id in usados:
+                continue
+            mas_vendidos.append(producto)
+            usados.add(producto.id)
+            if len(mas_vendidos) >= 8:
+                break
+
+    return render(request, 'pedidos/inicio.html', {
+        'puestos': puestos,
+        'puesto_activo': puesto_activo,
+        'productos': productos,
+        'mas_vendidos': mas_vendidos,
+        'buffet_habilitado': buffet_habilitado,
+        'descuento_activo': descuento_activo,
+    })
 
 # ==========================================================================
 # MÓDULO 2: LÓGICA INTERNA DEL CARRITO DE COMPRAS (SESIONES)
@@ -404,28 +456,39 @@ def login_dashboard(request):
     return render(request, 'pedidos/login_dashboard.html')
 
 def panel_control(request):
-    if not request.session.get('dashboard_auth'): return redirect('pedidos:login_dashboard')
-    
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+
     config, created = Configuracion.objects.get_or_create(id=1)
 
-    # 🔥 FIX MÁGICO: Filtramos con Q objects para máxima seguridad 🔥
-    pedidos = Pedido.objects.exclude(
-        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
-    ).order_by('-fecha_creacion')
+    # Mantiene el filtro original de pagos online pendientes y además oculta
+    # los trabajos temporales usados únicamente para imprimir desde Salón.
+    pedidos = (
+        Pedido.objects
+        .exclude(tipo_pago='ticket_salon_temporal')
+        .exclude(
+            Q(tipo_pago__in=['mercadopago', 'nave'])
+            & Q(estado='pendiente')
+        )
+        .order_by('-fecha_creacion')
+    )
 
-    productos = Producto.objects.all().order_by('categoria__nombre', 'nombre')
-    
+    productos = Producto.objects.all().order_by('categoria__nombre', 'orden', 'nombre')
+
     filtro_categoria = request.GET.get('categoria')
     filtro_puesto = request.GET.get('puesto')
-    if filtro_categoria: productos = productos.filter(categoria__id=filtro_categoria)
-    if filtro_puesto: productos = productos.filter(puntos_venta__id=filtro_puesto)
+
+    if filtro_categoria:
+        productos = productos.filter(categoria__id=filtro_categoria)
+    if filtro_puesto:
+        productos = productos.filter(puntos_venta__id=filtro_puesto)
 
     return render(request, 'pedidos/panel.html', {
-        'pedidos': pedidos, 
-        'productos': productos, 
+        'pedidos': pedidos,
+        'productos': productos,
         'puestos': PuntoVenta.objects.all(),
-        'categorias': Categoria.objects.all(), 
-        'filtro_categoria': filtro_categoria, 
+        'categorias': Categoria.objects.all(),
+        'filtro_categoria': filtro_categoria,
         'filtro_puesto': filtro_puesto,
         'buffet_habilitado': config.buffet_habilitado,
     })
@@ -577,7 +640,7 @@ def api_pedidos_pendientes(request):
             
             item_data = {'nombre': detalle_texto + texto_opciones, 'cantidad': item.cantidad}
             
-            cat_nombre = item.producto.categoria.nombre.lower() if item.producto.categoria else ""
+            cat_nombre = item.producto.categoria.nombre.lower() if item.producto and item.producto.categoria else ""
             if "bebida" in cat_nombre or "cafe" in cat_nombre or "café" in cat_nombre or "cafeteria" in cat_nombre:
                 items_barra.append(item_data)
             else:
@@ -585,18 +648,19 @@ def api_pedidos_pendientes(request):
 
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
         
-        es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}')
-        imprimir_cobro = False
+        es_ticket_salon = (p.tipo_pago == 'ticket_salon_temporal')
+        es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}') or es_ticket_salon
 
         if es_solo_cuenta:
-            items_cocina = [] 
-            items_barra = []   
+            items_cocina = []
+            items_barra = []
             imprimir_cobro = True
-            
         elif p.tipo_pago == 'efectivo' and p.estado == 'pendiente':
             items_cocina = []
             items_barra = []
             imprimir_cobro = True
+        else:
+            imprimir_cobro = False
 
         nombre_final = p.nombre_cliente or "Sin Nombre"
         if p.telefono_cliente:
@@ -620,15 +684,26 @@ def api_pedidos_pendientes(request):
 
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
-    if request.method == 'POST':
-        try:
-            pedido = Pedido.objects.get(id=pedido_id)
-            pedido.impreso_caja = True
-            pedido.save()
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
+
+    try:
+        pedido = Pedido.objects.get(id=pedido_id)
+
+        # Los pedidos creados por el POS de Salón se usan únicamente como
+        # cola de impresión y no deben aparecer en historial/cierre de caja.
+        if pedido.tipo_pago == 'ticket_salon_temporal':
             cache.delete(f'solo_cuenta_{pedido_id}')
+            pedido.delete()
             return JsonResponse({'status': 'ok'})
-        except Pedido.DoesNotExist: return JsonResponse({'status': 'error', 'mensaje': 'Pedido no encontrado'})
-    return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
+
+        pedido.impreso_caja = True
+        pedido.save()
+        cache.delete(f'solo_cuenta_{pedido_id}')
+        return JsonResponse({'status': 'ok'})
+
+    except Pedido.DoesNotExist:
+        return JsonResponse({'status': 'error', 'mensaje': 'Pedido no encontrado'})
 
 def estado_pedido_api(request, pedido_id):
     try:
@@ -707,7 +782,7 @@ def api_resumen_ventas(request):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
     
     # 🔥 FIX: Excluimos con Q objects de forma segura 🔥
-    pedidos_validos = Pedido.objects.exclude(estado='cancelado').exclude(
+    pedidos_validos = Pedido.objects.exclude(estado='cancelado').exclude(tipo_pago='ticket_salon_temporal').exclude(
         Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
     )
     puestos = PuntoVenta.objects.all()
@@ -773,3 +848,136 @@ def api_resumen_ventas(request):
         'gran_total': float(gran_total),
         'mostradores': datos_mostradores
     })
+
+# ===========================================================================
+# MÓDULO 8: POS DE SALÓN
+# ===========================================================================
+
+def salon(request):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+
+    productos_bd = Producto.objects.filter(disponible=True).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
+
+    productos_js = [
+        {
+            'id': producto.id,
+            'codigo': producto.codigo_rapido if producto.codigo_rapido else str(producto.id),
+            'nombre': producto.nombre,
+            'precio': float(producto.precio),
+        }
+        for producto in productos_bd
+    ]
+
+    return render(request, 'pedidos/salon.html', {
+        'mesas': range(1, 101),
+        'productos': productos_js,
+    })
+
+
+def imprimir_ticket_salon(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'mensaje': 'JSON inválido'}, status=400)
+
+    mesa = str(payload.get('mesa', '')).strip()
+    items = payload.get('items', [])
+
+    if not mesa:
+        return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
+
+    if not isinstance(items, list) or not items:
+        return JsonResponse({'status': 'error', 'mensaje': 'No hay productos para imprimir'}, status=400)
+
+    pedido = Pedido.objects.create(
+        estado='preparacion',
+        total=Decimal('0.00'),
+        nombre_cliente='POS SALON',
+        tipo_entrega='mesa',
+        numero_mesa=mesa,
+        tipo_pago='ticket_salon_temporal',
+        impreso_caja=False,
+    )
+
+    total_calculado = Decimal('0.00')
+    detalles_creados = 0
+
+    try:
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+
+            producto = None
+            producto_id = item.get('producto_id')
+            codigo = str(item.get('codigo', '')).strip()
+
+            if producto_id:
+                try:
+                    producto = Producto.objects.filter(id=int(producto_id)).first()
+                except (TypeError, ValueError):
+                    producto = None
+
+            if producto is None and codigo:
+                producto = Producto.objects.filter(codigo_rapido=codigo).first()
+
+            if producto is None and codigo.isdigit():
+                producto = Producto.objects.filter(id=int(codigo)).first()
+
+            if producto is None:
+                continue
+
+            try:
+                cantidad = int(item.get('cantidad', 1))
+            except (TypeError, ValueError):
+                cantidad = 1
+
+            if cantidad < 1:
+                cantidad = 1
+
+            try:
+                precio = Decimal(str(item.get('precio', producto.precio)))
+            except (InvalidOperation, TypeError, ValueError):
+                precio = Decimal(str(producto.precio))
+
+            if precio < 0:
+                precio = Decimal('0.00')
+
+            DetallePedido.objects.create(
+                pedido=pedido,
+                producto=producto,
+                cantidad=cantidad,
+                precio_unitario=precio,
+            )
+
+            total_calculado += precio * cantidad
+            detalles_creados += 1
+
+        if detalles_creados == 0:
+            pedido.delete()
+            return JsonResponse({
+                'status': 'error',
+                'mensaje': 'No se pudo relacionar ningún producto con la base de datos.',
+            }, status=400)
+
+        pedido.total = total_calculado
+        pedido.save(update_fields=['total'])
+
+        return JsonResponse({
+            'status': 'ok',
+            'ticket_id': pedido.id,
+            'mensaje': 'Ticket enviado a la cola de la caja.',
+        })
+
+    except Exception as error:
+        pedido.delete()
+        return JsonResponse({
+            'status': 'error',
+            'mensaje': 'Error preparando el ticket: ' + str(error),
+        }, status=500)

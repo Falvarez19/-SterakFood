@@ -36,6 +36,7 @@
     <div class="panel-tabs">
         <button class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">📝 Pedidos</button>
         <button class="panel-tab-btn" onclick="abrirTab('mesas', this); renderizarMesas();" id="btn-tab-mesas">🍽️ Mesas</button>
+        <a href="{% url 'pedidos:salon' %}" class="panel-tab-btn" style="text-decoration: none; display: inline-flex; align-items: center;">🧾 Salón POS</a>
         <button class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">🍔 Menú</button>
         <button class="panel-tab-btn" onclick="abrirTab('mostradores', this)" id="btn-tab-mostradores">🏪 Mostradores</button>
     </div>
