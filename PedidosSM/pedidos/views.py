@@ -33,7 +33,6 @@ def bienvenida(request):
         'puestos': puestos,
         'buffet_habilitado': buffet_habilitado
     })
-
 def inicio(request):
     config = Configuracion.objects.first()
 
@@ -110,6 +109,7 @@ def inicio(request):
             )
             .order_by(
                 'categoria__nombre',
+                'orden',
                 'nombre'
             )
         )
@@ -147,115 +147,33 @@ def inicio(request):
             )
             .order_by(
                 'categoria__nombre',
+                'orden',
                 'nombre'
             )
         )
 
     # ==========================================================
-    # LO MÁS VENDIDO REAL
+    # PROMOCIONES
     # ==========================================================
     #
-    # Cuenta las unidades realmente registradas en DetallePedido.
+    # Solo aparecen productos que:
     #
-    # NO cuenta:
-    # - pedidos cancelados
-    # - tickets temporales del Salón POS
+    # - Vos marcaste como PROMO desde el Dashboard.
+    # - Están disponibles.
+    # - Pertenecen al mostrador que está viendo el cliente.
     #
-    # Solo toma productos que están disponibles en este mostrador.
     # ==========================================================
 
-    ventas_validas = (
-        DetallePedido.objects
+    promociones = (
+        productos
         .filter(
-            producto__in=productos
-        )
-        .exclude(
-            pedido__estado='cancelado'
-        )
-        .exclude(
-            pedido__tipo_pago='ticket_salon_temporal'
-        )
-    )
-
-    # Si estamos dentro de un mostrador, calculamos el ranking
-    # solamente con las ventas de ese mostrador.
-    if puesto_activo:
-
-        ventas_validas = (
-            ventas_validas
-            .filter(
-                pedido__punto_venta=puesto_activo
-            )
-        )
-
-    ranking = list(
-        ventas_validas
-        .values(
-            'producto_id'
-        )
-        .annotate(
-            total_vendido=Sum(
-                'cantidad'
-            )
+            en_promocion=True
         )
         .order_by(
-            '-total_vendido',
-            'producto_id'
-        )[:8]
+            'orden',
+            'nombre'
+        )
     )
-
-    ids_ranking = [
-        fila[
-            'producto_id'
-        ]
-        for fila
-        in ranking
-    ]
-
-    productos_ranking = {
-        producto.id:
-            producto
-
-        for producto
-        in (
-            Producto.objects
-            .filter(
-                id__in=ids_ranking,
-                disponible=True
-            )
-            .select_related(
-                'categoria'
-            )
-        )
-    }
-
-    mas_vendidos = []
-
-    for fila in ranking:
-
-        producto = (
-            productos_ranking
-            .get(
-                fila[
-                    'producto_id'
-                ]
-            )
-        )
-
-        if not producto:
-            continue
-
-        mas_vendidos.append(
-            {
-                'producto':
-                    producto,
-
-                'cantidad':
-                    fila[
-                        'total_vendido'
-                    ]
-            }
-        )
 
     # ==========================================================
     # RENDER
@@ -271,8 +189,8 @@ def inicio(request):
             'productos':
                 productos,
 
-            'mas_vendidos':
-                mas_vendidos,
+            'promociones':
+                promociones,
 
             'buffet_habilitado':
                 buffet_habilitado,

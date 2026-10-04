@@ -1895,3 +1895,84 @@ select[multiple] option:checked { background-color: var(--dorado-sanmartin); col
         width: 235px;
     }
 }
+
+/* ==========================================================================
+   ZONA DE PROMOCIONES - BUFFET SAN MARTÍN
+   ========================================================================== */
+
+.seccion-promos {
+    margin-bottom: 45px;
+}
+
+.promo-placeholder {
+    min-height: 150px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 25px;
+
+    border: 2px dashed rgba(246, 192, 85, 0.55);
+    border-radius: 16px;
+
+    background:
+        linear-gradient(
+            135deg,
+            rgba(16, 59, 112, 0.04),
+            rgba(246, 192, 85, 0.08)
+        );
+}
+
+.promo-placeholder__contenido {
+    display: flex;
+    align-items: center;
+
+    gap: 18px;
+
+    text-align: left;
+}
+
+.promo-placeholder__icono {
+    font-size: 2.8rem;
+}
+
+.promo-placeholder__contenido strong {
+    display: block;
+
+    color: var(--azul-sanmartin);
+
+    font-size: 1.15rem;
+    font-weight: 900;
+}
+
+.promo-placeholder__contenido p {
+    margin: 4px 0 0;
+
+    color: var(--texto-mutado);
+
+    font-size: 0.9rem;
+}
+
+[data-theme='dark']
+.promo-placeholder__contenido strong {
+    color: var(--dorado-sanmartin);
+}
+
+@media (max-width: 600px) {
+
+    .promo-placeholder {
+        min-height: 125px;
+        padding: 18px;
+    }
+
+    .promo-placeholder__contenido {
+        flex-direction: column;
+        text-align: center;
+        gap: 8px;
+    }
+
+    .promo-placeholder__icono {
+        font-size: 2.2rem;
+    }
+}

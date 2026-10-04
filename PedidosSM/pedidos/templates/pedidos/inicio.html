@@ -3,205 +3,641 @@
 
 {% block title %}Menú {{ puesto_activo.nombre }} | Buffet San Martín{% endblock %}
 
+
 {% block content %}
 
+
     {% if not buffet_habilitado %}
+
     <div class="aviso-pedidos-pausados">
+
         ⚠️ LOS PEDIDOS POR EL CELULAR ESTÁN DESACTIVADOS POR ALTA DEMANDA
+
     </div>
+
     {% endif %}
+
 
     {% if descuento_activo %}
+
     <div class="aviso-descuento-efectivo">
+
         <span>💵</span>
+
         ¡10% DE DESCUENTO pagando en EFECTIVO el total de la mesa!
+
         <span>💵</span>
+
     </div>
+
     {% endif %}
 
+
+    <!-- =====================================================
+         HERO
+         ===================================================== -->
+
     <header class="hero hero-menu-moderno">
+
+
         <div class="hero-content">
+
+
             <div class="hero-texto">
-                <span class="hero-kicker">BUFFET SAN MARTÍN</span>
-                <h1>{{ puesto_activo.nombre }}</h1>
-                <p>Elegí lo que quieras. y que tengas buen provecho!</p>
+
+
+                <span class="hero-kicker">
+                    BUFFET SAN MARTÍN
+                </span>
+
+
+                <h1>
+                    {{ puesto_activo.nombre }}
+                </h1>
+
+
+                <p>
+                    Elegí lo que quieras. ¡Que tengas buen provecho!
+                </p>
+
+
             </div>
 
+
             <div class="hero-logo-side">
-                <img src="{% static 'img/logo.png' %}" alt="Escudo Club San Martín">
+
+                <img
+                    src="{% static 'img/logo.png' %}"
+                    alt="Escudo Club San Martín"
+                >
+
             </div>
+
+
         </div>
+
+
     </header>
+
 
     <main class="container menu-principal-moderno">
 
+
         {% regroup productos by categoria.nombre as categorias_lista %}
 
-        {% if mas_vendidos %}
-        <section class="seccion-categoria seccion-mas-vendido">
 
-            <div class="categoria-encabezado categoria-encabezado--fijo">
+        <!-- =====================================================
+             PROMOCIONES
+             ===================================================== -->
+
+        <section
+            id="zona-promos"
+            class="seccion-categoria seccion-promos"
+        >
+
+
+            <div
+                class="
+                    categoria-encabezado
+                    categoria-encabezado--fijo
+                "
+            >
+
+
                 <div>
-                    <span class="categoria-kicker">RECOMENDADOS</span>
-                    <h2 class="seccion-titulo">🔥 Lo Más Vendido</h2>
+
+
+                    <span class="categoria-kicker">
+                        PROMOCIONES
+                    </span>
+
+
+                    <h2 class="seccion-titulo">
+                        🔥 Promos
+                    </h2>
+
+
                 </div>
-                <span class="desliza-ayuda">Deslizá ➝</span>
+
+
+                {% if promociones %}
+
+                    <span class="desliza-ayuda">
+                        Deslizá ➝
+                    </span>
+
+                {% endif %}
+
+
             </div>
 
-            <div class="menu-horizontal">
 
-                {% for producto in mas_vendidos %}
-                <article class="tarjeta-producto horizontal-card">
+            <!-- =================================================
+                 HAY PROMOCIONES
+                 ================================================= -->
 
-                    {% if producto.imagen %}
-                    <div class="tarjeta-imagen tarjeta-imagen--popular">
-                        <span class="badge-popular">Top Ventas</span>
-                        <img
-                            src="{{ producto.imagen.url }}"
-                            alt="{{ producto.nombre }}"
-                            loading="lazy"
-                        >
-                    </div>
-                    {% endif %}
+            {% if promociones %}
 
-                    <div class="tarjeta-cuerpo">
-                        <h3>{{ producto.nombre }}</h3>
-                        <p class="descripcion">{{ producto.descripcion|default:""|truncatechars:60 }}</p>
-                    </div>
 
-                    <div class="tarjeta-pie">
-                        <span class="precio">${{ producto.precio }}</span>
+                <div class="menu-horizontal">
+
+
+                    {% for producto in promociones %}
+
+
+                    <article
+                        class="
+                            tarjeta-producto
+                            horizontal-card
+                            tarjeta-promo
+                        "
+                    >
+
+
+                        {% if producto.imagen %}
+
 
                         <div
-                            class="opciones-contenedor"
-                            data-id="{{ producto.id }}"
-                            data-variante="{{ producto.variantes|default:'' }}"
-                            data-guarnicion="{{ producto.guarniciones|default:'' }}"
-                            data-punto="{{ producto.puntos_coccion|default:'' }}"
-                            data-relleno="{{ producto.rellenos|default:'' }}"
-                            data-salsa="{{ producto.salsas|default:'' }}"
-                            data-adicional="{{ producto.adicionales|default:'' }}"
-                            data-hielo="{{ producto.opcion_hielo|default:'' }}"
-                        ></div>
+                            class="
+                                tarjeta-imagen
+                                tarjeta-imagen--popular
+                            "
+                        >
 
-                        {% if buffet_habilitado %}
-                            <button class="btn-agregar" onclick="agregarConOpciones({{ producto.id }})">
-                                + Agregar
-                            </button>
+
+                            <span class="badge-popular">
+                                🔥 PROMO
+                            </span>
+
+
+                            <img
+                                src="{{ producto.imagen.url }}"
+                                alt="{{ producto.nombre }}"
+                                loading="lazy"
+                            >
+
+
+                        </div>
+
+
                         {% else %}
-                            <button class="btn-agregar btn-agregar--pausado" disabled>
-                                Pausado
-                            </button>
+
+
+                        <div
+                            style="
+                                padding: 12px 15px 0;
+                            "
+                        >
+
+                            <span class="badge-popular">
+                                🔥 PROMO
+                            </span>
+
+                        </div>
+
+
                         {% endif %}
+
+
+                        <div class="tarjeta-cuerpo">
+
+
+                            <h3>
+                                {{ producto.nombre }}
+                            </h3>
+
+
+                            <p class="descripcion">
+
+                                {{ producto.descripcion|default:""|truncatechars:60 }}
+
+                            </p>
+
+
+                        </div>
+
+
+                        <div class="tarjeta-pie">
+
+
+                            <span class="precio">
+                                ${{ producto.precio }}
+                            </span>
+
+
+                            <!-- =============================================
+                                 OPCIONES
+                                 ============================================= -->
+
+                            <div
+                                class="opciones-contenedor"
+
+                                data-id="{{ producto.id }}"
+
+                                data-variante="{{ producto.variantes|default:'' }}"
+
+                                data-guarnicion="{{ producto.guarniciones|default:'' }}"
+
+                                data-punto="{{ producto.puntos_coccion|default:'' }}"
+
+                                data-relleno="{{ producto.rellenos|default:'' }}"
+
+                                data-salsa="{{ producto.salsas|default:'' }}"
+
+                                data-adicional="{{ producto.adicionales|default:'' }}"
+
+                                data-hielo="{{ producto.opcion_hielo|default:'' }}"
+                            >
+                            </div>
+
+
+                            {% if buffet_habilitado %}
+
+
+                                <button
+                                    type="button"
+                                    class="btn-agregar"
+                                    onclick="agregarConOpciones({{ producto.id }}, this)"
+                                >
+                                    + Agregar
+                                </button>
+
+
+                            {% else %}
+
+
+                                <button
+                                    type="button"
+                                    class="
+                                        btn-agregar
+                                        btn-agregar--pausado
+                                    "
+                                    disabled
+                                >
+                                    Pausado
+                                </button>
+
+
+                            {% endif %}
+
+
+                        </div>
+
+
+                    </article>
+
+
+                    {% endfor %}
+
+
+                </div>
+
+
+            <!-- =================================================
+                 NO HAY PROMOCIONES
+                 ================================================= -->
+
+            {% else %}
+
+
+                <div class="promo-placeholder">
+
+
+                    <div class="promo-placeholder__contenido">
+
+
+                        <span class="promo-placeholder__icono">
+                            🍔
+                        </span>
+
+
+                        <div>
+
+
+                            <strong>
+                                Próximamente nuevas promos
+                            </strong>
+
+
+                            <p>
+                                Acá vas a encontrar nuestras promociones especiales.
+                            </p>
+
+
+                        </div>
+
+
                     </div>
 
-                </article>
-                {% endfor %}
 
-            </div>
+                </div>
+
+
+            {% endif %}
+
+
         </section>
-        {% endif %}
 
+
+        <!-- =====================================================
+             CARTA COMPLETA
+             ===================================================== -->
 
         <section class="menu-completo-header">
-            <span class="categoria-kicker">CARTA COMPLETA</span>
-            <h2>Explorá el menú</h2>
-            <p>Abrí la categoría que quieras ver.</p>
+
+
+            <span class="categoria-kicker">
+                CARTA COMPLETA
+            </span>
+
+
+            <h2>
+                Explorá el menú
+            </h2>
+
+
+            <p>
+                Abrí la categoría que quieras ver.
+            </p>
+
+
         </section>
 
 
+        <!-- =====================================================
+             CATEGORÍAS
+             ===================================================== -->
+
         {% for categoria in categorias_lista %}
-        <section class="seccion-categoria categoria-acordeon">
+
+
+        <section
+            class="
+                seccion-categoria
+                categoria-acordeon
+            "
+        >
+
 
             <button
                 type="button"
-                class="categoria-encabezado categoria-toggle"
+                class="
+                    categoria-encabezado
+                    categoria-toggle
+                "
                 onclick="toggleGrilla(this)"
                 aria-expanded="false"
             >
+
+
                 <div>
+
+
                     <h2 class="seccion-titulo">
+
                         {{ categoria.grouper|slice:"4:" }}
+
                     </h2>
+
+
                     <span class="categoria-cantidad">
-                        {{ categoria.list|length }} producto{{ categoria.list|length|pluralize }}
+
+                        {{ categoria.list|length }}
+
+                        producto{{ categoria.list|length|pluralize }}
+
                     </span>
+
+
                 </div>
 
-                <span class="icono-plegar">⌄</span>
+
+                <span class="icono-plegar">
+                    ⌄
+                </span>
+
+
             </button>
 
-            <div class="menu-grid menu-grid-colapsada">
+
+            <div
+                class="
+                    menu-grid
+                    menu-grid-colapsada
+                "
+            >
+
 
                 {% for producto in categoria.list %}
+
+
                 <article class="tarjeta-producto">
 
+
                     {% if producto.imagen %}
+
+
                     <div class="tarjeta-imagen">
+
+
                         <img
                             src="{{ producto.imagen.url }}"
                             alt="{{ producto.nombre }}"
                             loading="lazy"
                         >
+
+
                     </div>
+
+
                     {% endif %}
 
+
                     <div class="tarjeta-cuerpo">
-                        <h3>{{ producto.nombre }}</h3>
-                        <p class="descripcion">{{ producto.descripcion|default:"" }}</p>
+
+
+                        <h3>
+                            {{ producto.nombre }}
+                        </h3>
+
+
+                        <p class="descripcion">
+
+                            {{ producto.descripcion|default:"" }}
+
+                        </p>
+
+
                     </div>
 
+
                     <div class="tarjeta-pie">
-                        <span class="precio">${{ producto.precio }}</span>
+
+
+                        <span class="precio">
+                            ${{ producto.precio }}
+                        </span>
+
+
+                        <!-- =============================================
+                             OPCIONES
+                             ============================================= -->
 
                         <div
                             class="opciones-contenedor"
+
                             data-id="{{ producto.id }}"
+
                             data-variante="{{ producto.variantes|default:'' }}"
+
                             data-guarnicion="{{ producto.guarniciones|default:'' }}"
+
                             data-punto="{{ producto.puntos_coccion|default:'' }}"
+
                             data-relleno="{{ producto.rellenos|default:'' }}"
+
                             data-salsa="{{ producto.salsas|default:'' }}"
+
                             data-adicional="{{ producto.adicionales|default:'' }}"
+
                             data-hielo="{{ producto.opcion_hielo|default:'' }}"
-                        ></div>
+                        >
+                        </div>
+
 
                         {% if buffet_habilitado %}
-                            <button class="btn-agregar" onclick="agregarConOpciones({{ producto.id }})">
+
+
+                            <button
+                                type="button"
+                                class="btn-agregar"
+                                onclick="agregarConOpciones({{ producto.id }}, this)"
+                            >
                                 + Agregar
                             </button>
+
+
                         {% else %}
-                            <button class="btn-agregar btn-agregar--pausado" disabled>
+
+
+                            <button
+                                type="button"
+                                class="
+                                    btn-agregar
+                                    btn-agregar--pausado
+                                "
+                                disabled
+                            >
                                 Pausado
                             </button>
+
+
                         {% endif %}
+
+
                     </div>
 
+
                 </article>
+
+
                 {% endfor %}
 
+
             </div>
+
+
         </section>
+
+
         {% empty %}
+
+
         <div class="menu-vacio">
-            <h4>¡Menú en preparación! 👨‍🍳</h4>
-            <p>Todavía no cargamos platos en este mostrador. Volvé a ingresar en unos minutos.</p>
+
+
+            <h4>
+                ¡Menú en preparación! 👨‍🍳
+            </h4>
+
+
+            <p>
+
+                Todavía no cargamos platos en este mostrador.
+                Volvé a ingresar en unos minutos.
+
+            </p>
+
+
         </div>
+
+
         {% endfor %}
+
 
     </main>
 
-    <script>
-        function toggleGrilla(elementoTitulo) {
-            const grilla = elementoTitulo.nextElementSibling;
-            const icono = elementoTitulo.querySelector('.icono-plegar');
-            const estaAbierta = grilla.classList.contains('is-open');
 
-            grilla.classList.toggle('is-open', !estaAbierta);
-            elementoTitulo.classList.toggle('is-open', !estaAbierta);
-            elementoTitulo.setAttribute('aria-expanded', String(!estaAbierta));
-            icono.textContent = estaAbierta ? '⌄' : '⌃';
+    <!-- =====================================================
+         ACORDEÓN DE CATEGORÍAS
+         ===================================================== -->
+
+    <script>
+
+        function toggleGrilla(
+            elementoTitulo
+        ) {
+
+            const grilla =
+                elementoTitulo.nextElementSibling;
+
+
+            const icono =
+                elementoTitulo.querySelector(
+                    '.icono-plegar'
+                );
+
+
+            const estaAbierta =
+                grilla.classList.contains(
+                    'is-open'
+                );
+
+
+            grilla.classList.toggle(
+                'is-open',
+                !estaAbierta
+            );
+
+
+            elementoTitulo.classList.toggle(
+                'is-open',
+                !estaAbierta
+            );
+
+
+            elementoTitulo.setAttribute(
+                'aria-expanded',
+                String(
+                    !estaAbierta
+                )
+            );
+
+
+            icono.textContent =
+
+                estaAbierta
+
+                    ?
+
+                    '⌄'
+
+                    :
+
+                    '⌃';
         }
+
     </script>
+
 
 {% endblock %}

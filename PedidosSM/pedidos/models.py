@@ -33,9 +33,25 @@ class Producto(models.Model):
     nombre = models.CharField(max_length=200)
     codigo_rapido = models.CharField(max_length=20, blank=True, null=True, help_text="Ej: 114 (Gaseosa), 216 (Milanesa)")
     descripcion = models.TextField(blank=True, null=True)
-    precio = models.DecimalField(max_digits=10, decimal_places=2)
-    disponible = models.BooleanField(default=True)
-    imagen = models.ImageField(upload_to='productos_img/', null=True, blank=True)
+    precio = models.DecimalField(
+    max_digits=10,
+    decimal_places=2)
+
+    disponible = models.BooleanField(
+    default=True)
+
+
+# Producto destacado en la sección PROMOS del menú.
+# Se activa/desactiva desde el Dashboard.
+    en_promocion = models.BooleanField(
+        default=False,
+        verbose_name="Mostrar en Promos")
+
+     
+    imagen = models.ImageField(
+        upload_to='productos_img/',
+        null=True,
+        blank=True)
     
     # Opciones de personalización (Se muestran como selects en el Frontend)
     variantes = models.CharField(max_length=255, blank=True, null=True)
