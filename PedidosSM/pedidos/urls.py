@@ -1,10 +1,9 @@
+# SISTEMA SM: rutas de la aplicación Pedidos
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
 from . import views
-
 app_name = 'pedidos'
-
 urlpatterns = [
     # ==========================================
     # 1. RUTAS PÚBLICAS (CLIENTES)
@@ -16,7 +15,6 @@ urlpatterns = [
     path('webhook-nave/', views.webhook_nave, name='webhook_nave'),
     path('exito-nave/<int:pedido_id>/', views.pago_exitoso_nave, name='pago_exitoso_nave'),
     path('webhook-mp/', views.webhook_mercadopago, name='webhook_mercadopago'),
-    
     # ==========================================
     # 2. RUTAS DEL CARRITO DE COMPRAS
     # ==========================================
@@ -26,17 +24,14 @@ urlpatterns = [
     path('carrito/ver/', views.ver_carrito, name='ver_carrito'),
     path('carrito/eliminar/<str:llave>/', views.eliminar_del_carrito, name='eliminar_del_carrito'),
     path('carrito/restar/<str:llave>/', views.restar_del_carrito, name='restar_del_carrito'),
-    
     # ==========================================
     # 3. PROCESAMIENTO DE PEDIDOS (AJAX)
     # ==========================================
     path('procesar/', views.procesar_pedido, name='procesar_pedido'),
-    path('exito/<int:pedido_id>/', views.pago_exitoso, name='pago_exitoso'),    
+    path('exito/<int:pedido_id>/', views.pago_exitoso, name='pago_exitoso'),
     path('api/pedido/<int:pedido_id>/estado/', views.estado_pedido_api, name='api_estado_pedido'),
-    
     # 🔥 ACÁ ESTÁ LA RUTA QUE TE FALTABA PARA EVITAR EL 404 🔥
     path('seguimiento/<int:pedido_id>/', views.seguimiento_pedido, name='seguimiento_pedido'),
-
     # ==========================================
     # 4. RUTAS DEL DASHBOARD (PANEL DE CONTROL)
     # ==========================================
@@ -58,21 +53,17 @@ urlpatterns = [
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
     path('salon/', views.salon, name='salon'),
     path('salon/imprimir-ticket/', views.imprimir_ticket_salon, name='imprimir_ticket_salon'),
-    
     # 🔥 NUEVA RUTA PARA DESCARGAR EL BACKUP 🔥
     path('dashboard/backup/', views.descargar_backup_secreto, name='descargar_backup'),
-
     # ==========================================
     # 5. API PARA TICKETERA LOCAL (NUEVO)
     # ==========================================
     path('api/pedidos-pendientes/', views.api_pedidos_pendientes, name='api_pedidos_pendientes'),
     path('api/marcar-impreso/<int:pedido_id>/', views.api_marcar_impreso, name='api_marcar_impreso'),
     path('ticket-mesa/<int:pedido_id>/', views.ticket_mesa, name='ticket_mesa'),
-
     # ==========================================
     # 6. VOLVIENDOLO UNA APP
     # ==========================================
     path('manifest.json', TemplateView.as_view(template_name='manifest.json', content_type='application/json')),
     path('sw.js', TemplateView.as_view(template_name='sw.js', content_type='application/javascript')),
-
 ]

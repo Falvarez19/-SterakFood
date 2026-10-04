@@ -1,13 +1,9 @@
+# SISTEMA SM: formularios de administración de productos
 from django import forms
 from .models import Producto
-
-
 class ProductoForm(forms.ModelForm):
-
     class Meta:
-
         model = Producto
-
         fields = [
             'nombre',
             'codigo_rapido',
@@ -27,16 +23,13 @@ class ProductoForm(forms.ModelForm):
             'adicionales',
             'opcion_hielo',
         ]
-
         widgets = {
-
             'nombre': forms.TextInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'codigo_rapido': forms.TextInput(
                 attrs={
                     'class': 'form-control',
@@ -44,7 +37,6 @@ class ProductoForm(forms.ModelForm):
                     'placeholder': 'Ej: 114, 216...'
                 }
             ),
-
             'precio': forms.NumberInput(
                 attrs={
                     'class': 'form-control',
@@ -52,14 +44,12 @@ class ProductoForm(forms.ModelForm):
                     'step': '0.01'
                 }
             ),
-
             'orden': forms.NumberInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'descripcion': forms.Textarea(
                 attrs={
                     'class': 'form-control',
@@ -67,61 +57,52 @@ class ProductoForm(forms.ModelForm):
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'disponible': forms.CheckboxInput(
                 attrs={
                     'style': 'width: 20px; height: 20px;'
                 }
             ),
-
             'en_promocion': forms.CheckboxInput(
                 attrs={
                     'style': 'width: 22px; height: 22px; cursor: pointer;'
                 }
             ),
-
             'variantes': forms.TextInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'guarniciones': forms.TextInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'puntos_coccion': forms.TextInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'rellenos': forms.TextInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'salsas': forms.TextInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'adicionales': forms.TextInput(
                 attrs={
                     'class': 'form-control',
                     'style': 'width: 100%; padding: 8px;'
                 }
             ),
-
             'opcion_hielo': forms.TextInput(
                 attrs={
                     'class': 'form-control',

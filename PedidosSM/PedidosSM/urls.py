@@ -1,6 +1,5 @@
 """
 URL configuration for PedidosSM project.
-
 The `urlpatterns` list routes URLs to views. For more information please see:
     https://docs.djangoproject.com/en/5.1/topics/http/urls/
 Examples:
@@ -14,18 +13,17 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+# SISTEMA SM: rutas principales del proyecto Django
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.urls import re_path
 from django.views.static import serve
-
 urlpatterns = [
     path('admin/', admin.site.urls),
     # Tu app de pedidos
-    path('', include('pedidos.urls')), 
+    path('', include('pedidos.urls')),
 ]
-
 # 🔥 ESTO ES LA MAGIA: Fuerza a Django a mostrar fotos aunque estemos en un servidor de Producción
 urlpatterns += [
     re_path(r'^media/(?P<path>.*)$', serve, {

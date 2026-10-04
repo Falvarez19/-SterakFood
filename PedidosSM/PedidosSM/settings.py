@@ -1,34 +1,28 @@
 """
 Django settings for PedidosSM project.
 """
-
+# SISTEMA SM: configuración principal de Django
 from pathlib import Path
 import os
 import dj_database_url
-
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-8rap(l^@enrgtv&^(7^bn(3ro7d3unq=k&zu)3rr%gm3&+)+mi'
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
-
 ALLOWED_HOSTS = [
-    'buffetclubsm.onrender.com', 
-    'buffetclubsm.com.ar', 
+    'buffetclubsm.onrender.com',
+    'buffetclubsm.com.ar',
     'www.buffetclubsm.com.ar',
-    '127.0.0.1', 
+    '127.0.0.1',
     'localhost'
 ]
-
 CSRF_TRUSTED_ORIGINS = [
-    'https://buffetclubsm.onrender.com', 
-    'https://buffetclubsm.com.ar', 
+    'https://buffetclubsm.onrender.com',
+    'https://buffetclubsm.com.ar',
     'https://www.buffetclubsm.com.ar'
 ]
-
 # Application definition
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -39,7 +33,6 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'pedidos',
 ]
-
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -50,9 +43,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
-
 ROOT_URLCONF = 'PedidosSM.urls'
-
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -68,9 +59,7 @@ TEMPLATES = [
         },
     },
 ]
-
 WSGI_APPLICATION = 'PedidosSM.wsgi.application'
-
 # Database
 DATABASES = {
     'default': {
@@ -78,14 +67,12 @@ DATABASES = {
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
-
 # Si Django detecta que está en Render, pisa la configuración y usa PostgreSQL
 if 'RENDER' in os.environ:
     DATABASES['default'] = dj_database_url.config(
         default=os.environ.get('DATABASE_URL'),
         conn_max_age=600
     )
-
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',},
@@ -93,25 +80,20 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',},
 ]
-
 # Internationalization
 LANGUAGE_CODE = 'es-ar'
 TIME_ZONE = 'America/Argentina/Buenos_Aires'
 USE_I18N = True
 USE_TZ = True
-
 # ==========================================
 # ARCHIVOS ESTÁTICOS Y MULTIMEDIA (FOTOS)
 # ==========================================
-
 # Archivos del sistema (CSS, JS, Logos de la app)
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
-
 # 🔥 Archivos subidos por el usuario (Fotos de los platos) 🔥
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
-
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

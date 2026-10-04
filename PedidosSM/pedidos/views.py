@@ -1,26 +1,26 @@
+# SISTEMA SM: vistas, carrito, dashboard, impresión y APIs
 from decimal import Decimal, InvalidOperation
 import json
-import re  
+import re
 import requests
 import urllib.parse
 import mercadopago
 import os
 import tarfile
-from django.db import connection 
-from django.db.models import Q, Sum 
+from django.db import connection
+from django.db.models import Q, Sum
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
-from django.utils.timezone import localtime  
-from django.utils import timezone 
-from django.core.cache import cache  
+from django.utils.timezone import localtime
+from django.utils import timezone
+from django.core.cache import cache
 from .forms import ProductoForm
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion
 from django.core.exceptions import PermissionDenied
-
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
 # ==========================================================================
@@ -35,45 +35,36 @@ def bienvenida(request):
     })
 def inicio(request):
     config = Configuracion.objects.first()
-
     buffet_habilitado = (
         config.buffet_habilitado
         if config
         else True
     )
-
     hora_actual = timezone.localtime(
         timezone.now()
     )
-
     es_finde = (
         hora_actual.weekday()
         in [5, 6]
     )
-
     es_horario = (
         hora_actual.hour
         in [12, 13, 14]
     )
-
     descuento_activo = (
         es_finde
         and
         es_horario
     )
-
     # ==========================================================
     # MOSTRADOR ACTUAL
     # ==========================================================
-
     puesto_slug = (
         request.GET.get('puesto')
         or
         request.session.get('puesto_carrito')
     )
-
     if puesto_slug:
-
         puesto_activo = (
             PuntoVenta.objects
             .filter(
@@ -81,20 +72,15 @@ def inicio(request):
             )
             .first()
         )
-
     else:
-
         puesto_activo = (
             PuntoVenta.objects
             .first()
         )
-
     # ==========================================================
     # PRODUCTOS DEL MOSTRADOR
     # ==========================================================
-
     if puesto_activo:
-
         productos = (
             Producto.objects
             .filter(
@@ -113,7 +99,6 @@ def inicio(request):
                 'nombre'
             )
         )
-
         if (
             request.session.get(
                 'puesto_carrito'
@@ -121,19 +106,14 @@ def inicio(request):
             !=
             puesto_activo.slug
         ):
-
             request.session[
                 'carrito'
             ] = {}
-
             request.session[
                 'puesto_carrito'
             ] = puesto_activo.slug
-
             request.session.modified = True
-
     else:
-
         productos = (
             Producto.objects
             .filter(
@@ -151,7 +131,6 @@ def inicio(request):
                 'nombre'
             )
         )
-
     # ==========================================================
     # PROMOCIONES
     # ==========================================================
@@ -163,7 +142,6 @@ def inicio(request):
     # - Pertenecen al mostrador que está viendo el cliente.
     #
     # ==========================================================
-
     promociones = (
         productos
         .filter(
@@ -174,27 +152,21 @@ def inicio(request):
             'nombre'
         )
     )
-
     # ==========================================================
     # RENDER
     # ==========================================================
-
     return render(
         request,
         'pedidos/inicio.html',
         {
             'puesto_activo':
                 puesto_activo,
-
             'productos':
                 productos,
-
             'promociones':
                 promociones,
-
             'buffet_habilitado':
                 buffet_habilitado,
-
             'descuento_activo':
                 descuento_activo
         }
@@ -210,14 +182,11 @@ def obtener_carrito_seguro(request):
         request.session['carrito'] = carrito
         request.session.modified = True
     return carrito
-
 def agregar_al_carrito(request, producto_id):
     config = Configuracion.objects.first()
     if config and not config.buffet_habilitado:
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están desactivados temporalmente.'})
-
     producto = get_object_or_404(Producto, id=producto_id)
-    
     variante = request.GET.get('variante', '')
     guarnicion = request.GET.get('guarnicion', '')
     punto = request.GET.get('punto', '')
@@ -226,13 +195,10 @@ def agregar_al_carrito(request, producto_id):
     adicional = request.GET.get('adicional', '')
     hielo = request.GET.get('hielo', '')
     puesto_actual = request.GET.get('puesto')
-    
     carrito = obtener_carrito_seguro(request)
-    
     puestos_producto = producto.puntos_venta.values_list('slug', flat=True)
     if puesto_actual and puesto_actual not in puestos_producto:
-        carrito = {} 
-
+        carrito = {}
     llave_str = str(producto_id)
     if variante: llave_str += f"_{variante}"
     if guarnicion: llave_str += f"_{guarnicion}"
@@ -241,7 +207,6 @@ def agregar_al_carrito(request, producto_id):
     if salsa: llave_str += f"_{salsa}"
     if adicional: llave_str += f"_{adicional}"
     if hielo: llave_str += f"_{hielo}"
-
     if llave_str in carrito:
         carrito[llave_str]['cantidad'] += 1
     else:
@@ -256,23 +221,19 @@ def agregar_al_carrito(request, producto_id):
             'adicional': adicional,
             'hielo': hielo,
         }
-
     request.session['carrito'] = carrito
     request.session.modified = True
     total_items = sum(item['cantidad'] for item in carrito.values())
     return JsonResponse({'status': 'ok', 'total_items': total_items})
-
 def ver_carrito(request):
     carrito = obtener_carrito_seguro(request)
     items = []
     total_general = 0
-    
     for llave, data in carrito.items():
         try:
             prod = Producto.objects.get(id=int(data['producto_id']))
             precio_base = float(prod.precio)
             total_extras = 0
-            
             opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
             for clave in opciones_elegidas:
                 texto_opcion = data.get(clave, '')
@@ -285,11 +246,9 @@ def ver_carrito(request):
                         precios_neg = re.findall(r'\(\-(\d+(?:\.\d+)?)\)', texto_opcion)
                         for n in precios_neg:
                             total_extras -= float(n)
-            
             precio_final = precio_base + total_extras
             sub = precio_final * data['cantidad']
             total_general += sub
-            
             nombre_completo = prod.nombre
             opciones = []
             if data.get('variante'): opciones.append(data['variante'])
@@ -299,9 +258,7 @@ def ver_carrito(request):
             if data.get('salsa'): opciones.append(f"Salsa: {data['salsa']}")
             if data.get('adicional'): opciones.append(f"Extra: {data['adicional']}")
             if data.get('hielo'): opciones.append(f"Hielo: {data['hielo']}")
-
             if opciones: nombre_completo += f" ({' + '.join(opciones)})"
-
             items.append({
                 'llave': llave,
                 'nombre': nombre_completo,
@@ -309,11 +266,9 @@ def ver_carrito(request):
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
             })
-        except Producto.DoesNotExist: 
+        except Producto.DoesNotExist:
             pass
-        
     return JsonResponse({'items': items, 'total_general': total_general})
-
 def sumar_carrito(request, llave):
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
@@ -322,7 +277,6 @@ def sumar_carrito(request, llave):
         request.session.modified = True
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
-
 def restar_del_carrito(request, llave):
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
@@ -334,7 +288,6 @@ def restar_del_carrito(request, llave):
         request.session.modified = True
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
-
 def eliminar_del_carrito(request, llave):
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
@@ -343,14 +296,11 @@ def eliminar_del_carrito(request, llave):
         request.session.modified = True
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
-
 def limpiar_carrito(request):
     if 'carrito' in request.session:
         del request.session['carrito']
         request.session.modified = True
     return JsonResponse({'status': 'ok', 'mensaje': 'Carrito vaciado'})
-
-
 # ==========================================================================
 # MÓDULO 3: CHECKOUT, BASE DE DATOS Y PAGOS
 # ==========================================================================
@@ -359,10 +309,8 @@ def procesar_pedido(request):
     config = Configuracion.objects.first()
     if config and not config.buffet_habilitado:
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
-
     carrito = obtener_carrito_seguro(request)
     if not carrito: return JsonResponse({'status': 'error', 'mensaje': 'El carrito está vacío'})
-
     nombre = request.POST.get('nombre_cliente', '')
     telefono = request.POST.get('telefono_cliente', '')
     pago = request.POST.get('tipo_pago', 'mercadopago')
@@ -370,19 +318,14 @@ def procesar_pedido(request):
     numero_mesa = request.POST.get('numero_mesa', '')
     puesto_slug = request.session.get('puesto_carrito')
     punto_venta = PuntoVenta.objects.filter(slug=puesto_slug).first() if puesto_slug else None
-
-    estado_inicial = 'pendiente' 
-
+    estado_inicial = 'pendiente'
     pedido = Pedido.objects.create(
         estado=estado_inicial, total=0, nombre_cliente=nombre, telefono_cliente=telefono,
         tipo_entrega=tipo_entrega, numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta
     )
-    
     total_pedido = 0
-    
     for llave, data in carrito.items():
         prod = get_object_or_404(Producto, id=int(data['producto_id']))
-        
         total_extras = 0
         opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
         for clave in opciones_elegidas:
@@ -396,41 +339,34 @@ def procesar_pedido(request):
                     precios_neg = re.findall(r'\(\-(\d+(?:\.\d+)?)\)', texto_opcion)
                     for n in precios_neg:
                         total_extras -= float(n)
-        
         precio_final_item = float(prod.precio) + total_extras
         total_pedido += precio_final_item * data['cantidad']
-        
         DetallePedido.objects.create(
-            pedido=pedido, producto=prod, cantidad=data['cantidad'], precio_unitario=precio_final_item, 
-            variante_elegida=data.get('variante', ''), guarnicion_elegida=data.get('guarnicion', ''), 
+            pedido=pedido, producto=prod, cantidad=data['cantidad'], precio_unitario=precio_final_item,
+            variante_elegida=data.get('variante', ''), guarnicion_elegida=data.get('guarnicion', ''),
             punto_coccion_elegido=data.get('punto', ''), relleno_elegido=data.get('relleno', ''),
             salsa_elegida=data.get('salsa', ''), adicional_elegido=data.get('adicional', ''),
             hielo_elegido=data.get('hielo', '')
         )
-    
     # 🔥 APLICAR DESCUENTO 10% EN EFECTIVO PARA FOODTRUCK 🔥
     if pago == 'efectivo' and puesto_slug == 'foodtruck':
         total_pedido = float(total_pedido) * 0.90
-
     pedido.total = total_pedido
     pedido.save()
-
     request.session['carrito'] = {}
     request.session.modified = True
-
     mp_id = None
     nave_url = None
-
     if pago == 'mercadopago':
         try:
             sdk = mercadopago.SDK("APP_USR-6960919339468616-063018-a622f42c2ad724c453ba21e3cc173332-133199326")
             host = request.get_host()
             preference_data = {
                 "items": [{"title": f"Pedido #{pedido.id}", "quantity": 1, "unit_price": float(pedido.total)}],
-                "back_urls": { 
-                    "success": f"https://{host}/exito/{pedido.id}/", 
-                    "failure": f"https://{host}/", 
-                    "pending": f"https://{host}/exito/{pedido.id}/" 
+                "back_urls": {
+                    "success": f"https://{host}/exito/{pedido.id}/",
+                    "failure": f"https://{host}/",
+                    "pending": f"https://{host}/exito/{pedido.id}/"
                 },
                 "auto_return": "approved", "external_reference": str(pedido.id),
                 "notification_url": f"https://{host}/webhook-mp/"
@@ -438,17 +374,14 @@ def procesar_pedido(request):
             res = sdk.preference().create(preference_data)
             mp_id = res.get("response", {}).get("id")
         except Exception as e: print(f"Error MP: {e}")
-
     elif pago == 'nave':
         try:
             host = request.get_host()
-            TOKEN_NAVE = "TU_TOKEN_SECRETO_DE_NAVE_ACA" 
-            
+            TOKEN_NAVE = "TU_TOKEN_SECRETO_DE_NAVE_ACA"
             headers = {
                 "Authorization": f"Bearer {TOKEN_NAVE}",
                 "Content-Type": "application/json"
             }
-            
             payload = {
                 "external_reference": str(pedido.id),
                 "title": f"Buffet SM - Pedido #{pedido.id}",
@@ -457,26 +390,21 @@ def procesar_pedido(request):
                 "webhook_url": f"https://{host}/webhook-nave/",
                 "success_url": f"https://{host}/exito-nave/{pedido.id}/"
             }
-            
-            url_api_nave = "https://api.nave.mobi/v1/checkout" 
+            url_api_nave = "https://api.nave.mobi/v1/checkout"
             res_nave = requests.post(url_api_nave, json=payload, headers=headers, timeout=10)
-            
             if res_nave.status_code in [200, 201]:
                 datos_nave = res_nave.json()
                 nave_url = datos_nave.get("checkout_url")
             else:
                 print(f"Error en API Nave: {res_nave.text}")
-                
-        except Exception as e: 
+        except Exception as e:
             print(f"Error de conexión con Nave: {e}")
-    
     return JsonResponse({
-        'status': 'ok', 
-        'pedido_id': pedido.id, 
-        'mp_id': mp_id, 
+        'status': 'ok',
+        'pedido_id': pedido.id,
+        'mp_id': mp_id,
         'nave_url': nave_url
     })
-
 @csrf_exempt
 def webhook_mercadopago(request):
     if request.method == 'POST':
@@ -488,7 +416,6 @@ def webhook_mercadopago(request):
                 headers = {"Authorization": f"Bearer {token_mp}"}
                 mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
                 pago_info = mp_response.json()
-                
                 if pago_info.get("status") == "approved":
                     pedido_id = pago_info.get("external_reference")
                     pedido = Pedido.objects.get(id=pedido_id)
@@ -499,23 +426,17 @@ def webhook_mercadopago(request):
             return JsonResponse({"status": "ok"}, status=200)
         except Exception as e: return JsonResponse({"error": str(e)}, status=500)
     return JsonResponse({"error": "Método no permitido"}, status=405)
-
-
 def pago_exitoso(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
-
 @csrf_exempt
 def webhook_nave(request):
     if request.method == 'POST':
         return JsonResponse({"status": "ok"}, status=200)
     return JsonResponse({"error": "Método no permitido"}, status=405)
-
 def pago_exitoso_nave(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
-
-
 # ==========================================================================
 # MÓDULO 4: PANEL DE CONTROL DE ADMINISTRACIÓN
 # ==========================================================================
@@ -525,17 +446,14 @@ def login_dashboard(request):
     if request.method == 'POST':
         if request.POST.get('pin') == '5968':
             request.session['dashboard_auth'] = True
-            request.session.set_expiry(0) 
+            request.session.set_expiry(0)
             return redirect('pedidos:panel_control')
         else: messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html')
-
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
-
     config, created = Configuracion.objects.get_or_create(id=1)
-
     # Mantiene el filtro original de pagos online pendientes y además oculta
     # los trabajos temporales usados únicamente para imprimir desde Salón.
     pedidos = (
@@ -547,17 +465,13 @@ def panel_control(request):
         )
         .order_by('-fecha_creacion')
     )
-
     productos = Producto.objects.all().order_by('categoria__nombre', 'orden', 'nombre')
-
     filtro_categoria = request.GET.get('categoria')
     filtro_puesto = request.GET.get('puesto')
-
     if filtro_categoria:
         productos = productos.filter(categoria__id=filtro_categoria)
     if filtro_puesto:
         productos = productos.filter(puntos_venta__id=filtro_puesto)
-
     return render(request, 'pedidos/panel.html', {
         'pedidos': pedidos,
         'productos': productos,
@@ -567,7 +481,6 @@ def panel_control(request):
         'filtro_puesto': filtro_puesto,
         'buffet_habilitado': config.buffet_habilitado,
     })
-
 def agregar_producto(request):
     if request.method == 'POST':
         form = ProductoForm(request.POST, request.FILES)
@@ -576,15 +489,12 @@ def agregar_producto(request):
             return redirect('pedidos:panel_control')
     else:
         form = ProductoForm()
-    
     return render(request, 'pedidos/formulario_producto.html', {
-        'form': form, 
+        'form': form,
         'accion': 'Agregar Nuevo Producto'
     })
-
 def editar_producto(request, producto_id):
     producto = get_object_or_404(Producto, id=producto_id)
-    
     if request.method == 'POST':
         form = ProductoForm(request.POST, request.FILES, instance=producto)
         if form.is_valid():
@@ -592,47 +502,38 @@ def editar_producto(request, producto_id):
             return redirect('pedidos:panel_control')
     else:
         form = ProductoForm(instance=producto)
-        
     return render(request, 'pedidos/formulario_producto.html', {
-        'form': form, 
+        'form': form,
         'accion': f'Editar: {producto.nombre}',
         'producto': producto
     })
-
 def eliminar_producto(request, producto_id):
     get_object_or_404(Producto, id=producto_id).delete()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok'})
     return redirect('pedidos:panel_control')
-
 def editar_precio(request, producto_id):
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
         precio_limpio = request.POST.get('precio', '').replace(',', '.')
         prod.precio = precio_limpio
         prod.save()
-        
-        if request.headers.get('x-requested-with') == 'XMLHttpRequest': 
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             return JsonResponse({'status': 'ok'})
-            
     return redirect('pedidos:panel_control')
-
 def cambiar_estado_puesto(request, puesto_id):
     puesto = get_object_or_404(PuntoVenta, id=puesto_id)
     puesto.abierto = not puesto.abierto
     puesto.save()
     return JsonResponse({'esta_abierto': puesto.abierto})
-
 def cambiar_disponibilidad(request, producto_id):
     prod = get_object_or_404(Producto, id=producto_id)
     prod.disponible = not prod.disponible
     prod.save()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'disponible': prod.disponible})
     return redirect('pedidos:panel_control')
-
 def eliminar_pedido(request, pedido_id):
     get_object_or_404(Pedido, id=pedido_id).delete()
     return redirect('pedidos:panel_control')
-
 def eliminar_item_pedido(request, item_id):
     item = get_object_or_404(DetallePedido, id=item_id)
     pedido = item.pedido
@@ -643,26 +544,20 @@ def eliminar_item_pedido(request, item_id):
         pedido.total = nuevo_total
         pedido.save()
     return redirect('pedidos:panel_control')
-
 def actualizar_producto_puestos(request, producto_id):
     if request.method == 'POST': get_object_or_404(Producto, id=producto_id).puntos_venta.set(request.POST.getlist('puestos'))
     return redirect('pedidos:panel_control')
-
 def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     pedido.estado = nuevo_estado
-    
     if nuevo_estado == 'preparacion':
         pedido.impreso_caja = False
-        cache.delete(f'solo_cuenta_{pedido.id}') 
-        
+        cache.delete(f'solo_cuenta_{pedido.id}')
     pedido.save()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
-
 def eliminar_todo_historial(request):
     Pedido.objects.all().delete()
-    
     try:
         with connection.cursor() as cursor:
             if connection.vendor == 'sqlite':
@@ -673,9 +568,7 @@ def eliminar_todo_historial(request):
                 cursor.execute("ALTER TABLE pedidos_pedido AUTO_INCREMENT = 1;")
     except Exception as e:
         print("Aviso: No se pudo reiniciar el contador de IDs:", e)
-        
     return redirect('pedidos:panel_control')
-
 # ==========================================================================
 # MÓDULO 5: API PARA LA TICKETERA LOCAL (IMPRESORA) Y PANTALLA ESTADO
 # ==========================================================================
@@ -686,16 +579,13 @@ def api_pedidos_pendientes(request):
         impreso_caja=False
     )
     data = []
-    
     for p in pedidos_nuevos:
         items_cocina = []
         items_barra = []
-        items_caja = []  
-        
+        items_caja = []
         for item in p.items.all():
             detalle_texto = item.producto.nombre
             ops = []
-            
             if getattr(item, 'variante_elegida', None): ops.append(item.variante_elegida)
             if getattr(item, 'guarnicion_elegida', None): ops.append(item.guarnicion_elegida)
             if getattr(item, 'punto_coccion_elegido', None): ops.append(f"Punto: {item.punto_coccion_elegido}")
@@ -703,29 +593,22 @@ def api_pedidos_pendientes(request):
             if getattr(item, 'salsa_elegida', None): ops.append(f"Salsa: {item.salsa_elegida}")
             if getattr(item, 'adicional_elegido', None): ops.append(f"Extra: {item.adicional_elegido}")
             if getattr(item, 'hielo_elegido', None): ops.append(f"Hielo: {item.hielo_elegido}")
-            
             texto_opciones = f" ({' | '.join(ops)})" if ops else ""
             descripcion_completa = f"{item.cantidad}x {detalle_texto}{texto_opciones}"
-            
             subtotal_item = item.cantidad * item.precio_unitario
             items_caja.append({
                 'descripcion': descripcion_completa,
                 'subtotal': f"${subtotal_item:.2f}"
             })
-            
             item_data = {'nombre': detalle_texto + texto_opciones, 'cantidad': item.cantidad}
-            
             cat_nombre = item.producto.categoria.nombre.lower() if item.producto and item.producto.categoria else ""
             if "bebida" in cat_nombre or "cafe" in cat_nombre or "café" in cat_nombre or "cafeteria" in cat_nombre:
                 items_barra.append(item_data)
             else:
                 items_cocina.append(item_data)
-
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
-        
         es_ticket_salon = (p.tipo_pago == 'ticket_salon_temporal')
         es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}') or es_ticket_salon
-
         if es_solo_cuenta:
             items_cocina = []
             items_barra = []
@@ -736,11 +619,9 @@ def api_pedidos_pendientes(request):
             imprimir_cobro = True
         else:
             imprimir_cobro = False
-
         nombre_final = p.nombre_cliente or "Sin Nombre"
         if p.telefono_cliente:
             nombre_final += f" (Tel: {p.telefono_cliente})"
-
         data.append({
             'id': p.id,
             'hora': hora_pedido,
@@ -749,37 +630,30 @@ def api_pedidos_pendientes(request):
             'mesa': p.numero_mesa if p.numero_mesa else '-',
             'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
             'total': f"${p.total:.2f}",
-            'imprimir_ticket_cobro': imprimir_cobro,  
-            'items_caja': items_caja,                 
+            'imprimir_ticket_cobro': imprimir_cobro,
+            'items_caja': items_caja,
             'items_cocina': items_cocina,
             'items_barra': items_barra
         })
-    
     return JsonResponse({'status': 'ok', 'pedidos': data})
-
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
-
     try:
         pedido = Pedido.objects.get(id=pedido_id)
-
         # Los pedidos creados por el POS de Salón se usan únicamente como
         # cola de impresión y no deben aparecer en historial/cierre de caja.
         if pedido.tipo_pago == 'ticket_salon_temporal':
             cache.delete(f'solo_cuenta_{pedido_id}')
             pedido.delete()
             return JsonResponse({'status': 'ok'})
-
         pedido.impreso_caja = True
         pedido.save()
         cache.delete(f'solo_cuenta_{pedido_id}')
         return JsonResponse({'status': 'ok'})
-
     except Pedido.DoesNotExist:
         return JsonResponse({'status': 'error', 'mensaje': 'Pedido no encontrado'})
-
 def estado_pedido_api(request, pedido_id):
     try:
         pedido = Pedido.objects.get(id=pedido_id)
@@ -787,67 +661,54 @@ def estado_pedido_api(request, pedido_id):
             'success': True,
             'estado': pedido.estado,
             'tipo_entrega': pedido.tipo_entrega,
-            'tipo_pago': pedido.tipo_pago  
+            'tipo_pago': pedido.tipo_pago
         })
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
-
 def seguimiento_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
-
 def cambiar_estado_global(request):
-    if not request.session.get('dashboard_auth'): 
+    if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
-    
     config, created = Configuracion.objects.get_or_create(id=1)
     config.buffet_habilitado = not config.buffet_habilitado
     config.save()
     return redirect('pedidos:panel_control')
-
 def ticket_mesa(request, pedido_id):
-    if not request.session.get('dashboard_auth'): 
+    if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
-        
     pedido = get_object_or_404(Pedido, id=pedido_id)
     cache.set(f'solo_cuenta_{pedido.id}', True, timeout=120)
-    pedido.impreso_caja = False 
+    pedido.impreso_caja = False
     pedido.save()
     return JsonResponse({'status': 'ok'})
-
 # ==========================================================================
 # MÓDULO 6: BACKUP
 # ==========================================================================
 
 def descargar_backup_secreto(request):
-    if not request.session.get('dashboard_auth'): 
+    if not request.session.get('dashboard_auth'):
         raise Http404("No estás autorizado para descargar el respaldo.")
-
     base_dir = settings.BASE_DIR
     json_path = os.path.join(base_dir, 'backup_automatico.json')
     tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
-    
     try:
         with open(json_path, 'w', encoding='utf-8') as f:
             call_command('dumpdata', 'pedidos', indent=4, stdout=f)
-        
         with tarfile.open(tar_path, "w:gz") as tar:
             if os.path.exists(os.path.join(base_dir, 'media')):
                 tar.add(os.path.join(base_dir, 'media'), arcname='media')
             if os.path.exists(json_path):
                 tar.add(json_path, arcname='backup.json')
-                
         if os.path.exists(tar_path):
             with open(tar_path, 'rb') as fh:
                 response = HttpResponse(fh.read(), content_type="application/x-tar")
                 response['Content-Disposition'] = 'attachment; filename=backup_buffet_completo.tar.gz'
                 return response
-                
     except Exception as e:
         print(f"Error generando backup: {e}")
-        
     raise Http404("Hubo un error al generar el archivo de respaldo.")
-
 # ==========================================================================
 # MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
 # ==========================================================================
@@ -855,38 +716,29 @@ def descargar_backup_secreto(request):
 def api_resumen_ventas(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
-    
     # 🔥 FIX: Excluimos con Q objects de forma segura 🔥
     pedidos_validos = Pedido.objects.exclude(estado='cancelado').exclude(tipo_pago='ticket_salon_temporal').exclude(
         Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
     )
     puestos = PuntoVenta.objects.all()
-    
     datos_mostradores = []
     gran_total = 0
-    
     for puesto in puestos:
         pedidos_puesto = pedidos_validos.filter(punto_venta=puesto)
-        
         if not pedidos_puesto.exists():
             continue
-            
         total_ventas = sum(p.total for p in pedidos_puesto)
         gran_total += total_ventas
         cantidad_pedidos = pedidos_puesto.count()
-        
         ventas_efectivo = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'efectivo')
         ventas_mp = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'mercadopago')
         ventas_nave = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'nave')
-        
         detalles = DetallePedido.objects.filter(pedido__in=pedidos_puesto)
         productos_vendidos = {}
         for d in detalles:
             nombre = d.producto.nombre
             productos_vendidos[nombre] = productos_vendidos.get(nombre, 0) + d.cantidad
-            
         productos_ordenados = sorted(productos_vendidos.items(), key=lambda x: x[1], reverse=True)
-        
         datos_mostradores.append({
             'nombre': puesto.nombre,
             'total_ventas': float(total_ventas),
@@ -896,7 +748,6 @@ def api_resumen_ventas(request):
             'nave': float(ventas_nave),
             'productos': [{'nombre': k, 'cantidad': v} for k, v in productos_ordenados]
         })
-
     pedidos_sin_puesto = pedidos_validos.filter(punto_venta__isnull=True)
     if pedidos_sin_puesto.exists():
         total_ventas = sum(p.total for p in pedidos_sin_puesto)
@@ -907,7 +758,6 @@ def api_resumen_ventas(request):
             nombre = d.producto.nombre
             productos_vendidos[nombre] = productos_vendidos.get(nombre, 0) + d.cantidad
         productos_ordenados = sorted(productos_vendidos.items(), key=lambda x: x[1], reverse=True)
-        
         datos_mostradores.append({
             'nombre': 'General / Sin Asignar',
             'total_ventas': float(total_ventas),
@@ -917,13 +767,11 @@ def api_resumen_ventas(request):
             'nave': float(sum(p.total for p in pedidos_sin_puesto if p.tipo_pago == 'nave')),
             'productos': [{'nombre': k, 'cantidad': v} for k, v in productos_ordenados]
         })
-
     return JsonResponse({
         'status': 'ok',
         'gran_total': float(gran_total),
         'mostradores': datos_mostradores
     })
-
 # ===========================================================================
 # MÓDULO 8: POS DE SALÓN
 # ===========================================================================
@@ -931,9 +779,7 @@ def api_resumen_ventas(request):
 def salon(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
-
     productos_bd = Producto.objects.filter(disponible=True).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
-
     productos_js = [
         {
             'id': producto.id,
@@ -943,34 +789,25 @@ def salon(request):
         }
         for producto in productos_bd
     ]
-
     return render(request, 'pedidos/salon.html', {
         'mesas': range(1, 101),
         'productos': productos_js,
     })
-
-
 def imprimir_ticket_salon(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
-
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
-
     try:
         payload = json.loads(request.body.decode('utf-8') or '{}')
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse({'status': 'error', 'mensaje': 'JSON inválido'}, status=400)
-
     mesa = str(payload.get('mesa', '')).strip()
     items = payload.get('items', [])
-
     if not mesa:
         return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
-
     if not isinstance(items, list) or not items:
         return JsonResponse({'status': 'error', 'mensaje': 'No hay productos para imprimir'}, status=400)
-
     pedido = Pedido.objects.create(
         estado='preparacion',
         total=Decimal('0.00'),
@@ -980,76 +817,59 @@ def imprimir_ticket_salon(request):
         tipo_pago='ticket_salon_temporal',
         impreso_caja=False,
     )
-
     total_calculado = Decimal('0.00')
     detalles_creados = 0
-
     try:
         for item in items:
             if not isinstance(item, dict):
                 continue
-
             producto = None
             producto_id = item.get('producto_id')
             codigo = str(item.get('codigo', '')).strip()
-
             if producto_id:
                 try:
                     producto = Producto.objects.filter(id=int(producto_id)).first()
                 except (TypeError, ValueError):
                     producto = None
-
             if producto is None and codigo:
                 producto = Producto.objects.filter(codigo_rapido=codigo).first()
-
             if producto is None and codigo.isdigit():
                 producto = Producto.objects.filter(id=int(codigo)).first()
-
             if producto is None:
                 continue
-
             try:
                 cantidad = int(item.get('cantidad', 1))
             except (TypeError, ValueError):
                 cantidad = 1
-
             if cantidad < 1:
                 cantidad = 1
-
             try:
                 precio = Decimal(str(item.get('precio', producto.precio)))
             except (InvalidOperation, TypeError, ValueError):
                 precio = Decimal(str(producto.precio))
-
             if precio < 0:
                 precio = Decimal('0.00')
-
             DetallePedido.objects.create(
                 pedido=pedido,
                 producto=producto,
                 cantidad=cantidad,
                 precio_unitario=precio,
             )
-
             total_calculado += precio * cantidad
             detalles_creados += 1
-
         if detalles_creados == 0:
             pedido.delete()
             return JsonResponse({
                 'status': 'error',
                 'mensaje': 'No se pudo relacionar ningún producto con la base de datos.',
             }, status=400)
-
         pedido.total = total_calculado
         pedido.save(update_fields=['total'])
-
         return JsonResponse({
             'status': 'ok',
             'ticket_id': pedido.id,
             'mensaje': 'Ticket enviado a la cola de la caja.',
         })
-
     except Exception as error:
         pedido.delete()
         return JsonResponse({

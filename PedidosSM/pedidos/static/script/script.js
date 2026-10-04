@@ -1,42 +1,35 @@
 // ==========================================================================
-// MÓDULO 0: PANTALLA DE CARGA MODERNA SAN MARTÍN
+// # MÓDULO 0: PANTALLA DE CARGA MODERNA SAN MARTÍN
 // ==========================================================================
+
 document.addEventListener('DOMContentLoaded', function() {
     const porcentajeEl = document.getElementById('carga-porcentaje');
     const preloader = document.getElementById('pantalla-carga');
-
     if (!preloader) {
         document.body.classList.remove('bloquear-scroll');
         return;
     }
-
     let progreso = 0;
     let finalizado = false;
-
     const intervalo = setInterval(() => {
         if (!porcentajeEl || finalizado) return;
-
         if (progreso < 90) {
             progreso += Math.floor(Math.random() * 12) + 4;
             if (progreso > 90) progreso = 90;
             porcentajeEl.textContent = progreso + '%';
         }
     }, 90);
-
     window.addEventListener('load', function() {
         if (finalizado) return;
         finalizado = true;
         clearInterval(intervalo);
-
         if (porcentajeEl) {
             porcentajeEl.textContent = '100%';
         }
-
         setTimeout(() => {
             preloader.style.opacity = '0';
             preloader.style.visibility = 'hidden';
             document.body.classList.remove('bloquear-scroll');
-
             setTimeout(() => {
                 if (preloader.parentNode) {
                     preloader.remove();
@@ -45,9 +38,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 250);
     });
 });
-
 // ==========================================================================
-// MÓDULO 1: GESTIÓN DEL CARRITO DE COMPRAS Y SESIÓN
+// # MÓDULO 1: GESTIÓN DEL CARRITO DE COMPRAS Y SESIÓN
 // ==========================================================================
 
 document.addEventListener("DOMContentLoaded", function() {
@@ -67,14 +59,12 @@ document.addEventListener("DOMContentLoaded", function() {
             .catch(err => console.log('Error sincronizando carrito'));
     }
 });
-
 function agregarAlCarrito(productoId) {
     const parametros = new URLSearchParams(window.location.search);
     const puesto = parametros.get('puesto') || '';
     const ahora = new Date();
     const hora = ahora.getHours();
-    const diaSemana = ahora.getDay(); 
-
+    const diaSemana = ahora.getDay();
     if (puesto === 'foodtruck') {
         if (hora < 10 || hora >= 18) {
             Swal.fire({
@@ -85,10 +75,10 @@ function agregarAlCarrito(productoId) {
                 background: 'var(--card-bg)',
                 color: 'var(--text-color)'
             });
-            return; 
+            return;
         }
     } else {
-        if (diaSemana === 1 || diaSemana === 2) { 
+        if (diaSemana === 1 || diaSemana === 2) {
             if (hora < 8 || hora >= 21) {
                 Swal.fire({
                     icon: 'warning',
@@ -100,7 +90,7 @@ function agregarAlCarrito(productoId) {
                 });
                 return;
             }
-        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
+        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) {
             if (hora < 8 || hora >= 23) {
                  Swal.fire({
                      icon: 'warning',
@@ -112,7 +102,7 @@ function agregarAlCarrito(productoId) {
                  });
                  return;
             }
-        } else { 
+        } else {
             if (hora < 8 || hora >= 19) {
                  Swal.fire({
                      icon: 'warning',
@@ -126,7 +116,6 @@ function agregarAlCarrito(productoId) {
             }
         }
     }
-
     fetch(`/carrito/agregar/${productoId}/?puesto=${puesto}`)
         .then(respuesta => respuesta.json())
         .then(datos => {
@@ -138,25 +127,21 @@ function agregarAlCarrito(productoId) {
             }
         });
 }
-
 function abrirCarrito() {
     document.getElementById('carrito-sidebar').classList.add('abierto');
     document.getElementById('carrito-overlay').classList.add('activo');
-    cargarDetalleCarrito(); 
+    cargarDetalleCarrito();
 }
-
 function cerrarCarrito() {
     document.getElementById('carrito-sidebar').classList.remove('abierto');
     document.getElementById('carrito-overlay').classList.remove('activo');
 }
-
 function cargarDetalleCarrito() {
     fetch('/carrito/ver/')
         .then(res => res.json())
         .then(datos => {
             const contenedor = document.getElementById('carrito-items');
-            contenedor.innerHTML = ''; 
-            
+            contenedor.innerHTML = '';
             if (datos.items.length === 0) {
                 contenedor.innerHTML = '<p style="text-align:center; color:var(--texto-mutado); margin-top:20px;">Tu carrito está vacío.</p>';
                 document.getElementById('carrito-precio-total').innerText = '0.00';
@@ -183,7 +168,6 @@ function cargarDetalleCarrito() {
             }
         });
 }
-
 function sumarItem(llave) {
     fetch(`/carrito/sumar/${llave}/`).then(res => res.json()).then(datos => {
         if(datos.status === 'ok') {
@@ -192,7 +176,6 @@ function sumarItem(llave) {
         }
     });
 }
-
 function restarItem(llave) {
     fetch(`/carrito/restar/${llave}/`).then(res => res.json()).then(datos => {
         if(datos.status === 'ok') {
@@ -201,7 +184,6 @@ function restarItem(llave) {
         }
     });
 }
-
 function eliminarItem(llave) {
     fetch(`/carrito/eliminar/${llave}/`).then(res => res.json()).then(datos => {
         if(datos.status === 'ok') {
@@ -210,7 +192,6 @@ function eliminarItem(llave) {
         }
     });
 }
-
 function vaciarCarritoTotal() {
     Swal.fire({
         title: '¿Vaciar todo el pedido?',
@@ -224,37 +205,34 @@ function vaciarCarritoTotal() {
     }).then((result) => {
         if (result.isConfirmed) {
             fetch('/carrito/limpiar/').then(res => res.json()).then(datos => {
-                if(datos.status === 'ok') { 
-                    document.getElementById('badge-contador').innerText = '0'; 
-                    cargarDetalleCarrito(); 
+                if(datos.status === 'ok') {
+                    document.getElementById('badge-contador').innerText = '0';
+                    cargarDetalleCarrito();
                 }
             });
         }
     });
 }
-
 // ==========================================================================
-// MÓDULO 2: CHECKOUT Y PREPARACIÓN DEL MODAL DE ENTREGA
+// # MÓDULO 2: CHECKOUT Y PREPARACIÓN DEL MODAL DE ENTREGA
 // ==========================================================================
 
 function abrirModalEntrega() {
     const total = document.getElementById('carrito-precio-total').innerText;
-    if (total === '0.00' || total === '0') { 
+    if (total === '0.00' || total === '0') {
         Swal.fire({
             icon: 'info',
             title: 'Carrito Vacío',
             text: 'Agregá algo rico antes de confirmar tu pedido.',
             confirmButtonColor: '#1e7b45'
         });
-        return; 
+        return;
     }
-
     const parametros = new URLSearchParams(window.location.search);
-    const puestoActual = parametros.get('puesto') || ''; 
+    const puestoActual = parametros.get('puesto') || '';
     const ahora = new Date();
     const hora = ahora.getHours();
     const diaSemana = ahora.getDay();
-
     if (puestoActual === 'foodtruck') {
         if (hora < 10 || hora >= 18) {
             Swal.fire({
@@ -268,7 +246,7 @@ function abrirModalEntrega() {
             return;
         }
     } else {
-        if (diaSemana === 1 || diaSemana === 2) { 
+        if (diaSemana === 1 || diaSemana === 2) {
             if (hora < 8 || hora >= 21) {
                 Swal.fire({
                     icon: 'warning',
@@ -280,7 +258,7 @@ function abrirModalEntrega() {
                 });
                 return;
             }
-        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
+        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) {
             if (hora < 8 || hora >= 23) {
                  Swal.fire({
                      icon: 'warning',
@@ -292,7 +270,7 @@ function abrirModalEntrega() {
                  });
                  return;
             }
-        } else { 
+        } else {
             if (hora < 8 || hora >= 19) {
                  Swal.fire({
                      icon: 'warning',
@@ -306,37 +284,29 @@ function abrirModalEntrega() {
             }
         }
     }
-
-    cerrarCarrito(); 
+    cerrarCarrito();
     document.getElementById('modal-entrega').classList.add('activo');
-    document.body.style.overflow = 'hidden'; 
-
+    document.body.style.overflow = 'hidden';
     const labelMesa = document.getElementById('label-mesa');
     const radioMostrador = document.querySelector('input[name="tipo_entrega"][value="mostrador"]');
     const puestosSinMesa = ['kiosco', 'barra', 'parrilla', 'foodtruck'];
-    
     if (puestosSinMesa.includes(puestoActual)) {
         if(labelMesa) labelMesa.style.display = 'none';
-        if(radioMostrador) radioMostrador.checked = true; 
-    } else { 
-        if(labelMesa) labelMesa.style.display = 'block'; 
+        if(radioMostrador) radioMostrador.checked = true;
+    } else {
+        if(labelMesa) labelMesa.style.display = 'block';
     }
-    
     toggleFormularioMesa();
 }
-
 function cerrarModalEntrega() {
     document.getElementById('modal-entrega').classList.remove('activo');
-    document.body.style.overflow = 'auto'; 
+    document.body.style.overflow = 'auto';
 }
-
 function toggleFormularioMesa() {
     const opcionMesa = document.querySelector('input[name="tipo_entrega"]:checked');
     const pagoEfectivo = document.querySelector('input[name="tipo_pago"]:checked');
-    
     const formMesa = document.getElementById('form-mesa');
     const formTelefono = document.getElementById('form-telefono');
-
     if (formTelefono) {
         if (pagoEfectivo && pagoEfectivo.value === 'efectivo') {
             formTelefono.classList.remove('oculto');
@@ -346,7 +316,6 @@ function toggleFormularioMesa() {
             formTelefono.style.display = 'none';
         }
     }
-
     if (formMesa) {
         if (opcionMesa && opcionMesa.value === 'mesa') {
             formMesa.classList.remove('oculto');
@@ -356,20 +325,16 @@ function toggleFormularioMesa() {
             formMesa.style.display = 'none';
         }
     }
-
     const totalTexto = document.getElementById('carrito-precio-total').innerText;
     const totalOriginal = parseFloat(totalTexto) || 0;
     let totalFinal = totalOriginal;
-    
     const avisoDescuento = document.getElementById('modal-descuento-aviso');
     const modalTotalFinal = document.getElementById('modal-total-final');
     const modalTotalOriginal = document.getElementById('modal-total-original');
-
     const parametros = new URLSearchParams(window.location.search);
     const puestoActual = parametros.get('puesto') || '';
-
     if (puestoActual === 'foodtruck' && pagoEfectivo && pagoEfectivo.value === 'efectivo') {
-        totalFinal = totalOriginal * 0.90; 
+        totalFinal = totalOriginal * 0.90;
         if(avisoDescuento) avisoDescuento.style.display = 'inline-block';
         if(modalTotalOriginal) {
             modalTotalOriginal.style.display = 'inline';
@@ -379,51 +344,44 @@ function toggleFormularioMesa() {
         if(avisoDescuento) avisoDescuento.style.display = 'none';
         if(modalTotalOriginal) modalTotalOriginal.style.display = 'none';
     }
-
     if (modalTotalFinal) {
         modalTotalFinal.innerText = '$' + totalFinal.toFixed(2);
     }
 }
-
 // ==========================================================================
-// MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO / NAVE / WA
+// # MÓDULO 3: PROCESAMIENTO AJAX HACIA DJANGO Y MERCADO PAGO / NAVE / WA
 // ==========================================================================
 
 function validarYEnviar(event) {
     if (event) event.preventDefault();
-
     let nombreCliente = document.getElementById('nombre_cliente').value.trim();
     const telefonoInput = document.getElementById('telefono_cliente');
-    const telefonoCliente = telefonoInput ? telefonoInput.value.trim() : ""; 
+    const telefonoCliente = telefonoInput ? telefonoInput.value.trim() : "";
     const comentarios = document.getElementById('comentarios_pedido') ? document.getElementById('comentarios_pedido').value.trim() : "";
     const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
     const tipoPagoElement = document.querySelector('input[name="tipo_pago"]:checked');
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-    
-    if(!tipoEntregaElement || !tipoPagoElement) { 
+    if(!tipoEntregaElement || !tipoPagoElement) {
         Swal.fire({
             icon: 'warning',
             title: 'Faltan datos',
             text: 'Por favor completá opciones de entrega y pago.',
             confirmButtonColor: '#1e7b45'
         });
-        return; 
+        return;
     }
-    
     const tipoEntrega = tipoEntregaElement.value;
     const tipoPago = tipoPagoElement.value;
     let numeroMesa = "";
-    
-    if (nombreCliente === "") { 
+    if (nombreCliente === "") {
         Swal.fire({
             icon: 'warning',
             title: 'Falta tu nombre',
             text: 'Escribí tu nombre y apellido para identificarte.',
             confirmButtonColor: '#1e7b45'
         });
-        return; 
+        return;
     }
-
     if (tipoPago === 'efectivo' && telefonoCliente === "") {
         Swal.fire({
             icon: 'warning',
@@ -431,22 +389,20 @@ function validarYEnviar(event) {
             text: 'Por favor dejanos tu WhatsApp para coordinar el pago.',
             confirmButtonColor: '#1e7b45'
         });
-        return; 
+        return;
     }
-
     if (tipoEntrega === 'mesa') {
         numeroMesa = document.getElementById('numero_mesa').value.trim();
-        if (numeroMesa === "") { 
+        if (numeroMesa === "") {
             Swal.fire({
                 icon: 'warning',
                 title: 'Número de Mesa',
                 text: 'Ingresá el número de mesa donde estás.',
                 confirmButtonColor: '#1e7b45'
             });
-            return; 
+            return;
         }
     }
-
     let comentariosFinales = comentarios;
     if (tipoEntrega === 'mesa') {
         const checkArmar = document.getElementById('armar_mesa');
@@ -454,11 +410,9 @@ function validarYEnviar(event) {
             comentariosFinales = comentariosFinales ? comentariosFinales + " | FALTA ARMAR MESA" : "FALTA ARMAR MESA";
         }
     }
-    
     if (comentariosFinales !== "") {
         nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99);
     }
-
     // 🔥 FIX DEL CARTEL TRANSPARENTE: Se actualizó background a var(--card-bg) 🔥
     Swal.fire({
         title: 'Procesando...',
@@ -466,19 +420,17 @@ function validarYEnviar(event) {
         imageUrl: '/static/img/corriendo.gif',
         imageWidth: 120,
         showConfirmButton: false,
-        allowOutsideClick: false, 
+        allowOutsideClick: false,
         allowEscapeKey: false,
         background: 'var(--card-bg)',
         color: 'var(--text-color)'
     });
-
     const formData = new FormData();
     formData.append('nombre_cliente', nombreCliente);
     formData.append('telefono_cliente', telefonoCliente);
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
-
     fetch('/procesar/', {
         method: 'POST',
         body: formData,
@@ -506,7 +458,7 @@ function validarYEnviar(event) {
             } else if (tipoPago === 'efectivo') {
                 let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : `pedí para retirar en el mostrador`;
                 let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
-                let numeroBuffet = "5491178246455"; 
+                let numeroBuffet = "5491178246455";
                 let linkWa = `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}`;
                 Swal.fire({
                     title: '¡Pedido Registrado!',
@@ -517,8 +469,8 @@ function validarYEnviar(event) {
                     allowOutsideClick: false,
                     background: 'var(--card-bg)',
                     color: 'var(--text-color)'
-                }).then(() => { 
-                    window.open(linkWa, '_blank'); 
+                }).then(() => {
+                    window.open(linkWa, '_blank');
                     setTimeout(() => {
                         window.location.href = `/seguimiento/${datos.pedido_id}/`;
                     }, 500);
@@ -533,171 +485,122 @@ function validarYEnviar(event) {
         Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.', background: 'var(--card-bg)', color: 'var(--text-color)' });
     });
 }
-
 // ==========================================================================
-// MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL
+
+// # MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL
 //           OPCIONES SIN CONFLICTO ENTRE PRODUCTOS REPETIDOS
 // ==========================================================================
 
 function actualizarPrecioVisual(contenedor) {
-
     if (!contenedor) {
         return;
     }
-
-
     const tarjeta =
         contenedor.closest(
             '.tarjeta-producto'
         );
-
-
     if (!tarjeta) {
         return;
     }
-
-
     const precioElement =
         tarjeta.querySelector(
             '.precio'
         );
-
-
     if (!precioElement) {
         return;
     }
-
-
     if (
         !precioElement.dataset.precioOriginal
     ) {
-
         const precioBaseTexto =
             precioElement.innerText
                 .replace('$', '')
                 .replace(',', '.');
-
-
         precioElement.dataset.precioOriginal =
             parseFloat(
                 precioBaseTexto
             );
     }
-
-
     let precioActual =
         parseFloat(
             precioElement.dataset.precioOriginal
         );
-
-
     contenedor
         .querySelectorAll(
             'input:checked'
         )
         .forEach(
             input => {
-
                 const texto =
                     input.value;
-
-
                 if (
                     texto.includes(
                         '(+'
                     )
                 ) {
-
                     const extra =
                         parseFloat(
                             texto
                                 .split('(+')[1]
                                 .split(')')[0]
                         );
-
-
                     if (
                         !isNaN(extra)
                     ) {
-
                         precioActual +=
                             extra;
                     }
                 }
-
-
                 if (
                     texto.includes(
                         '(-'
                     )
                 ) {
-
                     const descuento =
                         parseFloat(
                             texto
                                 .split('(-')[1]
                                 .split(')')[0]
                         );
-
-
                     if (
                         !isNaN(
                             descuento
                         )
                     ) {
-
                         precioActual -=
                             descuento;
                     }
                 }
             }
         );
-
-
     precioElement.innerText =
         '$'
         +
         precioActual.toFixed(
             2
         );
-
-
     precioElement.style.transition =
         'all 0.3s ease';
-
-
     precioElement.style.transform =
         'scale(1.15)';
-
-
     precioElement.style.color =
         'var(--naranja-sterak)';
-
-
     setTimeout(
         () => {
-
             precioElement.style.transform =
                 'scale(1)';
-
-
             precioElement.style.color =
                 '';
-
         },
         300
     );
 }
-
-
 // ==========================================================================
-// GENERAR OPCIONES
+// # Generar Opciones
 // ==========================================================================
-
 document.addEventListener(
     'DOMContentLoaded',
     function () {
-
         document
             .querySelectorAll(
                 '.opciones-contenedor'
@@ -707,142 +610,96 @@ document.addEventListener(
                     contenedor,
                     indiceContenedor
                 ) => {
-
                     const atributos = [
-
                         {
                             nombre:
                                 'Variante',
-
                             valor:
                                 contenedor.dataset.variante,
-
                             clave:
                                 'variante',
-
                             tipo:
                                 'radio'
                         },
-
                         {
                             nombre:
                                 'Guarnición',
-
                             valor:
                                 contenedor.dataset.guarnicion,
-
                             clave:
                                 'guarnicion',
-
                             tipo:
                                 'radio'
                         },
-
                         {
                             nombre:
                                 'Punto de cocción',
-
                             valor:
                                 contenedor.dataset.punto,
-
                             clave:
                                 'punto',
-
                             tipo:
                                 'radio'
                         },
-
                         {
                             nombre:
                                 'Relleno',
-
                             valor:
                                 contenedor.dataset.relleno,
-
                             clave:
                                 'relleno',
-
                             tipo:
                                 'radio'
                         },
-
                         {
                             nombre:
                                 'Salsa',
-
                             valor:
                                 contenedor.dataset.salsa,
-
                             clave:
                                 'salsa',
-
                             tipo:
                                 'radio'
                         },
-
                         {
                             nombre:
                                 'Hielo',
-
                             valor:
                                 contenedor.dataset.hielo,
-
                             clave:
                                 'hielo',
-
                             tipo:
                                 'radio'
                         },
-
                         {
                             nombre:
                                 'Adicional',
-
                             valor:
                                 contenedor.dataset.adicional,
-
                             clave:
                                 'adicional',
-
                             tipo:
                                 'checkbox'
                         }
-
                     ];
-
-
                     let tieneOpciones =
                         false;
-
-
                     const wrapper =
                         document.createElement(
                             'div'
                         );
-
-
                     wrapper.className =
                         'opciones-wrapper';
-
-
                     wrapper.style.display =
                         'none';
-
-
                     wrapper.style.flexDirection =
                         'column';
-
-
                     wrapper.style.gap =
                         '8px';
-
-
                     const tarjetaProducto =
                         contenedor.closest(
                             '.tarjeta-producto'
                         );
-
-
                     const nombreDelPlato =
                         tarjetaProducto
                             ?
@@ -852,8 +709,6 @@ document.addEventListener(
                                 .toLowerCase()
                             :
                             '';
-
-
                     const esPlatoDeHuevo =
                         nombreDelPlato.includes(
                             'omel'
@@ -862,11 +717,8 @@ document.addEventListener(
                         nombreDelPlato.includes(
                             'tortilla'
                         );
-
-
                     atributos.forEach(
                         attr => {
-
                             if (
                                 attr.valor
                                 &&
@@ -874,17 +726,12 @@ document.addEventListener(
                                 !==
                                 ''
                             ) {
-
                                 tieneOpciones =
                                     true;
-
-
                                 const grupo =
                                     document.createElement(
                                         'div'
                                     );
-
-
                                 grupo.className =
                                     'opciones-grupo grupo-'
                                     +
@@ -893,12 +740,8 @@ document.addEventListener(
                                     '-'
                                     +
                                     contenedor.dataset.id;
-
-
                                 grupo.dataset.clave =
                                     attr.clave;
-
-
                                 grupo.dataset.requerido =
                                     (
                                         attr.tipo
@@ -909,8 +752,6 @@ document.addEventListener(
                                         'true'
                                         :
                                         'false';
-
-
                                 const txtOpcional =
                                     (
                                         attr.tipo
@@ -921,8 +762,6 @@ document.addEventListener(
                                         ' (Opcional)'
                                         :
                                         '';
-
-
                                 grupo.innerHTML =
                                     '<div class="opciones-titulo">'
                                     +
@@ -935,37 +774,24 @@ document.addEventListener(
                                     ':'
                                     +
                                     '</div>';
-
-
                                 attr.valor
                                     .split(',')
                                     .forEach(
                                         opcion => {
-
                                             const label =
                                                 document.createElement(
                                                     'label'
                                                 );
-
-
                                             label.className =
                                                 'opcion-item';
-
-
                                             const input =
                                                 document.createElement(
                                                     'input'
                                                 );
-
-
                                             input.type =
                                                 attr.tipo;
-
-
                                             input.value =
                                                 opcion.trim();
-
-
                                             // Cada copia del producto
                                             // tiene su propio grupo de radios.
                                             if (
@@ -973,7 +799,6 @@ document.addEventListener(
                                                 ===
                                                 'radio'
                                             ) {
-
                                                 input.name =
                                                     'radio-'
                                                     +
@@ -986,68 +811,47 @@ document.addEventListener(
                                                     '-'
                                                     +
                                                     indiceContenedor;
-
                                             } else {
-
                                                 input.className =
                                                     'chk-adicional-'
                                                     +
                                                     contenedor.dataset.id;
                                             }
-
-
                                             input.addEventListener(
                                                 'change',
                                                 () => {
-
                                                     grupo
                                                         .classList
                                                         .remove(
                                                             'error'
                                                         );
-
-
                                                     actualizarPrecioVisual(
                                                         contenedor
                                                     );
                                                 }
                                             );
-
-
                                             const marcador =
                                                 document.createElement(
                                                     'div'
                                                 );
-
-
                                             marcador.className =
                                                 'opcion-marcador';
-
-
                                             label.appendChild(
                                                 input
                                             );
-
-
                                             label.appendChild(
                                                 marcador
                                             );
-
-
                                             label.appendChild(
                                                 document.createTextNode(
                                                     opcion.trim()
                                                 )
                                             );
-
-
                                             grupo.appendChild(
                                                 label
                                             );
                                         }
                                     );
-
-
                                 if (
                                     attr.clave
                                     ===
@@ -1055,109 +859,71 @@ document.addEventListener(
                                     &&
                                     !esPlatoDeHuevo
                                 ) {
-
                                     const avisoParrilla =
                                         document.createElement(
                                             'div'
                                         );
-
-
                                     avisoParrilla.style.fontSize =
                                         '0.8rem';
-
-
                                     avisoParrilla.style.color =
                                         'var(--naranja-brillo)';
-
-
                                     avisoParrilla.style.fontWeight =
                                         'bold';
-
-
                                     avisoParrilla.style.marginTop =
                                         '4px';
-
-
                                     avisoParrilla.innerHTML =
                                         '⏱️ La carne tiene una espera de 20 a 40 min según cocción.';
-
-
                                     grupo.appendChild(
                                         avisoParrilla
                                     );
                                 }
-
-
                                 wrapper.appendChild(
                                     grupo
                                 );
                             }
                         }
                     );
-
-
                     if (
                         tieneOpciones
                     ) {
-
                         const btnToggle =
                             document.createElement(
                                 'button'
                             );
-
-
                         btnToggle.type =
                             'button';
-
-
                         btnToggle.className =
                             'btn-toggle-opciones';
-
-
                         btnToggle.innerHTML =
                             'Personalizar '
                             +
                             '<span class="icono-toggle">▼</span>';
-
-
                         btnToggle.addEventListener(
                             'click',
                             () => {
-
                                 if (
                                     wrapper.style.display
                                     ===
                                     'none'
                                 ) {
-
                                     wrapper.style.display =
                                         'flex';
-
-
                                     btnToggle.innerHTML =
                                         'Ocultar '
                                         +
                                         '<span class="icono-toggle">▲</span>';
-
-
                                     btnToggle
                                         .classList
                                         .add(
                                             'abierto'
                                         );
-
                                 } else {
-
                                     wrapper.style.display =
                                         'none';
-
-
                                     btnToggle.innerHTML =
                                         'Personalizar '
                                         +
                                         '<span class="icono-toggle">▼</span>';
-
-
                                     btnToggle
                                         .classList
                                         .remove(
@@ -1166,13 +932,9 @@ document.addEventListener(
                                 }
                             }
                         );
-
-
                         contenedor.appendChild(
                             btnToggle
                         );
-
-
                         contenedor.appendChild(
                             wrapper
                         );
@@ -1181,32 +943,23 @@ document.addEventListener(
             );
     }
 );
-
-
 // ==========================================================================
-// AGREGAR PRODUCTO CON SUS OPCIONES
+// # Agregar Producto Con Sus Opciones
 // ==========================================================================
-
 function agregarConOpciones(
     productoId,
     boton
 ) {
-
     // IMPORTANTE:
     // Ya no buscamos el producto en toda la página.
     // Buscamos dentro de la tarjeta exacta cuyo botón se tocó.
-
     const tarjeta =
         boton.closest(
             '.tarjeta-producto'
         );
-
-
     if (!tarjeta) {
         return;
     }
-
-
     const contenedor =
         tarjeta.querySelector(
             '.opciones-contenedor[data-id="'
@@ -1215,54 +968,35 @@ function agregarConOpciones(
             +
             '"]'
         );
-
-
     if (!contenedor) {
         return;
     }
-
-
     const parametrosActuales =
         new URLSearchParams(
             window.location.search
         );
-
-
     const puesto =
         parametrosActuales.get(
             'puesto'
         )
         ||
         '';
-
-
     let fetchParams =
         new URLSearchParams();
-
-
     if (puesto) {
-
         fetchParams.append(
             'puesto',
             puesto
         );
     }
-
-
     let faltanOpciones =
         false;
-
-
     let teniaPuntoDeCoccion =
         false;
-
-
     const tarjetaProducto =
         contenedor.closest(
             '.tarjeta-producto'
         );
-
-
     const nombreDelPlato =
         tarjetaProducto
             ?
@@ -1272,8 +1006,6 @@ function agregarConOpciones(
                 .toLowerCase()
             :
             '';
-
-
     const esPlatoDeHuevo =
         nombreDelPlato.includes(
             'omel'
@@ -1282,64 +1014,45 @@ function agregarConOpciones(
         nombreDelPlato.includes(
             'tortilla'
         );
-
-
     contenedor
         .querySelectorAll(
             '.opciones-grupo'
         )
         .forEach(
             grupo => {
-
                 const clave =
                     grupo.dataset.clave;
-
-
                 const esRequerido =
                     grupo.dataset.requerido
                     ===
                     'true';
-
-
                 if (
                     esRequerido
                 ) {
-
                     const inputSeleccionado =
                         grupo.querySelector(
                             'input[type="radio"]:checked'
                         );
-
-
                     if (
                         !inputSeleccionado
                     ) {
-
                         grupo
                             .classList
                             .add(
                                 'error'
                             );
-
-
                         faltanOpciones =
                             true;
-
                     } else {
-
                         grupo
                             .classList
                             .remove(
                                 'error'
                             );
-
-
                         fetchParams.append(
                             clave,
                             inputSeleccionado.value
                         );
-
-
                         if (
                             clave
                             ===
@@ -1347,43 +1060,34 @@ function agregarConOpciones(
                             &&
                             !esPlatoDeHuevo
                         ) {
-
                             teniaPuntoDeCoccion =
                                 true;
                         }
                     }
-
                 } else if (
                     clave
                     ===
                     'adicional'
                 ) {
-
                     let adicionalesElegidos =
                         [];
-
-
                     grupo
                         .querySelectorAll(
                             'input[type="checkbox"]:checked'
                         )
                         .forEach(
                             chk => {
-
                                 adicionalesElegidos
                                     .push(
                                         chk.value
                                     );
                             }
                         );
-
-
                     if (
                         adicionalesElegidos.length
                         >
                         0
                     ) {
-
                         fetchParams.append(
                             'adicional',
                             adicionalesElegidos.join(
@@ -1394,28 +1098,20 @@ function agregarConOpciones(
                 }
             }
         );
-
-
     // ======================================================================
-    // FALTAN OPCIONES
+    // # FALTAN OPCIONES
     // ======================================================================
-
     if (
         faltanOpciones
     ) {
-
         const wrapper =
             contenedor.querySelector(
                 '.opciones-wrapper'
             );
-
-
         const btnToggle =
             contenedor.querySelector(
                 '.btn-toggle-opciones'
             );
-
-
         if (
             wrapper
             &&
@@ -1423,21 +1119,15 @@ function agregarConOpciones(
             ===
             'none'
         ) {
-
             wrapper.style.display =
                 'flex';
-
-
             if (
                 btnToggle
             ) {
-
                 btnToggle.innerHTML =
                     'Ocultar '
                     +
                     '<span class="icono-toggle">▲</span>';
-
-
                 btnToggle
                     .classList
                     .add(
@@ -1445,33 +1135,23 @@ function agregarConOpciones(
                     );
             }
         }
-
-
         Swal.fire(
             {
                 icon:
                     'error',
-
                 title:
                     'Falta seleccionar opciones',
-
                 text:
                     'Por favor, seleccioná las opciones marcadas en rojo.',
-
                 confirmButtonColor:
                     '#ff6600'
             }
         );
-
-
         return;
     }
-
-
     // ======================================================================
-    // AGREGAR AL CARRITO
+    // # AGREGAR AL CARRITO
     // ======================================================================
-
     const urlFinal =
         '/carrito/agregar/'
         +
@@ -1480,20 +1160,12 @@ function agregarConOpciones(
         '/?'
         +
         fetchParams.toString();
-
-
     const textoOriginal =
         boton.innerText;
-
-
     boton.innerText =
         'Cargando...';
-
-
     boton.disabled =
         true;
-
-
     fetch(
         urlFinal
     )
@@ -1503,54 +1175,37 @@ function agregarConOpciones(
         )
         .then(
             data => {
-
                 boton.disabled =
                     false;
-
-
                 if (
                     data.status
                     ===
                     'ok'
                 ) {
-
                     if (
                         teniaPuntoDeCoccion
                     ) {
-
                         Swal.fire(
                             {
                                 icon:
                                     'info',
-
                                 title:
                                     '¡Marchando a la Parrilla! 🥩',
-
                                 text:
                                     'Recordá que la carne tiene un tiempo de espera de 20 a 40 minutos según el punto de cocción elegido.',
-
                                 confirmButtonColor:
                                     '#ff6600',
-
                                 timer:
                                     5000
                             }
                         );
                     }
-
-
                     boton.innerText =
                         '¡Agregado! ✔';
-
-
                     boton.style.backgroundColor =
                         'var(--naranja-sterak)';
-
-
                     boton.style.color =
                         '#000';
-
-
                     // Limpiamos únicamente esta tarjeta.
                     contenedor
                         .querySelectorAll(
@@ -1558,97 +1213,65 @@ function agregarConOpciones(
                         )
                         .forEach(
                             input => {
-
                                 input.checked =
                                     false;
                             }
                         );
-
-
                     actualizarPrecioVisual(
                         contenedor
                     );
-
-
                     const wrapper =
                         contenedor.querySelector(
                             '.opciones-wrapper'
                         );
-
-
                     const btnToggle =
                         contenedor.querySelector(
                             '.btn-toggle-opciones'
                         );
-
-
                     if (
                         wrapper
                     ) {
-
                         wrapper.style.display =
                             'none';
                     }
-
-
                     if (
                         btnToggle
                     ) {
-
                         btnToggle.innerHTML =
                             'Personalizar '
                             +
                             '<span class="icono-toggle">▼</span>';
-
-
                         btnToggle
                             .classList
                             .remove(
                                 'abierto'
                             );
                     }
-
-
                     setTimeout(
                         () => {
-
                             boton.innerText =
                                 textoOriginal;
-
-
                             boton.style.backgroundColor =
                                 '';
-
-
                             boton.style.color =
                                 '';
-
                         },
                         1500
                     );
-
-
                     const badge =
                         document.getElementById(
                             'badge-contador'
                         );
-
-
                     if (
                         badge
                     ) {
-
                         badge.innerText =
                             data.total_items;
                     }
-
-
                     const carritoSidebar =
                         document.getElementById(
                             'carrito-sidebar'
                         );
-
-
                     if (
                         carritoSidebar
                         &&
@@ -1658,24 +1281,17 @@ function agregarConOpciones(
                                 'abierto'
                             )
                     ) {
-
                         cargarDetalleCarrito();
                     }
-
                 } else {
-
                     boton.innerText =
                         textoOriginal;
-
-
                     Swal.fire(
                         {
                             icon:
                                 'error',
-
                             title:
                                 'No se pudo agregar',
-
                             text:
                                 data.mensaje
                                 ||
@@ -1687,29 +1303,20 @@ function agregarConOpciones(
         )
         .catch(
             error => {
-
                 console.error(
                     'Error agregando producto:',
                     error
                 );
-
-
                 boton.disabled =
                     false;
-
-
                 boton.innerText =
                     textoOriginal;
-
-
                 Swal.fire(
                     {
                         icon:
                             'error',
-
                         title:
                             'Error de conexión',
-
                         text:
                             'No se pudo agregar el producto al carrito.'
                     }
@@ -1717,9 +1324,8 @@ function agregarConOpciones(
             }
         );
 }
-
 // ==========================================================================
-// MÓDULO 5: DASHBOARD, PANEL DE CONTROL Y ADMINISTRACIÓN AJAX
+// # MÓDULO 5: DASHBOARD, PANEL DE CONTROL Y ADMINISTRACIÓN AJAX
 // ==========================================================================
 
 function abrirTab(tabId, btnElement) {
@@ -1735,16 +1341,14 @@ function abrirTab(tabId, btnElement) {
     }
     localStorage.setItem('tabDashboardActiva', tabId);
 }
-
 document.addEventListener("DOMContentLoaded", function() {
     if(document.querySelector('.dash-tabs') || document.querySelector('.panel-tabs')) {
         let tabGuardada = localStorage.getItem('tabDashboardActiva') || 'pedidos';
         abrirTab(tabGuardada, document.getElementById('btn-tab-' + tabGuardada));
     }
 });
-
 function cambiarEstadoAjax(event, elemento, nuevoEstado, requiereConfirmacion=false) {
-    event.preventDefault(); 
+    event.preventDefault();
     if(requiereConfirmacion) {
         Swal.fire({
             title: '¿Seguro que querés cancelar?',
@@ -1763,13 +1367,11 @@ function cambiarEstadoAjax(event, elemento, nuevoEstado, requiereConfirmacion=fa
         procesarCambioEstado(elemento, nuevoEstado);
     }
 }
-
 function procesarCambioEstado(elemento, nuevoEstado) {
     const url = elemento.getAttribute('href');
     const textoOriginal = elemento.innerHTML;
     elemento.innerHTML = '⏳...';
     elemento.style.pointerEvents = 'none';
-
     fetch(url, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
     .then(res => res.json())
     .then(data => {
@@ -1778,7 +1380,6 @@ function procesarCambioEstado(elemento, nuevoEstado) {
             tr.style.transition = "0.3s";
             const etiqueta = tr.querySelector('.badge-estado');
             const contenedorBotones = tr.querySelector('td:last-child div');
-            
             if(nuevoEstado === 'cancelado') {
                 tr.style.opacity = '0.5';
                 if(etiqueta) {
@@ -1787,7 +1388,7 @@ function procesarCambioEstado(elemento, nuevoEstado) {
                     etiqueta.style.color = 'white';
                     etiqueta.className = "badge-estado badge-cancelado";
                 }
-                if(contenedorBotones) contenedorBotones.style.display = 'none'; 
+                if(contenedorBotones) contenedorBotones.style.display = 'none';
             } else if (nuevoEstado === 'listo') {
                 tr.style.borderLeft = '5px solid var(--verde-sanmartin, #28a745)';
                 if(etiqueta) {
@@ -1805,7 +1406,7 @@ function procesarCambioEstado(elemento, nuevoEstado) {
                     etiqueta.style.color = 'white';
                     etiqueta.className = "badge-estado badge-entregado";
                 }
-                if(contenedorBotones) contenedorBotones.style.display = 'none'; 
+                if(contenedorBotones) contenedorBotones.style.display = 'none';
             } else if (nuevoEstado === 'demorado') {
                 if(etiqueta) {
                     etiqueta.innerText = 'Demorado';
@@ -1831,7 +1432,6 @@ function procesarCambioEstado(elemento, nuevoEstado) {
         Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error de conexión.', background: 'var(--card-bg)', color: 'var(--text-color)' });
     });
 }
-
 function editarPrecioAjax(event, form) {
     event.preventDefault();
     const btn = form.querySelector('button');
@@ -1847,7 +1447,6 @@ function editarPrecioAjax(event, form) {
         }, 1500);
     });
 }
-
 function cambiarDisponibilidadAjax(event, el) {
     event.preventDefault();
     fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
@@ -1859,7 +1458,6 @@ function cambiarDisponibilidadAjax(event, el) {
         el.className = data.disponible ? 'btn-panel btn-gris' : 'btn-panel btn-verde';
     });
 }
-
 function eliminarProductoAjax(event, el) {
     event.preventDefault();
     Swal.fire({
@@ -1884,13 +1482,12 @@ function eliminarProductoAjax(event, el) {
         }
     });
 }
-
 function ejecutarAjax(event, el) {
     event.preventDefault();
     fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
-    .then(response => response.json()) 
+    .then(response => response.json())
     .then(data => {
-        const estaAbierto = data.esta_abierto; 
+        const estaAbierto = data.esta_abierto;
         el.innerText = estaAbierto ? "Cerrar" : "Abrir";
         el.classList.remove('btn-verde', 'btn-rojo');
         el.classList.add(estaAbierto ? 'btn-rojo' : 'btn-verde');
@@ -1899,9 +1496,8 @@ function ejecutarAjax(event, el) {
         p.style.color = estaAbierto ? "var(--verde-sanmartin)" : "var(--error)";
     });
 }
-
 function actualizarPuestosAjax(event, form) {
-    event.preventDefault(); 
+    event.preventDefault();
     fetch(form.action, { method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'} })
     .then(() => {
         form.style.backgroundColor = "rgba(40, 167, 69, 0.1)";
@@ -1909,16 +1505,13 @@ function actualizarPuestosAjax(event, form) {
     })
     .catch(error => Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error al guardar.', background: 'var(--card-bg)', color: 'var(--text-color)' }));
 }
-
 let deferredPrompt;
 let clicsIOS = parseInt(localStorage.getItem('clicsIOS')) || 0;
-
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
     document.getElementById('btn-instalar-nav').style.display = 'block';
 });
-
 document.getElementById('btn-instalar-nav').addEventListener('click', async () => {
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     if (deferredPrompt) {
@@ -1931,17 +1524,15 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
         if (clicsIOS >= 1) { alert("Para tener el Buffet en tu inicio: Tocá el botón 'Compartir' (el cuadrado con la flecha) y elegí 'Agregar al inicio'."); }
     }
 });
-
 window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').style.display = 'none'; });
+// ==========================================================================
+// # MÓDULO 6: CONTROL DE MODO OSCURO / CLARO
+// ==========================================================================
 
-// ==========================================================================
-// MÓDULO 6: CONTROL DE MODO OSCURO / CLARO
-// ==========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     const themeToggle = document.getElementById('theme-toggle');
     const currentTheme = localStorage.getItem('theme') || 'dark';
     document.body.setAttribute('data-theme', currentTheme);
-    
     if(themeToggle) {
         themeToggle.checked = (currentTheme === 'dark');
         themeToggle.addEventListener('change', () => {
@@ -1951,19 +1542,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+// ==========================================================================
+// # MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
+// ==========================================================================
 
-// ==========================================================================
-// MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
-// ==========================================================================
 function abrirCierreCaja() {
     fetch('/api/resumen-ventas/')
         .then(res => res.json())
         .then(data => {
             if(data.status === 'ok') {
                 document.getElementById('gran-total-cierre').innerText = '$' + data.gran_total.toLocaleString('es-AR', {minimumFractionDigits: 2});
-                
                 let htmlMostradores = '';
-                
                 if(data.mostradores.length === 0) {
                     htmlMostradores = '<p style="text-align:center; color: var(--texto-mutado);">No hay ventas registradas en este turno.</p>';
                 } else {
@@ -1977,7 +1566,6 @@ function abrirCierreCaja() {
                                 </div>`;
                             });
                         } else { htmlProductos = '<span style="color: var(--texto-mutado); font-size: 0.85rem;">Sin productos vendidos.</span>'; }
-
                         htmlMostradores += `
                         <details class="panel-accordion" style="margin-bottom: 12px; border: 1px solid var(--borde); background: var(--bg-color); border-radius: 8px;">
                             <summary style="padding: 12px 15px; font-size: 1.05rem; border-left: 4px solid var(--dorado-sanmartin); background: transparent; cursor: pointer;">
@@ -2005,15 +1593,12 @@ function abrirCierreCaja() {
                         `;
                     });
                 }
-                
                 document.getElementById('contenedor-mostradores').innerHTML = htmlMostradores;
                 document.getElementById('modalCierre').classList.add('activo');
             }
         }).catch(error => console.error("Error al obtener cierre:", error));
 }
-
 function cerrarCierreCaja() { document.getElementById('modalCierre').classList.remove('activo'); }
-
 function confirmarCierreYLimpiar() {
     Swal.fire({
         title: '¿Seguro que querés cerrar el turno?',
@@ -2028,49 +1613,40 @@ function confirmarCierreYLimpiar() {
         color: 'var(--text-color)'
     }).then((result) => { if (result.isConfirmed) { window.location.href = "/dashboard/eliminar-todo/"; } });
 }
+// ==========================================================================
+// # MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)
+// ==========================================================================
 
-// ==========================================================================
-// MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)
-// ==========================================================================
 function renderizarMesas() {
     const grid = document.getElementById('grid-mesas');
     if(!grid) return;
-
     let mesas = {};
-
     document.querySelectorAll('.fila-pedido').forEach(fila => {
         const badge = fila.querySelector('.badge-estado');
         if (badge) {
             const estadoTexto = badge.innerText.toLowerCase();
             if (estadoTexto.includes('cancelado') || estadoTexto.includes('entregado')) { return; }
         }
-
         if (fila.style.display === 'none' || fila.style.opacity === '0.5') { return; }
-
         const esEfectivo = fila.querySelector('td:first-child').innerText.toUpperCase().includes('EFECTIVO');
         if (!esEfectivo) return;
-
         const htmlDetalle = fila.querySelector('.order-details-box').innerHTML;
         const matchMesa = htmlDetalle.match(/\(Mesa\s+([^)]+)\)/i);
-
         if (matchMesa) {
             const numMesa = matchMesa[1].trim();
             const totalTexto = fila.querySelector('td:nth-child(3)').innerText;
             const total = parseFloat(totalTexto.replace('$', '').trim()) || 0;
             const idPedido = fila.id.replace('pedido-', '');
-
             if(!mesas[numMesa]) mesas[numMesa] = { total: 0, pedidos: [] };
             mesas[numMesa].total += total;
             mesas[numMesa].pedidos.push(idPedido);
         }
     });
-
     grid.innerHTML = '';
     if (Object.keys(mesas).length === 0) {
         grid.innerHTML = '<div class="mesa-empty">No hay mesas activas con pagos en efectivo por el momento.</div>';
         return;
     }
-
     for (let mesa in mesas) {
         const data = mesas[mesa];
         grid.innerHTML += `
@@ -2088,7 +1664,6 @@ function renderizarMesas() {
         `;
     }
 }
-
 function dividirCuenta(mesa, total) {
     Swal.fire({
         title: `Mesa ${mesa} - Dividir Cuenta`,
@@ -2111,7 +1686,6 @@ function dividirCuenta(mesa, total) {
         }
     });
 }
-
 function cobrarMesa(mesa, pedidosStr) {
     Swal.fire({
         title: `¿Cobrar Mesa ${mesa}?`,
@@ -2127,24 +1701,20 @@ function cobrarMesa(mesa, pedidosStr) {
     }).then((result) => {
         if (result.isConfirmed) {
             Swal.fire({title: 'Cobrando mesa...', showConfirmButton: false, background: 'var(--card-bg)', color: 'var(--text-color)'});
-
             const pedidos = pedidosStr.split(',');
             let fetchPromises = pedidos.map(id => {
                 const fila = document.getElementById(`pedido-${id}`);
                 if (!fila) return Promise.resolve();
-
                 const aTag = fila.querySelector('td:last-child a');
                 if (!aTag) {
                     fila.style.opacity = '0.5';
                     fila.style.display = 'none';
                     return Promise.resolve();
                 }
-
                 let baseHref = aTag.getAttribute('href');
                 let parts = baseHref.split('/');
                 parts[parts.length - 2] = 'entregado';
                 const finalUrl = parts.join('/');
-
                 return fetch(finalUrl, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
                     .then(res => res.json())
                     .then(data => {
@@ -2156,7 +1726,6 @@ function cobrarMesa(mesa, pedidosStr) {
                         }
                     });
             });
-
             Promise.all(fetchPromises).then(() => {
                 Swal.fire({ icon: 'success', title: '¡Mesa Cobrada!', text: `La mesa ${mesa} ya fue liquidada.`, confirmButtonColor: 'var(--verde-sanmartin)', background: 'var(--card-bg)', color: 'var(--text-color)' });
                 renderizarMesas();
@@ -2164,26 +1733,21 @@ function cobrarMesa(mesa, pedidosStr) {
         }
     });
 }
+// ==========================================================================
+// # MÓDULO 9: POS DE SALÓN - TECLADO + COMANDA FLOTANTE + PAGO PARCIAL
+// ==========================================================================
 
-// ==========================================================================
-// MÓDULO 9: POS DE SALÓN - TECLADO + COMANDA FLOTANTE + PAGO PARCIAL
-// ==========================================================================
 (function () {
     'use strict';
-
     var root = document.getElementById('salon-pos');
-
     if (!root) {
         return;
     }
-
     // ======================================================================
-    // PRODUCTOS
+    // # PRODUCTOS
     // ======================================================================
-
     var productosData = document.getElementById('salon-productos-data');
     var productos = [];
-
     try {
         productos = JSON.parse(
             productosData
@@ -2195,10 +1759,8 @@ function cobrarMesa(mesa, pedidosStr) {
             'No se pudieron leer los productos del salón:',
             error
         );
-
         productos = [];
     }
-
     productos = productos.map(function (producto) {
         return {
             id: Number(
@@ -2206,7 +1768,6 @@ function cobrarMesa(mesa, pedidosStr) {
                 ||
                 0
             ),
-
             codigo: String(
                 producto.codigo
                 ||
@@ -2216,13 +1777,11 @@ function cobrarMesa(mesa, pedidosStr) {
                 ||
                 ''
             ),
-
             nombre: String(
                 producto.nombre
                 ||
                 'Producto'
             ),
-
             precio: Number(
                 producto.precio
                 ||
@@ -2230,17 +1789,12 @@ function cobrarMesa(mesa, pedidosStr) {
             )
         };
     });
-
-
     // ======================================================================
-    // ESTADO / STORAGE
+    // # ESTADO / STORAGE
     // ======================================================================
-
-    var STORAGE_KEY =
+    var storageKey =
         'sistemasm_salon_cuentas_v2';
-
-
-    var STORAGE_ANTERIORES = [
+    var storageAnteriores = [
         'sistemasm_salon_cuentas_v1',
         'sistemasm_salon_cuentas_v0',
         'sterakfood_salon_cuentas_v5',
@@ -2250,218 +1804,143 @@ function cobrarMesa(mesa, pedidosStr) {
         'sterakfood_salon_cuentas_v1',
         'shortyfood_pos_salon_v2'
     ];
-
-
-    var MESA_ACTUAL_KEY =
+    var mesaActualKey =
         'sistemasm_salon_mesa_actual_v2';
-
-
     var cuentas =
         cargarCuentas();
-
-
     var mesaActual =
         cargarUltimaMesa();
-
-
     var sugerencias =
         [];
-
-
     var sugerenciaActiva =
         -1;
-
-
     var enviando =
         false;
-
-
     var modoParcial =
         false;
-
-
     var filaTeclado =
         0;
-
-
     // ======================================================================
-    // DOM
+    // # DOM
     // ======================================================================
-
     var botonesMesa =
         Array.prototype.slice.call(
             document.querySelectorAll(
                 '.salon-pos__mesa'
             )
         );
-
-
     var inputMesaRapida =
         document.getElementById(
             'input-mesa-rapida'
         );
-
-
     var tituloMesa =
         document.getElementById(
             'titulo-mesa'
         );
-
-
     var estadoMesa =
         document.getElementById(
             'estado-mesa'
         );
-
-
     var mensajeSeleccionar =
         document.getElementById(
             'mensaje-seleccionar-mesa'
         );
-
-
     var areaComanda =
         document.getElementById(
             'area-comanda'
         );
-
-
     var inputCant =
         document.getElementById(
             'input-cant'
         );
-
-
     var buscador =
         document.getElementById(
             'buscador'
         );
-
-
     var listaSugerencias =
         document.getElementById(
             'lista-sugerencias'
         );
-
-
     var listaComanda =
         document.getElementById(
             'lista-comanda'
         );
-
-
     var listaVacia =
         document.getElementById(
             'salon-lista-vacia'
         );
-
-
     var totalCuenta =
         document.getElementById(
             'total-cuenta'
         );
-
-
     var cantidadLineas =
         document.getElementById(
             'cantidad-lineas'
         );
-
-
     var resumenAccion =
         document.getElementById(
             'resumen-accion'
         );
-
-
     var totalSeleccionado =
         document.getElementById(
             'total-seleccionado'
         );
-
-
     var btnParcial =
         document.getElementById(
             'btn-pago-parcial'
         );
-
-
     var btnAccion =
         document.getElementById(
             'btn-accion-principal'
         );
-
-
     var btnTicket =
         document.getElementById(
             'btn-imprimir-mesa'
         );
-
-
     var modalComanda =
         document.getElementById(
             'salon-comanda-modal'
         );
-
-
     var modalOverlay =
         document.getElementById(
             'salon-modal-overlay'
         );
-
-
     var btnCerrarComanda =
         document.getElementById(
             'btn-cerrar-comanda'
         );
-
-
     var btnCerrarComandaInferior =
         document.getElementById(
             'btn-cerrar-comanda-inferior'
         );
-
-
     // ======================================================================
-    // STORAGE
+    // # STORAGE
     // ======================================================================
-
     function cargarCuentas() {
-
         var claves =
             [
-                STORAGE_KEY
+                storageKey
             ]
             .concat(
-                STORAGE_ANTERIORES
+                storageAnteriores
             );
-
-
         for (
             var i = 0;
             i < claves.length;
             i++
         ) {
-
             try {
-
                 var guardado =
                     localStorage.getItem(
                         claves[i]
                     );
-
-
                 if (!guardado) {
                     continue;
                 }
-
-
                 var datos =
                     JSON.parse(
                         guardado
                     );
-
-
                 if (
                     datos
                     &&
@@ -2469,155 +1948,106 @@ function cobrarMesa(mesa, pedidosStr) {
                     ===
                     'object'
                 ) {
-
                     if (
                         claves[i]
                         !==
-                        STORAGE_KEY
+                        storageKey
                     ) {
-
                         localStorage.setItem(
-                            STORAGE_KEY,
+                            storageKey,
                             JSON.stringify(
                                 datos
                             )
                         );
                     }
-
-
                     return datos;
                 }
-
-
             } catch (error) {
-
                 console.warn(
                     'No se pudo recuperar el salón:',
                     error
                 );
             }
         }
-
-
         return {};
     }
-
-
     function cargarUltimaMesa() {
-
         var claves = [
-            MESA_ACTUAL_KEY,
+            mesaActualKey,
             'sistemasm_salon_mesa_actual_v1'
         ];
-
-
         for (
             var i = 0;
             i < claves.length;
             i++
         ) {
-
             try {
-
                 var guardada =
                     localStorage.getItem(
                         claves[i]
                     );
-
-
                 if (guardada) {
-
                     return String(
                         guardada
                     );
                 }
-
-
             } catch (error) {
-
                 console.warn(
                     'No se pudo recuperar la última mesa:',
                     error
                 );
             }
         }
-
-
         return null;
     }
-
-
     function guardar() {
-
         try {
-
             localStorage.setItem(
-                STORAGE_KEY,
+                storageKey,
                 JSON.stringify(
                     cuentas
                 )
             );
-
-
             if (mesaActual) {
-
                 localStorage.setItem(
-                    MESA_ACTUAL_KEY,
+                    mesaActualKey,
                     String(
                         mesaActual
                     )
                 );
             }
-
-
         } catch (error) {
-
             console.error(
                 'No se pudo guardar el salón:',
                 error
             );
         }
     }
-
-
     function borrarMesaActualGuardada() {
-
         try {
-
             localStorage.removeItem(
-                MESA_ACTUAL_KEY
+                mesaActualKey
             );
-
-
             localStorage.removeItem(
                 'sistemasm_salon_mesa_actual_v1'
             );
-
-
         } catch (error) {
-
             console.warn(
                 'No se pudo limpiar la mesa actual:',
                 error
             );
         }
     }
-
-
     // ======================================================================
-    // CUENTAS
+    // # CUENTAS
     // ======================================================================
-
     function normalizarCuenta(
         numeroMesa
     ) {
-
         var clave =
             String(
                 numeroMesa
             );
-
-
         if (
             !cuentas[clave]
             ||
@@ -2625,20 +2055,15 @@ function cobrarMesa(mesa, pedidosStr) {
                 cuentas[clave].items
             )
         ) {
-
             cuentas[clave] = {
                 items: [],
                 total: 0
             };
         }
-
-
         cuentas[clave].items =
             cuentas[clave].items
-
                 .filter(
                     function (item) {
-
                         return (
                             item
                             &&
@@ -2652,61 +2077,45 @@ function cobrarMesa(mesa, pedidosStr) {
                         );
                     }
                 )
-
                 .map(
                     function (item) {
-
                         var cantidad =
                             Number(
                                 item.cantidad
                                 ||
                                 1
                             );
-
-
                         var cantPagar =
                             Number(
                                 item.cant_pagar
                                 ||
                                 cantidad
                             );
-
-
                         if (
                             cantidad
                             <
                             1
                         ) {
-
                             cantidad =
                                 1;
                         }
-
-
                         if (
                             cantPagar
                             <
                             1
                         ) {
-
                             cantPagar =
                                 1;
                         }
-
-
                         if (
                             cantPagar
                             >
                             cantidad
                         ) {
-
                             cantPagar =
                                 cantidad;
                         }
-
-
                         return {
-
                             producto_id:
                                 Number(
                                     item.producto_id
@@ -2715,79 +2124,59 @@ function cobrarMesa(mesa, pedidosStr) {
                                     ||
                                     0
                                 ),
-
                             codigo:
                                 String(
                                     item.codigo
                                     ||
                                     ''
                                 ),
-
                             nombre:
                                 String(
                                     item.nombre
                                     ||
                                     'Producto'
                                 ),
-
                             precio:
                                 Number(
                                     item.precio
                                     ||
                                     0
                                 ),
-
                             cantidad:
                                 cantidad,
-
                             seleccionado:
                                 Boolean(
                                     item.seleccionado
                                 ),
-
                             cant_pagar:
                                 cantPagar
                         };
                     }
                 );
-
-
         recalcular(
             cuentas[clave]
         );
-
-
         return cuentas[
             clave
         ];
     }
-
-
     function cuentaActual() {
-
         if (!mesaActual) {
             return null;
         }
-
-
         return normalizarCuenta(
             mesaActual
         );
     }
-
-
     function recalcular(
         cuenta
     ) {
-
         cuenta.total =
             cuenta.items.reduce(
-
                 function (
                     total,
                     item
                 ) {
-
                     return (
                         total
                         +
@@ -2804,28 +2193,19 @@ function cobrarMesa(mesa, pedidosStr) {
                         )
                     );
                 },
-
                 0
             );
     }
-
-
     function limpiarSeleccion(
         cuenta
     ) {
-
         if (!cuenta) {
             return;
         }
-
-
         cuenta.items.forEach(
             function (item) {
-
                 item.seleccionado =
                     false;
-
-
                 item.cant_pagar =
                     Number(
                         item.cantidad
@@ -2835,16 +2215,12 @@ function cobrarMesa(mesa, pedidosStr) {
             }
         );
     }
-
-
     // ======================================================================
-    // HELPERS
+    // # HELPERS
     // ======================================================================
-
     function dinero(
         valor
     ) {
-
         return (
             '$'
             +
@@ -2858,19 +2234,15 @@ function cobrarMesa(mesa, pedidosStr) {
                 {
                     minimumFractionDigits:
                         0,
-
                     maximumFractionDigits:
                         2
                 }
             )
         );
     }
-
-
     function escapar(
         valor
     ) {
-
         return String(
             valor
             ||
@@ -2897,10 +2269,7 @@ function cobrarMesa(mesa, pedidosStr) {
             '&#039;'
         );
     }
-
-
     function modalEstaAbierto() {
-
         return Boolean(
             modalComanda
             &&
@@ -2911,158 +2280,96 @@ function cobrarMesa(mesa, pedidosStr) {
                 )
         );
     }
-
-
     function enfocarMesaRapida() {
-
         window.setTimeout(
             function () {
-
                 if (inputMesaRapida) {
-
                     inputMesaRapida.value =
                         '';
-
-
                     inputMesaRapida.focus();
-
-
                     inputMesaRapida.select();
                 }
             },
-
             70
         );
     }
-
-
     function enfocarCantidad() {
-
         window.setTimeout(
             function () {
-
                 if (inputCant) {
-
                     inputCant.focus();
-
-
                     inputCant.select();
                 }
             },
-
             60
         );
     }
-
-
     function abrirComanda() {
-
         if (modalComanda) {
-
             modalComanda
                 .classList
                 .add(
                     'is-open'
                 );
         }
-
-
         if (modalOverlay) {
-
             modalOverlay
                 .classList
                 .add(
                     'is-open'
                 );
-
-
             modalOverlay.setAttribute(
                 'aria-hidden',
                 'false'
             );
         }
-
-
         document.body.style.overflow =
             'hidden';
-
-
         // Al abrir la mesa, cae en CANTIDAD.
         enfocarCantidad();
     }
-
-
     function cerrarComanda() {
-
         cerrarSugerencias();
-
-
         modoParcial =
             false;
-
-
         filaTeclado =
             0;
-
-
         var cuenta =
             cuentaActual();
-
-
         limpiarSeleccion(
             cuenta
         );
-
-
         guardar();
-
-
         if (modalComanda) {
-
             modalComanda
                 .classList
                 .remove(
                     'is-open'
                 );
         }
-
-
         if (modalOverlay) {
-
             modalOverlay
                 .classList
                 .remove(
                     'is-open'
                 );
-
-
             modalOverlay.setAttribute(
                 'aria-hidden',
                 'true'
             );
         }
-
-
         document.body.style.overflow =
             '';
-
-
         actualizarMesas();
-
-
         // Al cerrar vuelve automáticamente al número de mesa.
         enfocarMesaRapida();
     }
-
-
     // ======================================================================
-    // MESAS
+    // # MESAS
     // ======================================================================
-
     function seleccionarMesa(
         numero
     ) {
-
         var numeroStr =
             String(
                 numero
@@ -3070,15 +2377,11 @@ function cobrarMesa(mesa, pedidosStr) {
                 ''
             )
             .trim();
-
-
         var numeroInt =
             parseInt(
                 numeroStr,
                 10
             );
-
-
         if (
             !numeroStr
             ||
@@ -3094,113 +2397,70 @@ function cobrarMesa(mesa, pedidosStr) {
             >
             100
         ) {
-
             Swal.fire(
                 {
                     icon:
                         'warning',
-
                     title:
                         'Mesa inválida',
-
                     text:
                         'Ingresá una mesa del 1 al 100.',
-
                     confirmButtonColor:
                         'var(--azul-sanmartin)',
-
                     background:
                         'var(--card-bg)',
-
                     color:
                         'var(--text-color)'
                 }
             )
             .then(
                 function () {
-
                     enfocarMesaRapida();
                 }
             );
-
-
             return;
         }
-
-
         mesaActual =
             String(
                 numeroInt
             );
-
-
         var cuenta =
             normalizarCuenta(
                 mesaActual
             );
-
-
         modoParcial =
             false;
-
-
         filaTeclado =
             0;
-
-
         limpiarSeleccion(
             cuenta
         );
-
-
         tituloMesa.textContent =
             'Mesa '
             +
             mesaActual;
-
-
         estadoMesa.textContent =
             'MESA '
             +
             mesaActual;
-
-
         mensajeSeleccionar.hidden =
             true;
-
-
         mensajeSeleccionar
             .classList
             .add(
                 'is-hidden'
             );
-
-
         areaComanda.hidden =
             false;
-
-
         guardar();
-
-
         actualizarMesas();
-
-
         render();
-
-
         abrirComanda();
     }
-
-
     function liberarMesaActual() {
-
         var numeroMesa =
             mesaActual;
-
-
         if (numeroMesa) {
-
             cuentas[
                 numeroMesa
             ] = {
@@ -3208,87 +2468,53 @@ function cobrarMesa(mesa, pedidosStr) {
                 total: 0
             };
         }
-
-
         modoParcial =
             false;
-
-
         filaTeclado =
             0;
-
-
         mesaActual =
             null;
-
-
         borrarMesaActualGuardada();
-
-
         guardar();
-
-
         actualizarMesas();
-
-
         if (modalComanda) {
-
             modalComanda
                 .classList
                 .remove(
                     'is-open'
                 );
         }
-
-
         if (modalOverlay) {
-
             modalOverlay
                 .classList
                 .remove(
                     'is-open'
                 );
-
-
             modalOverlay.setAttribute(
                 'aria-hidden',
                 'true'
             );
         }
-
-
         document.body.style.overflow =
             '';
-
-
         // Mesa cobrada: listo para escribir la siguiente.
         enfocarMesaRapida();
     }
-
-
     function actualizarMesas() {
-
         botonesMesa.forEach(
             function (boton) {
-
                 var numero =
                     String(
                         boton.getAttribute(
                             'data-mesa'
                         )
                     );
-
-
                 var cuenta =
                     cuentas[
                         numero
                     ];
-
-
                 var items =
                     [];
-
-
                 if (
                     cuenta
                     &&
@@ -3296,11 +2522,9 @@ function cobrarMesa(mesa, pedidosStr) {
                         cuenta.items
                     )
                 ) {
-
                     items =
                         cuenta.items.filter(
                             function (item) {
-
                                 return (
                                     item
                                     &&
@@ -3315,21 +2539,14 @@ function cobrarMesa(mesa, pedidosStr) {
                             }
                         );
                 }
-
-
                 var ocupada =
                     items.length
                     >
                     0;
-
-
                 var total =
                     0;
-
-
                 items.forEach(
                     function (item) {
-
                         total +=
                             Number(
                                 item.precio
@@ -3344,8 +2561,6 @@ function cobrarMesa(mesa, pedidosStr) {
                             );
                     }
                 );
-
-
                 var seleccionada =
                     numero
                     ===
@@ -3354,36 +2569,25 @@ function cobrarMesa(mesa, pedidosStr) {
                         ||
                         ''
                     );
-
-
                 boton.classList.toggle(
                     'mesa-ocupada',
                     ocupada
                 );
-
-
                 boton.classList.toggle(
                     'is-ocupada',
                     ocupada
                 );
-
-
                 boton.classList.toggle(
                     'mesa-seleccionada',
                     seleccionada
                 );
-
-
                 boton.classList.toggle(
                     'is-actual',
                     seleccionada
                 );
-
-
                 if (
                     ocupada
                 ) {
-
                     boton.innerHTML =
                         '<span class="salon-pos__mesa-numero">'
                         +
@@ -3416,10 +2620,7 @@ function cobrarMesa(mesa, pedidosStr) {
                         )
                         +
                         '</span>';
-
-
                 } else {
-
                     boton.innerHTML =
                         '<span class="salon-pos__mesa-numero">'
                         +
@@ -3434,32 +2635,22 @@ function cobrarMesa(mesa, pedidosStr) {
             }
         );
     }
-
-
     // ======================================================================
-    // AGREGAR PRODUCTO
+    // # AGREGAR PRODUCTO
     // ======================================================================
-
     function agregarProducto(
         producto
     ) {
-
         var cuenta =
             cuentaActual();
-
-
         if (!cuenta) {
             return;
         }
-
-
         var cantidad =
             parseInt(
                 inputCant.value,
                 10
             );
-
-
         if (
             !cantidad
             ||
@@ -3467,22 +2658,17 @@ function cobrarMesa(mesa, pedidosStr) {
             <
             1
         ) {
-
             cantidad =
                 1;
         }
-
-
         var existente =
             cuenta.items.find(
                 function (item) {
-
                     if (
                         producto.id
                         &&
                         item.producto_id
                     ) {
-
                         return (
                             Number(
                                 producto.id
@@ -3493,8 +2679,6 @@ function cobrarMesa(mesa, pedidosStr) {
                             )
                         );
                     }
-
-
                     return (
                         String(
                             producto.codigo
@@ -3506,90 +2690,55 @@ function cobrarMesa(mesa, pedidosStr) {
                     );
                 }
             );
-
-
         if (existente) {
-
             existente.cantidad +=
                 cantidad;
-
-
             if (
                 existente.seleccionado
             ) {
-
                 existente.cant_pagar =
                     existente.cantidad;
             }
-
-
         } else {
-
             cuenta.items.push(
                 {
                     producto_id:
                         producto.id,
-
                     codigo:
                         producto.codigo,
-
                     nombre:
                         producto.nombre,
-
                     precio:
                         producto.precio,
-
                     cantidad:
                         cantidad,
-
                     seleccionado:
                         false,
-
                     cant_pagar:
                         cantidad
                 }
             );
         }
-
-
         recalcular(
             cuenta
         );
-
-
         guardar();
-
-
         actualizarMesas();
-
-
         render();
-
-
         inputCant.value =
             1;
-
-
         buscador.value =
             '';
-
-
         cerrarSugerencias();
-
-
         // Después de agregar el producto vuelve a CANTIDAD.
         enfocarCantidad();
     }
-
-
     // ======================================================================
-    // BUSCADOR
+    // # BUSCADOR
     // ======================================================================
-
     function buscarProductos(
         texto
     ) {
-
         texto =
             String(
                 texto
@@ -3598,8 +2747,6 @@ function cobrarMesa(mesa, pedidosStr) {
             )
             .trim()
             .toLowerCase();
-
-
         if (
             !texto
             ||
@@ -3607,51 +2754,34 @@ function cobrarMesa(mesa, pedidosStr) {
             ===
             '..'
         ) {
-
             return [];
         }
-
-
         var exactos =
             [];
-
-
         var otros =
             [];
-
-
         productos.forEach(
             function (producto) {
-
                 var codigo =
                     String(
                         producto.codigo
                     )
                     .toLowerCase();
-
-
                 var nombre =
                     String(
                         producto.nombre
                     )
                     .toLowerCase();
-
-
                 if (
                     codigo
                     ===
                     texto
                 ) {
-
                     exactos.unshift(
                         producto
                     );
-
-
                     return;
                 }
-
-
                 if (
                     codigo.indexOf(
                         texto
@@ -3659,16 +2789,11 @@ function cobrarMesa(mesa, pedidosStr) {
                     ===
                     0
                 ) {
-
                     exactos.push(
                         producto
                     );
-
-
                     return;
                 }
-
-
                 if (
                     codigo.indexOf(
                         texto
@@ -3682,15 +2807,12 @@ function cobrarMesa(mesa, pedidosStr) {
                     !==
                     -1
                 ) {
-
                     otros.push(
                         producto
                     );
                 }
             }
         );
-
-
         return exactos
             .concat(
                 otros
@@ -3700,26 +2822,16 @@ function cobrarMesa(mesa, pedidosStr) {
                 8
             );
     }
-
-
     function cerrarSugerencias() {
-
         sugerencias =
             [];
-
-
         sugerenciaActiva =
             -1;
-
-
         if (
             listaSugerencias
         ) {
-
             listaSugerencias.innerHTML =
                 '';
-
-
             listaSugerencias
                 .classList
                 .remove(
@@ -3727,33 +2839,22 @@ function cobrarMesa(mesa, pedidosStr) {
                 );
         }
     }
-
-
     function pintarSugerencias() {
-
         if (
             !listaSugerencias
             ||
             !sugerencias.length
         ) {
-
             cerrarSugerencias();
-
-
             return;
         }
-
-
         var html =
             '';
-
-
         sugerencias.forEach(
             function (
                 producto,
                 index
             ) {
-
                 var clase =
                     index
                     ===
@@ -3762,8 +2863,6 @@ function cobrarMesa(mesa, pedidosStr) {
                         ' is-activa'
                         :
                         '';
-
-
                 html +=
                     '<li class="salon-pos__sugerencia'
                     +
@@ -3806,113 +2905,77 @@ function cobrarMesa(mesa, pedidosStr) {
                     '</li>';
             }
         );
-
-
         listaSugerencias.innerHTML =
             html;
-
-
         listaSugerencias
             .classList
             .add(
                 'is-visible'
             );
     }
-
-
     // ======================================================================
-    // PAGO PARCIAL
+    // # PAGO PARCIAL
     // ======================================================================
-
     function resumenSeleccion(
         cuenta
     ) {
-
         var cantidad =
             0;
-
-
         var total =
             0;
-
-
         if (!cuenta) {
-
             return {
                 cantidad: 0,
                 total: 0
             };
         }
-
-
         cuenta.items.forEach(
             function (item) {
-
                 if (
                     !item.seleccionado
                 ) {
-
                     return;
                 }
-
-
                 var cant =
                     Number(
                         item.cant_pagar
                         ||
                         item.cantidad
                     );
-
-
                 if (
                     cant
                     <
                     1
                 ) {
-
                     cant =
                         1;
                 }
-
-
                 if (
                     cant
                     >
                     item.cantidad
                 ) {
-
                     cant =
                         item.cantidad;
                 }
-
-
                 cantidad +=
                     cant;
-
-
                 total +=
                     item.precio
                     *
                     cant;
             }
         );
-
-
         return {
             cantidad: cantidad,
             total: total
         };
     }
-
-
     function toggleSeleccion(
         index
     ) {
-
         var cuenta =
             cuentaActual();
-
-
         if (
             !cuenta
             ||
@@ -3920,41 +2983,25 @@ function cobrarMesa(mesa, pedidosStr) {
                 index
             ]
         ) {
-
             return;
         }
-
-
         var item =
             cuenta.items[
                 index
             ];
-
-
         item.seleccionado =
             !item.seleccionado;
-
-
         item.cant_pagar =
             item.cantidad;
-
-
         guardar();
-
-
         render();
     }
-
-
     function cambiarPago(
         index,
         diferencia
     ) {
-
         var cuenta =
             cuentaActual();
-
-
         if (
             !cuenta
             ||
@@ -3962,25 +3009,17 @@ function cobrarMesa(mesa, pedidosStr) {
                 index
             ]
         ) {
-
             return;
         }
-
-
         var item =
             cuenta.items[
                 index
             ];
-
-
         if (
             !item.seleccionado
         ) {
-
             return;
         }
-
-
         var cantidad =
             Number(
                 item.cant_pagar
@@ -3989,50 +3028,33 @@ function cobrarMesa(mesa, pedidosStr) {
             )
             +
             diferencia;
-
-
         if (
             cantidad
             <
             1
         ) {
-
             cantidad =
                 1;
         }
-
-
         if (
             cantidad
             >
             item.cantidad
         ) {
-
             cantidad =
                 item.cantidad;
         }
-
-
         item.cant_pagar =
             cantidad;
-
-
         guardar();
-
-
         render();
     }
-
-
     function cambiarCantidad(
         index,
         diferencia
     ) {
-
         var cuenta =
             cuentaActual();
-
-
         if (
             !cuenta
             ||
@@ -4040,50 +3062,36 @@ function cobrarMesa(mesa, pedidosStr) {
                 index
             ]
         ) {
-
             return;
         }
-
-
         var item =
             cuenta.items[
                 index
             ];
-
-
         item.cantidad +=
             diferencia;
-
-
         if (
             item.cantidad
             <=
             0
         ) {
-
             cuenta.items.splice(
                 index,
                 1
             );
-
-
         } else if (
             item.cant_pagar
             >
             item.cantidad
         ) {
-
             item.cant_pagar =
                 item.cantidad;
         }
-
-
         if (
             filaTeclado
             >=
             cuenta.items.length
         ) {
-
             filaTeclado =
                 Math.max(
                     0,
@@ -4092,63 +3100,38 @@ function cobrarMesa(mesa, pedidosStr) {
                     1
                 );
         }
-
-
         recalcular(
             cuenta
         );
-
-
         guardar();
-
-
         actualizarMesas();
-
-
         render();
     }
-
-
     function cambiarModoParcial(
         activar
     ) {
-
         var cuenta =
             cuentaActual();
-
-
         if (
             !cuenta
             ||
             !cuenta.items.length
         ) {
-
             return;
         }
-
-
         modoParcial =
             Boolean(
                 activar
             );
-
-
         filaTeclado =
             0;
-
-
         limpiarSeleccion(
             cuenta
         );
-
-
         if (
             modoParcial
         ) {
-
             cerrarSugerencias();
-
-
             if (
                 document.activeElement
                 &&
@@ -4156,40 +3139,24 @@ function cobrarMesa(mesa, pedidosStr) {
                 ===
                 'function'
             ) {
-
                 document.activeElement.blur();
             }
-
-
         } else {
-
             enfocarCantidad();
         }
-
-
         guardar();
-
-
         render();
     }
-
-
     function toggleModoParcial() {
-
         cambiarModoParcial(
             !modoParcial
         );
     }
-
-
     function moverFilaTeclado(
         diferencia
     ) {
-
         var cuenta =
             cuentaActual();
-
-
         if (
             !modoParcial
             ||
@@ -4197,42 +3164,29 @@ function cobrarMesa(mesa, pedidosStr) {
             ||
             !cuenta.items.length
         ) {
-
             return;
         }
-
-
         filaTeclado +=
             diferencia;
-
-
         if (
             filaTeclado
             <
             0
         ) {
-
             filaTeclado =
                 cuenta.items.length
                 -
                 1;
         }
-
-
         if (
             filaTeclado
             >=
             cuenta.items.length
         ) {
-
             filaTeclado =
                 0;
         }
-
-
         render();
-
-
         var fila =
             listaComanda.querySelector(
                 '.salon-pos__fila-pos[data-index="'
@@ -4241,8 +3195,6 @@ function cobrarMesa(mesa, pedidosStr) {
                 +
                 '"]'
             );
-
-
         if (
             fila
             &&
@@ -4250,7 +3202,6 @@ function cobrarMesa(mesa, pedidosStr) {
             ===
             'function'
         ) {
-
             fila.scrollIntoView(
                 {
                     block:
@@ -4259,69 +3210,43 @@ function cobrarMesa(mesa, pedidosStr) {
             );
         }
     }
-
-
     // ======================================================================
-    // RENDER
+    // # RENDER
     // ======================================================================
-
     function render() {
-
         var cuenta =
             cuentaActual();
-
-
         if (!cuenta) {
             return;
         }
-
-
         recalcular(
             cuenta
         );
-
-
         if (
             !cuenta.items.length
         ) {
-
             listaComanda.innerHTML =
                 '';
-
-
             listaVacia.hidden =
                 false;
-
-
         } else {
-
             listaVacia.hidden =
                 true;
-
-
             var html =
                 '';
-
-
             cuenta.items.forEach(
                 function (
                     item,
                     index
                 ) {
-
                     var clase =
                         '';
-
-
                     if (
                         item.seleccionado
                     ) {
-
                         clase +=
                             ' is-seleccionado';
                     }
-
-
                     if (
                         modoParcial
                         &&
@@ -4329,12 +3254,9 @@ function cobrarMesa(mesa, pedidosStr) {
                         ===
                         filaTeclado
                     ) {
-
                         clase +=
                             ' is-teclado';
                     }
-
-
                     html +=
                         '<div class="salon-pos__fila-pos'
                         +
@@ -4345,8 +3267,6 @@ function cobrarMesa(mesa, pedidosStr) {
                         index
                         +
                         '">';
-
-
                     html +=
                         '<div class="salon-pos__fila-cant" data-no-toggle="1">'
                         +
@@ -4369,8 +3289,6 @@ function cobrarMesa(mesa, pedidosStr) {
                         '">+</button>'
                         +
                         '</div>';
-
-
                     html +=
                         '<div class="salon-pos__fila-codigo">'
                         +
@@ -4379,8 +3297,6 @@ function cobrarMesa(mesa, pedidosStr) {
                         )
                         +
                         '</div>';
-
-
                     html +=
                         '<div class="salon-pos__fila-descripcion">'
                         +
@@ -4401,14 +3317,11 @@ function cobrarMesa(mesa, pedidosStr) {
                         ' c/u'
                         +
                         '</small>';
-
-
                     if (
                         modoParcial
                         &&
                         item.seleccionado
                     ) {
-
                         html +=
                             '<div class="salon-pos__pago-inline" data-no-toggle="1">'
                             +
@@ -4440,12 +3353,8 @@ function cobrarMesa(mesa, pedidosStr) {
                             +
                             '</div>';
                     }
-
-
                     html +=
                         '</div>';
-
-
                     html +=
                         '<div class="salon-pos__fila-total">'
                         +
@@ -4456,25 +3365,17 @@ function cobrarMesa(mesa, pedidosStr) {
                         )
                         +
                         '</div>';
-
-
                     html +=
                         '</div>';
                 }
             );
-
-
             listaComanda.innerHTML =
                 html;
         }
-
-
         var resumen =
             resumenSeleccion(
                 cuenta
             );
-
-
         cantidadLineas.textContent =
             cuenta.items.length
             ===
@@ -4485,18 +3386,13 @@ function cobrarMesa(mesa, pedidosStr) {
                 cuenta.items.length
                 +
                 ' productos';
-
-
         totalCuenta.textContent =
             dinero(
                 cuenta.total
             );
-
-
         if (
             modoParcial
         ) {
-
             resumenAccion.textContent =
                 resumen.cantidad
                 >
@@ -4517,8 +3413,6 @@ function cobrarMesa(mesa, pedidosStr) {
                     )
                     :
                     'F2 salir · ↑↓ mover · Enter seleccionar · +/- cantidad';
-
-
             totalSeleccionado.textContent =
                 resumen.cantidad
                 >
@@ -4529,24 +3423,17 @@ function cobrarMesa(mesa, pedidosStr) {
                     )
                     :
                     '$0';
-
-
             if (
                 btnParcial
             ) {
-
                 btnParcial.textContent =
                     '✕ Cancelar parcial';
-
-
                 btnParcial
                     .classList
                     .add(
                         'is-activo'
                     );
             }
-
-
             btnAccion.textContent =
                 resumen.cantidad
                 >
@@ -4561,24 +3448,17 @@ function cobrarMesa(mesa, pedidosStr) {
                     )
                     :
                     '💵 Seleccioná productos';
-
-
             btnAccion
                 .classList
                 .add(
                     'is-parcial'
                 );
-
-
             btnAccion
                 .classList
                 .remove(
                     'is-completa'
                 );
-
-
         } else {
-
             resumenAccion.textContent =
                 cuenta.items.length
                     ?
@@ -4603,8 +3483,6 @@ function cobrarMesa(mesa, pedidosStr) {
                     )
                     :
                     'Mesa sin productos';
-
-
             totalSeleccionado.textContent =
                 cuenta.items.length
                     ?
@@ -4613,24 +3491,17 @@ function cobrarMesa(mesa, pedidosStr) {
                     )
                     :
                     '$0';
-
-
             if (
                 btnParcial
             ) {
-
                 btnParcial.textContent =
                     '✂ Dividir / Pago parcial';
-
-
                 btnParcial
                     .classList
                     .remove(
                         'is-activo'
                     );
             }
-
-
             btnAccion.textContent =
                 cuenta.items.length
                     ?
@@ -4643,34 +3514,25 @@ function cobrarMesa(mesa, pedidosStr) {
                     )
                     :
                     '💵 Pagar mesa';
-
-
             btnAccion
                 .classList
                 .add(
                     'is-completa'
                 );
-
-
             btnAccion
                 .classList
                 .remove(
                     'is-parcial'
                 );
         }
-
-
         if (
             btnParcial
         ) {
-
             btnParcial.disabled =
                 !cuenta.items.length
                 ||
                 enviando;
         }
-
-
         btnAccion.disabled =
             !cuenta.items.length
             ||
@@ -4683,63 +3545,42 @@ function cobrarMesa(mesa, pedidosStr) {
                 ===
                 0
             );
-
-
         btnTicket.disabled =
             !cuenta.items.length
             ||
             enviando;
-
-
         guardar();
-
-
         actualizarMesas();
     }
-
-
     // ======================================================================
-    // TICKET
+    // # TICKET
     // ======================================================================
-
     function obtenerCsrf() {
-
         var input =
             document.querySelector(
                 '#salon-csrf-form input[name="csrfmiddlewaretoken"]'
             );
-
-
         return input
             ?
             input.value
             :
             '';
     }
-
-
     function obtenerItemsTicket(
         cuenta,
         soloSeleccionados
     ) {
-
         var items =
             [];
-
-
         cuenta.items.forEach(
             function (item) {
-
                 if (
                     soloSeleccionados
                     &&
                     !item.seleccionado
                 ) {
-
                     return;
                 }
-
-
                 var cantidad =
                     soloSeleccionados
                         ?
@@ -4752,106 +3593,77 @@ function cobrarMesa(mesa, pedidosStr) {
                         Number(
                             item.cantidad
                         );
-
-
                 items.push(
                     {
                         producto_id:
                             item.producto_id,
-
                         codigo:
                             item.codigo,
-
                         nombre:
                             item.nombre,
-
                         precio:
                             item.precio,
-
                         cantidad:
                             cantidad
                     }
                 );
             }
         );
-
-
         return items;
     }
-
-
     function enviarTicket(
         items,
         tipo
     ) {
-
         var url =
             root.getAttribute(
                 'data-print-url'
             );
-
-
         if (!url) {
-
             return Promise.reject(
                 new Error(
                     'No se encontró la URL de impresión.'
                 )
             );
         }
-
-
         enviando =
             true;
-
-
         render();
-
-
         return fetch(
             url,
             {
                 method:
                     'POST',
-
                 headers: {
                     'Content-Type':
                         'application/json',
-
                     'X-CSRFToken':
                         obtenerCsrf()
                 },
-
                 body:
                     JSON.stringify(
                         {
                             mesa:
                                 mesaActual,
-
                             tipo:
                                 tipo,
-
                             items:
                                 items
                         }
                     )
             }
         )
-
         .then(
             function (response) {
-
                 return response
                     .json()
                     .catch(
                         function () {
-
                             return {};
                         }
                     )
                     .then(
                         function (data) {
-
                             if (
                                 !response.ok
                                 ||
@@ -4859,72 +3671,52 @@ function cobrarMesa(mesa, pedidosStr) {
                                 !==
                                 'ok'
                             ) {
-
                                 throw new Error(
                                     data.mensaje
                                     ||
                                     'No se pudo enviar el ticket.'
                                 );
                             }
-
-
                             return data;
                         }
                     );
             }
         )
-
         .finally(
             function () {
-
                 enviando =
                     false;
-
-
                 if (
                     mesaActual
                 ) {
-
                     render();
                 }
             }
         );
     }
-
-
     function mostrarError(
         error
     ) {
-
         Swal.fire(
             {
                 icon:
                     'error',
-
                 title:
                     'No se pudo completar',
-
                 text:
                     error.message
                     ||
                     'Ocurrió un error.',
-
                 background:
                     'var(--card-bg)',
-
                 color:
                     'var(--text-color)'
             }
         );
     }
-
-
     function imprimirMesa() {
-
         var cuenta =
             cuentaActual();
-
-
         if (
             !cuenta
             ||
@@ -4932,11 +3724,8 @@ function cobrarMesa(mesa, pedidosStr) {
             ||
             enviando
         ) {
-
             return Promise.resolve();
         }
-
-
         return enviarTicket(
             obtenerItemsTicket(
                 cuenta,
@@ -4944,68 +3733,49 @@ function cobrarMesa(mesa, pedidosStr) {
             ),
             'cuenta_mesa'
         )
-
         .then(
             function () {
-
                 return Swal.fire(
                     {
                         icon:
                             'success',
-
                         title:
                             'Ticket enviado',
-
                         timer:
                             900,
-
                         showConfirmButton:
                             false,
-
                         background:
                             'var(--card-bg)',
-
                         color:
                             'var(--text-color)'
                     }
                 );
             }
         )
-
         .catch(
             function (error) {
-
                 mostrarError(
                     error
                 );
             }
         );
     }
-
-
     // ======================================================================
-    // COBRAR PARCIAL
+    // # COBRAR PARCIAL
     // ======================================================================
-
     function cobrarParcial() {
-
         var cuenta =
             cuentaActual();
-
-
         var resumen =
             resumenSeleccion(
                 cuenta
             );
-
-
         var items =
             obtenerItemsTicket(
                 cuenta,
                 true
             );
-
-
         if (
             !cuenta
             ||
@@ -5015,11 +3785,8 @@ function cobrarMesa(mesa, pedidosStr) {
             <=
             0
         ) {
-
             return;
         }
-
-
         Swal.fire(
             {
                 title:
@@ -5030,86 +3797,60 @@ function cobrarMesa(mesa, pedidosStr) {
                     )
                     +
                     '?',
-
                 text:
                     'Se descontará la selección de la Mesa '
                     +
                     mesaActual
                     +
                     '.',
-
                 icon:
                     'question',
-
                 showCancelButton:
                     true,
-
                 confirmButtonColor:
                     'var(--dorado-sanmartin)',
-
                 cancelButtonColor:
                     'var(--texto-mutado)',
-
                 confirmButtonText:
                     'Sí, cobrar',
-
                 cancelButtonText:
                     'Cancelar',
-
                 background:
                     'var(--card-bg)',
-
                 color:
                     'var(--text-color)'
             }
         )
-
         .then(
             function (resultado) {
-
                 if (
                     !resultado.isConfirmed
                 ) {
-
                     return;
                 }
-
-
                 enviarTicket(
                     items,
                     'pago_parcial'
                 )
-
                 .then(
                     function () {
-
                         cuenta.items.forEach(
                             function (item) {
-
                                 if (
                                     !item.seleccionado
                                 ) {
-
                                     return;
                                 }
-
-
                                 var cantidad =
                                     Number(
                                         item.cant_pagar
                                         ||
                                         item.cantidad
                                     );
-
-
                                 item.cantidad -=
                                     cantidad;
-
-
                                 item.seleccionado =
                                     false;
-
-
                                 item.cant_pagar =
                                     item.cantidad
                                     >
@@ -5120,12 +3861,9 @@ function cobrarMesa(mesa, pedidosStr) {
                                         0;
                             }
                         );
-
-
                         cuenta.items =
                             cuenta.items.filter(
                                 function (item) {
-
                                     return (
                                         item.cantidad
                                         >
@@ -5133,50 +3871,32 @@ function cobrarMesa(mesa, pedidosStr) {
                                     );
                                 }
                             );
-
-
                         recalcular(
                             cuenta
                         );
-
-
                         guardar();
-
-
                         if (
                             !cuenta.items.length
                         ) {
-
                             Swal.fire(
                                 {
                                     icon:
                                         'success',
-
                                     title:
                                         'Mesa liberada',
-
                                     timer:
                                         900,
-
                                     showConfirmButton:
                                         false,
-
                                     background:
                                         'var(--card-bg)',
-
                                     color:
                                         'var(--text-color)'
                                 }
                             );
-
-
                             liberarMesaActual();
-
-
                             return;
                         }
-
-
                         filaTeclado =
                             Math.min(
                                 filaTeclado,
@@ -5184,70 +3904,47 @@ function cobrarMesa(mesa, pedidosStr) {
                                 -
                                 1
                             );
-
-
                         actualizarMesas();
-
-
                         render();
-
-
                         Swal.fire(
                             {
                                 icon:
                                     'success',
-
                                 title:
                                     'Pago parcial cobrado',
-
                                 timer:
                                     900,
-
                                 showConfirmButton:
                                     false,
-
                                 background:
                                     'var(--card-bg)',
-
                                 color:
                                     'var(--text-color)'
                             }
                         );
                     }
                 )
-
                 .catch(
                     mostrarError
                 );
             }
         );
     }
-
-
     // ======================================================================
-    // COBRAR MESA COMPLETA
+    // # COBRAR MESA COMPLETA
     // ======================================================================
-
     function cobrarMesa() {
-
         var cuenta =
             cuentaActual();
-
-
         if (
             !cuenta
             ||
             !cuenta.items.length
         ) {
-
             return;
         }
-
-
         var numeroMesa =
             mesaActual;
-
-
         Swal.fire(
             {
                 title:
@@ -5256,51 +3953,37 @@ function cobrarMesa(mesa, pedidosStr) {
                     numeroMesa
                     +
                     '?',
-
                 text:
                     'Total: '
                     +
                     dinero(
                         cuenta.total
                     ),
-
                 icon:
                     'question',
-
                 showCancelButton:
                     true,
-
                 confirmButtonColor:
                     'var(--verde-sanmartin)',
-
                 cancelButtonColor:
                     'var(--texto-mutado)',
-
                 confirmButtonText:
                     'Sí, cobrar y liberar',
-
                 cancelButtonText:
                     'Cancelar',
-
                 background:
                     'var(--card-bg)',
-
                 color:
                     'var(--text-color)'
             }
         )
-
         .then(
             function (resultado) {
-
                 if (
                     !resultado.isConfirmed
                 ) {
-
                     return;
                 }
-
-
                 enviarTicket(
                     obtenerItemsTicket(
                         cuenta,
@@ -5308,56 +3991,41 @@ function cobrarMesa(mesa, pedidosStr) {
                     ),
                     'mesa_completa'
                 )
-
                 .then(
                     function () {
-
                         Swal.fire(
                             {
                                 icon:
                                     'success',
-
                                 title:
                                     'Mesa liberada',
-
                                 timer:
                                     900,
-
                                 showConfirmButton:
                                     false,
-
                                 background:
                                     'var(--card-bg)',
-
                                 color:
                                     'var(--text-color)'
                             }
                         );
-
-
                         liberarMesaActual();
                     }
                 )
-
                 .catch(
                     mostrarError
                 );
             }
         );
     }
-
-
     // ======================================================================
-    // EVENTOS MESAS
+    // # EVENTOS MESAS
     // ======================================================================
-
     botonesMesa.forEach(
         function (boton) {
-
             boton.addEventListener(
                 'click',
                 function () {
-
                     seleccionarMesa(
                         boton.getAttribute(
                             'data-mesa'
@@ -5367,80 +4035,54 @@ function cobrarMesa(mesa, pedidosStr) {
             );
         }
     );
-
-
     // ======================================================================
     // MESA RÁPIDA
     // NÚMERO + ENTER
     // ======================================================================
-
     if (
         inputMesaRapida
     ) {
-
         inputMesaRapida.addEventListener(
             'keydown',
             function (event) {
-
                 if (
                     event.key
                     !==
                     'Enter'
                 ) {
-
                     return;
                 }
-
-
                 event.preventDefault();
-
-
                 event.stopPropagation();
-
-
                 seleccionarMesa(
                     inputMesaRapida.value
                 );
             }
         );
     }
-
-
     // ======================================================================
-    // CANTIDAD + ENTER -> CÓDIGO / PRODUCTO
+    // # CANTIDAD + ENTER -> CÓDIGO / PRODUCTO
     // ======================================================================
-
     if (
         inputCant
     ) {
-
         inputCant.addEventListener(
             'keydown',
             function (event) {
-
                 if (
                     event.key
                     !==
                     'Enter'
                 ) {
-
                     return;
                 }
-
-
                 event.preventDefault();
-
-
                 event.stopPropagation();
-
-
                 var cantidad =
                     parseInt(
                         inputCant.value,
                         10
                     );
-
-
                 if (
                     !cantidad
                     ||
@@ -5448,38 +4090,27 @@ function cobrarMesa(mesa, pedidosStr) {
                     <
                     1
                 ) {
-
                     inputCant.value =
                         1;
                 }
-
-
                 if (
                     buscador
                 ) {
-
                     buscador.focus();
-
-
                     buscador.select();
                 }
             }
         );
     }
-
-
     // ======================================================================
-    // BUSCADOR
+    // # BUSCADOR
     // ======================================================================
-
     if (
         buscador
     ) {
-
         buscador.addEventListener(
             'input',
             function () {
-
                 if (
                     String(
                         buscador.value
@@ -5490,38 +4121,25 @@ function cobrarMesa(mesa, pedidosStr) {
                     ===
                     '..'
                 ) {
-
                     cerrarSugerencias();
-
-
                     return;
                 }
-
-
                 sugerencias =
                     buscarProductos(
                         buscador.value
                     );
-
-
                 sugerenciaActiva =
                     sugerencias.length
                         ?
                         0
                         :
                         -1;
-
-
                 pintarSugerencias();
             }
         );
-
-
         buscador.addEventListener(
             'keydown',
             function (event) {
-
-
                 if (
                     event.key
                     ===
@@ -5529,34 +4147,20 @@ function cobrarMesa(mesa, pedidosStr) {
                     &&
                     sugerencias.length
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     sugerenciaActiva++;
-
-
                     if (
                         sugerenciaActiva
                         >=
                         sugerencias.length
                     ) {
-
                         sugerenciaActiva =
                             0;
                     }
-
-
                     pintarSugerencias();
-
-
                     return;
                 }
-
-
                 if (
                     event.key
                     ===
@@ -5564,71 +4168,41 @@ function cobrarMesa(mesa, pedidosStr) {
                     &&
                     sugerencias.length
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     sugerenciaActiva--;
-
-
                     if (
                         sugerenciaActiva
                         <
                         0
                     ) {
-
                         sugerenciaActiva =
                             sugerencias.length
                             -
                             1;
                     }
-
-
                     pintarSugerencias();
-
-
                     return;
                 }
-
-
                 if (
                     event.key
                     ===
                     'Escape'
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     cerrarSugerencias();
-
-
                     return;
                 }
-
-
                 if (
                     event.key
                     !==
                     'Enter'
                 ) {
-
                     return;
                 }
-
-
                 event.preventDefault();
-
-
                 event.stopPropagation();
-
-
                 var valor =
                     String(
                         buscador.value
@@ -5636,43 +4210,27 @@ function cobrarMesa(mesa, pedidosStr) {
                         ''
                     )
                     .trim();
-
-
                 // ==========================================================
-                // ".." + ENTER = IMPRIMIR TICKET
+                // # ".." + ENTER = IMPRIMIR TICKET
                 // ==========================================================
-
                 if (
                     valor
                     ===
                     '..'
                 ) {
-
                     buscador.value =
                         '';
-
-
                     cerrarSugerencias();
-
-
                     imprimirMesa();
-
-
                     enfocarCantidad();
-
-
                     return;
                 }
-
-
                 // ==========================================================
-                // ENTER = AGREGAR PRODUCTO
+                // # ENTER = AGREGAR PRODUCTO
                 // ==========================================================
-
                 if (
                     sugerencias.length
                 ) {
-
                     var index =
                         sugerenciaActiva
                         >=
@@ -5681,8 +4239,6 @@ function cobrarMesa(mesa, pedidosStr) {
                             sugerenciaActiva
                             :
                             0;
-
-
                     agregarProducto(
                         sugerencias[
                             index
@@ -5692,44 +4248,32 @@ function cobrarMesa(mesa, pedidosStr) {
             }
         );
     }
-
-
     if (
         listaSugerencias
     ) {
-
         listaSugerencias.addEventListener(
             'click',
             function (event) {
-
                 var item =
                     event.target.closest(
                         '.salon-pos__sugerencia'
                     );
-
-
                 if (
                     !item
                 ) {
-
                     return;
                 }
-
-
                 var index =
                     Number(
                         item.getAttribute(
                             'data-index'
                         )
                     );
-
-
                 if (
                     sugerencias[
                         index
                     ]
                 ) {
-
                     agregarProducto(
                         sugerencias[
                             index
@@ -5739,133 +4283,97 @@ function cobrarMesa(mesa, pedidosStr) {
             }
         );
     }
-
-
     // ======================================================================
-    // COMANDA
+    // # COMANDA
     // ======================================================================
-
     if (
         listaComanda
     ) {
-
         listaComanda.addEventListener(
             'click',
             function (event) {
-
                 var boton =
                     event.target.closest(
                         '[data-action]'
                     );
-
-
                 if (
                     boton
                 ) {
-
                     event.stopPropagation();
-
-
                     var index =
                         Number(
                             boton.getAttribute(
                                 'data-index'
                             )
                         );
-
-
                     var accion =
                         boton.getAttribute(
                             'data-action'
                         );
-
-
                     if (
                         accion
                         ===
                         'sumar'
                     ) {
-
                         cambiarCantidad(
                             index,
                             1
                         );
                     }
-
-
                     if (
                         accion
                         ===
                         'restar'
                     ) {
-
                         cambiarCantidad(
                             index,
                             -1
                         );
                     }
-
-
                     if (
                         accion
                         ===
                         'pagar-mas'
                     ) {
-
                         cambiarPago(
                             index,
                             1
                         );
                     }
-
-
                     if (
                         accion
                         ===
                         'pagar-menos'
                     ) {
-
                         cambiarPago(
                             index,
                             -1
                         );
                     }
-
-
                     return;
                 }
-
-
                 if (
                     event.target.closest(
                         '[data-no-toggle="1"]'
                     )
                 ) {
-
                     return;
                 }
-
-
                 var fila =
                     event.target.closest(
                         '.salon-pos__fila-pos'
                     );
-
-
                 if (
                     fila
                     &&
                     modoParcial
                 ) {
-
                     filaTeclado =
                         Number(
                             fila.getAttribute(
                                 'data-index'
                             )
                         );
-
-
                     toggleSeleccion(
                         filaTeclado
                     );
@@ -5873,134 +4381,92 @@ function cobrarMesa(mesa, pedidosStr) {
             }
         );
     }
-
-
     // ======================================================================
-    // BOTONES
+    // # BOTONES
     // ======================================================================
-
     if (
         btnParcial
     ) {
-
         btnParcial.addEventListener(
             'click',
             toggleModoParcial
         );
     }
-
-
     if (
         btnAccion
     ) {
-
         btnAccion.addEventListener(
             'click',
             function () {
-
                 if (
                     modoParcial
                 ) {
-
                     cobrarParcial();
-
-
                 } else {
-
                     cobrarMesa();
                 }
             }
         );
     }
-
-
     if (
         btnTicket
     ) {
-
         btnTicket.addEventListener(
             'click',
             imprimirMesa
         );
     }
-
-
     if (
         btnCerrarComanda
     ) {
-
         btnCerrarComanda.addEventListener(
             'click',
             cerrarComanda
         );
     }
-
-
     if (
         btnCerrarComandaInferior
     ) {
-
         btnCerrarComandaInferior.addEventListener(
             'click',
             cerrarComanda
         );
     }
-
-
     if (
         modalOverlay
     ) {
-
         modalOverlay.addEventListener(
             'click',
             cerrarComanda
         );
     }
-
-
     // ======================================================================
-    // ATAJOS GENERALES
+    // # ATAJOS GENERALES
     // ======================================================================
-
     document.addEventListener(
         'keydown',
         function (event) {
-
             if (
                 !mesaActual
             ) {
-
                 return;
             }
-
-
             // ==============================================================
-            // F2 = DIVIDIR / PAGO PARCIAL
+            // # F2 = DIVIDIR / PAGO PARCIAL
             // ==============================================================
-
             if (
                 event.key
                 ===
                 'F2'
             ) {
-
                 event.preventDefault();
-
-
                 event.stopPropagation();
-
-
                 toggleModoParcial();
-
-
                 return;
             }
-
-
             // ==============================================================
-            // CTRL + ENTER = COBRAR
+            // # CTRL + ENTER = COBRAR
             // ==============================================================
-
             if (
                 event.ctrlKey
                 &&
@@ -6008,81 +4474,47 @@ function cobrarMesa(mesa, pedidosStr) {
                 ===
                 'Enter'
             ) {
-
                 event.preventDefault();
-
-
                 event.stopPropagation();
-
-
                 if (
                     modoParcial
                 ) {
-
                     cobrarParcial();
-
-
                 } else {
-
                     cobrarMesa();
                 }
-
-
                 return;
             }
-
-
             // ==============================================================
-            // MODO PAGO PARCIAL POR TECLADO
+            // # MODO PAGO PARCIAL POR TECLADO
             // ==============================================================
-
             if (
                 modoParcial
             ) {
-
-
                 if (
                     event.key
                     ===
                     'ArrowDown'
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     moverFilaTeclado(
                         1
                     );
-
-
                     return;
                 }
-
-
                 if (
                     event.key
                     ===
                     'ArrowUp'
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     moverFilaTeclado(
                         -1
                     );
-
-
                     return;
                 }
-
-
                 if (
                     event.key
                     ===
@@ -6092,22 +4524,13 @@ function cobrarMesa(mesa, pedidosStr) {
                     ===
                     ' '
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     toggleSeleccion(
                         filaTeclado
                     );
-
-
                     return;
                 }
-
-
                 if (
                     event.key
                     ===
@@ -6117,59 +4540,37 @@ function cobrarMesa(mesa, pedidosStr) {
                     ===
                     '='
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     cambiarPago(
                         filaTeclado,
                         1
                     );
-
-
                     return;
                 }
-
-
                 if (
                     event.key
                     ===
                     '-'
                 ) {
-
                     event.preventDefault();
-
-
                     event.stopPropagation();
-
-
                     cambiarPago(
                         filaTeclado,
                         -1
                     );
-
-
                     return;
                 }
             }
-
-
             // ==============================================================
-            // ESC
+            // # ESC
             // ==============================================================
-
             if (
                 event.key
                 ===
                 'Escape'
             ) {
-
                 event.preventDefault();
-
-
                 if (
                     listaSugerencias
                     &&
@@ -6179,70 +4580,48 @@ function cobrarMesa(mesa, pedidosStr) {
                             'is-visible'
                         )
                 ) {
-
                     cerrarSugerencias();
-
-
                     return;
                 }
-
-
                 if (
                     modoParcial
                 ) {
-
                     cambiarModoParcial(
                         false
                     );
-
-
                     return;
                 }
-
-
                 if (
                     modalEstaAbierto()
                 ) {
-
                     cerrarComanda();
                 }
             }
         }
     );
-
-
     document.addEventListener(
         'click',
         function (event) {
-
             if (
                 !event.target.closest(
                     '.salon-pos__field--buscador'
                 )
             ) {
-
                 cerrarSugerencias();
             }
         }
     );
-
-
     window.addEventListener(
         'pagehide',
         guardar
     );
-
-
     window.addEventListener(
         'beforeunload',
         guardar
     );
-
-
     // ======================================================================
-    // INICIO
+    // # INICIO
     // ======================================================================
-
     if (
         mesaActual
         &&
@@ -6254,56 +4633,33 @@ function cobrarMesa(mesa, pedidosStr) {
             '"]'
         )
     ) {
-
         normalizarCuenta(
             mesaActual
         );
-
-
         tituloMesa.textContent =
             'Mesa '
             +
             mesaActual;
-
-
         estadoMesa.textContent =
             'MESA '
             +
             mesaActual;
-
-
         mensajeSeleccionar.hidden =
             true;
-
-
         mensajeSeleccionar
             .classList
             .add(
                 'is-hidden'
             );
-
-
         areaComanda.hidden =
             false;
-
-
         render();
-
-
     } else {
-
         mesaActual =
             null;
-
-
         borrarMesaActualGuardada();
-
-
         actualizarMesas();
     }
-
-
     // Al entrar al Salón queda listo para escribir la mesa.
     enfocarMesaRapida();
-
 })();

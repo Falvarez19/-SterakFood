@@ -15,21 +15,15 @@
     </style>
 </head>
 <body>
-
     <div class="contenedor">
         <h1>¡Tu pedido está registrado! 🎉</h1>
         <p>El backend de la app ya guardó tu orden con éxito.</p>
-        
         <div class="numero-orden">Orden: #{{ pedido.id }}</div>
-        
         <p class="total">Total a pagar en mostrador: ${{ pedido.total }}</p>
-        
         <p>Para que empecemos a prepararlo, tocá el botón de abajo para enviarnos el detalle por WhatsApp:</p>
-        
         <a href="{{ link_whatsapp }}" target="_blank" class="btn-whatsapp">
             📱 Enviar Pedido por WhatsApp
         </a>
     </div>
-
 </body>
 </html>

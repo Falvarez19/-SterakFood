@@ -1,7 +1,5 @@
 {% extends 'pedidos/base.html' %}
-
 {% block title %}{{ accion }} | Panel{% endblock %}
-
 {% block nav_acciones %}
     <a
         href="{% url 'pedidos:panel_control' %}"
@@ -10,10 +8,7 @@
         ← Volver al Tablero
     </a>
 {% endblock %}
-
-
 {% block content %}
-
 <div
     class="container dash-container"
     style="
@@ -22,7 +17,6 @@
         padding-top: 20px;
     "
 >
-
     <div
         style="
             background: var(--fondo-card, #1e1e1e);
@@ -32,7 +26,6 @@
             color: white;
         "
     >
-
         <h2
             style="
                 margin-top: 0;
@@ -43,16 +36,11 @@
         >
             {{ accion }}
         </h2>
-
-
         <form
             method="POST"
             enctype="multipart/form-data"
         >
-
             {% csrf_token %}
-
-
             <div
                 style="
                     display: grid;
@@ -61,14 +49,8 @@
                     margin-bottom: 20px;
                 "
             >
-
-
-                <!-- =====================================================
-                     DATOS PRINCIPALES
-                     ===================================================== -->
-
+                <!-- # DATOS PRINCIPALES -->
                 <div>
-
                     <h4
                         style="
                             color: var(--amarillo-sanmartin, #ffc107);
@@ -77,50 +59,35 @@
                     >
                         Datos Principales
                     </h4>
-
-
                     <p>
                         <strong>Nombre:</strong>
                         <br>
                         {{ form.nombre }}
                     </p>
-
-
                     <p>
                         <strong>Código rápido (Salón):</strong>
                         <br>
                         {{ form.codigo_rapido }}
                     </p>
-
-
                     <p>
                         <strong>Categoría:</strong>
                         <br>
                         {{ form.categoria }}
                     </p>
-
-
                     <p>
                         <strong>Precio ($):</strong>
                         <br>
                         {{ form.precio }}
                     </p>
-
-
                     <p>
                         <strong>Orden en Menú:</strong>
                         <br>
                         {{ form.orden }}
                     </p>
-
-
                     <p>
-
                         <strong>Imagen:</strong>
                         <br>
-
                         {% if producto.imagen %}
-
                             <img
                                 src="{{ producto.imagen.url }}"
                                 alt="Actual"
@@ -131,72 +98,46 @@
                                     border-radius: 4px;
                                 "
                             >
-
                         {% endif %}
-
                         {{ form.imagen }}
-
                     </p>
-
-
                     <p>
-
                         <strong>Descripción:</strong>
                         <br>
-
                         {{ form.descripcion }}
-
                     </p>
-
-
-                    <!-- =================================================
-                         DISPONIBILIDAD
-                         ================================================= -->
-
+                    <!-- # DISPONIBILIDAD -->
                     <div
                         style="
                             background: rgba(255,255,255,0.05);
                             padding: 12px;
                             border-radius: 6px;
                             margin-bottom: 12px;
-
                             display: flex;
                             align-items: center;
                             justify-content: space-between;
                             gap: 15px;
                         "
                     >
-
                         <strong>
                             ¿Está Disponible?
                         </strong>
-
                         {{ form.disponible }}
-
                     </div>
-
-
-                    <!-- =================================================
-                         PROMOCIÓN
-                         ================================================= -->
-
+                    <!-- # PROMOCIÓN -->
                     <div
                         style="
                             margin-bottom: 18px;
                             padding: 15px;
-
                             border:
                                 2px
                                 solid
                                 var(--dorado-sanmartin, #F6C055);
-
                             border-radius: 8px;
-
                             background:
                                 rgba(246, 192, 85, 0.08);
                         "
                     >
-
                         <label
                             style="
                                 display: flex;
@@ -206,29 +147,21 @@
                                 margin: 0;
                             "
                         >
-
                             {{ form.en_promocion }}
-
-
                             <div>
-
                                 <strong
                                     style="
                                         display: block;
-
                                         color:
                                             var(
                                                 --dorado-sanmartin,
                                                 #F6C055
                                             );
-
                                         font-size: 1rem;
                                     "
                                 >
                                     🔥 Mostrar en Promos
                                 </strong>
-
-
                                 <small
                                     style="
                                         display: block;
@@ -241,33 +174,18 @@
                                     producto en la sección de promociones
                                     del menú público.
                                 </small>
-
                             </div>
-
                         </label>
-
                     </div>
-
-
                     <p>
-
                         <strong>
                             Puntos de Venta:
                         </strong>
-
                         <br>
-
                         {{ form.puntos_venta }}
-
                     </p>
-
                 </div>
-
-
-                <!-- =====================================================
-                     PERSONALIZACIÓN
-                     ===================================================== -->
-
+                <!-- # PERSONALIZACIÓN -->
                 <div
                     style="
                         background: rgba(0,0,0,0.2);
@@ -275,7 +193,6 @@
                         border-radius: 8px;
                     "
                 >
-
                     <h4
                         style="
                             color: var(--amarillo-sanmartin, #ffc107);
@@ -284,8 +201,6 @@
                     >
                         Personalización (Opcional)
                     </h4>
-
-
                     <small
                         style="
                             color: gray;
@@ -296,73 +211,50 @@
                         Separá las opciones con comas.
                         Ej: "Papas, Ensalada"
                     </small>
-
-
                     <p>
                         <strong>Variantes:</strong>
                         <br>
                         {{ form.variantes }}
                     </p>
-
-
                     <p>
                         <strong>Guarniciones:</strong>
                         <br>
                         {{ form.guarniciones }}
                     </p>
-
-
                     <p>
                         <strong>Puntos de cocción:</strong>
                         <br>
                         {{ form.puntos_coccion }}
                     </p>
-
-
                     <p>
                         <strong>Rellenos:</strong>
                         <br>
                         {{ form.rellenos }}
                     </p>
-
-
                     <hr
                         style="
                             border-color: var(--borde, #333);
                             margin: 15px 0;
                         "
                     >
-
-
                     <p>
                         <strong>Salsas con precio:</strong>
                         <br>
                         {{ form.salsas }}
                     </p>
-
-
                     <p>
                         <strong>Adicionales:</strong>
                         <br>
                         {{ form.adicionales }}
                     </p>
-
-
                     <p>
                         <strong>Opción de hielo:</strong>
                         <br>
                         {{ form.opcion_hielo }}
                     </p>
-
                 </div>
-
             </div>
-
-
-            <!-- =====================================================
-                 BOTONES
-                 ===================================================== -->
-
+            <!-- # BOTONES -->
             <div
                 style="
                     text-align: right;
@@ -371,7 +263,6 @@
                     padding-top: 20px;
                 "
             >
-
                 <a
                     href="{% url 'pedidos:panel_control' %}"
                     class="btn-panel btn-gris"
@@ -384,8 +275,6 @@
                 >
                     Cancelar
                 </a>
-
-
                 <button
                     type="submit"
                     class="btn-panel btn-verde"
@@ -397,13 +286,8 @@
                 >
                     💾 Guardar Producto
                 </button>
-
             </div>
-
         </form>
-
     </div>
-
 </div>
-
 {% endblock %}
