@@ -611,7 +611,7 @@
                                 </label>
                                 <label class="menu-editor-campo">
                                     <span>Categoría</span>
-                                    <select id="editor-categoria" name="categoria" required>
+                                    <select id="editor-categoria" name="categoria" data-categoria-select required>
                                         {% for categoria in categorias %}
                                             <option value="{{ categoria.id }}">{{ categoria.nombre }}</option>
                                         {% endfor %}

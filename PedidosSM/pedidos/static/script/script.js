@@ -1550,6 +1550,142 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
 });
 window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').style.display = 'none'; });
 // ==========================================================================
+// # SELECTOR DE CATEGORÍAS BUSCABLE
+// ========================================================================== 
+
+function sincronizarSelectorCategoria(select) {
+    if (!select || !select._categoriaPicker) return;
+
+    const opcion = select.options[select.selectedIndex];
+    const texto = opcion && opcion.value
+        ? opcion.textContent.trim()
+        : 'Elegí una categoría';
+
+    select._categoriaPicker.label.textContent = texto;
+
+    select._categoriaPicker.items.forEach(item => {
+        item.classList.toggle(
+            'is-selected',
+            String(item.dataset.value) === String(select.value)
+        );
+    });
+}
+
+function inicializarSelectorCategoria(select) {
+    if (!select || select.dataset.categoriaPickerInicializado === '1') return;
+
+    select.dataset.categoriaPickerInicializado = '1';
+    select.classList.add('categoria-select-native');
+
+    const picker = document.createElement('div');
+    picker.className = 'categoria-picker';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'categoria-picker__trigger';
+    trigger.innerHTML = '<span>Elegí una categoría</span><b>⌄</b>';
+
+    const panel = document.createElement('div');
+    panel.className = 'categoria-picker__panel';
+    panel.hidden = true;
+
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'categoria-picker__search';
+    search.placeholder = 'Buscar categoría...';
+    search.autocomplete = 'off';
+
+    const list = document.createElement('div');
+    list.className = 'categoria-picker__list';
+
+    const items = [];
+
+    Array.from(select.options).forEach(opcion => {
+        if (!opcion.value) return;
+
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'categoria-picker__item';
+        item.dataset.value = opcion.value;
+        item.dataset.busqueda = normalizarTextoMenuAdmin(opcion.textContent);
+        item.textContent = opcion.textContent.trim();
+
+        item.addEventListener('click', function() {
+            select.value = item.dataset.value;
+            select.dispatchEvent(new Event('change', {bubbles: true}));
+            panel.hidden = true;
+            picker.classList.remove('is-open');
+        });
+
+        items.push(item);
+        list.appendChild(item);
+    });
+
+    search.addEventListener('input', function() {
+        const texto = normalizarTextoMenuAdmin(search.value);
+        items.forEach(item => {
+            item.hidden = Boolean(texto) && !item.dataset.busqueda.includes(texto);
+        });
+    });
+
+    trigger.addEventListener('click', function(event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const abrir = panel.hidden;
+
+        document.querySelectorAll('.categoria-picker.is-open').forEach(otro => {
+            if (otro !== picker) {
+                otro.classList.remove('is-open');
+                const otroPanel = otro.querySelector('.categoria-picker__panel');
+                if (otroPanel) otroPanel.hidden = true;
+            }
+        });
+
+        panel.hidden = !abrir;
+        picker.classList.toggle('is-open', abrir);
+
+        if (abrir) {
+            search.value = '';
+            items.forEach(item => item.hidden = false);
+            window.setTimeout(() => search.focus(), 30);
+        }
+    });
+
+    picker.addEventListener('click', event => event.stopPropagation());
+
+    panel.appendChild(search);
+    panel.appendChild(list);
+    picker.appendChild(trigger);
+    picker.appendChild(panel);
+    select.insertAdjacentElement('afterend', picker);
+
+    select._categoriaPicker = {
+        picker: picker,
+        panel: panel,
+        label: trigger.querySelector('span'),
+        search: search,
+        items: items
+    };
+
+    select.addEventListener('change', function() {
+        sincronizarSelectorCategoria(select);
+    });
+
+    sincronizarSelectorCategoria(select);
+}
+
+function cerrarSelectoresCategoria() {
+    document.querySelectorAll('.categoria-picker.is-open').forEach(picker => {
+        picker.classList.remove('is-open');
+        const panel = picker.querySelector('.categoria-picker__panel');
+        if (panel) panel.hidden = true;
+    });
+}
+
+document.addEventListener('click', cerrarSelectoresCategoria);
+
+// ==========================================================================
 // # MÓDULO 5B: GESTOR VISUAL DEL MENÚ EN EL DASHBOARD
 // ==========================================================================
 let filtroPuestoMenuAdmin = 'todos';
@@ -1637,7 +1773,9 @@ function abrirEditorProducto(boton) {
     form.action = boton.dataset.url || '';
     document.getElementById('editor-nombre').value = boton.dataset.nombre || '';
     document.getElementById('editor-codigo').value = boton.dataset.codigo || '';
-    document.getElementById('editor-categoria').value = boton.dataset.categoria || '';
+    const editorCategoria = document.getElementById('editor-categoria');
+    editorCategoria.value = boton.dataset.categoria || '';
+    editorCategoria.dispatchEvent(new Event('change', {bubbles: true}));
     document.getElementById('editor-precio').value = boton.dataset.precio || '';
     document.getElementById('editor-orden').value = boton.dataset.orden || '0';
     document.getElementById('editor-descripcion').value = boton.dataset.descripcion || '';
@@ -1793,6 +1931,10 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
     });
+
+    document.querySelectorAll('#id_categoria, #editor-categoria, select[data-categoria-select]').forEach(
+        inicializarSelectorCategoria
+    );
 
     aplicarFiltrosMenuAdmin();
 });

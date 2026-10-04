@@ -483,14 +483,25 @@ def panel_control(request):
         'buffet_habilitado': config.buffet_habilitado,
     })
 def agregar_producto(request):
+    # La categoría Salon siempre debe existir para los productos internos del POS.
     Categoria.objects.get_or_create(nombre='Salon')
+
     if request.method == 'POST':
         form = ProductoForm(request.POST, request.FILES)
+
         if form.is_valid():
             form.save()
-            return redirect('pedidos:panel_control')
+            messages.success(
+                request,
+                'Producto guardado. Podés cargar otro sin salir de esta pantalla.'
+            )
+
+            # Después de guardar vuelve al mismo formulario vacío.
+            # Esto agiliza la carga de varios productos seguidos.
+            return redirect('pedidos:agregar_producto')
     else:
         form = ProductoForm()
+
     return render(request, 'pedidos/formulario_producto.html', {
         'form': form,
         'accion': 'Agregar Nuevo Producto'
