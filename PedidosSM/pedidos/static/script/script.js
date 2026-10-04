@@ -1452,34 +1452,58 @@ function cambiarDisponibilidadAjax(event, el) {
     fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
     .then(res => res.json())
     .then(data => {
-        const tr = el.closest('tr');
-        tr.style.opacity = data.disponible ? '1' : '0.5';
-        el.innerText = data.disponible ? 'Pausar' : 'Activar';
-        el.className = data.disponible ? 'btn-panel btn-gris' : 'btn-panel btn-verde';
+        const fila = el.closest('.fila-producto-menu') || el.closest('tr');
+        if (fila) {
+            fila.classList.toggle('is-pausado', !data.disponible);
+            fila.style.opacity = '';
+            const estado = fila.querySelector('.menu-admin-estado');
+            if (estado) {
+                estado.classList.toggle('is-activo', data.disponible);
+                estado.classList.toggle('is-pausado', !data.disponible);
+                estado.textContent = data.disponible ? '● ACTIVO' : '● PAUSADO';
+            }
+        }
+        el.innerText = data.disponible ? '⏸ Pausar' : '▶ Activar';
+        if (el.classList.contains('menu-admin-btn')) {
+            el.classList.toggle('is-pausar', data.disponible);
+            el.classList.toggle('is-activar', !data.disponible);
+        } else {
+            el.className = data.disponible ? 'btn-panel btn-gris' : 'btn-panel btn-verde';
+        }
     });
 }
 function eliminarProductoAjax(event, el) {
     event.preventDefault();
     Swal.fire({
         title: '¿Borrar producto?',
-        text: "Desaparecerá del menú permanentemente.",
+        text: 'Desaparecerá del menú permanentemente.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#dc3545',
         cancelButtonColor: '#6c757d',
         confirmButtonText: 'Borrar',
+        cancelButtonText: 'Cancelar',
         background: 'var(--card-bg)',
         color: 'var(--text-color)'
     }).then((result) => {
-        if (result.isConfirmed) {
-            fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
-            .then(() => {
-                const tr = el.closest('tr');
-                tr.style.transition = "0.3s";
-                tr.style.opacity = "0";
-                setTimeout(() => tr.remove(), 300);
-            });
-        }
+        if (!result.isConfirmed) return;
+        fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
+        .then(() => {
+            const fila = el.closest('.fila-producto-menu') || el.closest('tr');
+            if (!fila) return;
+            fila.style.transition = '0.3s';
+            fila.style.opacity = '0';
+            setTimeout(() => {
+                const categoria = fila.closest('.categoria-menu');
+                fila.remove();
+                if (categoria && !categoria.querySelector('.fila-producto-menu')) {
+                    categoria.remove();
+                }
+                if (typeof aplicarFiltrosMenuAdmin === 'function') {
+                    aplicarFiltrosMenuAdmin();
+                }
+            }, 300);
+        });
     });
 }
 function ejecutarAjax(event, el) {
@@ -1525,6 +1549,255 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
     }
 });
 window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').style.display = 'none'; });
+// ==========================================================================
+// # MÓDULO 5B: GESTOR VISUAL DEL MENÚ EN EL DASHBOARD
+// ==========================================================================
+let filtroPuestoMenuAdmin = 'todos';
+
+function normalizarTextoMenuAdmin(valor) {
+    return String(valor || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function filtrarMenu(puestoId, btnActivo) {
+    filtroPuestoMenuAdmin = String(puestoId || 'todos');
+    document.querySelectorAll('.menu-admin-filtro').forEach(btn => {
+        btn.classList.remove('is-active');
+    });
+    if (btnActivo) {
+        btnActivo.classList.add('is-active');
+    }
+    aplicarFiltrosMenuAdmin();
+}
+
+function aplicarFiltrosMenuAdmin() {
+    const buscador = document.getElementById('buscador-menu-admin');
+    const texto = normalizarTextoMenuAdmin(buscador ? buscador.value : '');
+    let totalVisibles = 0;
+
+    document.querySelectorAll('.categoria-menu').forEach(categoria => {
+        let visiblesCategoria = 0;
+        categoria.querySelectorAll('.fila-producto-menu').forEach(fila => {
+            const puestos = String(fila.dataset.puestos || '')
+                .split(',')
+                .map(valor => valor.trim())
+                .filter(Boolean);
+            const busqueda = normalizarTextoMenuAdmin(fila.dataset.busqueda || fila.innerText);
+            const coincidePuesto = filtroPuestoMenuAdmin === 'todos' || puestos.includes(filtroPuestoMenuAdmin);
+            const coincideTexto = !texto || busqueda.includes(texto);
+            const visible = coincidePuesto && coincideTexto;
+            fila.hidden = !visible;
+            if (visible) {
+                visiblesCategoria++;
+                totalVisibles++;
+            }
+        });
+        categoria.hidden = visiblesCategoria === 0;
+    });
+
+    const sinResultados = document.getElementById('menu-admin-sin-resultados');
+    if (sinResultados) {
+        sinResultados.hidden = totalVisibles !== 0;
+    }
+}
+
+function actualizarAvisoCategoriaSalon() {
+    const select = document.getElementById('editor-categoria');
+    const aviso = document.getElementById('editor-aviso-salon');
+    if (!select || !aviso) return;
+    const opcion = select.options[select.selectedIndex];
+    const esSalon = opcion && normalizarTextoMenuAdmin(opcion.textContent) === 'salon';
+    aviso.hidden = !esSalon;
+}
+
+function actualizarPreviewEditorProducto(url) {
+    const preview = document.getElementById('editor-imagen-preview');
+    if (!preview) return;
+    preview.innerHTML = '';
+    if (!url) {
+        const texto = document.createElement('span');
+        texto.textContent = 'Sin imagen';
+        preview.appendChild(texto);
+        return;
+    }
+    const imagen = document.createElement('img');
+    imagen.src = url;
+    imagen.alt = 'Imagen actual del producto';
+    preview.appendChild(imagen);
+}
+
+function abrirEditorProducto(boton) {
+    const modal = document.getElementById('modal-editor-producto');
+    const form = document.getElementById('form-editor-producto');
+    if (!modal || !form || !boton) return;
+
+    form.action = boton.dataset.url || '';
+    document.getElementById('editor-nombre').value = boton.dataset.nombre || '';
+    document.getElementById('editor-codigo').value = boton.dataset.codigo || '';
+    document.getElementById('editor-categoria').value = boton.dataset.categoria || '';
+    document.getElementById('editor-precio').value = boton.dataset.precio || '';
+    document.getElementById('editor-orden').value = boton.dataset.orden || '0';
+    document.getElementById('editor-descripcion').value = boton.dataset.descripcion || '';
+    document.getElementById('editor-disponible').checked = boton.dataset.disponible === '1';
+    document.getElementById('editor-promo').checked = boton.dataset.promo === '1';
+    document.getElementById('editor-variantes').value = boton.dataset.variantes || '';
+    document.getElementById('editor-guarniciones').value = boton.dataset.guarniciones || '';
+    document.getElementById('editor-coccion').value = boton.dataset.coccion || '';
+    document.getElementById('editor-rellenos').value = boton.dataset.rellenos || '';
+    document.getElementById('editor-salsas').value = boton.dataset.salsas || '';
+    document.getElementById('editor-adicionales').value = boton.dataset.adicionales || '';
+    document.getElementById('editor-hielo').value = boton.dataset.hielo || '';
+
+    const puntosSeleccionados = String(boton.dataset.puestos || '')
+        .split(',')
+        .map(valor => valor.trim())
+        .filter(Boolean);
+
+    document.querySelectorAll('#editor-puntos-venta input[name="puntos_venta"]').forEach(input => {
+        input.checked = puntosSeleccionados.includes(String(input.value));
+    });
+
+    const inputImagen = document.getElementById('editor-imagen');
+    if (inputImagen) inputImagen.value = '';
+    actualizarPreviewEditorProducto(boton.dataset.imagen || '');
+    actualizarAvisoCategoriaSalon();
+
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('menu-editor-abierto');
+
+    window.setTimeout(() => {
+        const nombre = document.getElementById('editor-nombre');
+        if (nombre) {
+            nombre.focus();
+            nombre.select();
+        }
+    }, 60);
+}
+
+function cerrarEditorProducto() {
+    const modal = document.getElementById('modal-editor-producto');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('menu-editor-abierto');
+}
+
+function guardarEditorProducto(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const boton = document.getElementById('btn-guardar-editor-producto');
+    const puntosMarcados = form.querySelectorAll('input[name="puntos_venta"]:checked');
+
+    if (!puntosMarcados.length) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Elegí un mostrador',
+            text: 'El producto tiene que estar asignado al menos a un punto de venta.',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)',
+            confirmButtonColor: 'var(--dorado-sanmartin)'
+        });
+        return;
+    }
+
+    const textoOriginal = boton ? boton.innerHTML : '';
+    if (boton) {
+        boton.disabled = true;
+        boton.innerHTML = '⏳ Guardando...';
+    }
+
+    fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: {'X-Requested-With': 'XMLHttpRequest'}
+    })
+    .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.status !== 'ok') {
+            throw new Error(data.mensaje || 'No se pudo guardar el producto.');
+        }
+        return data;
+    })
+    .then(() => {
+        localStorage.setItem('tabDashboardActiva', 'menu');
+        cerrarEditorProducto();
+        return Swal.fire({
+            icon: 'success',
+            title: 'Producto actualizado',
+            text: 'Los cambios quedaron guardados.',
+            timer: 900,
+            showConfirmButton: false,
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)'
+        });
+    })
+    .then(() => {
+        window.location.reload();
+    })
+    .catch(error => {
+        Swal.fire({
+            icon: 'error',
+            title: 'No se pudo guardar',
+            text: error.message || 'Revisá los datos e intentá nuevamente.',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)',
+            confirmButtonColor: 'var(--dorado-sanmartin)'
+        });
+    })
+    .finally(() => {
+        if (boton) {
+            boton.disabled = false;
+            boton.innerHTML = textoOriginal;
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const buscador = document.getElementById('buscador-menu-admin');
+    if (buscador) {
+        buscador.addEventListener('input', aplicarFiltrosMenuAdmin);
+    }
+
+    const categoria = document.getElementById('editor-categoria');
+    if (categoria) {
+        categoria.addEventListener('change', actualizarAvisoCategoriaSalon);
+    }
+
+    const imagen = document.getElementById('editor-imagen');
+    if (imagen) {
+        imagen.addEventListener('change', function() {
+            const archivo = imagen.files && imagen.files[0];
+            if (!archivo) return;
+            const lector = new FileReader();
+            lector.onload = function() {
+                actualizarPreviewEditorProducto(lector.result);
+            };
+            lector.readAsDataURL(archivo);
+        });
+    }
+
+    const formEditor = document.getElementById('form-editor-producto');
+    if (formEditor) {
+        formEditor.addEventListener('submit', guardarEditorProducto);
+    }
+
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            const modal = document.getElementById('modal-editor-producto');
+            if (modal && modal.classList.contains('is-open')) {
+                cerrarEditorProducto();
+            }
+        }
+    });
+
+    aplicarFiltrosMenuAdmin();
+});
+
+
 // ==========================================================================
 // # MÓDULO 6: CONTROL DE MODO OSCURO / CLARO
 // ==========================================================================

@@ -453,6 +453,7 @@ def login_dashboard(request):
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
+    Categoria.objects.get_or_create(nombre='Salon')
     config, created = Configuracion.objects.get_or_create(id=1)
     # Mantiene el filtro original de pagos online pendientes y además oculta
     # los trabajos temporales usados únicamente para imprimir desde Salón.
@@ -482,6 +483,7 @@ def panel_control(request):
         'buffet_habilitado': config.buffet_habilitado,
     })
 def agregar_producto(request):
+    Categoria.objects.get_or_create(nombre='Salon')
     if request.method == 'POST':
         form = ProductoForm(request.POST, request.FILES)
         if form.is_valid():
@@ -494,12 +496,24 @@ def agregar_producto(request):
         'accion': 'Agregar Nuevo Producto'
     })
 def editar_producto(request, producto_id):
+    Categoria.objects.get_or_create(nombre='Salon')
     producto = get_object_or_404(Producto, id=producto_id)
     if request.method == 'POST':
         form = ProductoForm(request.POST, request.FILES, instance=producto)
         if form.is_valid():
             form.save()
+            if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+                return JsonResponse({'status': 'ok'})
             return redirect('pedidos:panel_control')
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            errores = []
+            for campo, mensajes in form.errors.items():
+                for mensaje in mensajes:
+                    errores.append(f'{campo}: {mensaje}')
+            return JsonResponse({
+                'status': 'error',
+                'mensaje': ' | '.join(errores) or 'Revisá los datos del producto.'
+            }, status=400)
     else:
         form = ProductoForm(instance=producto)
     return render(request, 'pedidos/formulario_producto.html', {

@@ -443,290 +443,274 @@
         ></div>
     </div>
     <!-- # TAB MENÚ -->
-    <div
-        id="tab-menu"
-        class="tab-content"
-    >
-        <div
-            style="
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-bottom: 20px;
-                flex-wrap: wrap;
-                gap: 15px;
-            "
-        >
-            <div
-                class="filtros-mostrador"
-                style="
-                    display: flex;
-                    gap: 10px;
-                    overflow-x: auto;
-                    padding-bottom: 5px;
-                    flex: 1;
-                "
-            >
-                <button
-                    class="
-                        btn-panel
-                        btn-azul
-                        active
-                        btn-filtro-menu
-                    "
-                    onclick="filtrarMenu('todos', this)"
-                    style="
-                        min-width: max-content;
-                        border-radius: 20px;
-                    "
-                >
-                    Todos
-                </button>
-                {% for puesto in puestos %}
-                    <button
-                        class="
-                            btn-panel
-                            btn-gris
-                            btn-filtro-menu
-                        "
-                        onclick="filtrarMenu('{{ puesto.id }}', this)"
-                        style="
-                            min-width: max-content;
-                            border-radius: 20px;
-                        "
-                    >
-                        {{ puesto.nombre }}
-                    </button>
-                {% endfor %}
-            </div>
-            <a
-                href="{% url 'pedidos:agregar_producto' %}"
-                class="btn-panel btn-verde"
-                style="
-                    font-weight: 800;
-                    padding: 10px 20px;
-                    font-size: 1.1rem;
-                    border-radius: 8px;
-                    white-space: nowrap;
-                "
-            >
-                + NUEVO PRODUCTO
-            </a>
-        </div>
-        {% regroup productos by categoria.nombre as categorias_lista %}
-        {% for categoria in categorias_lista %}
-            <details
-                class="
-                    panel-accordion
-                    categoria-menu
-                "
-            >
-                <summary>
-                    {{ categoria.grouper }}
-                </summary>
-                <div class="accordion-body">
-                    <table
-                        class="tabla-panel tabla-menu"
-                        style="margin-bottom: 0;"
-                    >
-                        <tbody>
-                            {% for producto in categoria.list %}
-                                <tr
-                                    class="fila-producto-menu"
-                                    data-puestos="
-                                        {% for p in producto.puntos_venta.all %}
-                                            {{ p.id }},
-                                        {% endfor %}
-                                    "
-                                >
-
-                                    <!-- # PRODUCTO -->
-
-                                    <td style="width: 40%;">
-                                        <small
-                                            style="
-                                                color: var(--texto-mutado);
-                                                margin-right: 8px;
-                                                font-weight: bold;
-                                            "
-                                        >
-                                            [{{ producto.orden }}]
-                                        </small>
-                                        <strong>
-                                            {{ producto.nombre }}
-                                        </strong>
-                                        {% if producto.en_promocion %}
-                                            <span
-                                                style="
-                                                    display: inline-block;
-                                                    margin-left: 8px;
-                                                    padding:
-                                                        3px
-                                                        7px;
-                                                    border-radius:
-                                                        20px;
-                                                    background:
-                                                        rgba(
-                                                            246,
-                                                            192,
-                                                            85,
-                                                            0.15
-                                                        );
-                                                    border:
-                                                        1px
-                                                        solid
-                                                        var(--dorado-sanmartin);
-                                                    color:
-                                                        var(--dorado-sanmartin);
-                                                    font-size:
-                                                        0.7rem;
-                                                    font-weight:
-                                                        900;
-                                                    white-space:
-                                                        nowrap;
-                                                "
-                                            >
-                                                🔥 PROMO
-                                            </span>
-                                        {% endif %}
-                                    </td>
-
-                                    <!-- # PRECIO -->
-
-                                    <td style="width: 20%;">
-                                        <form
-                                            onsubmit="editarPrecioAjax(event, this)"
-                                            action="{% url 'pedidos:editar_precio' producto.id %}"
-                                            style="
-                                                display: flex;
-                                                gap: 8px;
-                                                align-items: center;
-                                            "
-                                        >
-                                            {% csrf_token %}
-                                            <input
-                                                type="text"
-                                                inputmode="decimal"
-                                                name="precio"
-                                                value="{{ producto.precio }}"
-                                                style="
-                                                    width: 90px;
-                                                    background-color:
-                                                        var(--bg-color);
-                                                    color:
-                                                        var(--text-color);
-                                                    border:
-                                                        1px
-                                                        solid
-                                                        var(--borde);
-                                                    border-radius:
-                                                        6px;
-                                                    padding:
-                                                        6px
-                                                        10px;
-                                                    text-align:
-                                                        center;
-                                                    font-weight:
-                                                        bold;
-                                                    font-size:
-                                                        1rem;
-                                                "
-                                                required
-                                            >
-                                            <button
-                                                type="submit"
-                                                class="btn-panel btn-azul"
-                                                style="border-radius: 6px;"
-                                            >
-                                                OK
-                                            </button>
-                                        </form>
-                                    </td>
-
-                                    <!-- # PUNTOS DE VENTA -->
-
-                                    <td style="width: 20%;">
-                                        <form
-                                            method="POST"
-                                            action="{% url 'pedidos:actualizar_producto_puestos' producto.id %}"
-                                            onchange="actualizarPuestosAjax(event, this)"
-                                        >
-                                            {% csrf_token %}
-                                            {% for puesto in puestos %}
-                                                <label
-                                                    class="chk-mostrador"
-                                                    style="margin-right: 5px;"
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        name="puestos"
-                                                        value="{{ puesto.id }}"
-                                                        {% if puesto in producto.puntos_venta.all %}
-                                                            checked
-                                                        {% endif %}
-                                                    >
-                                                    <span>
-                                                        {{ puesto.nombre|slice:":1" }}
-                                                    </span>
-                                                </label>
-                                            {% endfor %}
-                                        </form>
-                                    </td>
-
-                                    <!-- # ACCIONES -->
-
-                                    <td
-                                        style="
-                                            width: 20%;
-                                            text-align: right;
-                                        "
-                                    >
-                                        <div
-                                            style="
-                                                display: flex;
-                                                gap: 5px;
-                                                justify-content: flex-end;
-                                            "
-                                        >
-                                            <a
-                                                href="{% url 'pedidos:cambiar_disponibilidad' producto.id %}"
-                                                class="
-                                                    btn-panel
-                                                    {% if producto.disponible %}
-                                                        btn-gris
-                                                    {% else %}
-                                                        btn-verde
-                                                    {% endif %}
-                                                "
-                                                onclick="cambiarDisponibilidadAjax(event, this)"
-                                            >
-                                                {{ producto.disponible|yesno:"Pausar,Activar" }}
-                                            </a>
-                                            <a
-                                                href="{% url 'pedidos:editar_producto' producto.id %}"
-                                                class="btn-panel btn-amarillo"
-                                                style="text-decoration: none;"
-                                                title="Editar producto / Promoción"
-                                            >
-                                                ✏️
-                                            </a>
-                                            <a
-                                                href="{% url 'pedidos:eliminar_producto' producto.id %}"
-                                                class="btn-panel btn-rojo"
-                                                onclick="eliminarProductoAjax(event, this)"
-                                            >
-                                                🗑️
-                                            </a>
-                                        </div>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+    <div id="tab-menu" class="tab-content">
+        <div class="menu-admin-toolbar">
+            <div class="menu-admin-toolbar__fila">
+                <div class="menu-admin-filtros" id="filtros-menu-admin">
+                    <button type="button" class="menu-admin-filtro is-active btn-filtro-menu" data-puesto="todos" onclick="filtrarMenu('todos', this)">Todos</button>
+                    {% for puesto in puestos %}
+                        <button type="button" class="menu-admin-filtro btn-filtro-menu" data-puesto="{{ puesto.id }}" onclick="filtrarMenu('{{ puesto.id }}', this)">{{ puesto.nombre }}</button>
+                    {% endfor %}
                 </div>
-            </details>
-        {% endfor %}
+                <a href="{% url 'pedidos:agregar_producto' %}" class="menu-admin-nuevo">+ NUEVO PRODUCTO</a>
+            </div>
+            <div class="menu-admin-toolbar__fila menu-admin-toolbar__fila--busqueda">
+                <div class="menu-admin-buscador">
+                    <span aria-hidden="true">⌕</span>
+                    <input type="search" id="buscador-menu-admin" placeholder="Buscar por nombre, código o categoría..." autocomplete="off">
+                </div>
+                <div class="menu-admin-ayuda">Editá precio, categoría, código, disponibilidad, promos y opciones sin salir del panel.</div>
+            </div>
+        </div>
+
+        {% regroup productos by categoria.nombre as categorias_lista %}
+        <div class="menu-admin-categorias" id="menu-admin-categorias">
+            {% for categoria in categorias_lista %}
+                <details class="panel-accordion categoria-menu menu-admin-categoria">
+                    <summary>
+                        <span class="menu-admin-categoria__titulo">{{ categoria.grouper }}</span>
+                        <span class="menu-admin-categoria__cantidad">{{ categoria.list|length }} producto{{ categoria.list|length|pluralize }}</span>
+                    </summary>
+                    <div class="menu-admin-lista">
+                        {% for producto in categoria.list %}
+                            <article
+                                class="fila-producto-menu menu-admin-producto {% if not producto.disponible %}is-pausado{% endif %}"
+                                data-puestos="{% for p in producto.puntos_venta.all %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                                data-busqueda="{{ producto.nombre|default:'' }} {{ producto.codigo_rapido|default:'' }} {{ producto.categoria.nombre|default:'' }}"
+                            >
+                                <div class="menu-admin-producto__principal">
+                                    <div class="menu-admin-producto__badges">
+                                        <span class="menu-admin-estado {% if producto.disponible %}is-activo{% else %}is-pausado{% endif %}">
+                                            {% if producto.disponible %}● ACTIVO{% else %}● PAUSADO{% endif %}
+                                        </span>
+                                        {% if producto.en_promocion %}
+                                            <span class="menu-admin-badge menu-admin-badge--promo">🔥 PROMO</span>
+                                        {% endif %}
+                                        {% if producto.categoria.nombre == 'Salon' %}
+                                            <span class="menu-admin-badge menu-admin-badge--salon">🧾 SOLO POS SALÓN</span>
+                                        {% endif %}
+                                    </div>
+                                    <h4>{{ producto.nombre }}</h4>
+                                    <div class="menu-admin-producto__meta">
+                                        <span>Orden: <strong>{{ producto.orden }}</strong></span>
+                                        {% if producto.codigo_rapido %}
+                                            <span>Código: <strong>{{ producto.codigo_rapido }}</strong></span>
+                                        {% else %}
+                                            <span>Código: <strong>—</strong></span>
+                                        {% endif %}
+                                        <span>Categoría: <strong>{{ producto.categoria.nombre }}</strong></span>
+                                    </div>
+                                </div>
+
+                                <div class="menu-admin-producto__precio">
+                                    <small>PRECIO</small>
+                                    <strong>${{ producto.precio }}</strong>
+                                </div>
+
+                                <div class="menu-admin-producto__puestos">
+                                    <small>MOSTRADORES</small>
+                                    <div class="menu-admin-puestos-lista">
+                                        {% for puesto in producto.puntos_venta.all %}
+                                            <span>{{ puesto.nombre }}</span>
+                                        {% empty %}
+                                            <span class="is-vacio">Sin asignar</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="menu-admin-producto__acciones">
+                                    <a
+                                        href="{% url 'pedidos:cambiar_disponibilidad' producto.id %}"
+                                        class="menu-admin-btn menu-admin-btn--estado {% if producto.disponible %}is-pausar{% else %}is-activar{% endif %}"
+                                        onclick="cambiarDisponibilidadAjax(event, this)"
+                                    >
+                                        {% if producto.disponible %}⏸ Pausar{% else %}▶ Activar{% endif %}
+                                    </a>
+                                    <button
+                                        type="button"
+                                        class="menu-admin-btn menu-admin-btn--editar"
+                                        onclick="abrirEditorProducto(this)"
+                                        data-url="{% url 'pedidos:editar_producto' producto.id %}"
+                                        data-nombre="{{ producto.nombre|default:''|escape }}"
+                                        data-codigo="{{ producto.codigo_rapido|default:''|escape }}"
+                                        data-categoria="{{ producto.categoria.id }}"
+                                        data-precio="{{ producto.precio }}"
+                                        data-orden="{{ producto.orden }}"
+                                        data-descripcion="{{ producto.descripcion|default:''|escape }}"
+                                        data-disponible="{% if producto.disponible %}1{% else %}0{% endif %}"
+                                        data-promo="{% if producto.en_promocion %}1{% else %}0{% endif %}"
+                                        data-puestos="{% for p in producto.puntos_venta.all %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                                        data-variantes="{{ producto.variantes|default:''|escape }}"
+                                        data-guarniciones="{{ producto.guarniciones|default:''|escape }}"
+                                        data-coccion="{{ producto.puntos_coccion|default:''|escape }}"
+                                        data-rellenos="{{ producto.rellenos|default:''|escape }}"
+                                        data-salsas="{{ producto.salsas|default:''|escape }}"
+                                        data-adicionales="{{ producto.adicionales|default:''|escape }}"
+                                        data-hielo="{{ producto.opcion_hielo|default:''|escape }}"
+                                        data-imagen="{% if producto.imagen %}{{ producto.imagen.url }}{% endif %}"
+                                    >
+                                        ✏️ Editar
+                                    </button>
+                                    <a
+                                        href="{% url 'pedidos:eliminar_producto' producto.id %}"
+                                        class="menu-admin-btn menu-admin-btn--borrar"
+                                        onclick="eliminarProductoAjax(event, this)"
+                                        title="Eliminar producto"
+                                    >
+                                        🗑
+                                    </a>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                </details>
+            {% empty %}
+                <div class="menu-admin-sin-resultados">No hay productos cargados todavía.</div>
+            {% endfor %}
+        </div>
+        <div id="menu-admin-sin-resultados" class="menu-admin-sin-resultados" hidden>No encontramos productos con esos filtros.</div>
     </div>
+
+    <!-- # MODAL EDITOR DE PRODUCTO -->
+    <div id="modal-editor-producto" class="menu-editor-modal" aria-hidden="true">
+        <div class="menu-editor-modal__overlay" onclick="cerrarEditorProducto()"></div>
+        <section class="menu-editor-modal__panel" role="dialog" aria-modal="true" aria-labelledby="editor-producto-titulo">
+            <div class="menu-editor-modal__header">
+                <div>
+                    <span class="menu-editor-modal__kicker">GESTOR DE MENÚ</span>
+                    <h2 id="editor-producto-titulo">Editar producto</h2>
+                    <p>Cambiá todo desde acá y guardá sin salir del Dashboard.</p>
+                </div>
+                <button type="button" class="menu-editor-modal__cerrar" onclick="cerrarEditorProducto()" aria-label="Cerrar">×</button>
+            </div>
+
+            <form id="form-editor-producto" method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="menu-editor-grid">
+                    <div class="menu-editor-columna">
+                        <div class="menu-editor-seccion">
+                            <h3>Datos principales</h3>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Nombre</span>
+                                <input type="text" id="editor-nombre" name="nombre" required>
+                            </label>
+                            <div class="menu-editor-doble">
+                                <label class="menu-editor-campo">
+                                    <span>Código rápido</span>
+                                    <input type="text" id="editor-codigo" name="codigo_rapido" placeholder="Ej: 500">
+                                </label>
+                                <label class="menu-editor-campo">
+                                    <span>Orden</span>
+                                    <input type="number" id="editor-orden" name="orden" value="0">
+                                </label>
+                            </div>
+                            <div class="menu-editor-doble">
+                                <label class="menu-editor-campo">
+                                    <span>Precio</span>
+                                    <input type="number" id="editor-precio" name="precio" step="0.01" min="0" required>
+                                </label>
+                                <label class="menu-editor-campo">
+                                    <span>Categoría</span>
+                                    <select id="editor-categoria" name="categoria" required>
+                                        {% for categoria in categorias %}
+                                            <option value="{{ categoria.id }}">{{ categoria.nombre }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                            </div>
+                            <div id="editor-aviso-salon" class="menu-editor-aviso-salon" hidden>
+                                🧾 Esta categoría es interna: el producto aparece en Salón POS pero no en el menú público.
+                            </div>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Descripción</span>
+                                <textarea id="editor-descripcion" name="descripcion" rows="3"></textarea>
+                            </label>
+                        </div>
+
+                        <div class="menu-editor-seccion">
+                            <h3>Estado y visibilidad</h3>
+                            <div class="menu-editor-switches">
+                                <label class="menu-editor-switch">
+                                    <input type="checkbox" id="editor-disponible" name="disponible">
+                                    <span class="menu-editor-switch__control"></span>
+                                    <span><strong>Disponible</strong><small>Se puede vender y buscar.</small></span>
+                                </label>
+                                <label class="menu-editor-switch">
+                                    <input type="checkbox" id="editor-promo" name="en_promocion">
+                                    <span class="menu-editor-switch__control"></span>
+                                    <span><strong>🔥 Mostrar en Promos</strong><small>Destacalo arriba del menú público.</small></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="menu-editor-seccion">
+                            <h3>Mostradores</h3>
+                            <div id="editor-puntos-venta" class="menu-editor-puestos">
+                                {% for puesto in puestos %}
+                                    <label>
+                                        <input type="checkbox" name="puntos_venta" value="{{ puesto.id }}">
+                                        <span>{{ puesto.nombre }}</span>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="menu-editor-columna">
+                        <div class="menu-editor-seccion">
+                            <h3>Imagen</h3>
+                            <div class="menu-editor-imagen">
+                                <div id="editor-imagen-preview" class="menu-editor-imagen__preview"><span>Sin imagen</span></div>
+                                <label class="menu-editor-campo menu-editor-campo--ancho">
+                                    <span>Cambiar imagen</span>
+                                    <input type="file" id="editor-imagen" name="imagen" accept="image/*">
+                                </label>
+                            </div>
+                        </div>
+
+                        <details class="menu-editor-seccion menu-editor-personalizacion">
+                            <summary>Personalización del producto <span>Opcional</span></summary>
+                            <p>Separá las opciones con comas, igual que hasta ahora.</p>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Variantes</span>
+                                <input type="text" id="editor-variantes" name="variantes">
+                            </label>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Guarniciones</span>
+                                <input type="text" id="editor-guarniciones" name="guarniciones">
+                            </label>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Puntos de cocción</span>
+                                <input type="text" id="editor-coccion" name="puntos_coccion">
+                            </label>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Rellenos</span>
+                                <input type="text" id="editor-rellenos" name="rellenos">
+                            </label>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Salsas con precio</span>
+                                <input type="text" id="editor-salsas" name="salsas" placeholder="Fileto, Bolognesa (+800)">
+                            </label>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Adicionales</span>
+                                <input type="text" id="editor-adicionales" name="adicionales">
+                            </label>
+                            <label class="menu-editor-campo menu-editor-campo--ancho">
+                                <span>Opción de hielo</span>
+                                <input type="text" id="editor-hielo" name="opcion_hielo">
+                            </label>
+                        </details>
+                    </div>
+                </div>
+
+                <div class="menu-editor-modal__footer">
+                    <button type="button" class="menu-editor-cancelar" onclick="cerrarEditorProducto()">Cancelar</button>
+                    <button type="submit" class="menu-editor-guardar" id="btn-guardar-editor-producto">💾 Guardar cambios</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
     <!-- # TAB MOSTRADORES -->
     <div
         id="tab-mostradores"
@@ -897,90 +881,6 @@
                     err
                 )
         );
-    }
-    // =========================================================
-    // FILTRO DE MENÚ
-    // =========================================================
-    function filtrarMenu(
-        puestoId,
-        btnActivo
-    ) {
-        const contenedor =
-            btnActivo.parentElement;
-        contenedor
-            .querySelectorAll(
-                'button'
-            )
-            .forEach(
-                btn => {
-                    btn.classList.remove(
-                        'btn-azul',
-                        'active'
-                    );
-                    btn.classList.add(
-                        'btn-gris'
-                    );
-                }
-            );
-        btnActivo
-            .classList
-            .remove(
-                'btn-gris'
-            );
-        btnActivo
-            .classList
-            .add(
-                'btn-azul',
-                'active'
-            );
-        document
-            .querySelectorAll(
-                '.categoria-menu'
-            )
-            .forEach(
-                categoria => {
-                    let productosVisibles =
-                        0;
-                    categoria
-                        .querySelectorAll(
-                            '.fila-producto-menu'
-                        )
-                        .forEach(
-                            fila => {
-                                const puestos =
-                                    fila.getAttribute(
-                                        'data-puestos'
-                                    );
-                                if (
-                                    puestoId
-                                    ===
-                                    'todos'
-                                    ||
-                                    puestos.includes(
-                                        puestoId
-                                        +
-                                        ','
-                                    )
-                                ) {
-                                    fila.style.display =
-                                        '';
-                                    productosVisibles++;
-                                } else {
-                                    fila.style.display =
-                                        'none';
-                                }
-                            }
-                        );
-                    categoria.style.display =
-                        productosVisibles
-                        ===
-                        0
-                            ?
-                            'none'
-                            :
-                            'block';
-                }
-            );
     }
     // =========================================================
     // SONIDO
@@ -1210,24 +1110,6 @@
                     }
                 },
                 10000
-            );
-            setTimeout(
-                () => {
-                    const botonesMenu =
-                        document.querySelectorAll(
-                            '.btn-filtro-menu'
-                        );
-                    if (
-                        botonesMenu.length
-                        >
-                        1
-                    ) {
-                        botonesMenu[
-                            1
-                        ].click();
-                    }
-                },
-                100
             );
         }
     );
