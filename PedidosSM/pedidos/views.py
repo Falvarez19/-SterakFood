@@ -36,94 +36,251 @@ def bienvenida(request):
 
 def inicio(request):
     config = Configuracion.objects.first()
-    buffet_habilitado = config.buffet_habilitado if config else True
 
-    hora_actual = timezone.localtime(timezone.now())
-    es_finde = hora_actual.weekday() in [5, 6]
-    es_horario = 12 <= hora_actual.hour < 15
-    descuento_activo = es_finde and es_horario
-
-    puestos = PuntoVenta.objects.all()
-    puesto_slug = request.GET.get('puesto')
-
-    # Se mantiene la selección de mostrador de SistemaSM.
-    if not puesto_slug:
-        return redirect('pedidos:bienvenida')
-
-    puesto_activo = get_object_or_404(PuntoVenta, slug=puesto_slug)
-
-    puesto_carrito = request.session.get('puesto_carrito')
-    if puesto_carrito and puesto_carrito != puesto_slug:
-        request.session['carrito'] = {}
-        request.session['puesto_carrito'] = puesto_slug
-        request.session.modified = True
-        messages.warning(request, f"Iniciamos pedido nuevo en {puesto_activo.nombre}")
-    elif not puesto_carrito:
-        request.session['puesto_carrito'] = puesto_slug
-        request.session.modified = True
-
-    # La categoría interna "Salon" no aparece en el menú público.
-    productos = (
-        Producto.objects
-        .filter(disponible=True, puntos_venta=puesto_activo)
-        .exclude(categoria__nombre__iexact='Salon')
-        .select_related('categoria')
-        .order_by('categoria__nombre', 'orden', 'nombre')
-        .distinct()
+    buffet_habilitado = (
+        config.buffet_habilitado
+        if config
+        else True
     )
 
-    # "Lo más vendido" real de este mostrador.
-    # Se excluyen cancelados y pagos online que siguen pendientes.
-    ventas = (
+    hora_actual = timezone.localtime(
+        timezone.now()
+    )
+
+    es_finde = (
+        hora_actual.weekday()
+        in [5, 6]
+    )
+
+    es_horario = (
+        hora_actual.hour
+        in [12, 13, 14]
+    )
+
+    descuento_activo = (
+        es_finde
+        and
+        es_horario
+    )
+
+    # ==========================================================
+    # MOSTRADOR ACTUAL
+    # ==========================================================
+
+    puesto_slug = (
+        request.GET.get('puesto')
+        or
+        request.session.get('puesto_carrito')
+    )
+
+    if puesto_slug:
+
+        puesto_activo = (
+            PuntoVenta.objects
+            .filter(
+                slug=puesto_slug
+            )
+            .first()
+        )
+
+    else:
+
+        puesto_activo = (
+            PuntoVenta.objects
+            .first()
+        )
+
+    # ==========================================================
+    # PRODUCTOS DEL MOSTRADOR
+    # ==========================================================
+
+    if puesto_activo:
+
+        productos = (
+            Producto.objects
+            .filter(
+                disponible=True,
+                puntos_venta=puesto_activo
+            )
+            .exclude(
+                categoria__nombre='Salon'
+            )
+            .select_related(
+                'categoria'
+            )
+            .order_by(
+                'categoria__nombre',
+                'nombre'
+            )
+        )
+
+        if (
+            request.session.get(
+                'puesto_carrito'
+            )
+            !=
+            puesto_activo.slug
+        ):
+
+            request.session[
+                'carrito'
+            ] = {}
+
+            request.session[
+                'puesto_carrito'
+            ] = puesto_activo.slug
+
+            request.session.modified = True
+
+    else:
+
+        productos = (
+            Producto.objects
+            .filter(
+                disponible=True
+            )
+            .exclude(
+                categoria__nombre='Salon'
+            )
+            .select_related(
+                'categoria'
+            )
+            .order_by(
+                'categoria__nombre',
+                'nombre'
+            )
+        )
+
+    # ==========================================================
+    # LO MÁS VENDIDO REAL
+    # ==========================================================
+    #
+    # Cuenta las unidades realmente registradas en DetallePedido.
+    #
+    # NO cuenta:
+    # - pedidos cancelados
+    # - tickets temporales del Salón POS
+    #
+    # Solo toma productos que están disponibles en este mostrador.
+    # ==========================================================
+
+    ventas_validas = (
         DetallePedido.objects
         .filter(
-            pedido__punto_venta=puesto_activo,
-            producto__in=productos,
+            producto__in=productos
         )
-        .exclude(pedido__estado='cancelado')
         .exclude(
-            Q(pedido__tipo_pago__in=['mercadopago', 'nave'])
-            & Q(pedido__estado='pendiente')
+            pedido__estado='cancelado'
         )
-        .values('producto_id')
-        .annotate(cantidad_vendida=Sum('cantidad'))
-        .order_by('-cantidad_vendida')[:8]
+        .exclude(
+            pedido__tipo_pago='ticket_salon_temporal'
+        )
     )
 
-    ids_mas_vendidos = [
-        fila['producto_id']
-        for fila in ventas
-        if fila.get('producto_id')
+    # Si estamos dentro de un mostrador, calculamos el ranking
+    # solamente con las ventas de ese mostrador.
+    if puesto_activo:
+
+        ventas_validas = (
+            ventas_validas
+            .filter(
+                pedido__punto_venta=puesto_activo
+            )
+        )
+
+    ranking = list(
+        ventas_validas
+        .values(
+            'producto_id'
+        )
+        .annotate(
+            total_vendido=Sum(
+                'cantidad'
+            )
+        )
+        .order_by(
+            '-total_vendido',
+            'producto_id'
+        )[:8]
+    )
+
+    ids_ranking = [
+        fila[
+            'producto_id'
+        ]
+        for fila
+        in ranking
     ]
 
-    productos_por_id = productos.in_bulk(ids_mas_vendidos)
-    mas_vendidos = [
-        productos_por_id[producto_id]
-        for producto_id in ids_mas_vendidos
-        if producto_id in productos_por_id
-    ]
+    productos_ranking = {
+        producto.id:
+            producto
 
-    # Si todavía no hay historial suficiente, completa la franja con
-    # productos actuales para que la sección no quede vacía.
-    if len(mas_vendidos) < 6:
-        usados = {producto.id for producto in mas_vendidos}
-        for producto in productos:
-            if producto.id in usados:
-                continue
-            mas_vendidos.append(producto)
-            usados.add(producto.id)
-            if len(mas_vendidos) >= 8:
-                break
+        for producto
+        in (
+            Producto.objects
+            .filter(
+                id__in=ids_ranking,
+                disponible=True
+            )
+            .select_related(
+                'categoria'
+            )
+        )
+    }
 
-    return render(request, 'pedidos/inicio.html', {
-        'puestos': puestos,
-        'puesto_activo': puesto_activo,
-        'productos': productos,
-        'mas_vendidos': mas_vendidos,
-        'buffet_habilitado': buffet_habilitado,
-        'descuento_activo': descuento_activo,
-    })
+    mas_vendidos = []
 
+    for fila in ranking:
+
+        producto = (
+            productos_ranking
+            .get(
+                fila[
+                    'producto_id'
+                ]
+            )
+        )
+
+        if not producto:
+            continue
+
+        mas_vendidos.append(
+            {
+                'producto':
+                    producto,
+
+                'cantidad':
+                    fila[
+                        'total_vendido'
+                    ]
+            }
+        )
+
+    # ==========================================================
+    # RENDER
+    # ==========================================================
+
+    return render(
+        request,
+        'pedidos/inicio.html',
+        {
+            'puesto_activo':
+                puesto_activo,
+
+            'productos':
+                productos,
+
+            'mas_vendidos':
+                mas_vendidos,
+
+            'buffet_habilitado':
+                buffet_habilitado,
+
+            'descuento_activo':
+                descuento_activo
+        }
+    )
 # ==========================================================================
 # MÓDULO 2: LÓGICA INTERNA DEL CARRITO DE COMPRAS (SESIONES)
 # ==========================================================================

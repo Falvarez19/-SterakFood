@@ -536,245 +536,1186 @@ function validarYEnviar(event) {
 
 // ==========================================================================
 // MÓDULO 4: CREADOR DINÁMICO DE DISEÑO VISUAL
+//           OPCIONES SIN CONFLICTO ENTRE PRODUCTOS REPETIDOS
 // ==========================================================================
 
-function actualizarPrecioVisual(productoId) {
-    const contenedor = document.querySelector(`.opciones-contenedor[data-id="${productoId}"]`);
-    const tarjeta = contenedor.closest('.tarjeta-producto');
-    const precioElement = tarjeta.querySelector('.precio');
-    
-    if (!precioElement.dataset.precioOriginal) {
-        const precioBaseTexto = precioElement.innerText.replace('$', '').replace(',', '.');
-        precioElement.dataset.precioOriginal = parseFloat(precioBaseTexto);
+function actualizarPrecioVisual(contenedor) {
+
+    if (!contenedor) {
+        return;
     }
-    
-    let precioActual = parseFloat(precioElement.dataset.precioOriginal);
-    
-    contenedor.querySelectorAll('input:checked').forEach(input => {
-        const texto = input.value;
-        if (texto.includes('(+')) {
-            const extra = parseFloat(texto.split('(+')[1].split(')')[0]);
-            if(!isNaN(extra)) precioActual += extra;
-        }
-        if (texto.includes('(-')) {
-            const descuento = parseFloat(texto.split('(-')[1].split(')')[0]);
-            if(!isNaN(descuento)) precioActual -= descuento;
-        }
-    });
-    
-    precioElement.innerText = '$' + precioActual.toFixed(2);
-    precioElement.style.transition = 'all 0.3s ease';
-    precioElement.style.transform = 'scale(1.15)';
-    precioElement.style.color = 'var(--dorado-sanmartin)';
-    setTimeout(() => {
-        precioElement.style.transform = 'scale(1)';
-        precioElement.style.color = '';
-    }, 300);
+
+
+    const tarjeta =
+        contenedor.closest(
+            '.tarjeta-producto'
+        );
+
+
+    if (!tarjeta) {
+        return;
+    }
+
+
+    const precioElement =
+        tarjeta.querySelector(
+            '.precio'
+        );
+
+
+    if (!precioElement) {
+        return;
+    }
+
+
+    if (
+        !precioElement.dataset.precioOriginal
+    ) {
+
+        const precioBaseTexto =
+            precioElement.innerText
+                .replace('$', '')
+                .replace(',', '.');
+
+
+        precioElement.dataset.precioOriginal =
+            parseFloat(
+                precioBaseTexto
+            );
+    }
+
+
+    let precioActual =
+        parseFloat(
+            precioElement.dataset.precioOriginal
+        );
+
+
+    contenedor
+        .querySelectorAll(
+            'input:checked'
+        )
+        .forEach(
+            input => {
+
+                const texto =
+                    input.value;
+
+
+                if (
+                    texto.includes(
+                        '(+'
+                    )
+                ) {
+
+                    const extra =
+                        parseFloat(
+                            texto
+                                .split('(+')[1]
+                                .split(')')[0]
+                        );
+
+
+                    if (
+                        !isNaN(extra)
+                    ) {
+
+                        precioActual +=
+                            extra;
+                    }
+                }
+
+
+                if (
+                    texto.includes(
+                        '(-'
+                    )
+                ) {
+
+                    const descuento =
+                        parseFloat(
+                            texto
+                                .split('(-')[1]
+                                .split(')')[0]
+                        );
+
+
+                    if (
+                        !isNaN(
+                            descuento
+                        )
+                    ) {
+
+                        precioActual -=
+                            descuento;
+                    }
+                }
+            }
+        );
+
+
+    precioElement.innerText =
+        '$'
+        +
+        precioActual.toFixed(
+            2
+        );
+
+
+    precioElement.style.transition =
+        'all 0.3s ease';
+
+
+    precioElement.style.transform =
+        'scale(1.15)';
+
+
+    precioElement.style.color =
+        'var(--naranja-sterak)';
+
+
+    setTimeout(
+        () => {
+
+            precioElement.style.transform =
+                'scale(1)';
+
+
+            precioElement.style.color =
+                '';
+
+        },
+        300
+    );
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-    document.querySelectorAll('.opciones-contenedor').forEach(contenedor => {
-        const atributos = [
-            { nombre: 'Variante', valor: contenedor.dataset.variante, clave: 'variante', tipo: 'radio' },
-            { nombre: 'Guarnición', valor: contenedor.dataset.guarnicion, clave: 'guarnicion', tipo: 'radio' },
-            { nombre: 'Punto de cocción', valor: contenedor.dataset.punto, clave: 'punto', tipo: 'radio' },
-            { nombre: 'Relleno', valor: contenedor.dataset.relleno, clave: 'relleno', tipo: 'radio' },
-            { nombre: 'Salsa', valor: contenedor.dataset.salsa, clave: 'salsa', tipo: 'radio' },
-            { nombre: 'Hielo', valor: contenedor.dataset.hielo, clave: 'hielo', tipo: 'radio' },
-            { nombre: 'Adicional', valor: contenedor.dataset.adicional, clave: 'adicional', tipo: 'checkbox' } 
-        ];
 
-        let tieneOpciones = false;
-        const wrapper = document.createElement('div');
-        wrapper.className = 'opciones-wrapper';
-        wrapper.style.display = 'none'; 
-        wrapper.style.flexDirection = 'column';
-        wrapper.style.gap = '8px';
+// ==========================================================================
+// GENERAR OPCIONES
+// ==========================================================================
 
-        const tarjetaProducto = contenedor.closest('.tarjeta-producto');
-        const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
-        const esPlatoDeHuevo = nombreDelPlato.includes('omel') || nombreDelPlato.includes('tortilla');
+document.addEventListener(
+    'DOMContentLoaded',
+    function () {
 
-        atributos.forEach(attr => {
-            if (attr.valor && attr.valor.trim() !== '') {
-                tieneOpciones = true;
-                const grupo = document.createElement('div');
-                grupo.className = `opciones-grupo grupo-${attr.clave}-${contenedor.dataset.id}`;
-                grupo.dataset.clave = attr.clave;
-                grupo.dataset.requerido = (attr.tipo === 'radio') ? 'true' : 'false';
+        document
+            .querySelectorAll(
+                '.opciones-contenedor'
+            )
+            .forEach(
+                (
+                    contenedor,
+                    indiceContenedor
+                ) => {
 
-                const txtOpcional = (attr.tipo === 'checkbox') ? ' (Opcional)' : '';
-                grupo.innerHTML = `<div class="opciones-titulo">Elegí ${attr.nombre}${txtOpcional}:</div>`;
+                    const atributos = [
 
-                attr.valor.split(',').forEach((opcion) => {
-                    const label = document.createElement('label');
-                    label.className = 'opcion-item';
-                    const input = document.createElement('input');
-                    input.type = attr.tipo;
-                    input.value = opcion.trim();
-                    if (attr.tipo === 'radio') {
-                        input.name = `radio-${attr.clave}-${contenedor.dataset.id}`;
+                        {
+                            nombre:
+                                'Variante',
+
+                            valor:
+                                contenedor.dataset.variante,
+
+                            clave:
+                                'variante',
+
+                            tipo:
+                                'radio'
+                        },
+
+                        {
+                            nombre:
+                                'Guarnición',
+
+                            valor:
+                                contenedor.dataset.guarnicion,
+
+                            clave:
+                                'guarnicion',
+
+                            tipo:
+                                'radio'
+                        },
+
+                        {
+                            nombre:
+                                'Punto de cocción',
+
+                            valor:
+                                contenedor.dataset.punto,
+
+                            clave:
+                                'punto',
+
+                            tipo:
+                                'radio'
+                        },
+
+                        {
+                            nombre:
+                                'Relleno',
+
+                            valor:
+                                contenedor.dataset.relleno,
+
+                            clave:
+                                'relleno',
+
+                            tipo:
+                                'radio'
+                        },
+
+                        {
+                            nombre:
+                                'Salsa',
+
+                            valor:
+                                contenedor.dataset.salsa,
+
+                            clave:
+                                'salsa',
+
+                            tipo:
+                                'radio'
+                        },
+
+                        {
+                            nombre:
+                                'Hielo',
+
+                            valor:
+                                contenedor.dataset.hielo,
+
+                            clave:
+                                'hielo',
+
+                            tipo:
+                                'radio'
+                        },
+
+                        {
+                            nombre:
+                                'Adicional',
+
+                            valor:
+                                contenedor.dataset.adicional,
+
+                            clave:
+                                'adicional',
+
+                            tipo:
+                                'checkbox'
+                        }
+
+                    ];
+
+
+                    let tieneOpciones =
+                        false;
+
+
+                    const wrapper =
+                        document.createElement(
+                            'div'
+                        );
+
+
+                    wrapper.className =
+                        'opciones-wrapper';
+
+
+                    wrapper.style.display =
+                        'none';
+
+
+                    wrapper.style.flexDirection =
+                        'column';
+
+
+                    wrapper.style.gap =
+                        '8px';
+
+
+                    const tarjetaProducto =
+                        contenedor.closest(
+                            '.tarjeta-producto'
+                        );
+
+
+                    const nombreDelPlato =
+                        tarjetaProducto
+                            ?
+                            tarjetaProducto
+                                .querySelector('h3')
+                                .innerText
+                                .toLowerCase()
+                            :
+                            '';
+
+
+                    const esPlatoDeHuevo =
+                        nombreDelPlato.includes(
+                            'omel'
+                        )
+                        ||
+                        nombreDelPlato.includes(
+                            'tortilla'
+                        );
+
+
+                    atributos.forEach(
+                        attr => {
+
+                            if (
+                                attr.valor
+                                &&
+                                attr.valor.trim()
+                                !==
+                                ''
+                            ) {
+
+                                tieneOpciones =
+                                    true;
+
+
+                                const grupo =
+                                    document.createElement(
+                                        'div'
+                                    );
+
+
+                                grupo.className =
+                                    'opciones-grupo grupo-'
+                                    +
+                                    attr.clave
+                                    +
+                                    '-'
+                                    +
+                                    contenedor.dataset.id;
+
+
+                                grupo.dataset.clave =
+                                    attr.clave;
+
+
+                                grupo.dataset.requerido =
+                                    (
+                                        attr.tipo
+                                        ===
+                                        'radio'
+                                    )
+                                        ?
+                                        'true'
+                                        :
+                                        'false';
+
+
+                                const txtOpcional =
+                                    (
+                                        attr.tipo
+                                        ===
+                                        'checkbox'
+                                    )
+                                        ?
+                                        ' (Opcional)'
+                                        :
+                                        '';
+
+
+                                grupo.innerHTML =
+                                    '<div class="opciones-titulo">'
+                                    +
+                                    'Elegí '
+                                    +
+                                    attr.nombre
+                                    +
+                                    txtOpcional
+                                    +
+                                    ':'
+                                    +
+                                    '</div>';
+
+
+                                attr.valor
+                                    .split(',')
+                                    .forEach(
+                                        opcion => {
+
+                                            const label =
+                                                document.createElement(
+                                                    'label'
+                                                );
+
+
+                                            label.className =
+                                                'opcion-item';
+
+
+                                            const input =
+                                                document.createElement(
+                                                    'input'
+                                                );
+
+
+                                            input.type =
+                                                attr.tipo;
+
+
+                                            input.value =
+                                                opcion.trim();
+
+
+                                            // Cada copia del producto
+                                            // tiene su propio grupo de radios.
+                                            if (
+                                                attr.tipo
+                                                ===
+                                                'radio'
+                                            ) {
+
+                                                input.name =
+                                                    'radio-'
+                                                    +
+                                                    attr.clave
+                                                    +
+                                                    '-'
+                                                    +
+                                                    contenedor.dataset.id
+                                                    +
+                                                    '-'
+                                                    +
+                                                    indiceContenedor;
+
+                                            } else {
+
+                                                input.className =
+                                                    'chk-adicional-'
+                                                    +
+                                                    contenedor.dataset.id;
+                                            }
+
+
+                                            input.addEventListener(
+                                                'change',
+                                                () => {
+
+                                                    grupo
+                                                        .classList
+                                                        .remove(
+                                                            'error'
+                                                        );
+
+
+                                                    actualizarPrecioVisual(
+                                                        contenedor
+                                                    );
+                                                }
+                                            );
+
+
+                                            const marcador =
+                                                document.createElement(
+                                                    'div'
+                                                );
+
+
+                                            marcador.className =
+                                                'opcion-marcador';
+
+
+                                            label.appendChild(
+                                                input
+                                            );
+
+
+                                            label.appendChild(
+                                                marcador
+                                            );
+
+
+                                            label.appendChild(
+                                                document.createTextNode(
+                                                    opcion.trim()
+                                                )
+                                            );
+
+
+                                            grupo.appendChild(
+                                                label
+                                            );
+                                        }
+                                    );
+
+
+                                if (
+                                    attr.clave
+                                    ===
+                                    'punto'
+                                    &&
+                                    !esPlatoDeHuevo
+                                ) {
+
+                                    const avisoParrilla =
+                                        document.createElement(
+                                            'div'
+                                        );
+
+
+                                    avisoParrilla.style.fontSize =
+                                        '0.8rem';
+
+
+                                    avisoParrilla.style.color =
+                                        'var(--naranja-brillo)';
+
+
+                                    avisoParrilla.style.fontWeight =
+                                        'bold';
+
+
+                                    avisoParrilla.style.marginTop =
+                                        '4px';
+
+
+                                    avisoParrilla.innerHTML =
+                                        '⏱️ La carne tiene una espera de 20 a 40 min según cocción.';
+
+
+                                    grupo.appendChild(
+                                        avisoParrilla
+                                    );
+                                }
+
+
+                                wrapper.appendChild(
+                                    grupo
+                                );
+                            }
+                        }
+                    );
+
+
+                    if (
+                        tieneOpciones
+                    ) {
+
+                        const btnToggle =
+                            document.createElement(
+                                'button'
+                            );
+
+
+                        btnToggle.type =
+                            'button';
+
+
+                        btnToggle.className =
+                            'btn-toggle-opciones';
+
+
+                        btnToggle.innerHTML =
+                            'Personalizar '
+                            +
+                            '<span class="icono-toggle">▼</span>';
+
+
+                        btnToggle.addEventListener(
+                            'click',
+                            () => {
+
+                                if (
+                                    wrapper.style.display
+                                    ===
+                                    'none'
+                                ) {
+
+                                    wrapper.style.display =
+                                        'flex';
+
+
+                                    btnToggle.innerHTML =
+                                        'Ocultar '
+                                        +
+                                        '<span class="icono-toggle">▲</span>';
+
+
+                                    btnToggle
+                                        .classList
+                                        .add(
+                                            'abierto'
+                                        );
+
+                                } else {
+
+                                    wrapper.style.display =
+                                        'none';
+
+
+                                    btnToggle.innerHTML =
+                                        'Personalizar '
+                                        +
+                                        '<span class="icono-toggle">▼</span>';
+
+
+                                    btnToggle
+                                        .classList
+                                        .remove(
+                                            'abierto'
+                                        );
+                                }
+                            }
+                        );
+
+
+                        contenedor.appendChild(
+                            btnToggle
+                        );
+
+
+                        contenedor.appendChild(
+                            wrapper
+                        );
+                    }
+                }
+            );
+    }
+);
+
+
+// ==========================================================================
+// AGREGAR PRODUCTO CON SUS OPCIONES
+// ==========================================================================
+
+function agregarConOpciones(
+    productoId,
+    boton
+) {
+
+    // IMPORTANTE:
+    // Ya no buscamos el producto en toda la página.
+    // Buscamos dentro de la tarjeta exacta cuyo botón se tocó.
+
+    const tarjeta =
+        boton.closest(
+            '.tarjeta-producto'
+        );
+
+
+    if (!tarjeta) {
+        return;
+    }
+
+
+    const contenedor =
+        tarjeta.querySelector(
+            '.opciones-contenedor[data-id="'
+            +
+            productoId
+            +
+            '"]'
+        );
+
+
+    if (!contenedor) {
+        return;
+    }
+
+
+    const parametrosActuales =
+        new URLSearchParams(
+            window.location.search
+        );
+
+
+    const puesto =
+        parametrosActuales.get(
+            'puesto'
+        )
+        ||
+        '';
+
+
+    let fetchParams =
+        new URLSearchParams();
+
+
+    if (puesto) {
+
+        fetchParams.append(
+            'puesto',
+            puesto
+        );
+    }
+
+
+    let faltanOpciones =
+        false;
+
+
+    let teniaPuntoDeCoccion =
+        false;
+
+
+    const tarjetaProducto =
+        contenedor.closest(
+            '.tarjeta-producto'
+        );
+
+
+    const nombreDelPlato =
+        tarjetaProducto
+            ?
+            tarjetaProducto
+                .querySelector('h3')
+                .innerText
+                .toLowerCase()
+            :
+            '';
+
+
+    const esPlatoDeHuevo =
+        nombreDelPlato.includes(
+            'omel'
+        )
+        ||
+        nombreDelPlato.includes(
+            'tortilla'
+        );
+
+
+    contenedor
+        .querySelectorAll(
+            '.opciones-grupo'
+        )
+        .forEach(
+            grupo => {
+
+                const clave =
+                    grupo.dataset.clave;
+
+
+                const esRequerido =
+                    grupo.dataset.requerido
+                    ===
+                    'true';
+
+
+                if (
+                    esRequerido
+                ) {
+
+                    const inputSeleccionado =
+                        grupo.querySelector(
+                            'input[type="radio"]:checked'
+                        );
+
+
+                    if (
+                        !inputSeleccionado
+                    ) {
+
+                        grupo
+                            .classList
+                            .add(
+                                'error'
+                            );
+
+
+                        faltanOpciones =
+                            true;
+
                     } else {
-                        input.className = `chk-adicional-${contenedor.dataset.id}`;
+
+                        grupo
+                            .classList
+                            .remove(
+                                'error'
+                            );
+
+
+                        fetchParams.append(
+                            clave,
+                            inputSeleccionado.value
+                        );
+
+
+                        if (
+                            clave
+                            ===
+                            'punto'
+                            &&
+                            !esPlatoDeHuevo
+                        ) {
+
+                            teniaPuntoDeCoccion =
+                                true;
+                        }
                     }
 
-                    input.addEventListener('change', () => { 
-                        grupo.classList.remove('error'); 
-                        actualizarPrecioVisual(contenedor.dataset.id);
-                    });
+                } else if (
+                    clave
+                    ===
+                    'adicional'
+                ) {
 
-                    const marcador = document.createElement('div');
-                    marcador.className = 'opcion-marcador';
-                    label.appendChild(input);
-                    label.appendChild(marcador);
-                    label.appendChild(document.createTextNode(opcion.trim()));
-                    grupo.appendChild(label);
-                });
-                
-                if (attr.clave === 'punto' && !esPlatoDeHuevo) {
-                    const avisoParrilla = document.createElement('div');
-                    avisoParrilla.style.fontSize = '0.8rem';
-                    avisoParrilla.style.color = 'var(--dorado-sanmartin)';
-                    avisoParrilla.style.fontWeight = 'bold';
-                    avisoParrilla.style.marginTop = '4px';
-                    avisoParrilla.innerHTML = '⏱️ La carne tiene una espera de 20 a 40 min según cocción.';
-                    grupo.appendChild(avisoParrilla);
+                    let adicionalesElegidos =
+                        [];
+
+
+                    grupo
+                        .querySelectorAll(
+                            'input[type="checkbox"]:checked'
+                        )
+                        .forEach(
+                            chk => {
+
+                                adicionalesElegidos
+                                    .push(
+                                        chk.value
+                                    );
+                            }
+                        );
+
+
+                    if (
+                        adicionalesElegidos.length
+                        >
+                        0
+                    ) {
+
+                        fetchParams.append(
+                            'adicional',
+                            adicionalesElegidos.join(
+                                ' + '
+                            )
+                        );
+                    }
                 }
-                wrapper.appendChild(grupo); 
             }
-        });
+        );
 
-        if (tieneOpciones) {
-            const btnToggle = document.createElement('button');
-            btnToggle.type = 'button';
-            btnToggle.className = 'btn-toggle-opciones';
-            btnToggle.innerHTML = `Personalizar <span class="icono-toggle">▼</span>`;
-            
-            btnToggle.addEventListener('click', () => {
-                if (wrapper.style.display === 'none') {
-                    wrapper.style.display = 'flex';
-                    btnToggle.innerHTML = `Ocultar <span class="icono-toggle">▲</span>`;
-                    btnToggle.classList.add('abierto');
+
+    // ======================================================================
+    // FALTAN OPCIONES
+    // ======================================================================
+
+    if (
+        faltanOpciones
+    ) {
+
+        const wrapper =
+            contenedor.querySelector(
+                '.opciones-wrapper'
+            );
+
+
+        const btnToggle =
+            contenedor.querySelector(
+                '.btn-toggle-opciones'
+            );
+
+
+        if (
+            wrapper
+            &&
+            wrapper.style.display
+            ===
+            'none'
+        ) {
+
+            wrapper.style.display =
+                'flex';
+
+
+            if (
+                btnToggle
+            ) {
+
+                btnToggle.innerHTML =
+                    'Ocultar '
+                    +
+                    '<span class="icono-toggle">▲</span>';
+
+
+                btnToggle
+                    .classList
+                    .add(
+                        'abierto'
+                    );
+            }
+        }
+
+
+        Swal.fire(
+            {
+                icon:
+                    'error',
+
+                title:
+                    'Falta seleccionar opciones',
+
+                text:
+                    'Por favor, seleccioná las opciones marcadas en rojo.',
+
+                confirmButtonColor:
+                    '#ff6600'
+            }
+        );
+
+
+        return;
+    }
+
+
+    // ======================================================================
+    // AGREGAR AL CARRITO
+    // ======================================================================
+
+    const urlFinal =
+        '/carrito/agregar/'
+        +
+        productoId
+        +
+        '/?'
+        +
+        fetchParams.toString();
+
+
+    const textoOriginal =
+        boton.innerText;
+
+
+    boton.innerText =
+        'Cargando...';
+
+
+    boton.disabled =
+        true;
+
+
+    fetch(
+        urlFinal
+    )
+        .then(
+            response =>
+                response.json()
+        )
+        .then(
+            data => {
+
+                boton.disabled =
+                    false;
+
+
+                if (
+                    data.status
+                    ===
+                    'ok'
+                ) {
+
+                    if (
+                        teniaPuntoDeCoccion
+                    ) {
+
+                        Swal.fire(
+                            {
+                                icon:
+                                    'info',
+
+                                title:
+                                    '¡Marchando a la Parrilla! 🥩',
+
+                                text:
+                                    'Recordá que la carne tiene un tiempo de espera de 20 a 40 minutos según el punto de cocción elegido.',
+
+                                confirmButtonColor:
+                                    '#ff6600',
+
+                                timer:
+                                    5000
+                            }
+                        );
+                    }
+
+
+                    boton.innerText =
+                        '¡Agregado! ✔';
+
+
+                    boton.style.backgroundColor =
+                        'var(--naranja-sterak)';
+
+
+                    boton.style.color =
+                        '#000';
+
+
+                    // Limpiamos únicamente esta tarjeta.
+                    contenedor
+                        .querySelectorAll(
+                            'input'
+                        )
+                        .forEach(
+                            input => {
+
+                                input.checked =
+                                    false;
+                            }
+                        );
+
+
+                    actualizarPrecioVisual(
+                        contenedor
+                    );
+
+
+                    const wrapper =
+                        contenedor.querySelector(
+                            '.opciones-wrapper'
+                        );
+
+
+                    const btnToggle =
+                        contenedor.querySelector(
+                            '.btn-toggle-opciones'
+                        );
+
+
+                    if (
+                        wrapper
+                    ) {
+
+                        wrapper.style.display =
+                            'none';
+                    }
+
+
+                    if (
+                        btnToggle
+                    ) {
+
+                        btnToggle.innerHTML =
+                            'Personalizar '
+                            +
+                            '<span class="icono-toggle">▼</span>';
+
+
+                        btnToggle
+                            .classList
+                            .remove(
+                                'abierto'
+                            );
+                    }
+
+
+                    setTimeout(
+                        () => {
+
+                            boton.innerText =
+                                textoOriginal;
+
+
+                            boton.style.backgroundColor =
+                                '';
+
+
+                            boton.style.color =
+                                '';
+
+                        },
+                        1500
+                    );
+
+
+                    const badge =
+                        document.getElementById(
+                            'badge-contador'
+                        );
+
+
+                    if (
+                        badge
+                    ) {
+
+                        badge.innerText =
+                            data.total_items;
+                    }
+
+
+                    const carritoSidebar =
+                        document.getElementById(
+                            'carrito-sidebar'
+                        );
+
+
+                    if (
+                        carritoSidebar
+                        &&
+                        carritoSidebar
+                            .classList
+                            .contains(
+                                'abierto'
+                            )
+                    ) {
+
+                        cargarDetalleCarrito();
+                    }
+
                 } else {
-                    wrapper.style.display = 'none';
-                    btnToggle.innerHTML = `Personalizar <span class="icono-toggle">▼</span>`;
-                    btnToggle.classList.remove('abierto');
+
+                    boton.innerText =
+                        textoOriginal;
+
+
+                    Swal.fire(
+                        {
+                            icon:
+                                'error',
+
+                            title:
+                                'No se pudo agregar',
+
+                            text:
+                                data.mensaje
+                                ||
+                                'Intentá nuevamente.'
+                        }
+                    );
                 }
-            });
-            contenedor.appendChild(btnToggle);
-            contenedor.appendChild(wrapper);
-        }
-    });
-});
-
-function agregarConOpciones(productoId) {
-    const contenedor = document.querySelector(`.opciones-contenedor[data-id="${productoId}"]`);
-    const parametrosActuales = new URLSearchParams(window.location.search);
-    const puesto = parametrosActuales.get('puesto') || '';
-    const ahora = new Date();
-    const hora = ahora.getHours();
-    const diaSemana = ahora.getDay();
-    
-    if (puesto === 'foodtruck') {
-        if (hora < 10 || hora >= 18) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Foodtruck Cerrado 🌙',
-                text: 'El Foodtruck solo toma pedidos de 10:00 a 18:00 hs.',
-                confirmButtonColor: '#dfb23e',
-                background: 'var(--card-bg)',
-                color: 'var(--text-color)'
-            });
-            return;
-        }
-    } else {
-        if (diaSemana === 1 || diaSemana === 2) { 
-            if (hora < 8 || hora >= 21) {
-                Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' }); return;
             }
-        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) { 
-             if (hora < 8 || hora >= 23) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' }); return;
-             }
-        } else {
-             if (hora < 8 || hora >= 19) {
-                 Swal.fire({ icon: 'warning', title: 'Buffet Cerrado 🌙', text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs.', confirmButtonColor: '#dfb23e', background: 'var(--card-bg)', color: 'var(--text-color)' }); return;
-             }
-        }
-    }
+        )
+        .catch(
+            error => {
 
-    let fetchParams = new URLSearchParams();
-    if (puesto) fetchParams.append('puesto', puesto);
-    
-    let faltanOpciones = false;
-    let teniaPuntoDeCoccion = false;
+                console.error(
+                    'Error agregando producto:',
+                    error
+                );
 
-    const tarjetaProducto = contenedor.closest('.tarjeta-producto');
-    const nombreDelPlato = tarjetaProducto ? tarjetaProducto.querySelector('h3').innerText.toLowerCase() : '';
-    const esPlatoDeHuevo = nombreDelPlato.includes('omel') || nombreDelPlato.includes('tortilla');
 
-    contenedor.querySelectorAll('.opciones-grupo').forEach(grupo => {
-        const clave = grupo.dataset.clave;
-        const esRequerido = grupo.dataset.requerido === 'true';
+                boton.disabled =
+                    false;
 
-        if (esRequerido) {
-            const inputSeleccionado = grupo.querySelector(`input[type="radio"]:checked`);
-            if (!inputSeleccionado) {
-                grupo.classList.add('error');
-                faltanOpciones = true;
-            } else {
-                fetchParams.append(clave, inputSeleccionado.value);
-                if (clave === 'punto' && !esPlatoDeHuevo) teniaPuntoDeCoccion = true;
+
+                boton.innerText =
+                    textoOriginal;
+
+
+                Swal.fire(
+                    {
+                        icon:
+                            'error',
+
+                        title:
+                            'Error de conexión',
+
+                        text:
+                            'No se pudo agregar el producto al carrito.'
+                    }
+                );
             }
-        } else if (clave === 'adicional') {
-            let adicionalesElegidos = [];
-            grupo.querySelectorAll('input[type="checkbox"]:checked').forEach(chk => { adicionalesElegidos.push(chk.value); });
-            if (adicionalesElegidos.length > 0) { fetchParams.append('adicional', adicionalesElegidos.join(' + ')); }
-        }
-    });
-
-    if (faltanOpciones) { 
-        const wrapper = contenedor.querySelector('.opciones-wrapper');
-        const btnToggle = contenedor.querySelector('.btn-toggle-opciones');
-        if (wrapper && wrapper.style.display === 'none') {
-            wrapper.style.display = 'flex';
-            if (btnToggle) { btnToggle.innerHTML = `Ocultar <span class="icono-toggle">▲</span>`; btnToggle.classList.add('abierto'); }
-        }
-        Swal.fire({ icon: 'error', title: 'Falta seleccionar opciones', text: 'Por favor, seleccioná las opciones marcadas en rojo.', confirmButtonColor: '#1e7b45', background: 'var(--card-bg)', color: 'var(--text-color)' }); 
-        return; 
-    }
-
-    const urlFinal = `/carrito/agregar/${productoId}/?${fetchParams.toString()}`;
-    const boton = contenedor.nextElementSibling;
-    const textoOriginal = boton.innerText;
-    
-    boton.innerText = "Cargando...";
-    boton.disabled = true;
-    
-    fetch(urlFinal)
-        .then(response => response.json())
-        .then(data => {
-            boton.disabled = false; 
-            if (data.status === 'ok') {
-                if (teniaPuntoDeCoccion) { Swal.fire({ icon: 'info', title: '¡Marchando a la Parrilla! 🥩', text: 'Recordá que la carne tiene una espera...', confirmButtonColor: '#dfb23e', timer: 5000, background: 'var(--card-bg)', color: 'var(--text-color)' }); }
-                boton.innerText = "¡Agregado! ✔";
-                boton.style.backgroundColor = "var(--verde-sanmartin)";
-                contenedor.querySelectorAll('input').forEach(input => input.checked = false);
-                actualizarPrecioVisual(productoId);
-                
-                const wrapper = contenedor.querySelector('.opciones-wrapper');
-                const btnToggle = contenedor.querySelector('.btn-toggle-opciones');
-                if (wrapper) wrapper.style.display = 'none';
-                if (btnToggle) { btnToggle.innerHTML = `Personalizar <span class="icono-toggle">▼</span>`; btnToggle.classList.remove('abierto'); }
-
-                setTimeout(() => {
-                    boton.innerText = textoOriginal;
-                    boton.style.backgroundColor = "";
-                }, 1500);
-                document.getElementById('badge-contador').innerText = data.total_items;
-                if (document.getElementById('carrito-sidebar').classList.contains('abierto')) { cargarDetalleCarrito(); }
-            }
-        }).catch(error => { boton.disabled = false; boton.innerText = textoOriginal; });
+        );
 }
 
 // ==========================================================================
