@@ -48,12 +48,26 @@
 
             <div>
                 <h2>Mesas</h2>
-                <p>Tocá una mesa para abrir la comanda.</p>
+                <p>Escribí el número y Enter, o tocá una mesa.</p>
             </div>
 
-            <span>
-                1 a 100
-            </span>
+            <div class="salon-pos__field salon-pos__field--cant">
+                <label for="input-mesa-rapida">
+                    MESA RÁPIDA
+                </label>
+
+                <input
+                    type="number"
+                    id="input-mesa-rapida"
+                    class="salon-pos__input"
+                    min="1"
+                    max="100"
+                    step="1"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="Ej: 7"
+                >
+            </div>
 
         </div>
 
