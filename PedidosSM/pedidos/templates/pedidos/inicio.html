@@ -169,6 +169,93 @@
                 </div>
             {% endif %}
         </section>
+        <!-- =====================================================
+             OPINIONES Y RESEÑAS
+             ===================================================== -->
+
+        <section class="feedback-cliente">
+            <div class="feedback-cliente__header">
+                <span class="categoria-kicker">TU OPINIÓN IMPORTA</span>
+                <h2>Ayudanos a seguir mejorando</h2>
+            </div>
+
+            <div class="feedback-cliente__grid">
+                <a
+                    href="https://share.google/8KFezox0rrf2E9vwa"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="feedback-card feedback-card--google"
+                >
+                    <span class="feedback-card__icono">⭐</span>
+                    <div>
+                        <strong>¿Te gustó tu experiencia?</strong>
+                        <p>Dejanos una reseña en Google. Nos ayuda muchísimo.</p>
+                        <span class="feedback-card__accion">Opinar en Google →</span>
+                    </div>
+                </a>
+
+                <button
+                    type="button"
+                    class="feedback-card feedback-card--privado"
+                    onclick="abrirModalOpinion()"
+                >
+                    <span class="feedback-card__icono">💬</span>
+                    <div>
+                        <strong>¿Algo no salió como esperabas?</strong>
+                        <p>Contanos qué pasó. Tu comentario es privado y nos ayuda a mejorar.</p>
+                        <span class="feedback-card__accion">Hacenos saber →</span>
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             MODAL DE OPINIÓN PRIVADA
+             ===================================================== -->
+
+        <div id="modal-opinion" class="opinion-modal" aria-hidden="true">
+            <div class="opinion-modal__fondo" onclick="cerrarModalOpinion()"></div>
+            <div class="opinion-modal__contenido">
+                <button type="button" class="opinion-modal__cerrar" onclick="cerrarModalOpinion()">×</button>
+                <span class="categoria-kicker">QUEREMOS MEJORAR</span>
+                <h2>💬 Contanos qué pasó</h2>
+                <p class="opinion-modal__intro">Este comentario es privado y solamente lo verá el equipo del Buffet San Martín.</p>
+
+                <form id="form-opinion" action="{% url 'pedidos:enviar_opinion' %}" method="POST">
+                    {% csrf_token %}
+
+                    <label class="opinion-campo">
+                        <span>¿Sobre qué querés comentarnos?</span>
+                        <select name="tipo" required>
+                            <option value="atencion">Atención</option>
+                            <option value="comida">Comida</option>
+                            <option value="demora">Demora</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </label>
+
+                    <label class="opinion-campo">
+                        <span>Contanos qué pasó</span>
+                        <textarea name="mensaje" rows="5" maxlength="1000" placeholder="Escribí tu comentario..." required></textarea>
+                    </label>
+
+                    <div class="opinion-modal__doble">
+                        <label class="opinion-campo">
+                            <span>Mesa <small>opcional</small></span>
+                            <input type="text" name="mesa" maxlength="20" placeholder="Ej: 14">
+                        </label>
+
+                        <label class="opinion-campo">
+                            <span>Nombre <small>opcional</small></span>
+                            <input type="text" name="nombre" maxlength="100" placeholder="Podés dejarlo anónimo">
+                        </label>
+                    </div>
+
+                    <button type="submit" class="opinion-enviar" id="btn-enviar-opinion">💬 Enviar comentario</button>
+                </form>
+            </div>
+        </div>
+
         <!-- # CARTA COMPLETA -->
         <section class="menu-completo-header">
             <span class="categoria-kicker">

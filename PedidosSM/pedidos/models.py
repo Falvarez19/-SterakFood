@@ -113,3 +113,28 @@ class Configuracion(models.Model):
         return "Configuración del Buffet"
     class Meta:
         verbose_name_plural = "Configuración"
+
+
+# ==========================================
+# MODELO: OPINIONES PRIVADAS DE CLIENTES
+# ==========================================
+class OpinionCliente(models.Model):
+    TIPO_CHOICES = [
+        ('atencion', 'Atención'),
+        ('comida', 'Comida'),
+        ('demora', 'Demora'),
+        ('otro', 'Otro'),
+    ]
+
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='atencion')
+    mensaje = models.TextField()
+    mesa = models.CharField(max_length=20, blank=True)
+    nombre = models.CharField(max_length=100, blank=True)
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    leida = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-fecha_creacion']
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} - {self.fecha_creacion.strftime('%d/%m %H:%M')}"

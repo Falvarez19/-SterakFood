@@ -1434,19 +1434,69 @@ function procesarCambioEstado(elemento, nuevoEstado) {
 }
 function editarPrecioAjax(event, form) {
     event.preventDefault();
-    const btn = form.querySelector('button');
-    const originalText = btn.innerText;
-    btn.innerText = '...';
-    fetch(form.action, { method: 'POST', body: new FormData(form), headers: {'X-Requested-With': 'XMLHttpRequest'} })
-    .then(() => {
-        btn.innerText = 'OK';
-        btn.style.background = 'var(--verde-sanmartin)';
+
+    const boton = form.querySelector('button');
+    const input = form.querySelector('input[name="precio"]');
+    const textoOriginal = boton ? boton.innerText : 'OK';
+
+    if (boton) {
+        boton.disabled = true;
+        boton.innerText = '...';
+    }
+
+    fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('No se pudo actualizar el precio.');
+        }
+        return response.json().catch(() => ({ status: 'ok' }));
+    })
+    .then(data => {
+        if (data.status && data.status !== 'ok') {
+            throw new Error(data.mensaje || 'No se pudo actualizar el precio.');
+        }
+
+        if (boton) {
+            boton.innerText = '✓';
+            boton.style.background = 'var(--verde-sanmartin)';
+            boton.style.color = '#fff';
+        }
+
+        if (input) {
+            input.blur();
+        }
+
         setTimeout(() => {
-            btn.innerText = originalText;
-            btn.style.background = '';
-        }, 1500);
+            if (boton) {
+                boton.innerText = textoOriginal;
+                boton.style.background = '';
+                boton.style.color = '';
+                boton.disabled = false;
+            }
+        }, 900);
+    })
+    .catch(error => {
+        if (boton) {
+            boton.innerText = textoOriginal;
+            boton.disabled = false;
+        }
+
+        Swal.fire({
+            icon: 'error',
+            title: 'No se pudo cambiar el precio',
+            text: error.message,
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)'
+        });
     });
 }
+
 function cambiarDisponibilidadAjax(event, el) {
     event.preventDefault();
     fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
@@ -2148,6 +2198,144 @@ function cobrarMesa(mesa, pedidosStr) {
         }
     });
 }
+
+// ==========================================================================
+// # MÓDULO 8B: OPINIONES Y SUGERENCIAS DE CLIENTES
+// ==========================================================================
+
+function abrirModalOpinion() {
+    const modal = document.getElementById('modal-opinion');
+    if (!modal) return;
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+}
+
+function cerrarModalOpinion() {
+    const modal = document.getElementById('modal-opinion');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+}
+
+function obtenerCsrfDashboard() {
+    const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    return input ? input.value : '';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('form-opinion');
+    if (!form) return;
+
+    form.addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const boton = document.getElementById('btn-enviar-opinion');
+        const textoOriginal = boton ? boton.innerHTML : '';
+        if (boton) {
+            boton.disabled = true;
+            boton.innerHTML = 'Enviando...';
+        }
+
+        fetch(form.action || '/opinion/enviar/', {
+            method: 'POST',
+            body: new FormData(form),
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(async function(response) {
+            const data = await response.json().catch(function() { return {}; });
+            if (!response.ok || data.status !== 'ok') {
+                throw new Error(data.mensaje || 'No se pudo enviar el comentario.');
+            }
+            return data;
+        })
+        .then(function() {
+            form.reset();
+            cerrarModalOpinion();
+            Swal.fire({
+                icon: 'success',
+                title: '¡Gracias por contarnos!',
+                text: 'Tu comentario fue enviado de forma privada.',
+                confirmButtonColor: 'var(--verde-sanmartin)',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
+        })
+        .catch(function(error) {
+            Swal.fire({
+                icon: 'error',
+                title: 'No se pudo enviar',
+                text: error.message,
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            });
+        })
+        .finally(function() {
+            if (boton) {
+                boton.disabled = false;
+                boton.innerHTML = textoOriginal;
+            }
+        });
+    });
+});
+
+function marcarOpinionLeida(opinionId, url) {
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': obtenerCsrfDashboard(),
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(data) {
+        if (data.status !== 'ok') return;
+        const tarjeta = document.getElementById('opinion-' + opinionId);
+        if (!tarjeta) return;
+        tarjeta.classList.remove('is-nueva');
+        const badge = tarjeta.querySelector('.opinion-nueva-badge');
+        if (badge) badge.remove();
+        const boton = tarjeta.querySelector('.opinion-btn--leida');
+        if (boton) boton.remove();
+    });
+}
+
+function eliminarOpinion(opinionId, url) {
+    Swal.fire({
+        title: '¿Eliminar comentario?',
+        text: 'No se puede recuperar después.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Eliminar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: 'var(--error)',
+        background: 'var(--card-bg)',
+        color: 'var(--text-color)'
+    }).then(function(resultado) {
+        if (!resultado.isConfirmed) return;
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': obtenerCsrfDashboard(),
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            if (data.status !== 'ok') return;
+            const tarjeta = document.getElementById('opinion-' + opinionId);
+            if (tarjeta) {
+                tarjeta.style.opacity = '0';
+                window.setTimeout(function() { tarjeta.remove(); }, 250);
+            }
+        });
+    });
+}
+
 // ==========================================================================
 // # MÓDULO 9: POS DE SALÓN - TECLADO + COMANDA FLOTANTE + PAGO PARCIAL
 // ==========================================================================

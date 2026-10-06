@@ -117,6 +117,16 @@
         >
             🏪 Mostradores
         </button>
+        <button
+            class="panel-tab-btn"
+            onclick="abrirTab('opiniones', this)"
+            id="btn-tab-opiniones"
+        >
+            💬 Opiniones
+            {% if opiniones_no_leidas %}
+                <span class="opiniones-badge">{{ opiniones_no_leidas }}</span>
+            {% endif %}
+        </button>
     </div>
     <!-- # TAB PEDIDOS -->
     <div
@@ -503,8 +513,27 @@
                                 </div>
 
                                 <div class="menu-admin-producto__precio">
-                                    <small>PRECIO</small>
-                                    <strong>${{ producto.precio }}</strong>
+                                    <small>PRECIO RÁPIDO</small>
+                                    <form
+                                        class="menu-admin-precio-form"
+                                        action="{% url 'pedidos:editar_precio' producto.id %}"
+                                        method="POST"
+                                        onsubmit="editarPrecioAjax(event, this)"
+                                    >
+                                        {% csrf_token %}
+                                        <div class="menu-admin-precio-input">
+                                            <span>$</span>
+                                            <input
+                                                type="text"
+                                                inputmode="decimal"
+                                                name="precio"
+                                                value="{{ producto.precio }}"
+                                                aria-label="Precio de {{ producto.nombre }}"
+                                                required
+                                            >
+                                        </div>
+                                        <button type="submit">OK</button>
+                                    </form>
                                 </div>
 
                                 <div class="menu-admin-producto__puestos">
@@ -766,6 +795,82 @@
             {% endfor %}
         </div>
     </div>
+    <!-- # TAB OPINIONES -->
+    <div id="tab-opiniones" class="tab-content">
+        <div class="opiniones-dashboard-header">
+            <div>
+                <span class="categoria-kicker">FEEDBACK</span>
+                <h2>💬 Opiniones de clientes</h2>
+                <p>Comentarios privados enviados desde el menú.</p>
+            </div>
+        </div>
+
+        <div class="opiniones-dashboard-lista" id="lista-opiniones">
+            {% for opinion in opiniones %}
+                <article
+                    class="opinion-dashboard-card {% if not opinion.leida %}is-nueva{% endif %}"
+                    id="opinion-{{ opinion.id }}"
+                >
+                    <div class="opinion-dashboard-card__top">
+                        <div class="opinion-dashboard-card__badges">
+                            {% if not opinion.leida %}
+                                <span class="opinion-nueva-badge">NUEVA</span>
+                            {% endif %}
+
+                            <span class="opinion-tipo opinion-tipo--{{ opinion.tipo }}">
+                                {% if opinion.tipo == 'atencion' %}👤 Atención
+                                {% elif opinion.tipo == 'comida' %}🍔 Comida
+                                {% elif opinion.tipo == 'demora' %}⏱️ Demora
+                                {% else %}💬 Otro{% endif %}
+                            </span>
+                        </div>
+                        <time>{{ opinion.fecha_creacion|date:"d/m/Y H:i" }}</time>
+                    </div>
+
+                    <p class="opinion-dashboard-card__mensaje">{{ opinion.mensaje }}</p>
+
+                    <div class="opinion-dashboard-card__datos">
+                        {% if opinion.mesa %}
+                            <span>🍽 Mesa: <strong>{{ opinion.mesa }}</strong></span>
+                        {% endif %}
+
+                        {% if opinion.nombre %}
+                            <span>👤 {{ opinion.nombre }}</span>
+                        {% else %}
+                            <span>👤 Anónimo</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="opinion-dashboard-card__acciones">
+                        {% if not opinion.leida %}
+                            <button
+                                type="button"
+                                class="opinion-btn opinion-btn--leida"
+                                onclick="marcarOpinionLeida({{ opinion.id }}, '{% url 'pedidos:marcar_opinion_leida' opinion.id %}')"
+                            >
+                                ✓ Marcar como vista
+                            </button>
+                        {% endif %}
+
+                        <button
+                            type="button"
+                            class="opinion-btn opinion-btn--borrar"
+                            onclick="eliminarOpinion({{ opinion.id }}, '{% url 'pedidos:eliminar_opinion' opinion.id %}')"
+                        >
+                            🗑 Eliminar
+                        </button>
+                    </div>
+                </article>
+            {% empty %}
+                <div class="opiniones-vacio">
+                    <span>💬</span>
+                    <strong>Todavía no recibiste comentarios.</strong>
+                    <p>Cuando un cliente envíe uno, aparecerá acá.</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
     <!-- # MODAL CIERRE -->
     <div
         id="modalCierre"

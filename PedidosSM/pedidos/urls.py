@@ -11,6 +11,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.bienvenida, name='bienvenida'),
     path('menu/', views.inicio, name='inicio'),
+    path('opinion/enviar/', views.enviar_opinion, name='enviar_opinion'),
     # urls de pago
     path('webhook-nave/', views.webhook_nave, name='webhook_nave'),
     path('exito-nave/<int:pedido_id>/', views.pago_exitoso_nave, name='pago_exitoso_nave'),
@@ -36,6 +37,8 @@ urlpatterns = [
     # 4. RUTAS DEL DASHBOARD (PANEL DE CONTROL)
     # ==========================================
     path('dashboard/', views.panel_control, name='panel_control'),
+    path('dashboard/opinion/<int:opinion_id>/leida/', views.marcar_opinion_leida, name='marcar_opinion_leida'),
+    path('dashboard/opinion/<int:opinion_id>/eliminar/', views.eliminar_opinion, name='eliminar_opinion'),
     path('dashboard/agregar/', views.agregar_producto, name='agregar_producto'),
     path('dashboard/eliminar/<int:producto_id>/', views.eliminar_producto, name='eliminar_producto'),
     path('dashboard/editar-precio/<int:producto_id>/', views.editar_precio, name='editar_precio'),

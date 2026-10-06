@@ -2383,3 +2383,202 @@ body.menu-editor-abierto { overflow: hidden; }
     .producto-form-footer { flex-direction: column-reverse; padding: 15px; }
     .producto-form-btn { width: 100%; }
 }
+
+
+/* # AJUSTE: ESTADO Y VISIBILIDAD DEL EDITOR */
+.menu-editor-switches {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.menu-editor-switch {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    padding: 13px 14px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: var(--bg-color);
+    cursor: pointer;
+}
+.menu-editor-switch > input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.menu-editor-switch__control {
+    grid-column: 1;
+    width: 42px;
+    height: 24px;
+    flex: 0 0 42px;
+}
+.menu-editor-switch > span:last-child {
+    grid-column: 2;
+    min-width: 0;
+}
+.menu-editor-switch strong {
+    display: block;
+    margin: 0 0 2px;
+    font-size: .92rem;
+    line-height: 1.2;
+    white-space: normal;
+}
+.menu-editor-switch small {
+    display: block;
+    font-size: .78rem;
+    line-height: 1.35;
+    white-space: normal;
+}
+
+/* # PRECIO RÁPIDO EN EL GESTOR DE MENÚ */
+.menu-admin-producto__precio {
+    min-width: 165px;
+}
+.menu-admin-precio-form {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.menu-admin-precio-input {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: 38px;
+    overflow: hidden;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--bg-color);
+}
+.menu-admin-precio-input:focus-within {
+    border-color: var(--dorado-sanmartin);
+    box-shadow: 0 0 0 3px rgba(246, 192, 85, .10);
+}
+.menu-admin-precio-input span {
+    padding-left: 10px;
+    color: var(--dorado-sanmartin);
+    font-weight: 900;
+}
+.menu-admin-precio-input input {
+    width: 92px;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text-color);
+    padding: 8px 8px 8px 4px;
+    font: inherit;
+    font-weight: 850;
+}
+.menu-admin-precio-form button {
+    height: 38px;
+    border: 0;
+    border-radius: 8px;
+    padding: 0 11px;
+    background: var(--dorado-sanmartin);
+    color: #171717;
+    font-weight: 900;
+    cursor: pointer;
+}
+.menu-admin-precio-form button:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+@media (max-width: 920px) {
+    .menu-editor-switches {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ==========================================================================
+   # OPINIONES Y RESEÑAS DEL CLIENTE
+   ========================================================================== */
+.feedback-cliente {
+    margin: 28px 0 38px;
+    padding: 24px;
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    background: var(--card-bg);
+}
+.feedback-cliente__header { margin-bottom: 18px; }
+.feedback-cliente__header h2 { margin: 4px 0 0; color: var(--text-color); font-size: 1.35rem; }
+.feedback-cliente__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.feedback-card {
+    width: 100%; display: flex; align-items: flex-start; gap: 14px; padding: 18px;
+    border-radius: 14px; text-decoration: none; text-align: left; font: inherit;
+    cursor: pointer; transition: transform .2s ease, border-color .2s ease, background .2s ease;
+}
+.feedback-card:hover { transform: translateY(-2px); }
+.feedback-card--google { border: 1px solid rgba(246, 192, 85, .4); background: rgba(246, 192, 85, .07); color: var(--text-color); }
+.feedback-card--privado { border: 1px solid rgba(58, 134, 255, .35); background: rgba(58, 134, 255, .06); color: var(--text-color); }
+.feedback-card__icono { font-size: 1.8rem; line-height: 1; }
+.feedback-card strong { display: block; margin-bottom: 5px; font-size: 1rem; color: var(--text-color); }
+.feedback-card p { margin: 0 0 8px; color: var(--texto-mutado); font-size: .88rem; line-height: 1.4; }
+.feedback-card__accion { font-size: .82rem; font-weight: 900; color: var(--dorado-sanmartin); }
+
+/* # MODAL OPINIÓN */
+.opinion-modal { display: none; position: fixed; inset: 0; z-index: 21000; }
+.opinion-modal.is-open { display: block; }
+.opinion-modal__fondo { position: absolute; inset: 0; background: rgba(0, 0, 0, .72); backdrop-filter: blur(4px); }
+.opinion-modal__contenido {
+    position: absolute; top: 50%; left: 50%; width: min(520px, calc(100% - 30px)); max-height: 90vh;
+    overflow-y: auto; transform: translate(-50%, -50%); padding: 24px; border: 1px solid var(--borde);
+    border-radius: 18px; background: var(--card-bg); box-shadow: 0 25px 70px rgba(0, 0, 0, .4);
+}
+.opinion-modal__contenido h2 { margin: 4px 0 6px; }
+.opinion-modal__intro { margin: 0 0 20px; color: var(--texto-mutado); font-size: .88rem; }
+.opinion-modal__cerrar {
+    position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border: 1px solid var(--borde);
+    border-radius: 10px; background: var(--bg-color); color: var(--text-color); cursor: pointer; font-size: 1.4rem;
+}
+.opinion-campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.opinion-campo > span { font-size: .82rem; font-weight: 850; }
+.opinion-campo small { color: var(--texto-mutado); font-weight: 500; }
+.opinion-campo input, .opinion-campo select, .opinion-campo textarea {
+    width: 100%; border: 1px solid var(--borde); border-radius: 9px; background: var(--bg-color);
+    color: var(--text-color); padding: 10px 12px; font: inherit; outline: none;
+}
+.opinion-campo input:focus, .opinion-campo select:focus, .opinion-campo textarea:focus { border-color: var(--dorado-sanmartin); }
+.opinion-modal__doble { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.opinion-enviar { width: 100%; min-height: 46px; border: 0; border-radius: 10px; background: var(--verde-sanmartin); color: #fff; font-weight: 900; cursor: pointer; }
+
+/* # OPINIONES EN DASHBOARD */
+.opiniones-badge {
+    min-width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+    margin-left: 5px; padding: 0 6px; border-radius: 999px; background: var(--error); color: #fff;
+    font-size: .68rem; font-weight: 900;
+}
+.opiniones-dashboard-header { margin-bottom: 20px; }
+.opiniones-dashboard-header h2 { margin: 4px 0; }
+.opiniones-dashboard-header p { color: var(--texto-mutado); }
+.opiniones-dashboard-lista { display: grid; gap: 12px; }
+.opinion-dashboard-card {
+    padding: 18px; border: 1px solid var(--borde); border-radius: 14px; background: var(--card-bg);
+    transition: opacity .25s ease, border-color .25s ease;
+}
+.opinion-dashboard-card.is-nueva { border-color: var(--dorado-sanmartin); box-shadow: inset 4px 0 var(--dorado-sanmartin); }
+.opinion-dashboard-card__top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.opinion-dashboard-card__badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.opinion-dashboard-card__top time { color: var(--texto-mutado); font-size: .76rem; white-space: nowrap; }
+.opinion-nueva-badge, .opinion-tipo { display: inline-flex; padding: 4px 8px; border-radius: 999px; font-size: .7rem; font-weight: 900; }
+.opinion-nueva-badge { background: var(--dorado-sanmartin); color: #171717; }
+.opinion-tipo { background: var(--bg-color); border: 1px solid var(--borde); }
+.opinion-dashboard-card__mensaje { margin: 15px 0; color: var(--text-color); font-size: 1rem; line-height: 1.55; }
+.opinion-dashboard-card__datos { display: flex; gap: 15px; flex-wrap: wrap; color: var(--texto-mutado); font-size: .82rem; }
+.opinion-dashboard-card__acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--borde); }
+.opinion-btn { min-height: 36px; border: 0; border-radius: 8px; padding: 7px 11px; font-weight: 800; cursor: pointer; }
+.opinion-btn--leida { background: var(--verde-sanmartin); color: #fff; }
+.opinion-btn--borrar { background: rgba(220, 53, 69, .12); color: var(--error); }
+.opiniones-vacio { padding: 40px 20px; text-align: center; border: 1px dashed var(--borde); border-radius: 14px; color: var(--texto-mutado); }
+.opiniones-vacio > span { display: block; font-size: 2rem; }
+.opiniones-vacio strong { display: block; margin-top: 8px; color: var(--text-color); }
+
+@media (max-width: 700px) {
+    .feedback-cliente__grid, .opinion-modal__doble { grid-template-columns: 1fr; }
+    .opinion-dashboard-card__top { flex-direction: column; }
+    .opinion-dashboard-card__acciones { justify-content: stretch; }
+    .opinion-btn { flex: 1; }
+}

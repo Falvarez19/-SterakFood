@@ -19,7 +19,7 @@ from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
 from .forms import ProductoForm
-from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion
+from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente
 from django.core.exceptions import PermissionDenied
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
@@ -473,6 +473,10 @@ def panel_control(request):
         productos = productos.filter(categoria__id=filtro_categoria)
     if filtro_puesto:
         productos = productos.filter(puntos_venta__id=filtro_puesto)
+
+    opiniones = OpinionCliente.objects.all().order_by('-fecha_creacion')
+    opiniones_no_leidas = opiniones.filter(leida=False).count()
+
     return render(request, 'pedidos/panel.html', {
         'pedidos': pedidos,
         'productos': productos,
@@ -481,6 +485,8 @@ def panel_control(request):
         'filtro_categoria': filtro_categoria,
         'filtro_puesto': filtro_puesto,
         'buffet_habilitado': config.buffet_habilitado,
+        'opiniones': opiniones,
+        'opiniones_no_leidas': opiniones_no_leidas,
     })
 def agregar_producto(request):
     # La categoría Salon siempre debe existir para los productos internos del POS.
@@ -594,6 +600,62 @@ def eliminar_todo_historial(request):
     except Exception as e:
         print("Aviso: No se pudo reiniciar el contador de IDs:", e)
     return redirect('pedidos:panel_control')
+
+# ==========================================================================
+# OPINIONES PRIVADAS DE CLIENTES
+# ==========================================================================
+
+def enviar_opinion(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    tipo = request.POST.get('tipo', 'otro').strip().lower()
+    tipos_validos = {'atencion', 'comida', 'demora', 'otro'}
+    if tipo not in tipos_validos:
+        tipo = 'otro'
+
+    mensaje = request.POST.get('mensaje', '').strip()
+    mesa = request.POST.get('mesa', '').strip()
+    nombre = request.POST.get('nombre', '').strip()
+
+    if len(mensaje) < 3:
+        return JsonResponse({
+            'status': 'error',
+            'mensaje': 'Contanos un poquito más qué pasó.'
+        }, status=400)
+
+    OpinionCliente.objects.create(
+        tipo=tipo,
+        mensaje=mensaje,
+        mesa=mesa[:20],
+        nombre=nombre[:100]
+    )
+
+    return JsonResponse({'status': 'ok'})
+
+
+def marcar_opinion_leida(request, opinion_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    opinion = get_object_or_404(OpinionCliente, id=opinion_id)
+    opinion.leida = True
+    opinion.save(update_fields=['leida'])
+    return JsonResponse({'status': 'ok'})
+
+
+def eliminar_opinion(request, opinion_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    opinion = get_object_or_404(OpinionCliente, id=opinion_id)
+    opinion.delete()
+    return JsonResponse({'status': 'ok'})
+
 # ==========================================================================
 # MÓDULO 5: API PARA LA TICKETERA LOCAL (IMPRESORA) Y PANTALLA ESTADO
 # ==========================================================================
