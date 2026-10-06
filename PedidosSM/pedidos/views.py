@@ -7,7 +7,7 @@ import urllib.parse
 import mercadopago
 import os
 import tarfile
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Q, Sum
 from django.conf import settings
 from django.core.management import call_command
@@ -19,7 +19,7 @@ from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
 from .forms import ProductoForm
-from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente
+from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo
 from django.core.exceptions import PermissionDenied
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
@@ -168,7 +168,9 @@ def inicio(request):
             'buffet_habilitado':
                 buffet_habilitado,
             'descuento_activo':
-                descuento_activo
+                descuento_activo,
+            'mozos':
+                Mozo.objects.all().order_by('nombre')
         }
     )
 # ==========================================================================
@@ -487,6 +489,7 @@ def panel_control(request):
         'buffet_habilitado': config.buffet_habilitado,
         'opiniones': opiniones,
         'opiniones_no_leidas': opiniones_no_leidas,
+        'mozos': Mozo.objects.all().order_by('nombre'),
     })
 def agregar_producto(request):
     # La categoría Salon siempre debe existir para los productos internos del POS.
@@ -602,6 +605,48 @@ def eliminar_todo_historial(request):
     return redirect('pedidos:panel_control')
 
 # ==========================================================================
+# MOZOS / PERSONAL DE SALÓN
+# ==========================================================================
+
+def agregar_mozo(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    nombre = request.POST.get('nombre', '').strip()
+    if len(nombre) < 2:
+        return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un nombre válido.'}, status=400)
+
+    if Mozo.objects.filter(nombre__iexact=nombre).exists():
+        return JsonResponse({'status': 'error', 'mensaje': 'Ese mozo ya está cargado.'}, status=400)
+
+    mozo = Mozo.objects.create(nombre=nombre[:100])
+
+    return JsonResponse({
+        'status': 'ok',
+        'mozo': {
+            'id': mozo.id,
+            'nombre': mozo.nombre,
+            'eliminar_url': f'/dashboard/mozo/{mozo.id}/eliminar/'
+        }
+    })
+
+
+def eliminar_mozo(request, mozo_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    mozo = get_object_or_404(Mozo, id=mozo_id)
+    nombre = mozo.nombre
+    mozo.delete()
+
+    return JsonResponse({'status': 'ok', 'nombre': nombre})
+
+
+# ==========================================================================
 # OPINIONES PRIVADAS DE CLIENTES
 # ==========================================================================
 
@@ -609,26 +654,26 @@ def enviar_opinion(request):
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
 
-    tipo = request.POST.get('tipo', 'otro').strip().lower()
-    tipos_validos = {'atencion', 'comida', 'demora', 'otro'}
-    if tipo not in tipos_validos:
-        tipo = 'otro'
-
-    mensaje = request.POST.get('mensaje', '').strip()
     mesa = request.POST.get('mesa', '').strip()
     nombre = request.POST.get('nombre', '').strip()
+    mozo = request.POST.get('mozo', '').strip()
+    mensaje = request.POST.get('mensaje', '').strip()
 
+    if not mesa:
+        return JsonResponse({'status': 'error', 'mensaje': 'Ingresá el número de mesa.'}, status=400)
+    if not nombre:
+        return JsonResponse({'status': 'error', 'mensaje': 'Ingresá tu nombre.'}, status=400)
+    if not mozo:
+        return JsonResponse({'status': 'error', 'mensaje': 'Indicá qué mozo te atendió.'}, status=400)
     if len(mensaje) < 3:
-        return JsonResponse({
-            'status': 'error',
-            'mensaje': 'Contanos un poquito más qué pasó.'
-        }, status=400)
+        return JsonResponse({'status': 'error', 'mensaje': 'Escribí tu opinión para poder enviarla.'}, status=400)
 
     OpinionCliente.objects.create(
-        tipo=tipo,
-        mensaje=mensaje,
+        tipo='atencion',
+        mensaje=mensaje[:1000],
         mesa=mesa[:20],
-        nombre=nombre[:100]
+        nombre=nombre[:100],
+        mozo=mozo[:100]
     )
 
     return JsonResponse({'status': 'ok'})
@@ -707,6 +752,8 @@ def api_pedidos_pendientes(request):
         else:
             imprimir_cobro = False
         nombre_final = p.nombre_cliente or "Sin Nombre"
+        if getattr(p, 'mozo', ''):
+            nombre_final += f" · Mozo: {p.mozo}"
         if p.telefono_cliente:
             nombre_final += f" (Tel: {p.telefono_cliente})"
         data.append({
@@ -803,62 +850,83 @@ def descargar_backup_secreto(request):
 def api_resumen_ventas(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
-    # 🔥 FIX: Excluimos con Q objects de forma segura 🔥
-    pedidos_validos = Pedido.objects.exclude(estado='cancelado').exclude(tipo_pago='ticket_salon_temporal').exclude(
-        Q(tipo_pago__in=['mercadopago', 'nave']) & Q(estado='pendiente')
+
+    # Solo entran ventas reales. Los tickets temporales usados para imprimir
+    # una cuenta del salón siguen quedando afuera del cierre.
+    pedidos_validos = (
+        Pedido.objects
+        .exclude(estado='cancelado')
+        .exclude(tipo_pago='ticket_salon_temporal')
+        .exclude(
+            Q(tipo_pago__in=['mercadopago', 'nave'])
+            & Q(estado='pendiente')
+        )
     )
-    puestos = PuntoVenta.objects.all()
+
     datos_mostradores = []
-    gran_total = 0
-    for puesto in puestos:
-        pedidos_puesto = pedidos_validos.filter(punto_venta=puesto)
-        if not pedidos_puesto.exists():
-            continue
-        total_ventas = sum(p.total for p in pedidos_puesto)
+    gran_total = Decimal('0.00')
+
+    def agregar_bloque(nombre, pedidos_queryset):
+        nonlocal gran_total
+        if not pedidos_queryset.exists():
+            return
+
+        total_ventas = sum((pedido.total for pedido in pedidos_queryset), Decimal('0.00'))
         gran_total += total_ventas
-        cantidad_pedidos = pedidos_puesto.count()
-        ventas_efectivo = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'efectivo')
-        ventas_mp = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'mercadopago')
-        ventas_nave = sum(p.total for p in pedidos_puesto if p.tipo_pago == 'nave')
-        detalles = DetallePedido.objects.filter(pedido__in=pedidos_puesto)
+        detalles = DetallePedido.objects.filter(pedido__in=pedidos_queryset).select_related('producto')
         productos_vendidos = {}
-        for d in detalles:
-            nombre = d.producto.nombre
-            productos_vendidos[nombre] = productos_vendidos.get(nombre, 0) + d.cantidad
-        productos_ordenados = sorted(productos_vendidos.items(), key=lambda x: x[1], reverse=True)
+
+        for detalle in detalles:
+            nombre_producto = detalle.producto.nombre if detalle.producto else 'Producto eliminado'
+            productos_vendidos[nombre_producto] = productos_vendidos.get(nombre_producto, 0) + detalle.cantidad
+
+        productos_ordenados = sorted(productos_vendidos.items(), key=lambda item: item[1], reverse=True)
+
         datos_mostradores.append({
-            'nombre': puesto.nombre,
+            'nombre': nombre,
             'total_ventas': float(total_ventas),
-            'cantidad_pedidos': cantidad_pedidos,
-            'efectivo': float(ventas_efectivo),
-            'mercadopago': float(ventas_mp),
-            'nave': float(ventas_nave),
-            'productos': [{'nombre': k, 'cantidad': v} for k, v in productos_ordenados]
+            'cantidad_pedidos': pedidos_queryset.count(),
+            'efectivo': float(sum(
+                (pedido.total for pedido in pedidos_queryset if pedido.tipo_pago == 'efectivo'),
+                Decimal('0.00')
+            )),
+            'mercadopago': float(sum(
+                (pedido.total for pedido in pedidos_queryset if pedido.tipo_pago == 'mercadopago'),
+                Decimal('0.00')
+            )),
+            'debito': float(sum(
+                (pedido.total for pedido in pedidos_queryset if pedido.tipo_pago == 'debito'),
+                Decimal('0.00')
+            )),
+            'productos': [
+                {'nombre': nombre_producto, 'cantidad': cantidad}
+                for nombre_producto, cantidad in productos_ordenados
+            ]
         })
-    pedidos_sin_puesto = pedidos_validos.filter(punto_venta__isnull=True)
-    if pedidos_sin_puesto.exists():
-        total_ventas = sum(p.total for p in pedidos_sin_puesto)
-        gran_total += total_ventas
-        detalles = DetallePedido.objects.filter(pedido__in=pedidos_sin_puesto)
-        productos_vendidos = {}
-        for d in detalles:
-            nombre = d.producto.nombre
-            productos_vendidos[nombre] = productos_vendidos.get(nombre, 0) + d.cantidad
-        productos_ordenados = sorted(productos_vendidos.items(), key=lambda x: x[1], reverse=True)
-        datos_mostradores.append({
-            'nombre': 'General / Sin Asignar',
-            'total_ventas': float(total_ventas),
-            'cantidad_pedidos': pedidos_sin_puesto.count(),
-            'efectivo': float(sum(p.total for p in pedidos_sin_puesto if p.tipo_pago == 'efectivo')),
-            'mercadopago': float(sum(p.total for p in pedidos_sin_puesto if p.tipo_pago == 'mercadopago')),
-            'nave': float(sum(p.total for p in pedidos_sin_puesto if p.tipo_pago == 'nave')),
-            'productos': [{'nombre': k, 'cantidad': v} for k, v in productos_ordenados]
-        })
+
+    for puesto in PuntoVenta.objects.all():
+        agregar_bloque(puesto.nombre, pedidos_validos.filter(punto_venta=puesto))
+
+    # Las ventas del POS de mesas aparecen separadas en el cierre principal.
+    pedidos_salon = pedidos_validos.filter(
+        punto_venta__isnull=True,
+        tipo_entrega='mesa'
+    )
+    agregar_bloque('Salón / Mesas', pedidos_salon)
+
+    pedidos_generales = (
+        pedidos_validos
+        .filter(punto_venta__isnull=True)
+        .exclude(tipo_entrega='mesa')
+    )
+    agregar_bloque('General / Sin Asignar', pedidos_generales)
+
     return JsonResponse({
         'status': 'ok',
         'gran_total': float(gran_total),
         'mostradores': datos_mostradores
     })
+
 # ===========================================================================
 # MÓDULO 8: POS DE SALÓN
 # ===========================================================================
@@ -866,7 +934,14 @@ def api_resumen_ventas(request):
 def salon(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
-    productos_bd = Producto.objects.filter(disponible=True).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
+
+    productos_bd = (
+        Producto.objects
+        .filter(disponible=True)
+        .select_related('categoria')
+        .order_by('categoria__nombre', 'orden', 'nombre')
+    )
+
     productos_js = [
         {
             'id': producto.id,
@@ -876,10 +951,22 @@ def salon(request):
         }
         for producto in productos_bd
     ]
+
+    mozos_js = [
+        {
+            'id': mozo.id,
+            'nombre': mozo.nombre,
+        }
+        for mozo in Mozo.objects.all().order_by('nombre')
+    ]
+
     return render(request, 'pedidos/salon.html', {
         'mesas': range(1, 101),
         'productos': productos_js,
+        'mozos': mozos_js,
     })
+
+
 def imprimir_ticket_salon(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -890,6 +977,7 @@ def imprimir_ticket_salon(request):
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse({'status': 'error', 'mensaje': 'JSON inválido'}, status=400)
     mesa = str(payload.get('mesa', '')).strip()
+    mozo = str(payload.get('mozo', '')).strip()
     items = payload.get('items', [])
     if not mesa:
         return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
@@ -901,6 +989,7 @@ def imprimir_ticket_salon(request):
         nombre_cliente='POS SALON',
         tipo_entrega='mesa',
         numero_mesa=mesa,
+        mozo=mozo[:100],
         tipo_pago='ticket_salon_temporal',
         impreso_caja=False,
     )
@@ -963,3 +1052,117 @@ def imprimir_ticket_salon(request):
             'status': 'error',
             'mensaje': 'Error preparando el ticket: ' + str(error),
         }, status=500)
+
+# ===========================================================================
+# COBRO REAL DE MESAS - ENTRA AL CIERRE DE CAJA
+# ===========================================================================
+
+def cobrar_mesa_salon(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'mensaje': 'JSON inválido'}, status=400)
+
+    mesa = str(payload.get('mesa', '')).strip()
+    mozo = str(payload.get('mozo', '')).strip()
+    tipo_pago = str(payload.get('tipo_pago', '')).strip().lower()
+    items = payload.get('items', [])
+    medios_validos = {'efectivo', 'mercadopago', 'debito'}
+
+    if not mesa:
+        return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
+    if tipo_pago not in medios_validos:
+        return JsonResponse({'status': 'error', 'mensaje': 'Elegí un medio de pago válido.'}, status=400)
+    if not isinstance(items, list) or not items:
+        return JsonResponse({'status': 'error', 'mensaje': 'No hay productos para cobrar'}, status=400)
+
+    try:
+        with transaction.atomic():
+            pedido = Pedido.objects.create(
+                estado='listo',
+                total=Decimal('0.00'),
+                nombre_cliente='POS SALON',
+                tipo_entrega='mesa',
+                numero_mesa=mesa[:10],
+                mozo=mozo[:100],
+                tipo_pago=tipo_pago,
+                punto_venta=None,
+                impreso_caja=False,
+            )
+
+            total_calculado = Decimal('0.00')
+            detalles_creados = 0
+
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+
+                producto = None
+                producto_id = item.get('producto_id')
+                codigo = str(item.get('codigo', '')).strip()
+
+                if producto_id:
+                    try:
+                        producto = Producto.objects.filter(id=int(producto_id)).first()
+                    except (TypeError, ValueError):
+                        producto = None
+                if producto is None and codigo:
+                    producto = Producto.objects.filter(codigo_rapido=codigo).first()
+                if producto is None and codigo.isdigit():
+                    producto = Producto.objects.filter(id=int(codigo)).first()
+                if producto is None:
+                    continue
+
+                try:
+                    cantidad = int(item.get('cantidad', 1))
+                except (TypeError, ValueError):
+                    cantidad = 1
+                if cantidad < 1:
+                    cantidad = 1
+
+                try:
+                    precio = Decimal(str(item.get('precio', producto.precio)))
+                except (InvalidOperation, TypeError, ValueError):
+                    precio = Decimal(str(producto.precio))
+                if precio < 0:
+                    precio = Decimal('0.00')
+
+                DetallePedido.objects.create(
+                    pedido=pedido,
+                    producto=producto,
+                    cantidad=cantidad,
+                    precio_unitario=precio,
+                )
+                total_calculado += precio * cantidad
+                detalles_creados += 1
+
+            if detalles_creados == 0:
+                raise ValueError('No se pudo relacionar ningún producto con la base de datos.')
+
+            pedido.total = total_calculado
+            pedido.save(update_fields=['total'])
+
+            # La venta real también se manda a la ticketera SOLO como cobro.
+            cache.set(f'solo_cuenta_{pedido.id}', True, timeout=300)
+
+    except ValueError as error:
+        return JsonResponse({'status': 'error', 'mensaje': str(error)}, status=400)
+    except Exception as error:
+        return JsonResponse({
+            'status': 'error',
+            'mensaje': 'Error registrando el cobro: ' + str(error),
+        }, status=500)
+
+    return JsonResponse({
+        'status': 'ok',
+        'pedido_id': pedido.id,
+        'total': float(pedido.total),
+        'tipo_pago': pedido.tipo_pago,
+        'mensaje': 'Venta registrada en el cierre de caja y enviada a impresión.',
+    })
+

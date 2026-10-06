@@ -78,6 +78,8 @@ class Pedido(models.Model):
     # Logística
     tipo_entrega = models.CharField(max_length=50, default='mostrador')
     numero_mesa = models.CharField(max_length=10, blank=True, null=True)
+    # Guarda el mozo responsable cuando la venta proviene del POS de Salón.
+    mozo = models.CharField(max_length=100, blank=True, default='')
     tipo_pago = models.CharField(max_length=50, default='mercadopago')
     punto_venta = models.ForeignKey(PuntoVenta, on_delete=models.PROTECT, related_name='pedidos', null=True)
     # Flag para sistema de impresión local (Tickera)
@@ -116,6 +118,20 @@ class Configuracion(models.Model):
 
 
 # ==========================================
+# MODELO: MOZOS / PERSONAL DE SALÓN
+# ==========================================
+class Mozo(models.Model):
+    nombre = models.CharField(max_length=100, unique=True)
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+# ==========================================
 # MODELO: OPINIONES PRIVADAS DE CLIENTES
 # ==========================================
 class OpinionCliente(models.Model):
@@ -130,6 +146,7 @@ class OpinionCliente(models.Model):
     mensaje = models.TextField()
     mesa = models.CharField(max_length=20, blank=True)
     nombre = models.CharField(max_length=100, blank=True)
+    mozo = models.CharField(max_length=100, blank=True, default='')
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     leida = models.BooleanField(default=False)
 

@@ -329,6 +329,13 @@
                                         {% if pedido.numero_mesa %}
                                             (Mesa {{ pedido.numero_mesa }})
                                         {% endif %}
+                                        {% if pedido.mozo %}
+                                            <br>
+                                            <strong>
+                                                🧑‍🍳 Mozo:
+                                            </strong>
+                                            {{ pedido.mozo }}
+                                        {% endif %}
                                         <br>
                                         {% if pedido.telefono_cliente %}
                                             <strong>
@@ -447,6 +454,43 @@
                 🔄 Refrescar
             </button>
         </div>
+        <section class="mozos-admin">
+            <div class="mozos-admin__encabezado">
+                <div>
+                    <span class="categoria-kicker">PERSONAL DE SALÓN</span>
+                    <h3>👤 Mozos del turno</h3>
+                    <p>Agregá o eliminá los mozos disponibles. Después podés asignarlos cuando abrís una mesa en Salón POS.</p>
+                </div>
+            </div>
+
+            <form
+                id="form-agregar-mozo"
+                class="mozos-admin__form"
+                action="{% url 'pedidos:agregar_mozo' %}"
+                method="POST"
+                onsubmit="agregarMozoDashboard(event, this)"
+            >
+                {% csrf_token %}
+                <input type="text" name="nombre" maxlength="100" placeholder="Nombre del mozo..." autocomplete="off" required>
+                <button type="submit" class="btn-panel btn-verde">+ Agregar mozo</button>
+            </form>
+
+            <div id="lista-mozos-admin" class="mozos-admin__lista">
+                {% for mozo in mozos %}
+                    <div class="mozo-chip" id="mozo-admin-{{ mozo.id }}">
+                        <span>👤 {{ mozo.nombre }}</span>
+                        <button
+                            type="button"
+                            title="Eliminar mozo"
+                            onclick="eliminarMozoDashboard({{ mozo.id }}, '{% url 'pedidos:eliminar_mozo' mozo.id %}')"
+                        >×</button>
+                    </div>
+                {% empty %}
+                    <div class="mozos-admin__vacio" id="mozos-admin-vacio">Todavía no cargaste mozos.</div>
+                {% endfor %}
+            </div>
+        </section>
+
         <div
             id="grid-mesas"
             class="mesas-grid"
@@ -817,12 +861,7 @@
                                 <span class="opinion-nueva-badge">NUEVA</span>
                             {% endif %}
 
-                            <span class="opinion-tipo opinion-tipo--{{ opinion.tipo }}">
-                                {% if opinion.tipo == 'atencion' %}👤 Atención
-                                {% elif opinion.tipo == 'comida' %}🍔 Comida
-                                {% elif opinion.tipo == 'demora' %}⏱️ Demora
-                                {% else %}💬 Otro{% endif %}
-                            </span>
+                            <span class="opinion-tipo">💬 Opinión privada</span>
                         </div>
                         <time>{{ opinion.fecha_creacion|date:"d/m/Y H:i" }}</time>
                     </div>
@@ -830,15 +869,9 @@
                     <p class="opinion-dashboard-card__mensaje">{{ opinion.mensaje }}</p>
 
                     <div class="opinion-dashboard-card__datos">
-                        {% if opinion.mesa %}
-                            <span>🍽 Mesa: <strong>{{ opinion.mesa }}</strong></span>
-                        {% endif %}
-
-                        {% if opinion.nombre %}
-                            <span>👤 {{ opinion.nombre }}</span>
-                        {% else %}
-                            <span>👤 Anónimo</span>
-                        {% endif %}
+                        <span>🍽 Mesa: <strong>{{ opinion.mesa|default:"-" }}</strong></span>
+                        <span>👤 Cliente: <strong>{{ opinion.nombre|default:"-" }}</strong></span>
+                        <span>🧑‍🍳 Mozo: <strong>{{ opinion.mozo|default:"-" }}</strong></span>
                     </div>
 
                     <div class="opinion-dashboard-card__acciones">

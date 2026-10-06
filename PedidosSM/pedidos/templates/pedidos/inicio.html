@@ -224,34 +224,50 @@
                 <form id="form-opinion" action="{% url 'pedidos:enviar_opinion' %}" method="POST">
                     {% csrf_token %}
 
-                    <label class="opinion-campo">
-                        <span>¿Sobre qué querés comentarnos?</span>
-                        <select name="tipo" required>
-                            <option value="atencion">Atención</option>
-                            <option value="comida">Comida</option>
-                            <option value="demora">Demora</option>
-                            <option value="otro">Otro</option>
-                        </select>
-                    </label>
-
-                    <label class="opinion-campo">
-                        <span>Contanos qué pasó</span>
-                        <textarea name="mensaje" rows="5" maxlength="1000" placeholder="Escribí tu comentario..." required></textarea>
-                    </label>
-
                     <div class="opinion-modal__doble">
                         <label class="opinion-campo">
-                            <span>Mesa <small>opcional</small></span>
-                            <input type="text" name="mesa" maxlength="20" placeholder="Ej: 14">
+                            <span>Número de mesa</span>
+                            <input type="text" name="mesa" maxlength="20" inputmode="numeric" placeholder="Ej: 14" required>
                         </label>
 
                         <label class="opinion-campo">
-                            <span>Nombre <small>opcional</small></span>
-                            <input type="text" name="nombre" maxlength="100" placeholder="Podés dejarlo anónimo">
+                            <span>Nombre de la persona</span>
+                            <input type="text" name="nombre" maxlength="100" placeholder="Ej: Álvaro" required>
                         </label>
                     </div>
 
-                    <button type="submit" class="opinion-enviar" id="btn-enviar-opinion">💬 Enviar comentario</button>
+                    <label class="opinion-campo">
+                        <span>Mozo que te atendió</span>
+                        <input
+                            type="text"
+                            name="mozo"
+                            maxlength="100"
+                            list="lista-mozos-opinion"
+                            placeholder="Elegí o escribí el nombre"
+                            autocomplete="off"
+                            required
+                        >
+                        <datalist id="lista-mozos-opinion">
+                            {% for mozo in mozos %}
+                                <option value="{{ mozo.nombre }}"></option>
+                            {% endfor %}
+                        </datalist>
+                    </label>
+
+                    <label class="opinion-campo">
+                        <span>Tu opinión</span>
+                        <textarea
+                            name="mensaje"
+                            rows="5"
+                            maxlength="1000"
+                            placeholder="Contanos qué pasó o qué podríamos mejorar..."
+                            required
+                        ></textarea>
+                    </label>
+
+                    <button type="submit" class="opinion-enviar" id="btn-enviar-opinion">
+                        💬 Enviar opinión
+                    </button>
                 </form>
             </div>
         </div>

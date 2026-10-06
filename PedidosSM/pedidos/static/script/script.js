@@ -2048,7 +2048,7 @@ function abrirCierreCaja() {
                                     <div style="flex: 1.5; background: var(--card-bg); padding: 10px; border-radius: 8px; border: 1px solid var(--borde); font-size: 0.85rem;">
                                         <div style="display: flex; justify-content: space-between; color: var(--text-color);"><span>💵 Efectivo:</span> <strong>$${m.efectivo.toLocaleString('es-AR')}</strong></div>
                                         <div style="display: flex; justify-content: space-between; color: var(--text-color);"><span>📱 MP:</span> <strong>$${m.mercadopago.toLocaleString('es-AR')}</strong></div>
-                                        <div style="display: flex; justify-content: space-between; color: var(--text-color);"><span>🚀 Nave:</span> <strong>$${m.nave.toLocaleString('es-AR')}</strong></div>
+                                        <div style="display: flex; justify-content: space-between; color: var(--text-color);"><span>💳 Débito:</span> <strong>$${m.debito.toLocaleString('es-AR')}</strong></div>
                                     </div>
                                 </div>
                                 <h4 style="margin-top: 0; margin-bottom: 10px; font-size: 0.95rem; color: var(--text-color); border-bottom: 1px solid var(--borde); padding-bottom: 5px;">🍔 Desglose de Productos</h4>
@@ -2114,12 +2114,18 @@ function renderizarMesas() {
     }
     for (let mesa in mesas) {
         const data = mesas[mesa];
+        const cuentaSalon = obtenerCuentaSalonGuardada(mesa);
+        const mozoMesa = cuentaSalon && cuentaSalon.mozo_nombre
+            ? cuentaSalon.mozo_nombre
+            : 'Sin asignar';
+
         grid.innerHTML += `
             <div class="mesa-card">
                 <div class="mesa-header">
                     <h3 class="mesa-titulo">🍽️ Mesa ${mesa}</h3>
                     <span class="mesa-badge">${data.pedidos.length} Pedido/s</span>
                 </div>
+                <div class="mesa-mozo">🧑‍🍳 ${mozoMesa}</div>
                 <div class="mesa-total">$${data.total.toLocaleString('es-AR', {minimumFractionDigits: 2})}</div>
                 <div class="mesa-acciones">
                     <button onclick="dividirCuenta('${mesa}', ${data.total})" class="btn-panel btn-amarillo" style="flex: 1; padding: 12px; font-size: 1rem; border-radius: 8px;">➗ Dividir</button>
@@ -2392,6 +2398,56 @@ function eliminarOpinion(opinionId, url) {
             )
         };
     });
+    var mozosData =
+        document.getElementById(
+            'salon-mozos-data'
+        );
+    var mozos =
+        [];
+    try {
+        mozos =
+            JSON.parse(
+                mozosData
+                    ? mozosData.textContent
+                    : '[]'
+            );
+    } catch (error) {
+        console.error(
+            'No se pudieron leer los mozos del salón:',
+            error
+        );
+        mozos =
+            [];
+    }
+    mozos =
+        mozos.map(
+            function (mozo) {
+                return {
+                    id:
+                        Number(
+                            mozo.id
+                            ||
+                            0
+                        ),
+                    nombre:
+                        String(
+                            mozo.nombre
+                            ||
+                            ''
+                        )
+                };
+            }
+        )
+        .filter(
+            function (mozo) {
+                return (
+                    mozo.id
+                    &&
+                    mozo.nombre
+                );
+            }
+        );
+
     // ======================================================================
     // # ESTADO / STORAGE
     // ======================================================================
@@ -2443,6 +2499,10 @@ function eliminarOpinion(opinionId, url) {
     var estadoMesa =
         document.getElementById(
             'estado-mesa'
+        );
+    var selectorMozoMesa =
+        document.getElementById(
+            'selector-mozo-mesa'
         );
     var mensajeSeleccionar =
         document.getElementById(
@@ -2660,8 +2720,16 @@ function eliminarOpinion(opinionId, url) {
         ) {
             cuentas[clave] = {
                 items: [],
-                total: 0
+                total: 0,
+                mozo_id: null,
+                mozo_nombre: ''
             };
+        }
+        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], 'mozo_id')) {
+            cuentas[clave].mozo_id = null;
+        }
+        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], 'mozo_nombre')) {
+            cuentas[clave].mozo_nombre = '';
         }
         cuentas[clave].items =
             cuentas[clave].items
@@ -2970,96 +3038,127 @@ function eliminarOpinion(opinionId, url) {
     // ======================================================================
     // # MESAS
     // ======================================================================
-    function seleccionarMesa(
-        numero
-    ) {
-        var numeroStr =
-            String(
-                numero
-                ||
-                ''
-            )
-            .trim();
-        var numeroInt =
-            parseInt(
-                numeroStr,
-                10
-            );
-        if (
-            !numeroStr
-            ||
-            isNaN(
-                numeroInt
-            )
-            ||
-            numeroInt
-            <
-            1
-            ||
-            numeroInt
-            >
-            100
-        ) {
-            Swal.fire(
-                {
-                    icon:
-                        'warning',
-                    title:
-                        'Mesa inválida',
-                    text:
-                        'Ingresá una mesa del 1 al 100.',
-                    confirmButtonColor:
-                        'var(--azul-sanmartin)',
-                    background:
-                        'var(--card-bg)',
-                    color:
-                        'var(--text-color)'
-                }
-            )
-            .then(
-                function () {
-                    enfocarMesaRapida();
-                }
-            );
-            return;
-        }
-        mesaActual =
-            String(
-                numeroInt
-            );
-        var cuenta =
-            normalizarCuenta(
-                mesaActual
-            );
-        modoParcial =
-            false;
-        filaTeclado =
-            0;
-        limpiarSeleccion(
-            cuenta
-        );
-        tituloMesa.textContent =
-            'Mesa '
-            +
-            mesaActual;
+    function actualizarSelectorMozo(cuenta) {
+        if (!selectorMozoMesa) return;
+
+        selectorMozoMesa.value =
+            cuenta && cuenta.mozo_id
+                ? String(cuenta.mozo_id)
+                : '';
+    }
+
+    function finalizarAperturaMesa(cuenta) {
+        modoParcial = false;
+        filaTeclado = 0;
+
+        limpiarSeleccion(cuenta);
+
+        tituloMesa.textContent = 'Mesa ' + mesaActual;
+
         estadoMesa.textContent =
-            'MESA '
-            +
-            mesaActual;
-        mensajeSeleccionar.hidden =
-            true;
-        mensajeSeleccionar
-            .classList
-            .add(
-                'is-hidden'
-            );
-        areaComanda.hidden =
-            false;
+            cuenta.mozo_nombre
+                ? 'MESA ' + mesaActual + ' · ' + cuenta.mozo_nombre
+                : 'MESA ' + mesaActual;
+
+        actualizarSelectorMozo(cuenta);
+
+        mensajeSeleccionar.hidden = true;
+        mensajeSeleccionar.classList.add('is-hidden');
+        areaComanda.hidden = false;
+
         guardar();
         actualizarMesas();
         render();
         abrirComanda();
     }
+
+    function asignarMozoCuenta(cuenta, mozoId) {
+        var id = Number(mozoId || 0);
+
+        var mozo = mozos.find(function(item) {
+            return Number(item.id) === id;
+        });
+
+        if (!mozo) {
+            cuenta.mozo_id = null;
+            cuenta.mozo_nombre = '';
+        } else {
+            cuenta.mozo_id = mozo.id;
+            cuenta.mozo_nombre = mozo.nombre;
+        }
+
+        guardar();
+
+        estadoMesa.textContent =
+            cuenta.mozo_nombre
+                ? 'MESA ' + mesaActual + ' · ' + cuenta.mozo_nombre
+                : 'MESA ' + mesaActual;
+
+        actualizarMesas();
+    }
+
+    function seleccionarMesa(numero) {
+        var numeroStr = String(numero || '').trim();
+        var numeroInt = parseInt(numeroStr, 10);
+
+        if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 100) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Mesa inválida',
+                text: 'Ingresá una mesa del 1 al 100.',
+                confirmButtonColor: 'var(--azul-sanmartin)',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            }).then(function() {
+                enfocarMesaRapida();
+            });
+            return;
+        }
+
+        mesaActual = String(numeroInt);
+
+        var cuenta = normalizarCuenta(mesaActual);
+
+        if (cuenta.mozo_nombre || !mozos.length) {
+            finalizarAperturaMesa(cuenta);
+            return;
+        }
+
+        var opciones = {};
+
+        mozos.forEach(function(mozo) {
+            opciones[String(mozo.id)] = mozo.nombre;
+        });
+
+        Swal.fire({
+            title: 'Mesa ' + mesaActual,
+            text: '¿Qué mozo atiende esta mesa?',
+            input: 'select',
+            inputOptions: opciones,
+            inputPlaceholder: 'Seleccioná un mozo',
+            showCancelButton: true,
+            confirmButtonText: 'Abrir mesa',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: 'var(--verde-sanmartin)',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)',
+            inputValidator: function(valor) {
+                if (!valor) return 'Seleccioná el mozo de la mesa.';
+                return null;
+            }
+        }).then(function(resultado) {
+            if (!resultado.isConfirmed) {
+                mesaActual = null;
+                borrarMesaActualGuardada();
+                enfocarMesaRapida();
+                return;
+            }
+
+            asignarMozoCuenta(cuenta, resultado.value);
+            finalizarAperturaMesa(cuenta);
+        });
+    }
+
     function liberarMesaActual() {
         var numeroMesa =
             mesaActual;
@@ -3068,7 +3167,9 @@ function eliminarOpinion(opinionId, url) {
                 numeroMesa
             ] = {
                 items: [],
-                total: 0
+                total: 0,
+                mozo_id: null,
+                mozo_nombre: ''
             };
         }
         modoParcial =
@@ -3207,6 +3308,14 @@ function eliminarOpinion(opinionId, url) {
                         )
                         +
                         '</span>'
+                        +
+                        (
+                            cuenta && cuenta.mozo_nombre
+                                ? '<span class="salon-pos__mesa-mozo">🧑‍🍳 '
+                                    + escapar(cuenta.mozo_nombre)
+                                    + '</span>'
+                                : ''
+                        )
                         +
                         '<span class="salon-pos__mesa-items">'
                         +
@@ -4248,6 +4357,10 @@ function eliminarOpinion(opinionId, url) {
                         {
                             mesa:
                                 mesaActual,
+                            mozo:
+                                (cuentaActual() && cuentaActual().mozo_nombre)
+                                    ? cuentaActual().mozo_nombre
+                                    : '',
                             tipo:
                                 tipo,
                             items:
@@ -4297,6 +4410,75 @@ function eliminarOpinion(opinionId, url) {
             }
         );
     }
+    function elegirMedioPago(total, titulo) {
+        return Swal.fire({
+            title: titulo || 'Registrar cobro',
+            html:
+                '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total a cobrar</div>'
+                + '<div style="font-size:1.55rem;font-weight:900;margin-bottom:14px;">'
+                + dinero(total)
+                + '</div>',
+            input: 'radio',
+            inputOptions: {
+                efectivo: '💵 Efectivo',
+                mercadopago: '📱 Mercado Pago',
+                debito: '💳 Débito'
+            },
+            inputValidator: function(valor) {
+                if (!valor) return 'Elegí cómo se pagó la mesa.';
+                return null;
+            },
+            showCancelButton: true,
+            confirmButtonText: 'Cobrar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: 'var(--verde-sanmartin)',
+            cancelButtonColor: 'var(--texto-mutado)',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)'
+        });
+    }
+
+    function registrarCobroSalon(items, tipoPago) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !items.length) {
+            return Promise.reject(new Error('No hay productos para cobrar.'));
+        }
+
+        var url = root.getAttribute('data-charge-url');
+        if (!url) {
+            return Promise.reject(new Error('Falta configurar la URL de cobro del salón.'));
+        }
+
+        enviando = true;
+        render();
+
+        return fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': obtenerCsrf()
+            },
+            body: JSON.stringify({
+                mesa: mesaActual,
+                mozo: cuenta.mozo_nombre || '',
+                tipo_pago: tipoPago,
+                items: items
+            })
+        })
+        .then(function(response) {
+            return response.json().catch(function() { return {}; }).then(function(data) {
+                if (!response.ok || data.status !== 'ok') {
+                    throw new Error(data.mensaje || 'No se pudo registrar el cobro.');
+                }
+                return data;
+            });
+        })
+        .finally(function() {
+            enviando = false;
+            if (mesaActual) render();
+        });
+    }
+
     function mostrarError(
         error
     ) {
@@ -4368,259 +4550,103 @@ function eliminarOpinion(opinionId, url) {
     // # COBRAR PARCIAL
     // ======================================================================
     function cobrarParcial() {
-        var cuenta =
-            cuentaActual();
-        var resumen =
-            resumenSeleccion(
-                cuenta
-            );
-        var items =
-            obtenerItemsTicket(
-                cuenta,
-                true
-            );
-        if (
-            !cuenta
-            ||
-            !items.length
-            ||
-            resumen.cantidad
-            <=
-            0
-        ) {
-            return;
-        }
-        Swal.fire(
-            {
-                title:
-                    'Cobrar '
-                    +
-                    dinero(
-                        resumen.total
-                    )
-                    +
-                    '?',
-                text:
-                    'Se descontará la selección de la Mesa '
-                    +
-                    mesaActual
-                    +
-                    '.',
-                icon:
-                    'question',
-                showCancelButton:
-                    true,
-                confirmButtonColor:
-                    'var(--dorado-sanmartin)',
-                cancelButtonColor:
-                    'var(--texto-mutado)',
-                confirmButtonText:
-                    'Sí, cobrar',
-                cancelButtonText:
-                    'Cancelar',
-                background:
-                    'var(--card-bg)',
-                color:
-                    'var(--text-color)'
-            }
-        )
-        .then(
-            function (resultado) {
-                if (
-                    !resultado.isConfirmed
-                ) {
+        var cuenta = cuentaActual();
+        if (!cuenta) return;
+
+        var resumen = resumenSeleccion(cuenta);
+        var items = obtenerItemsTicket(cuenta, true);
+
+        if (!items.length || resumen.cantidad <= 0) return;
+
+        elegirMedioPago(
+            resumen.total,
+            'Cobro parcial · Mesa ' + mesaActual
+        ).then(function(resultado) {
+            if (!resultado.isConfirmed) return;
+
+            registrarCobroSalon(items, resultado.value)
+            .then(function() {
+                cuenta.items.forEach(function(item) {
+                    if (!item.seleccionado) return;
+
+                    var cantidad = Number(item.cant_pagar || item.cantidad);
+                    item.cantidad -= cantidad;
+                    item.seleccionado = false;
+                    item.cant_pagar = item.cantidad > 0 ? item.cantidad : 0;
+                });
+
+                cuenta.items = cuenta.items.filter(function(item) {
+                    return item.cantidad > 0;
+                });
+
+                recalcular(cuenta);
+                guardar();
+
+                if (!cuenta.items.length) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Pago registrado',
+                        text: 'La venta ya quedó incluida en el cierre de caja.',
+                        timer: 1200,
+                        showConfirmButton: false,
+                        background: 'var(--card-bg)',
+                        color: 'var(--text-color)'
+                    });
+                    liberarMesaActual();
                     return;
                 }
-                enviarTicket(
-                    items,
-                    'pago_parcial'
-                )
-                .then(
-                    function () {
-                        cuenta.items.forEach(
-                            function (item) {
-                                if (
-                                    !item.seleccionado
-                                ) {
-                                    return;
-                                }
-                                var cantidad =
-                                    Number(
-                                        item.cant_pagar
-                                        ||
-                                        item.cantidad
-                                    );
-                                item.cantidad -=
-                                    cantidad;
-                                item.seleccionado =
-                                    false;
-                                item.cant_pagar =
-                                    item.cantidad
-                                    >
-                                    0
-                                        ?
-                                        item.cantidad
-                                        :
-                                        0;
-                            }
-                        );
-                        cuenta.items =
-                            cuenta.items.filter(
-                                function (item) {
-                                    return (
-                                        item.cantidad
-                                        >
-                                        0
-                                    );
-                                }
-                            );
-                        recalcular(
-                            cuenta
-                        );
-                        guardar();
-                        if (
-                            !cuenta.items.length
-                        ) {
-                            Swal.fire(
-                                {
-                                    icon:
-                                        'success',
-                                    title:
-                                        'Mesa liberada',
-                                    timer:
-                                        900,
-                                    showConfirmButton:
-                                        false,
-                                    background:
-                                        'var(--card-bg)',
-                                    color:
-                                        'var(--text-color)'
-                                }
-                            );
-                            liberarMesaActual();
-                            return;
-                        }
-                        filaTeclado =
-                            Math.min(
-                                filaTeclado,
-                                cuenta.items.length
-                                -
-                                1
-                            );
-                        actualizarMesas();
-                        render();
-                        Swal.fire(
-                            {
-                                icon:
-                                    'success',
-                                title:
-                                    'Pago parcial cobrado',
-                                timer:
-                                    900,
-                                showConfirmButton:
-                                    false,
-                                background:
-                                    'var(--card-bg)',
-                                color:
-                                    'var(--text-color)'
-                            }
-                        );
-                    }
-                )
-                .catch(
-                    mostrarError
-                );
-            }
-        );
+
+                filaTeclado = Math.min(filaTeclado, cuenta.items.length - 1);
+                actualizarMesas();
+                render();
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Pago parcial registrado',
+                    text: 'Ya suma al cierre de caja.',
+                    timer: 1100,
+                    showConfirmButton: false,
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-color)'
+                });
+            })
+            .catch(mostrarError);
+        });
     }
+
     // ======================================================================
-    // # COBRAR MESA COMPLETA
+    // # COBRAR MESA COMPLETA Y REGISTRAR EN CAJA
     // ======================================================================
     function cobrarMesa() {
-        var cuenta =
-            cuentaActual();
-        if (
-            !cuenta
-            ||
-            !cuenta.items.length
-        ) {
-            return;
-        }
-        var numeroMesa =
-            mesaActual;
-        Swal.fire(
-            {
-                title:
-                    'Cobrar Mesa '
-                    +
-                    numeroMesa
-                    +
-                    '?',
-                text:
-                    'Total: '
-                    +
-                    dinero(
-                        cuenta.total
-                    ),
-                icon:
-                    'question',
-                showCancelButton:
-                    true,
-                confirmButtonColor:
-                    'var(--verde-sanmartin)',
-                cancelButtonColor:
-                    'var(--texto-mutado)',
-                confirmButtonText:
-                    'Sí, cobrar y liberar',
-                cancelButtonText:
-                    'Cancelar',
-                background:
-                    'var(--card-bg)',
-                color:
-                    'var(--text-color)'
-            }
-        )
-        .then(
-            function (resultado) {
-                if (
-                    !resultado.isConfirmed
-                ) {
-                    return;
-                }
-                enviarTicket(
-                    obtenerItemsTicket(
-                        cuenta,
-                        false
-                    ),
-                    'mesa_completa'
-                )
-                .then(
-                    function () {
-                        Swal.fire(
-                            {
-                                icon:
-                                    'success',
-                                title:
-                                    'Mesa liberada',
-                                timer:
-                                    900,
-                                showConfirmButton:
-                                    false,
-                                background:
-                                    'var(--card-bg)',
-                                color:
-                                    'var(--text-color)'
-                            }
-                        );
-                        liberarMesaActual();
-                    }
-                )
-                .catch(
-                    mostrarError
-                );
-            }
-        );
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items.length) return;
+
+        var numeroMesa = mesaActual;
+        var items = obtenerItemsTicket(cuenta, false);
+
+        elegirMedioPago(
+            cuenta.total,
+            'Cobrar Mesa ' + numeroMesa
+        ).then(function(resultado) {
+            if (!resultado.isConfirmed) return;
+
+            registrarCobroSalon(items, resultado.value)
+            .then(function() {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Mesa cobrada',
+                    text: 'La venta quedó registrada en el cierre de caja.',
+                    timer: 1200,
+                    showConfirmButton: false,
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-color)'
+                });
+                liberarMesaActual();
+            })
+            .catch(mostrarError);
+        });
     }
+
     // ======================================================================
     // # EVENTOS MESAS
     // ======================================================================
@@ -4984,6 +5010,21 @@ function eliminarOpinion(opinionId, url) {
             }
         );
     }
+    if (selectorMozoMesa) {
+        selectorMozoMesa.addEventListener(
+            'change',
+            function () {
+                var cuenta = cuentaActual();
+                if (!cuenta) return;
+
+                asignarMozoCuenta(
+                    cuenta,
+                    selectorMozoMesa.value
+                );
+            }
+        );
+    }
+
     // ======================================================================
     // # BOTONES
     // ======================================================================

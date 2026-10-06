@@ -1,104 +1,109 @@
 {% extends 'pedidos/base.html' %}
-{% block title %}Salón | Buffet San Martín{% endblock %}
+
+{% block title %}Salón | SterakFood{% endblock %}
+
 {% block nav_acciones %}
-    <a
-        href="{% url 'pedidos:panel_control' %}"
-        class="btn-nav-ghost"
-    >
+    <a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">
         ← Volver al Panel
     </a>
 {% endblock %}
+
 {% block content %}
+
 <section
     id="salon-pos"
     class="salon-pos salon-pos--clasico"
     data-print-url="{% url 'pedidos:imprimir_ticket_salon' %}"
+    data-charge-url="{% url 'pedidos:cobrar_mesa_salon' %}"
 >
+
     <div class="salon-pos__header">
         <div>
-            <h1>
-                Control de Salón 🍽️
-            </h1>
-            <p>
-                Elegí una mesa y administrá la cuenta como en un POS clásico.
-            </p>
+            <h1>Control de Salón 🍽️</h1>
+            <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
         </div>
+
         <div class="salon-pos__leyenda">
             <span>
                 <i class="salon-pos__estado salon-pos__estado--libre"></i>
                 Libre
             </span>
+
             <span>
                 <i class="salon-pos__estado salon-pos__estado--ocupada"></i>
                 Ocupada
             </span>
+
             <span>
                 <i class="salon-pos__estado salon-pos__estado--actual"></i>
                 Seleccionada
             </span>
         </div>
     </div>
-    <!-- # MESAS -->
+
+
     <section class="salon-pos__card salon-pos__mesas-panel">
+
         <div class="salon-pos__section-header">
+
             <div>
-                <h2>
-                    Mesas
-                </h2>
-                <p>
-                    Escribí el número y Enter, o tocá una mesa.
-                </p>
+                <h2>Mesas</h2>
+                <p>Tocá una mesa para abrir la comanda.</p>
             </div>
-            <div class="salon-pos__mesa-rapida">
-                <label for="input-mesa-rapida">
-                    MESA RÁPIDA
-                </label>
-                <div class="salon-pos__mesa-rapida-linea">
-                    <input
-                        type="number"
-                        id="input-mesa-rapida"
-                        class="salon-pos__input"
-                        min="1"
-                        max="100"
-                        step="1"
-                        inputmode="numeric"
-                        autocomplete="off"
-                        placeholder="Ej: 7"
-                    >
-                    <span>
-                        Enter
-                    </span>
-                </div>
-            </div>
+
+            <span>
+                1 a 100
+            </span>
+
         </div>
+
+
         <div
             id="grilla-mesas"
             class="salon-pos__grilla-mesas"
         >
+
             {% for mesa in mesas %}
+
                 <button
                     type="button"
                     class="salon-pos__mesa"
                     data-mesa="{{ mesa }}"
                     aria-label="Abrir mesa {{ mesa }}"
                 >
+
                     <span class="salon-pos__mesa-numero">
                         {{ mesa }}
                     </span>
+
                     <span class="salon-pos__mesa-libre">
                         Libre
                     </span>
+
                 </button>
+
             {% endfor %}
+
         </div>
+
     </section>
-    <!-- # OVERLAY -->
+
+
+    <!-- =====================================================
+         OVERLAY
+         ===================================================== -->
+
     <div
         id="salon-modal-overlay"
         class="salon-pos__modal-overlay"
         aria-hidden="true"
     ></div>
-    <!-- # COMANDA -->
+
+
+    <!-- =====================================================
+         COMANDA FLOTANTE
+         ===================================================== -->
+
     <aside
         id="salon-comanda-modal"
         class="salon-pos__comanda-panel salon-pos__comanda-modal"
@@ -106,31 +111,58 @@
         aria-modal="true"
         aria-labelledby="titulo-mesa"
     >
+
+        <!-- HEADER -->
+
         <div class="salon-pos__comanda-header salon-pos__comanda-header--pos">
+
             <div class="salon-pos__comanda-identidad">
+
                 <span class="salon-pos__eyebrow">
                     COMANDA
                 </span>
+
                 <div class="salon-pos__titulo-linea">
+
                     <h2 id="titulo-mesa">
                         Seleccione una mesa
                     </h2>
+
                     <span
                         id="estado-mesa"
                         class="salon-pos__badge"
                     >
                         SIN MESA
                     </span>
+
                 </div>
+
+                <div class="salon-pos__mozo-asignado">
+                    <label for="selector-mozo-mesa">🧑‍🍳 Mozo</label>
+                    <select id="selector-mozo-mesa" class="salon-pos__select-mozo">
+                        <option value="">Sin asignar</option>
+                        {% for mozo in mozos %}
+                            <option value="{{ mozo.id }}">{{ mozo.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
             </div>
+
+
             <div class="salon-pos__resumen-superior">
+
                 <span>
                     Total mesa
                 </span>
+
                 <strong id="total-cuenta">
                     $0
                 </strong>
+
             </div>
+
+
             <button
                 type="button"
                 id="btn-cerrar-comanda"
@@ -140,36 +172,54 @@
             >
                 ×
             </button>
+
         </div>
-        <!-- # SIN MESA -->
+
+
+        <!-- SIN MESA -->
+
         <div
             id="mensaje-seleccionar-mesa"
             class="salon-pos__empty-state"
         >
+
             <div>
+
                 <span class="salon-pos__empty-icon">
                     🍽️
                 </span>
+
                 <strong>
                     Elegí una mesa
                 </strong>
+
                 <p>
                     La cuenta aparecerá acá.
                 </p>
+
             </div>
+
         </div>
-        <!-- # ÁREA COMANDA -->
+
+
+        <!-- COMANDA -->
+
         <div
             id="area-comanda"
             class="salon-pos__area-comanda"
             hidden
         >
-            <!-- # CARGA RÁPIDA -->
+
+            <!-- BUSCADOR -->
+
             <div class="salon-pos__carga-rapida salon-pos__carga-rapida--pos">
+
                 <div class="salon-pos__field salon-pos__field--cant">
+
                     <label for="input-cant">
                         CANTIDAD
                     </label>
+
                     <input
                         type="number"
                         id="input-cant"
@@ -179,81 +229,133 @@
                         step="1"
                         inputmode="numeric"
                     >
+
                 </div>
+
+
                 <div class="salon-pos__field salon-pos__field--buscador">
+
                     <label for="buscador">
-                        CÓDIGO O PRODUCTO
+                        CÓDIGO / PRODUCTO
                     </label>
+
                     <input
                         type="text"
                         id="buscador"
                         class="salon-pos__input"
-                        placeholder="157 o Coca..."
+                        placeholder="Ej: 157 o Coca..."
                         autocomplete="off"
                     >
+
+
                     <ul
                         id="lista-sugerencias"
                         class="salon-pos__sugerencias"
                         role="listbox"
                     ></ul>
+
                 </div>
+
             </div>
-            <!-- # LISTA -->
-            <div class="salon-pos__lista-wrap">
-                <div class="salon-pos__lista-head">
-                    <span class="col-cant">
-                        Cant.
-                    </span>
-                    <span class="col-codigo">
-                        Código
-                    </span>
-                    <span class="col-descripcion">
-                        Descripción
-                    </span>
-                    <span class="col-total">
-                        Total
-                    </span>
-                </div>
-                <div
-                    id="lista-comanda"
-                    class="salon-pos__lista-pos"
-                ></div>
+
+
+            <!-- TABLA -->
+
+            <div class="salon-pos__tabla-wrap">
+
+                <table class="salon-pos__tabla">
+
+                    <thead>
+
+                        <tr>
+
+                            <th class="col-cant">
+                                Cant.
+                            </th>
+
+                            <th class="col-codigo">
+                                Código
+                            </th>
+
+                            <th>
+                                Descripción
+                            </th>
+
+                            <th class="col-unitario">
+                                Unitario
+                            </th>
+
+                            <th class="col-total">
+                                Total
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody id="lista-comanda"></tbody>
+
+                </table>
+
+
                 <div
                     id="salon-lista-vacia"
                     class="salon-pos__tabla-vacia"
                 >
+
                     <strong>
                         Mesa vacía
                     </strong>
+
                     <span>
                         Buscá un producto arriba y presioná Enter.
                     </span>
+
                 </div>
+
             </div>
-            <!-- # RESUMEN -->
+
+
+            <!-- RESUMEN -->
+
             <div class="salon-pos__estado-seleccion">
+
                 <div>
+
                     <span
                         id="cantidad-lineas"
                         class="salon-pos__contador"
                     >
                         0 productos
                     </span>
+
                     <span id="resumen-accion">
                         Mesa sin productos
                     </span>
+
                 </div>
+
+
                 <div class="salon-pos__seleccion-total">
+
                     <span>
                         Seleccionado
                     </span>
+
                     <strong id="total-seleccionado">
                         $0
                     </strong>
+
                 </div>
+
             </div>
-            <!-- # BOTONES -->
+
+
+            <!-- BOTONES -->
+
             <div class="salon-pos__actionbar salon-pos__actionbar--pos">
+
                 <button
                     type="button"
                     id="btn-cerrar-comanda-inferior"
@@ -261,6 +363,8 @@
                 >
                     ✕ Cerrar
                 </button>
+
+
                 <button
                     type="button"
                     id="btn-imprimir-mesa"
@@ -268,14 +372,8 @@
                 >
                     🖨 Ticket
                 </button>
-                <button
-                    type="button"
-                    id="btn-pago-parcial"
-                    class="salon-pos__btn salon-pos__btn--parcial"
-                    title="Atajo: F2"
-                >
-                    ✂ Dividir / Pago parcial
-                </button>
+
+
                 <button
                     type="button"
                     id="btn-accion-principal"
@@ -283,15 +381,25 @@
                 >
                     💵 Pagar mesa
                 </button>
+
             </div>
+
         </div>
+
     </aside>
+
 </section>
+
+
 <form
     id="salon-csrf-form"
     hidden
 >
     {% csrf_token %}
 </form>
+
+
 {{ productos|json_script:"salon-productos-data" }}
+{{ mozos|json_script:"salon-mozos-data" }}
+
 {% endblock %}

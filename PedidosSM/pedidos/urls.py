@@ -39,6 +39,8 @@ urlpatterns = [
     path('dashboard/', views.panel_control, name='panel_control'),
     path('dashboard/opinion/<int:opinion_id>/leida/', views.marcar_opinion_leida, name='marcar_opinion_leida'),
     path('dashboard/opinion/<int:opinion_id>/eliminar/', views.eliminar_opinion, name='eliminar_opinion'),
+    path('dashboard/mozo/agregar/', views.agregar_mozo, name='agregar_mozo'),
+    path('dashboard/mozo/<int:mozo_id>/eliminar/', views.eliminar_mozo, name='eliminar_mozo'),
     path('dashboard/agregar/', views.agregar_producto, name='agregar_producto'),
     path('dashboard/eliminar/<int:producto_id>/', views.eliminar_producto, name='eliminar_producto'),
     path('dashboard/editar-precio/<int:producto_id>/', views.editar_precio, name='editar_precio'),
@@ -56,6 +58,7 @@ urlpatterns = [
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
     path('salon/', views.salon, name='salon'),
     path('salon/imprimir-ticket/', views.imprimir_ticket_salon, name='imprimir_ticket_salon'),
+    path('salon/cobrar-mesa/', views.cobrar_mesa_salon, name='cobrar_mesa_salon'),
     # 🔥 NUEVA RUTA PARA DESCARGAR EL BACKUP 🔥
     path('dashboard/backup/', views.descargar_backup_secreto, name='descargar_backup'),
     # ==========================================
