@@ -1,6 +1,6 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
-{% block title %}Menú {{ puesto_activo.nombre }} | Buffet San Martín{% endblock %}
+{% block title %}Menú {{ puesto_activo.nombre }} | Buffet Club San Martín{% endblock %}
 {% block content %}
 
     <!-- # MODAL DE BIENVENIDA DEL MENÚ -->
@@ -53,7 +53,7 @@
         <div class="hero-content">
             <div class="hero-texto">
                 <span class="hero-kicker">
-                    BUFFET SAN MARTÍN
+                    BUFFET CLUB SAN MARTÍN
                 </span>
                 <h1>
                     {{ puesto_activo.nombre }}
@@ -253,7 +253,7 @@
                 <button type="button" class="opinion-modal__cerrar" onclick="cerrarModalOpinion()">×</button>
                 <span class="categoria-kicker">QUEREMOS MEJORAR</span>
                 <h2>💬 Contanos qué pasó</h2>
-                <p class="opinion-modal__intro">Este comentario es privado y solamente lo verá el equipo del Buffet San Martín.</p>
+                <p class="opinion-modal__intro">Este comentario es privado y solamente lo verá el equipo del Buffet Club San Martín.</p>
 
                 <form id="form-opinion" action="{% url 'pedidos:enviar_opinion' %}" method="POST">
                     {% csrf_token %}
