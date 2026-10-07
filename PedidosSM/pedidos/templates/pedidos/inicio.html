@@ -2,6 +2,40 @@
 {% load static %}
 {% block title %}Menú {{ puesto_activo.nombre }} | Buffet San Martín{% endblock %}
 {% block content %}
+
+    <!-- # MODAL DE BIENVENIDA DEL MENÚ -->
+    <div
+        id="modal-bienvenida-menu"
+        class="bienvenida-menu-modal"
+        aria-hidden="true"
+    >
+        <div
+            class="bienvenida-menu-modal__fondo"
+            data-bienvenida-cerrar
+        ></div>
+
+        <div
+            class="bienvenida-menu-modal__tarjeta"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Bienvenida al Buffet Club San Martín"
+        >
+            <button
+                type="button"
+                id="btn-cerrar-bienvenida-menu"
+                class="bienvenida-menu-modal__cerrar"
+                aria-label="Cerrar mensaje de bienvenida"
+            >
+                ×
+            </button>
+
+            <img
+                src="{% static 'img/bienvenida_buffet.webp' %}"
+                alt="Bienvenido al Buffet Club San Martín. Podés pedir al mozo o hacer tu pedido desde el celular."
+                class="bienvenida-menu-modal__imagen"
+            >
+        </div>
+    </div>
     {% if not buffet_habilitado %}
     <div class="aviso-pedidos-pausados">
         ⚠️ LOS PEDIDOS POR EL CELULAR ESTÁN DESACTIVADOS POR ALTA DEMANDA

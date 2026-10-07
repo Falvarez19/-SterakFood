@@ -2723,3 +2723,190 @@ body.menu-editor-abierto { overflow: hidden; }
         max-width: none;
     }
 }
+
+
+/* ==========================================================================
+   # MESA RÁPIDA - SALÓN POS
+   ========================================================================== */
+
+.salon-pos--clasico .salon-pos__section-header {
+    align-items: flex-end;
+}
+
+.salon-pos--clasico .salon-pos__mesa-rapida {
+    width: 180px;
+    flex: 0 0 auto;
+}
+
+.salon-pos--clasico .salon-pos__mesa-rapida > label {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--texto-mutado);
+    font-size: 0.59rem;
+    font-weight: 950;
+    letter-spacing: 0.05em;
+}
+
+.salon-pos--clasico .salon-pos__mesa-rapida-linea {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px;
+    gap: 6px;
+    align-items: center;
+}
+
+.salon-pos--clasico .salon-pos__mesa-rapida-linea .salon-pos__input {
+    width: 100%;
+    height: 38px;
+    border: 1px solid var(--borde);
+    border-radius: 7px;
+    background: var(--bg-color);
+    color: var(--text-color);
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 950;
+    outline: none;
+}
+
+.salon-pos--clasico .salon-pos__mesa-rapida-linea .salon-pos__input:focus {
+    border-color: var(--dorado-sanmartin);
+    box-shadow: 0 0 0 3px rgba(246, 192, 85, 0.12);
+}
+
+.salon-pos--clasico .salon-pos__mesa-rapida-linea > span {
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--borde);
+    border-radius: 7px;
+    background: var(--bg-color);
+    color: var(--texto-mutado);
+    font-size: 0.62rem;
+    font-weight: 950;
+    text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+    .salon-pos--clasico .salon-pos__section-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .salon-pos--clasico .salon-pos__mesa-rapida {
+        width: 100%;
+    }
+}
+
+/* ==========================================================================
+   # MODAL DE BIENVENIDA DEL MENÚ PÚBLICO
+   ========================================================================== */
+
+.bienvenida-menu-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 30000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .24s ease, visibility .24s ease;
+}
+
+.bienvenida-menu-modal.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.bienvenida-menu-modal__fondo {
+    position: absolute;
+    inset: 0;
+    background: rgba(3, 10, 18, .82);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.bienvenida-menu-modal__tarjeta {
+    position: relative;
+    z-index: 1;
+    width: min(900px, 94vw);
+    max-height: 90vh;
+    overflow: hidden;
+    border-radius: 24px;
+    background: #07182b;
+    box-shadow: 0 28px 90px rgba(0, 0, 0, .62);
+    transform: translateY(12px) scale(.97);
+    transition: transform .24s ease;
+}
+
+.bienvenida-menu-modal.is-open .bienvenida-menu-modal__tarjeta {
+    transform: translateY(0) scale(1);
+}
+
+.bienvenida-menu-modal__imagen {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 90vh;
+    object-fit: contain;
+}
+
+.bienvenida-menu-modal__cerrar {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 3;
+    width: 48px;
+    height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 2px solid rgba(255, 255, 255, .92);
+    border-radius: 50%;
+    background: rgba(5, 25, 48, .94);
+    color: #fff;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, .3);
+    font: inherit;
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform .16s ease, background .16s ease;
+}
+
+.bienvenida-menu-modal__cerrar:hover {
+    transform: scale(1.08);
+    background: #103b70;
+}
+
+.bienvenida-menu-modal__cerrar:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+
+body.bienvenida-menu-abierta {
+    overflow: hidden !important;
+}
+
+@media (max-width: 700px) {
+    .bienvenida-menu-modal {
+        padding: 10px;
+    }
+
+    .bienvenida-menu-modal__tarjeta {
+        width: min(96vw, 720px);
+        border-radius: 16px;
+    }
+
+    .bienvenida-menu-modal__cerrar {
+        top: 9px;
+        right: 9px;
+        width: 42px;
+        height: 42px;
+        font-size: 28px;
+    }
+}
+

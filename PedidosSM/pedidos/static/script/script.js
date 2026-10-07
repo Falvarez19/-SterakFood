@@ -5307,3 +5307,68 @@ function eliminarOpinion(opinionId, url) {
     // Al entrar al Salón queda listo para escribir la mesa.
     enfocarMesaRapida();
 })();
+
+// ==========================================================================
+// # MODAL DE BIENVENIDA DEL MENÚ PÚBLICO
+// ==========================================================================
+
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('modal-bienvenida-menu');
+    const botonCerrar = document.getElementById('btn-cerrar-bienvenida-menu');
+
+    if (!modal || !botonCerrar) {
+        return;
+    }
+
+    const fondo = modal.querySelector('[data-bienvenida-cerrar]');
+    const claveSesion = 'bienvenidaBuffetMostradaV1';
+    let yaMostrada = false;
+
+    try {
+        yaMostrada = sessionStorage.getItem(claveSesion) === '1';
+    } catch (error) {
+        yaMostrada = false;
+    }
+
+    function abrirBienvenida() {
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('bienvenida-menu-abierta');
+
+        try {
+            sessionStorage.setItem(claveSesion, '1');
+        } catch (error) {
+            // Si el navegador bloquea sessionStorage, el modal igual funciona.
+        }
+
+        window.setTimeout(function () {
+            botonCerrar.focus();
+        }, 180);
+    }
+
+    function cerrarBienvenida() {
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('bienvenida-menu-abierta');
+    }
+
+    botonCerrar.addEventListener('click', cerrarBienvenida);
+
+    if (fondo) {
+        fondo.addEventListener('click', cerrarBienvenida);
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+            cerrarBienvenida();
+        }
+    });
+
+    if (!yaMostrada) {
+        window.addEventListener('load', function () {
+            // El loader termina primero y después aparece la tarjeta.
+            window.setTimeout(abrirBienvenida, 900);
+        }, { once: true });
+    }
+});
+
