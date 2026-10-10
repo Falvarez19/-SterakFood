@@ -1,10 +1,6 @@
 {% extends 'pedidos/base.html' %}
 
-
-
-{% block title %}Salón | SterakFood{% endblock %}
-
-
+{% block title %}Salón | Buffet Club San Martín{% endblock %}
 
 {% block nav_acciones %}
 
@@ -16,11 +12,7 @@
 
 {% endblock %}
 
-
-
 {% block content %}
-
-
 
 <section
 
@@ -34,8 +26,6 @@
 
 >
 
-
-
     <div class="salon-pos__header">
 
         <div>
@@ -45,8 +35,6 @@
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
 
         </div>
-
-
 
         <div class="salon-pos__leyenda">
 
@@ -58,8 +46,6 @@
 
             </span>
 
-
-
             <span>
 
                 <i class="salon-pos__estado salon-pos__estado--ocupada"></i>
@@ -67,8 +53,6 @@
                 Ocupada
 
             </span>
-
-
 
             <span>
 
@@ -82,15 +66,9 @@
 
     </div>
 
-
-
     <section class="salon-pos__card salon-pos__mesas-panel">
 
-
-
         <div class="salon-pos__section-header">
-
-
 
             <div>
 
@@ -100,11 +78,7 @@
 
             </div>
 
-
-
             <div class="salon-pos__mesa-rapida">
-
-
 
                 <label for="input-mesa-rapida">
 
@@ -112,11 +86,7 @@
 
                 </label>
 
-
-
                 <div class="salon-pos__mesa-rapida-linea">
-
-
 
                     <input
 
@@ -140,27 +110,17 @@
 
                     >
 
-
-
                     <span>
 
                         Enter
 
                     </span>
 
-
-
                 </div>
-
-
 
             </div>
 
-
-
         </div>
-
-
 
         <div
 
@@ -170,11 +130,7 @@
 
         >
 
-
-
             {% for mesa in mesas %}
-
-
 
                 <button
 
@@ -188,15 +144,11 @@
 
                 >
 
-
-
                     <span class="salon-pos__mesa-numero">
 
                         {{ mesa }}
 
                     </span>
-
-
 
                     <span class="salon-pos__mesa-libre">
 
@@ -204,31 +156,19 @@
 
                     </span>
 
-
-
                 </button>
-
-
 
             {% endfor %}
 
-
-
         </div>
 
-
-
     </section>
-
-
 
     <!-- =====================================================
 
          OVERLAY
 
          ===================================================== -->
-
-
 
     <div
 
@@ -240,15 +180,11 @@
 
     ></div>
 
-
-
     <!-- =====================================================
 
          COMANDA FLOTANTE
 
          ===================================================== -->
-
-
 
     <aside
 
@@ -264,19 +200,11 @@
 
     >
 
-
-
         <!-- HEADER -->
-
-
 
         <div class="salon-pos__comanda-header salon-pos__comanda-header--pos">
 
-
-
             <div class="salon-pos__comanda-identidad">
-
-
 
                 <span class="salon-pos__eyebrow">
 
@@ -284,19 +212,13 @@
 
                 </span>
 
-
-
                 <div class="salon-pos__titulo-linea">
-
-
 
                     <h2 id="titulo-mesa">
 
                         Seleccione una mesa
 
                     </h2>
-
-
 
                     <span
 
@@ -310,11 +232,7 @@
 
                     </span>
 
-
-
                 </div>
-
-
 
                 <div class="salon-pos__mozo-asignado">
 
@@ -334,15 +252,9 @@
 
                 </div>
 
-
-
             </div>
 
-
-
             <div class="salon-pos__resumen-superior">
-
-
 
                 <span>
 
@@ -350,19 +262,13 @@
 
                 </span>
 
-
-
                 <strong id="total-cuenta">
 
                     $0
 
                 </strong>
 
-
-
             </div>
-
-
 
             <button
 
@@ -382,15 +288,9 @@
 
             </button>
 
-
-
         </div>
 
-
-
         <!-- SIN MESA -->
-
-
 
         <div
 
@@ -400,11 +300,7 @@
 
         >
 
-
-
             <div>
-
-
 
                 <span class="salon-pos__empty-icon">
 
@@ -412,15 +308,11 @@
 
                 </span>
 
-
-
                 <strong>
 
                     Elegí una mesa
 
                 </strong>
-
-
 
                 <p>
 
@@ -428,19 +320,11 @@
 
                 </p>
 
-
-
             </div>
-
-
 
         </div>
 
-
-
         <!-- COMANDA -->
-
-
 
         <div
 
@@ -452,27 +336,17 @@
 
         >
 
-
-
             <!-- BUSCADOR -->
-
-
 
             <div class="salon-pos__carga-rapida salon-pos__carga-rapida--pos">
 
-
-
                 <div class="salon-pos__field salon-pos__field--cant">
-
-
 
                     <label for="input-cant">
 
                         CANTIDAD
 
                     </label>
-
-
 
                     <input
 
@@ -492,23 +366,15 @@
 
                     >
 
-
-
                 </div>
 
-
-
                 <div class="salon-pos__field salon-pos__field--buscador">
-
-
 
                     <label for="buscador">
 
                         CÓDIGO / PRODUCTO
 
                     </label>
-
-
 
                     <input
 
@@ -518,13 +384,11 @@
 
                         class="salon-pos__input"
 
-                        placeholder="Código o producto · .. ticket · // cobrar · * fiscal"
+                        placeholder="Ej: 157 o Coca..."
 
                         autocomplete="off"
 
                     >
-
-
 
                     <ul
 
@@ -536,32 +400,18 @@
 
                     ></ul>
 
-
-
                 </div>
-
-
 
             </div>
 
-
-
             <!-- TABLA -->
-
-
 
             <div class="salon-pos__tabla-wrap">
 
-
-
                 <table class="salon-pos__tabla">
-<tbody id="lista-comanda"></tbody>
-
-
+                    <tbody id="lista-comanda"></tbody>
 
                 </table>
-
-
 
                 <div
 
@@ -571,15 +421,11 @@
 
                 >
 
-
-
                     <strong>
 
                         Mesa vacía
 
                     </strong>
-
-
 
                     <span>
 
@@ -587,27 +433,15 @@
 
                     </span>
 
-
-
                 </div>
-
-
 
             </div>
 
-
-
             <!-- RESUMEN -->
-
-
 
             <div class="salon-pos__estado-seleccion">
 
-
-
                 <div>
-
-
 
                     <span
 
@@ -621,23 +455,15 @@
 
                     </span>
 
-
-
                     <span id="resumen-accion">
 
                         Mesa sin productos
 
                     </span>
 
-
-
                 </div>
 
-
-
                 <div class="salon-pos__seleccion-total">
-
-
 
                     <span>
 
@@ -645,31 +471,19 @@
 
                     </span>
 
-
-
                     <strong id="total-seleccionado">
 
                         $0
 
                     </strong>
 
-
-
                 </div>
-
-
 
             </div>
 
-
-
             <!-- BOTONES -->
 
-
-
             <div class="salon-pos__actionbar salon-pos__actionbar--pos">
-
-
 
                 <button
 
@@ -685,8 +499,6 @@
 
                 </button>
 
-
-
                 <button
 
                     type="button"
@@ -700,8 +512,6 @@
                     🖨 Ticket
 
                 </button>
-
-
 
                 <button
 
@@ -717,23 +527,13 @@
 
                 </button>
 
-
-
             </div>
-
-
 
         </div>
 
-
-
     </aside>
 
-
-
 </section>
-
-
 
 <form
 
@@ -747,12 +547,8 @@
 
 </form>
 
-
-
 {{ productos|json_script:"salon-productos-data" }}
 
 {{ mozos|json_script:"salon-mozos-data" }}
-
-
 
 {% endblock %}

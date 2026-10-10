@@ -3676,160 +3676,127 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
 // ==========================================================================
-// FIX MESA VACÍA COMANDA POS
-// Oculta cabecera cuando no hay productos y centra "Mesa vacía".
-(function () {
-    function tieneProductosComanda(lista) {
-        if (!lista) return false;
-        if (lista.querySelector(".salon-pos__fila-pos")) return true;
-        if (lista.querySelector("tr")) return true;
-        return String(lista.textContent || "").trim().length > 0;
-    }
-
-    function arreglarMesaVaciaComanda() {
-        var lista = document.getElementById("lista-comanda");
-        var vacia = document.getElementById("salon-lista-vacia");
-        var headerNuevo = document.getElementById("comanda-header-nuevo");
-        var wrap = lista ? lista.closest(".salon-pos__tabla-wrap") : null;
-        var hayProductos = tieneProductosComanda(lista);
-
-        if (wrap) {
-            wrap.classList.toggle("is-empty", !hayProductos);
-            wrap.classList.toggle("has-products", hayProductos);
-        }
-
-        if (headerNuevo) {
-            headerNuevo.style.setProperty("display", hayProductos ? "block" : "none", "important");
-            headerNuevo.style.setProperty("height", hayProductos ? "38px" : "0", "important");
-            headerNuevo.style.setProperty("min-height", hayProductos ? "38px" : "0", "important");
-            headerNuevo.style.setProperty("margin", hayProductos ? "8px 0 0" : "0", "important");
-            headerNuevo.style.setProperty("padding", hayProductos ? "0 12px" : "0", "important");
-            headerNuevo.style.setProperty("visibility", hayProductos ? "visible" : "hidden", "important");
-            headerNuevo.style.setProperty("opacity", hayProductos ? "1" : "0", "important");
-            headerNuevo.style.setProperty("overflow", "hidden", "important");
-        }
-
-        if (vacia) {
-            if (hayProductos) {
-                vacia.hidden = true;
-                vacia.style.setProperty("display", "none", "important");
-            } else {
-                vacia.hidden = false;
-                vacia.style.setProperty("display", "flex", "important");
-                vacia.style.setProperty("position", "relative", "important");
-                vacia.style.setProperty("inset", "auto", "important");
-                vacia.style.setProperty("transform", "none", "important");
-                vacia.style.setProperty("width", "100%", "important");
-                vacia.style.setProperty("min-height", "96px", "important");
-                vacia.style.setProperty("align-items", "center", "important");
-                vacia.style.setProperty("justify-content", "center", "important");
-                vacia.style.setProperty("flex-direction", "column", "important");
-                vacia.style.setProperty("text-align", "center", "important");
-                vacia.style.setProperty("margin", "8px 0 0", "important");
-                vacia.style.setProperty("pointer-events", "none", "important");
-            }
-        }
-    }
-
-    function iniciarFixMesaVacia() {
-        arreglarMesaVaciaComanda();
-
-        var modal = document.getElementById("salon-comanda-modal") || document.body;
-        if (modal && modal.dataset.mesaVaciaObserver !== "1") {
-            modal.dataset.mesaVaciaObserver = "1";
-            new MutationObserver(function () {
-                window.requestAnimationFrame(arreglarMesaVaciaComanda);
-                window.setTimeout(arreglarMesaVaciaComanda, 80);
-            }).observe(modal, {
-                childList: true,
-                subtree: true,
-                characterData: true,
-                attributes: true
-            });
-        }
-    }
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", iniciarFixMesaVacia);
-    } else {
-        iniciarFixMesaVacia();
-    }
-
-    window.addEventListener("load", iniciarFixMesaVacia);
-    window.addEventListener("resize", arreglarMesaVaciaComanda);
-
-    [80, 200, 500, 1000, 1800, 3000].forEach(function (t) {
-        window.setTimeout(iniciarFixMesaVacia, t);
-    });
-
-    document.addEventListener("click", function () {
-        window.setTimeout(arreglarMesaVaciaComanda, 50);
-        window.setTimeout(arreglarMesaVaciaComanda, 180);
-        window.setTimeout(arreglarMesaVaciaComanda, 500);
-    });
-
-    document.addEventListener("input", function () {
-        window.setTimeout(arreglarMesaVaciaComanda, 80);
-        window.setTimeout(arreglarMesaVaciaComanda, 220);
-    });
-})();
-
-
+// SISTEMA SM FINAL - FILTRO MENÚ + COMANDA SIN CABECERA
+// Conserva diseño del negocio, solo corrige funcionamiento.
 // ==========================================================================
-// FIX FILTRO MENÚ ADMIN
-// Filtra por puesto y búsqueda, ocultando categorías vacías.
-(function () {
-    var puestoActivo = "todos";
 
-    function normalizar(txt) {
-        return String(txt || "")
+(function () {
+    function normalizar(texto) {
+        return String(texto || "")
             .toLowerCase()
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
+            .replace(/\s+/g, " ")
             .trim();
     }
 
-    window.filtrarMenu = function (puesto, boton) {
-        puestoActivo = String(puesto || "todos");
+    function ocultarCabeceraComandaSM() {
+        var modal = document.getElementById("salon-comanda-modal") || document;
 
-        document.querySelectorAll(".btn-filtro-menu, .menu-admin-filtro").forEach(function (btn) {
-            btn.classList.remove("is-active", "active");
+        modal.querySelectorAll(
+            "#comanda-header-nuevo, .comanda-header-nuevo, " +
+            ".salon-pos__lista-head, .salon-pos__lista-head--fix, " +
+            ".salon-pos__lista-head--real, .salon-pos__lista-head--columnas-fijas, " +
+            ".salon-pos__tabla thead, #salon-comanda-modal thead"
+        ).forEach(function (el) {
+            if (el && el.parentNode) {
+                el.parentNode.removeChild(el);
+            }
         });
 
-        if (boton) {
-            boton.classList.add("is-active", "active");
-        }
+        modal.querySelectorAll("div, section, header, p, span").forEach(function (el) {
+            if (!el || !el.parentNode) return;
+            if (el.querySelector("button,input,select,textarea")) return;
+            if (el.querySelector(".salon-pos__fila-pos")) return;
+            if (el.id === "lista-comanda" || el.id === "salon-lista-vacia") return;
 
-        aplicarFiltroMenuAdmin();
-    };
+            var texto = normalizar(el.textContent).replace(/\s/g, "");
+            var esCabecera =
+                texto === "cant.codigo.descripcionunitariototal" ||
+                texto === "cant.cod.descripcionunitariototal" ||
+                texto === "cantcoddescripcionunitariototal" ||
+                (
+                    texto.indexOf("cant") !== -1 &&
+                    (texto.indexOf("cod") !== -1 || texto.indexOf("codigo") !== -1) &&
+                    texto.indexOf("descripcion") !== -1 &&
+                    texto.length <= 55
+                );
 
-    window.aplicarFiltroMenuAdmin = function () {
-        var input = document.getElementById("buscador-menu-admin");
+            if (esCabecera) {
+                el.parentNode.removeChild(el);
+            }
+        });
+    }
+
+    function productoCoincidePuesto(producto, puestoActivo) {
+        if (!puestoActivo || puestoActivo === "todos") return true;
+
+        var puestos = String(producto.dataset.puestos || "")
+            .split(",")
+            .map(function (x) { return String(x).trim(); })
+            .filter(Boolean);
+
+        if (puestos.indexOf(String(puestoActivo)) !== -1) return true;
+
+        var texto = normalizar(producto.textContent);
+        return texto.indexOf(normalizar(puestoActivo)) !== -1;
+    }
+
+    function obtenerPuestoActivo() {
+        var btn =
+            document.querySelector(".menu-admin-filtro.is-active") ||
+            document.querySelector(".menu-admin-filtro.active") ||
+            document.querySelector(".btn-filtro-menu.is-active") ||
+            document.querySelector(".btn-filtro-menu.active");
+
+        if (!btn) return "todos";
+        return String(btn.dataset.puesto || btn.getAttribute("data-puesto") || btn.textContent || "todos").trim();
+    }
+
+    function aplicarFiltroMenuSM() {
+        var input =
+            document.getElementById("buscador-menu-admin") ||
+            document.querySelector(".menu-admin-buscador input") ||
+            document.querySelector('#tab-menu input[type="search"]') ||
+            document.querySelector('input[placeholder*="Buscar"]');
+
         var texto = normalizar(input ? input.value : "");
+        var puestoActivo = obtenerPuestoActivo();
         var totalVisibles = 0;
 
         document.querySelectorAll(".categoria-menu, .menu-admin-categoria").forEach(function (categoria) {
             var visiblesCategoria = 0;
 
             categoria.querySelectorAll(".fila-producto-menu, .menu-admin-producto").forEach(function (producto) {
-                var busqueda = normalizar(producto.dataset.busqueda || producto.textContent);
-                var puestos = String(producto.dataset.puestos || "");
-                var coincideTexto = !texto || busqueda.indexOf(texto) !== -1;
-                var coincidePuesto = puestoActivo === "todos" || puestos.split(",").indexOf(String(puestoActivo)) !== -1;
+                var busqueda = normalizar(
+                    producto.dataset.busqueda ||
+                    producto.getAttribute("data-busqueda") ||
+                    producto.textContent
+                );
 
-                var visible = coincideTexto && coincidePuesto;
+                var visible = (!texto || busqueda.indexOf(texto) !== -1) && productoCoincidePuesto(producto, puestoActivo);
 
                 producto.hidden = !visible;
-                producto.style.setProperty("display", visible ? "" : "none", "important");
 
                 if (visible) {
-                    visiblesCategoria++;
-                    totalVisibles++;
+                    producto.style.removeProperty("display");
+                    visiblesCategoria += 1;
+                    totalVisibles += 1;
+                } else {
+                    producto.style.setProperty("display", "none", "important");
                 }
             });
 
             categoria.hidden = visiblesCategoria === 0;
-            categoria.style.setProperty("display", visiblesCategoria === 0 ? "none" : "", "important");
+
+            if (visiblesCategoria === 0) {
+                categoria.style.setProperty("display", "none", "important");
+            } else {
+                categoria.style.removeProperty("display");
+                if (texto && categoria.tagName && categoria.tagName.toLowerCase() === "details") {
+                    categoria.open = true;
+                }
+            }
 
             var cantidad = categoria.querySelector(".menu-admin-categoria__cantidad");
             if (cantidad) {
@@ -3842,25 +3809,77 @@ document.addEventListener("DOMContentLoaded", function () {
             sinResultados.hidden = totalVisibles > 0;
             sinResultados.style.setProperty("display", totalVisibles > 0 ? "none" : "block", "important");
         }
-    };
+    }
 
-    function iniciarFiltroMenuAdmin() {
-        var input = document.getElementById("buscador-menu-admin");
-        if (input && input.dataset.filtroMenuReady !== "1") {
-            input.dataset.filtroMenuReady = "1";
-            input.addEventListener("input", aplicarFiltroMenuAdmin);
-            input.addEventListener("search", aplicarFiltroMenuAdmin);
+    window.filtrarMenu = function (puesto, boton) {
+        document.querySelectorAll(".menu-admin-filtro, .btn-filtro-menu").forEach(function (btn) {
+            btn.classList.remove("is-active", "active");
+        });
+
+        if (boton) {
+            boton.classList.add("is-active", "active");
+            boton.dataset.puesto = puesto || "todos";
         }
 
-        aplicarFiltroMenuAdmin();
+        aplicarFiltroMenuSM();
+    };
+
+    function iniciarSistemaSMFinal() {
+        ocultarCabeceraComandaSM();
+        aplicarFiltroMenuSM();
+
+        var input =
+            document.getElementById("buscador-menu-admin") ||
+            document.querySelector(".menu-admin-buscador input") ||
+            document.querySelector('#tab-menu input[type="search"]') ||
+            document.querySelector('input[placeholder*="Buscar"]');
+
+        if (input && input.dataset.filtroSistemaSMFinal !== "1") {
+            input.dataset.filtroSistemaSMFinal = "1";
+            input.addEventListener("input", aplicarFiltroMenuSM);
+            input.addEventListener("keyup", aplicarFiltroMenuSM);
+            input.addEventListener("search", aplicarFiltroMenuSM);
+            input.addEventListener("change", aplicarFiltroMenuSM);
+        }
+
+        document.querySelectorAll(".menu-admin-filtro, .btn-filtro-menu").forEach(function (btn) {
+            if (btn.dataset.filtroClickSMFinal === "1") return;
+            btn.dataset.filtroClickSMFinal = "1";
+            btn.addEventListener("click", function () {
+                window.setTimeout(aplicarFiltroMenuSM, 20);
+                window.setTimeout(aplicarFiltroMenuSM, 120);
+            });
+        });
+
+        var modal = document.getElementById("salon-comanda-modal") || document.body;
+        if (modal && modal.dataset.sinCabeceraComandaSMFinal !== "1") {
+            modal.dataset.sinCabeceraComandaSMFinal = "1";
+            new MutationObserver(function () {
+                window.requestAnimationFrame(ocultarCabeceraComandaSM);
+                window.setTimeout(ocultarCabeceraComandaSM, 80);
+            }).observe(modal, {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
+        }
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", iniciarFiltroMenuAdmin);
+        document.addEventListener("DOMContentLoaded", iniciarSistemaSMFinal);
     } else {
-        iniciarFiltroMenuAdmin();
+        iniciarSistemaSMFinal();
     }
 
-    window.addEventListener("load", iniciarFiltroMenuAdmin);
+    window.addEventListener("load", iniciarSistemaSMFinal);
+
+    [100, 300, 700, 1400, 2600].forEach(function (t) {
+        window.setTimeout(iniciarSistemaSMFinal, t);
+    });
+
+    document.addEventListener("click", function () {
+        window.setTimeout(ocultarCabeceraComandaSM, 60);
+        window.setTimeout(aplicarFiltroMenuSM, 80);
+    });
 })();
 
