@@ -276,6 +276,18 @@
             <!-- TABLA -->
 
             <div class="salon-pos__tabla-wrap">
+                <div
+                    id="salon-pos-grilla-header"
+                    class="salon-pos__grilla-header"
+                    aria-hidden="true"
+                >
+                    <span>CANT.</span>
+                    <span>CÓD.</span>
+                    <span>PRODUCTO / PRECIO</span>
+                    <span>TOTAL</span>
+                </div>
+
+
 
                 <div id="lista-comanda" class="salon-pos__lista-pos"></div>
 
@@ -357,6 +369,16 @@
 
                 <button
                     type="button"
+                    id="btn-pago-parcial"
+                    class="salon-pos__btn salon-pos__btn--dividir"
+                >
+                    ➗ Dividir cuenta
+                </button>
+
+
+
+                <button
+                    type="button"
                     id="btn-accion-principal"
                     class="salon-pos__btn salon-pos__btn--principal is-completa"
                 >
@@ -382,5 +404,6 @@
 
 {{ productos|json_script:"salon-productos-data" }}
 {{ mozos|json_script:"salon-mozos-data" }}
+{{ pedidos_web_salon|json_script:"salon-pedidos-web-data" }}
 
 {% endblock %}

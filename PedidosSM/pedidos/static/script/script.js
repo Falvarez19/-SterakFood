@@ -331,10 +331,20 @@ function toggleFormularioMesa() {
     const avisoDescuento = document.getElementById('modal-descuento-aviso');
     const modalTotalFinal = document.getElementById('modal-total-final');
     const modalTotalOriginal = document.getElementById('modal-total-original');
-    const parametros = new URLSearchParams(window.location.search);
-    const puestoActual = parametros.get('puesto') || '';
-    if (puestoActual === 'foodtruck' && pagoEfectivo && pagoEfectivo.value === 'efectivo') {
-        totalFinal = totalOriginal * 0.90;
+    const resumenPago = document.getElementById('resumen-pago');
+    const descuentoActivo =
+        resumenPago &&
+        (
+            resumenPago.dataset.descuentoActivo === '1' ||
+            resumenPago.dataset.descuentoActivo === 'true'
+        );
+
+    const descuentoPorcentaje = resumenPago
+        ? (parseFloat(resumenPago.dataset.descuentoPorcentaje || '0') || 0)
+        : 0;
+
+    if (descuentoActivo && descuentoPorcentaje > 0 && pagoEfectivo && pagoEfectivo.value === 'efectivo') {
+        totalFinal = totalOriginal * (1 - (descuentoPorcentaje / 100));
         if(avisoDescuento) avisoDescuento.style.display = 'inline-block';
         if(modalTotalOriginal) {
             modalTotalOriginal.style.display = 'inline';
@@ -2082,37 +2092,106 @@ function confirmarCierreYLimpiar() {
 // # MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)
 // ==========================================================================
 
+
 function renderizarMesas() {
     const grid = document.getElementById('grid-mesas');
-    if(!grid) return;
+    if (!grid) return;
+
     let mesas = {};
-    document.querySelectorAll('.fila-pedido').forEach(fila => {
-        const badge = fila.querySelector('.badge-estado');
-        if (badge) {
-            const estadoTexto = badge.innerText.toLowerCase();
-            if (estadoTexto.includes('cancelado') || estadoTexto.includes('entregado')) { return; }
+
+    function parseMonto(valor) {
+        let texto = String(valor || '0')
+            .replace(/\$/g, '')
+            .replace(/\s/g, '')
+            .trim();
+
+        if (texto.includes(',') && texto.includes('.')) {
+            texto = texto.replace(/\./g, '').replace(',', '.');
+        } else if (texto.includes(',')) {
+            texto = texto.replace(',', '.');
         }
-        if (fila.style.display === 'none' || fila.style.opacity === '0.5') { return; }
-        const esEfectivo = fila.querySelector('td:first-child').innerText.toUpperCase().includes('EFECTIVO');
-        if (!esEfectivo) return;
-        const htmlDetalle = fila.querySelector('.order-details-box').innerHTML;
-        const matchMesa = htmlDetalle.match(/\(Mesa\s+([^)]+)\)/i);
-        if (matchMesa) {
-            const numMesa = matchMesa[1].trim();
-            const totalTexto = fila.querySelector('td:nth-child(3)').innerText;
-            const total = parseFloat(totalTexto.replace('$', '').trim()) || 0;
-            const idPedido = fila.id.replace('pedido-', '');
-            if(!mesas[numMesa]) mesas[numMesa] = { total: 0, pedidos: [] };
-            mesas[numMesa].total += total;
+
+        const numero = parseFloat(texto);
+        return Number.isFinite(numero) ? numero : 0;
+    }
+
+    document.querySelectorAll('.fila-pedido').forEach(function (fila) {
+        const estado = String(
+            fila.dataset.estado ||
+            (fila.querySelector('.badge-estado') ? fila.querySelector('.badge-estado').innerText : '')
+        ).toLowerCase();
+
+        if (
+            estado.includes('cancelado') ||
+            estado.includes('entregado')
+        ) {
+            return;
+        }
+
+        const pago = String(
+            fila.dataset.pago ||
+            (fila.querySelector('td:first-child') ? fila.querySelector('td:first-child').innerText : '')
+        ).toLowerCase();
+
+        if (!pago.includes('efectivo')) {
+            return;
+        }
+
+        let numMesa = String(fila.dataset.mesa || '').trim();
+
+        if (!numMesa) {
+            const detalle = fila.querySelector('.order-details-box');
+            const textoDetalle = detalle ? detalle.textContent : fila.textContent;
+            const matchMesa = textoDetalle.match(/\(Mesa\s+([^)]+)\)/i) || textoDetalle.match(/Mesa\s+([0-9A-Za-z_-]+)/i);
+            if (matchMesa) {
+                numMesa = String(matchMesa[1] || '').trim();
+            }
+        }
+
+        if (!numMesa) {
+            return;
+        }
+
+        const total = parseMonto(
+            fila.dataset.total ||
+            (fila.querySelector('td:nth-child(3)') ? fila.querySelector('td:nth-child(3)').innerText : '0')
+        );
+
+        const idPedido = (fila.id || '').replace('pedido-', '');
+
+        if (!mesas[numMesa]) {
+            mesas[numMesa] = {
+                total: 0,
+                pedidos: []
+            };
+        }
+
+        mesas[numMesa].total += total;
+
+        if (idPedido) {
             mesas[numMesa].pedidos.push(idPedido);
         }
     });
+
     grid.innerHTML = '';
-    if (Object.keys(mesas).length === 0) {
+
+    const numerosMesa = Object.keys(mesas).sort(function (a, b) {
+        const na = parseInt(a, 10);
+        const nb = parseInt(b, 10);
+
+        if (Number.isFinite(na) && Number.isFinite(nb)) {
+            return na - nb;
+        }
+
+        return String(a).localeCompare(String(b), 'es');
+    });
+
+    if (numerosMesa.length === 0) {
         grid.innerHTML = '<div class="mesa-empty">No hay mesas activas con pagos en efectivo por el momento.</div>';
         return;
     }
-    for (let mesa in mesas) {
+
+    numerosMesa.forEach(function (mesa) {
         const data = mesas[mesa];
         const cuentaSalon = obtenerCuentaSalonGuardada(mesa);
         const mozoMesa = cuentaSalon && cuentaSalon.mozo_nombre
@@ -2133,8 +2212,9 @@ function renderizarMesas() {
                 </div>
             </div>
         `;
-    }
+    });
 }
+
 function dividirCuenta(mesa, total) {
     Swal.fire({
         title: `Mesa ${mesa} - Dividir Cuenta`,
@@ -2438,6 +2518,7 @@ function eliminarOpinion(opinionId, url) {
                 };
             }
         )
+
         .filter(
             function (mozo) {
                 return (
@@ -2447,6 +2528,29 @@ function eliminarOpinion(opinionId, url) {
                 );
             }
         );
+
+    var pedidosWebData =
+        document.getElementById(
+            'salon-pedidos-web-data'
+        );
+    var pedidosWebSalon =
+        [];
+    try {
+        pedidosWebSalon =
+            JSON.parse(
+                pedidosWebData
+                    ? pedidosWebData.textContent
+                    : '[]'
+            );
+    } catch (error) {
+        console.warn(
+            'No se pudieron leer los pedidos web de salón:',
+            error
+        );
+        pedidosWebSalon =
+            [];
+    }
+
 
     // ======================================================================
     // # ESTADO / STORAGE
@@ -2820,7 +2924,25 @@ function eliminarOpinion(opinionId, url) {
                                     item.seleccionado
                                 ),
                             cant_pagar:
-                                cantPagar
+                                cantPagar,
+                            origen:
+                                String(
+                                    item.origen
+                                    ||
+                                    ''
+                                ),
+                            pedido_id:
+                                Number(
+                                    item.pedido_id
+                                    ||
+                                    0
+                                ),
+                            detalle_id:
+                                Number(
+                                    item.detalle_id
+                                    ||
+                                    0
+                                )
                         };
                     }
                 );
@@ -2831,6 +2953,60 @@ function eliminarOpinion(opinionId, url) {
             clave
         ];
     }
+
+    function integrarPedidosWebSalon() {
+        if (!Array.isArray(pedidosWebSalon) || !pedidosWebSalon.length) {
+            return;
+        }
+
+        pedidosWebSalon.forEach(function (itemWeb) {
+            var mesa = String(itemWeb.mesa || '').trim();
+            if (!mesa) {
+                return;
+            }
+
+            var cuenta = normalizarCuenta(mesa);
+            var pedidoId = Number(itemWeb.pedido_id || 0);
+            var detalleId = Number(itemWeb.detalle_id || 0);
+
+            var existe = cuenta.items.some(function (item) {
+                return (
+                    item.origen === 'web'
+                    &&
+                    Number(item.pedido_id || 0) === pedidoId
+                    &&
+                    Number(item.detalle_id || 0) === detalleId
+                );
+            });
+
+            if (existe) {
+                return;
+            }
+
+            var cantidad = Number(itemWeb.cantidad || 1);
+            if (!cantidad || cantidad < 1) {
+                cantidad = 1;
+            }
+
+            cuenta.items.push({
+                producto_id: Number(itemWeb.producto_id || 0),
+                codigo: String(itemWeb.codigo || ''),
+                nombre: String(itemWeb.nombre || 'Producto'),
+                precio: Number(itemWeb.precio || 0),
+                cantidad: cantidad,
+                seleccionado: false,
+                cant_pagar: cantidad,
+                origen: 'web',
+                pedido_id: pedidoId,
+                detalle_id: detalleId
+            });
+
+            recalcular(cuenta);
+        });
+
+        guardar();
+    }
+
     function cuentaActual() {
         if (!mesaActual) {
             return null;
@@ -3376,6 +3552,9 @@ function eliminarOpinion(opinionId, url) {
         var existente =
             cuenta.items.find(
                 function (item) {
+                    if (item.origen === 'web') {
+                        return false;
+                    }
                     if (
                         producto.id
                         &&
@@ -4028,6 +4207,12 @@ function eliminarOpinion(opinionId, url) {
                         +
                         ' c/u'
                         +
+                        (
+                            item.origen === 'web'
+                                ? ' · Pedido web'
+                                : ''
+                        )
+                        +
                         '</small>';
                     if (
                         modoParcial
@@ -4316,7 +4501,13 @@ function eliminarOpinion(opinionId, url) {
                         precio:
                             item.precio,
                         cantidad:
-                            cantidad
+                            cantidad,
+                        origen:
+                            item.origen || '',
+                        pedido_id:
+                            item.pedido_id || 0,
+                        detalle_id:
+                            item.detalle_id || 0
                     }
                 );
             }
@@ -5289,6 +5480,8 @@ function eliminarOpinion(opinionId, url) {
         'beforeunload',
         guardar
     );
+    integrarPedidosWebSalon();
+
     // ======================================================================
     // # INICIO
     // ======================================================================
@@ -5678,3 +5871,80 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 })();
 
+
+// ==========================================================================
+// SISTEMA SM V88 - SWITCH CONFIG ROBUSTO
+// Hace que los switches guarden aunque el click caiga sobre la perilla visual.
+// ==========================================================================
+
+(function () {
+    function iniciarSwitchConfigRobusto() {
+        document.querySelectorAll('.config-switch').forEach(function (switchVisual) {
+            if (switchVisual.dataset.switchRobusto === '1') return;
+            switchVisual.dataset.switchRobusto = '1';
+
+            switchVisual.addEventListener('click', function (event) {
+                var label = switchVisual.closest('label');
+                var input = label ? label.querySelector('input[type="checkbox"][data-config-campo]') : null;
+
+                if (!input) {
+                    input = switchVisual.previousElementSibling;
+                }
+
+                if (!input || input.disabled || !input.dataset || !input.dataset.configCampo) {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopPropagation();
+
+                input.checked = !input.checked;
+
+                if (typeof window.guardarConfiguracion === 'function') {
+                    window.guardarConfiguracion(input);
+                } else {
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarSwitchConfigRobusto);
+    } else {
+        iniciarSwitchConfigRobusto();
+    }
+
+    window.addEventListener('load', iniciarSwitchConfigRobusto);
+})();
+
+
+// ==========================================================================
+// SISTEMA SM V89 - REFRESCAR CUENTAS POR MESA
+// ==========================================================================
+
+(function () {
+    function refrescarMesasCuandoCorresponde() {
+        const tabMesas = document.getElementById('tab-mesas');
+        if (!tabMesas) return;
+
+        const visible = tabMesas.style.display !== 'none' && !tabMesas.hidden;
+
+        if (visible && typeof window.renderizarMesas === 'function') {
+            window.setTimeout(window.renderizarMesas, 80);
+            window.setTimeout(window.renderizarMesas, 300);
+        }
+    }
+
+    document.addEventListener('click', function (event) {
+        const boton = event.target.closest('[onclick*="mesas"], #btn-tab-mesas');
+        if (boton) {
+            window.setTimeout(refrescarMesasCuandoCorresponde, 100);
+            window.setTimeout(refrescarMesasCuandoCorresponde, 400);
+        }
+    });
+
+    window.addEventListener('load', function () {
+        window.setTimeout(refrescarMesasCuandoCorresponde, 300);
+    });
+})();

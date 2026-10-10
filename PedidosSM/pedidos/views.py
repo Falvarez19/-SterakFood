@@ -1082,10 +1082,53 @@ def salon(request):
         for mozo in Mozo.objects.all().order_by('nombre')
     ]
 
+
+    pedidos_web_qs = (
+        Pedido.objects
+        .filter(
+            tipo_entrega='mesa',
+            tipo_pago='efectivo',
+        )
+        .exclude(numero_mesa__isnull=True)
+        .exclude(numero_mesa__exact='')
+        .exclude(estado__in=['cancelado', 'entregado'])
+        .exclude(tipo_pago='ticket_salon_temporal')
+        .exclude(nombre_cliente__istartswith='POS SALON')
+        .prefetch_related('items__producto')
+        .order_by('numero_mesa', 'fecha_creacion', 'id')
+    )
+
+    pedidos_web_salon_js = []
+
+    for pedido in pedidos_web_qs:
+        for detalle in pedido.items.all():
+            producto = detalle.producto
+            codigo = ''
+            nombre = 'Producto eliminado'
+            producto_id = 0
+
+            if producto:
+                producto_id = producto.id
+                codigo = producto.codigo_rapido if producto.codigo_rapido else str(producto.id)
+                nombre = producto.nombre
+
+            pedidos_web_salon_js.append({
+                'mesa': str(pedido.numero_mesa or '').strip(),
+                'pedido_id': pedido.id,
+                'detalle_id': detalle.id,
+                'producto_id': producto_id,
+                'codigo': codigo,
+                'nombre': nombre,
+                'precio': float(detalle.precio_unitario or 0),
+                'cantidad': int(detalle.cantidad or 1),
+                'origen': 'web',
+            })
+
     return render(request, 'pedidos/salon.html', {
         'mesas': range(1, 101),
         'productos': productos_js,
         'mozos': mozos_js,
+        'pedidos_web_salon': pedidos_web_salon_js,
     })
 
 
@@ -1206,72 +1249,168 @@ def cobrar_mesa_salon(request):
 
     try:
         with transaction.atomic():
-            pedido = Pedido.objects.create(
-                estado='listo',
-                total=Decimal('0.00'),
-                nombre_cliente='POS SALON',
-                tipo_entrega='mesa',
-                numero_mesa=mesa[:10],
-                mozo=mozo[:100],
-                tipo_pago=tipo_pago,
-                punto_venta=None,
-                impreso_caja=False,
-            )
-
-            total_calculado = Decimal('0.00')
-            detalles_creados = 0
+            items_pos = []
+            web_pedido_ids = set()
+            web_detalles_por_id = {}
 
             for item in items:
                 if not isinstance(item, dict):
                     continue
 
-                producto = None
-                producto_id = item.get('producto_id')
-                codigo = str(item.get('codigo', '')).strip()
+                pedido_id = item.get('pedido_id')
+                detalle_id = item.get('detalle_id')
 
-                if producto_id:
-                    try:
-                        producto = Producto.objects.filter(id=int(producto_id)).first()
-                    except (TypeError, ValueError):
-                        producto = None
-                if producto is None and codigo:
-                    producto = Producto.objects.filter(codigo_rapido=codigo).first()
-                if producto is None and codigo.isdigit():
-                    producto = Producto.objects.filter(id=int(codigo)).first()
-                if producto is None:
+                try:
+                    pedido_id_int = int(pedido_id) if pedido_id else 0
+                except (TypeError, ValueError):
+                    pedido_id_int = 0
+
+                try:
+                    detalle_id_int = int(detalle_id) if detalle_id else 0
+                except (TypeError, ValueError):
+                    detalle_id_int = 0
+
+                if pedido_id_int > 0:
+                    web_pedido_ids.add(pedido_id_int)
+                    if detalle_id_int > 0:
+                        web_detalles_por_id[detalle_id_int] = item
                     continue
 
-                try:
-                    cantidad = int(item.get('cantidad', 1))
-                except (TypeError, ValueError):
-                    cantidad = 1
-                if cantidad < 1:
-                    cantidad = 1
+                items_pos.append(item)
 
-                try:
-                    precio = Decimal(str(item.get('precio', producto.precio)))
-                except (InvalidOperation, TypeError, ValueError):
-                    precio = Decimal(str(producto.precio))
-                if precio < 0:
-                    precio = Decimal('0.00')
+            pedido_pos = None
+            total_pos = Decimal('0.00')
+            detalles_creados = 0
 
-                DetallePedido.objects.create(
-                    pedido=pedido,
-                    producto=producto,
-                    cantidad=cantidad,
-                    precio_unitario=precio,
+            if items_pos:
+                pedido_pos = Pedido.objects.create(
+                    estado='listo',
+                    total=Decimal('0.00'),
+                    nombre_cliente='POS SALON FISCAL' if modo_fiscal else 'POS SALON',
+                    tipo_entrega='mesa',
+                    numero_mesa=mesa[:10],
+                    mozo=mozo[:100],
+                    tipo_pago=tipo_pago,
+                    punto_venta=None,
+                    impreso_caja=False,
                 )
-                total_calculado += precio * cantidad
-                detalles_creados += 1
 
-            if detalles_creados == 0:
-                raise ValueError('No se pudo relacionar ningún producto con la base de datos.')
+                for item in items_pos:
+                    if not isinstance(item, dict):
+                        continue
 
-            pedido.total = total_calculado
-            pedido.save(update_fields=['total'])
+                    producto = None
+                    producto_id = item.get('producto_id')
+                    codigo = str(item.get('codigo', '')).strip()
 
-            # La venta real también se manda a la ticketera SOLO como cobro.
-            cache.set(f'solo_cuenta_{pedido.id}', True, timeout=300)
+                    if producto_id:
+                        try:
+                            producto = Producto.objects.filter(id=int(producto_id)).first()
+                        except (TypeError, ValueError):
+                            producto = None
+                    if producto is None and codigo:
+                        producto = Producto.objects.filter(codigo_rapido=codigo).first()
+                    if producto is None and codigo.isdigit():
+                        producto = Producto.objects.filter(id=int(codigo)).first()
+                    if producto is None:
+                        continue
+
+                    try:
+                        cantidad = int(item.get('cantidad', 1))
+                    except (TypeError, ValueError):
+                        cantidad = 1
+                    if cantidad < 1:
+                        cantidad = 1
+
+                    try:
+                        precio = Decimal(str(item.get('precio', producto.precio)))
+                    except (InvalidOperation, TypeError, ValueError):
+                        precio = Decimal(str(producto.precio))
+                    if precio < 0:
+                        precio = Decimal('0.00')
+
+                    DetallePedido.objects.create(
+                        pedido=pedido_pos,
+                        producto=producto,
+                        cantidad=cantidad,
+                        precio_unitario=precio,
+                    )
+                    total_pos += precio * cantidad
+                    detalles_creados += 1
+
+                if detalles_creados == 0:
+                    pedido_pos.delete()
+                    pedido_pos = None
+                else:
+                    pedido_pos.total = total_pos
+                    pedido_pos.save(update_fields=['total'])
+                    cache.set(f'solo_cuenta_{pedido_pos.id}', True, timeout=300)
+
+            total_web = Decimal('0.00')
+            pedidos_web_cerrados = []
+
+            if web_pedido_ids:
+                detalles_web = (
+                    DetallePedido.objects
+                    .select_for_update()
+                    .select_related('pedido', 'producto')
+                    .filter(
+                        pedido_id__in=web_pedido_ids,
+                        pedido__tipo_entrega='mesa',
+                    )
+                )
+
+                for detalle in detalles_web:
+                    datos_item = web_detalles_por_id.get(detalle.id)
+
+                    if datos_item:
+                        try:
+                            cantidad = int(datos_item.get('cantidad', detalle.cantidad))
+                        except (TypeError, ValueError):
+                            cantidad = detalle.cantidad or 1
+                        if cantidad < 1:
+                            cantidad = 1
+
+                        try:
+                            precio = Decimal(str(datos_item.get('precio', detalle.precio_unitario)))
+                        except (InvalidOperation, TypeError, ValueError):
+                            precio = detalle.precio_unitario or Decimal('0.00')
+                        if precio < 0:
+                            precio = Decimal('0.00')
+
+                        detalle.cantidad = cantidad
+                        detalle.precio_unitario = precio
+                        detalle.save(update_fields=['cantidad', 'precio_unitario'])
+
+                pedidos_web = (
+                    Pedido.objects
+                    .select_for_update()
+                    .filter(
+                        id__in=web_pedido_ids,
+                        tipo_entrega='mesa',
+                    )
+                    .exclude(estado__in=['cancelado', 'entregado'])
+                )
+
+                for pedido_web in pedidos_web:
+                    total_pedido = Decimal('0.00')
+
+                    for detalle in pedido_web.items.all():
+                        total_pedido += Decimal(str(detalle.precio_unitario or 0)) * int(detalle.cantidad or 1)
+
+                    pedido_web.total = total_pedido
+                    pedido_web.estado = 'entregado'
+                    pedido_web.tipo_pago = tipo_pago
+                    pedido_web.mozo = mozo[:100]
+                    pedido_web.save(update_fields=['total', 'estado', 'tipo_pago', 'mozo'])
+
+                    total_web += total_pedido
+                    pedidos_web_cerrados.append(pedido_web.id)
+
+            if not pedido_pos and not pedidos_web_cerrados:
+                return JsonResponse({'status': 'error', 'mensaje': 'No se pudo registrar ningún producto.'}, status=400)
+
+            total_general = total_pos + total_web
 
     except ValueError as error:
         return JsonResponse({'status': 'error', 'mensaje': str(error)}, status=400)
@@ -1283,9 +1422,9 @@ def cobrar_mesa_salon(request):
 
     return JsonResponse({
         'status': 'ok',
-        'pedido_id': pedido.id,
-        'total': float(pedido.total),
-        'tipo_pago': pedido.tipo_pago,
-        'mensaje': 'Venta registrada en el cierre de caja y enviada a impresión.',
+        'pedido_id': pedido_pos.id if pedido_pos else (pedidos_web_cerrados[0] if pedidos_web_cerrados else None),
+        'pedidos_web_cerrados': pedidos_web_cerrados,
+        'total': float(total_general),
+        'tipo_pago': tipo_pago,
+        'mensaje': 'Mesa cerrada desde Salón POS.',
     })
-

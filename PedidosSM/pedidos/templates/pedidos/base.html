@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=83">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=90">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -195,14 +195,17 @@
                 </div>
 
                 <!-- 🔥 RECUADRO DE TOTAL Y DESCUENTO 🔥 -->
-                <div id="resumen-pago" style="margin-top: 20px; margin-bottom: 15px; background: rgba(0,0,0,0.02); padding: 15px; border-radius: 12px; border: 1px dashed var(--dorado-sanmartin); text-align: center;">
+                <div
+                    data-descuento-activo="{{ descuento_activo|yesno:'1,0' }}"
+                    data-descuento-porcentaje="{{ descuento_porcentaje|default:'10' }}"
+                    id="resumen-pago" style="margin-top: 20px; margin-bottom: 15px; background: rgba(0,0,0,0.02); padding: 15px; border-radius: 12px; border: 1px dashed var(--dorado-sanmartin); text-align: center;">
                     <p style="margin: 0; color: var(--texto-mutado); font-weight: bold; text-transform: uppercase; font-size: 0.85rem;">Total a pagar</p>
                     <h3 style="margin: 5px 0 0 0; font-size: 2rem; color: var(--verde-sanmartin);">
                         <s id="modal-total-original" style="display: none; color: var(--texto-mutado); font-size: 1.2rem; margin-right: 10px;"></s>
                         <span id="modal-total-final">$0.00</span>
                     </h3>
                     <div id="modal-descuento-aviso" style="display: none; margin-top: 8px; color: var(--dorado-sanmartin); font-weight: 800; font-size: 0.95rem; background: rgba(212, 163, 115, 0.15); padding: 4px 10px; border-radius: 20px;">
-                        🎉 ¡10% OFF en Efectivo aplicado!
+                        🎉 ¡{{ descuento_porcentaje|default:'10' }}% OFF en Efectivo aplicado!
                     </div>
                 </div>
 
@@ -212,7 +215,7 @@
     </div>
 
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
-    <script src="{% static 'script/script.js' %}?v=83"></script>
+    <script src="{% static 'script/script.js' %}?v=90"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

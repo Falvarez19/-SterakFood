@@ -28,7 +28,6 @@
     <div class="panel-tabs panel-tabs--moderno">
         <button class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">🏠 Inicio</button>
         <button class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">📝 Pedidos</button>
-        <button class="panel-tab-btn" onclick="abrirTab('mesas', this); renderizarMesas();" id="btn-tab-mesas">🍽️ Mesas</button>
         <a
             href="{% url 'pedidos:salon' %}"
             class="panel-tab-btn"
@@ -55,7 +54,7 @@
                 <div>
                     <span class="categoria-kicker">VISTA RÁPIDA</span>
                     <h2>Panel del día</h2>
-                    <p>Pedidos, salón, menú y caja en un solo lugar.</p>
+                    <p>Resumen general. Para navegar usá solo las pestañas de abajo.</p>
                 </div>
 
                 <div class="panel-inicio-v4__estado {% if buffet_habilitado %}is-online{% else %}is-offline{% endif %}">
@@ -207,6 +206,10 @@
                         id="pedido-{{ pedido.id }}"
                         class="fila-pedido"
                         data-puesto="{{ pedido.punto_venta.slug|default:'general' }}"
+                        data-mesa="{{ pedido.numero_mesa|default:'' }}"
+                        data-total="{{ pedido.total }}"
+                        data-pago="{{ pedido.tipo_pago|default:'' }}"
+                        data-estado="{{ pedido.estado|default:'' }}"
                     >
                         <td>
                             <strong
