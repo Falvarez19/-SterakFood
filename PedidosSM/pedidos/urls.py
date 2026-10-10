@@ -37,6 +37,7 @@ urlpatterns = [
     # 4. RUTAS DEL DASHBOARD (PANEL DE CONTROL)
     # ==========================================
     path('dashboard/', views.panel_control, name='panel_control'),
+    path('dashboard/configuracion/actualizar/', views.actualizar_configuracion, name='actualizar_configuracion'),
     path('dashboard/opinion/<int:opinion_id>/leida/', views.marcar_opinion_leida, name='marcar_opinion_leida'),
     path('dashboard/opinion/<int:opinion_id>/eliminar/', views.eliminar_opinion, name='eliminar_opinion'),
     path('dashboard/mozo/agregar/', views.agregar_mozo, name='agregar_mozo'),

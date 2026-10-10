@@ -3117,8 +3117,8 @@ body.bienvenida-menu-abierta {
 }
 
 /* ==========================================================================
-   SISTEMA SM - ACTUALIZACIÓN FUNCIONAL TIPO STERAK
-   No cambia fotos, nombres ni paleta; usa variables del tema actual.
+   SISTEMA SM - PANEL / CONFIGURACIÓN / COMANDA
+   Usa colores y fotos actuales del Buffet.
    ========================================================================== */
 
 .panel-titulo-principal {
@@ -3153,8 +3153,8 @@ body.bienvenida-menu-abierta {
 
 .panel-tabs--moderno .panel-tab-btn.active,
 .panel-tabs--moderno .panel-tab-btn.is-active {
-    color: var(--naranja-brillo, var(--naranja-sterak, #ff6600)) !important;
-    border-bottom-color: var(--naranja-brillo, var(--naranja-sterak, #ff6600)) !important;
+    color: var(--naranja-brillo, var(--verde-sanmartin, #dfb23e)) !important;
+    border-bottom-color: var(--naranja-brillo, var(--verde-sanmartin, #dfb23e)) !important;
 }
 
 .panel-inicio-v4 {
@@ -3169,9 +3169,9 @@ body.bienvenida-menu-abierta {
     gap: 22px;
     padding: clamp(22px, 3vw, 34px);
     border-radius: 22px;
-    border: 1px solid rgba(255, 102, 0, .35);
+    border: 1px solid rgba(223, 178, 62, .35);
     background:
-        radial-gradient(circle at left top, rgba(255, 102, 0, .16), transparent 35%),
+        radial-gradient(circle at left top, rgba(223, 178, 62, .16), transparent 35%),
         linear-gradient(135deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015));
 }
 
@@ -3237,7 +3237,7 @@ body.bienvenida-menu-abierta {
 
 .panel-inicio-v4__cards strong {
     display: block;
-    color: var(--naranja-brillo, var(--naranja-sterak, #ff6600));
+    color: var(--naranja-brillo, var(--verde-sanmartin, #dfb23e));
     font-size: clamp(2rem, 4vw, 3rem);
     line-height: 1;
 }
@@ -3283,9 +3283,9 @@ body.bienvenida-menu-abierta {
     justify-content: center;
     min-height: 44px;
     border-radius: 14px;
-    border: 1px solid rgba(255, 102, 0, .55);
-    background: rgba(255, 102, 0, .10);
-    color: var(--naranja-brillo, var(--naranja-sterak, #ff6600));
+    border: 1px solid rgba(223, 178, 62, .55);
+    background: rgba(223, 178, 62, .10);
+    color: var(--naranja-brillo, var(--verde-sanmartin, #dfb23e));
     padding: 10px 16px;
     font-weight: 950;
     text-decoration: none;
@@ -3320,6 +3320,15 @@ body.bienvenida-menu-abierta {
 .config-sistema__header p {
     margin: 0;
     color: var(--texto-mutado);
+}
+
+.config-guardado {
+    font-weight: 900;
+    color: #20c997;
+}
+
+.config-guardado.is-error {
+    color: #ff4d5f;
 }
 
 .config-ayuda-v2 {
@@ -3373,7 +3382,71 @@ body.bienvenida-menu-abierta {
     margin-top: 4px;
 }
 
-/* Comanda: no mostrar encabezados duplicados/rotos. */
+.config-fila.is-disabled {
+    opacity: .55;
+}
+
+.config-control-doble {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.config-input {
+    min-height: 42px;
+    width: 92px;
+    border-radius: 10px;
+    border: 1px solid var(--borde);
+    background: var(--input-bg, rgba(0,0,0,.15));
+    color: var(--text-color);
+    padding: 0 10px;
+    font-weight: 800;
+}
+
+.config-fila > input[type="checkbox"],
+.config-switch-label > input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.config-switch {
+    width: 54px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, .28);
+    border: 1px solid rgba(148, 163, 184, .26);
+    position: relative;
+    display: inline-block;
+    flex: 0 0 auto;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.config-switch::after {
+    content: "";
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    transition: .2s ease;
+    box-shadow: 0 4px 12px rgba(0,0,0,.25);
+}
+
+.config-fila > input[type="checkbox"]:checked + .config-switch,
+.config-switch-label > input[type="checkbox"]:checked + .config-switch {
+    background: var(--naranja-brillo, var(--verde-sanmartin, #dfb23e));
+    border-color: var(--naranja-brillo, var(--verde-sanmartin, #dfb23e));
+}
+
+.config-fila > input[type="checkbox"]:checked + .config-switch::after,
+.config-switch-label > input[type="checkbox"]:checked + .config-switch::after {
+    transform: translateX(24px);
+}
+
 #comanda-header-nuevo,
 .comanda-header-nuevo,
 .salon-pos__lista-head,

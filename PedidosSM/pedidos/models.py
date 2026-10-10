@@ -110,9 +110,20 @@ class DetallePedido(models.Model):
 # MODELO: CONFIGURACIÓN GLOBAL (Interruptor Maestro)
 # ==========================================
 class Configuracion(models.Model):
-    buffet_habilitado = models.BooleanField(default=True, verbose_name="¿Buffet Habilitado?")
+    buffet_habilitado = models.BooleanField(default=True, verbose_name="Aceptar pedidos online")
+    descuento_efectivo_activo = models.BooleanField(default=True, verbose_name="Descuento en efectivo")
+    descuento_efectivo_porcentaje = models.PositiveSmallIntegerField(default=10, verbose_name="Porcentaje de descuento")
+    cierre_automatico_activo = models.BooleanField(default=False, verbose_name="Cierre automático")
+    hora_cierre = models.TimeField(default='23:00', verbose_name="Hora de cierre")
+    mostrar_promociones = models.BooleanField(default=True, verbose_name="Mostrar promociones")
+    mostrar_opiniones = models.BooleanField(default=True, verbose_name="Mostrar opiniones privadas")
+    mostrar_google_reviews = models.BooleanField(default=True, verbose_name="Mostrar Google Reviews")
+    mostrar_bienvenida = models.BooleanField(default=False, verbose_name="Mostrar bienvenida")
+    salon_habilitado = models.BooleanField(default=True, verbose_name="Módulo Salón / Mesas")
+
     def __str__(self):
         return "Configuración del Buffet"
+
     class Meta:
         verbose_name_plural = "Configuración"
 

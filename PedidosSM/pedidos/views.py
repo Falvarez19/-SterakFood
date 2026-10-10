@@ -1,5 +1,6 @@
 # SISTEMA SM: vistas, carrito, dashboard, impresión y APIs
 from decimal import Decimal, InvalidOperation
+from datetime import datetime
 import json
 import re
 import requests
@@ -21,41 +22,55 @@ from django.core.cache import cache
 from .forms import ProductoForm
 from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo
 from django.core.exceptions import PermissionDenied
+from django.contrib.staticfiles import finders
+
+# ==========================================================================
+# CONFIGURACIÓN GLOBAL DEL SISTEMA
+# ==========================================================================
+
+def obtener_configuracion():
+    config, _ = Configuracion.objects.get_or_create(id=1)
+    return config
+
+
+def descuento_efectivo_vigente(config):
+    return bool(getattr(config, 'descuento_efectivo_activo', False))
+
+
+def cierre_automatico_en_curso(config):
+    if not getattr(config, 'cierre_automatico_activo', False) or not getattr(config, 'hora_cierre', None):
+        return False
+    return timezone.localtime(timezone.now()).time().replace(tzinfo=None) >= config.hora_cierre
+
+
+def pedidos_online_habilitados(config):
+    if cierre_automatico_en_curso(config):
+        if config.buffet_habilitado:
+            config.buffet_habilitado = False
+            config.save(update_fields=['buffet_habilitado'])
+        return False
+    return config.buffet_habilitado
+
+
+def bienvenida_disponible():
+    return bool(finders.find('img/bienvenida_buffet.webp'))
+
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
 # ==========================================================================
 
 def bienvenida(request):
-    config = Configuracion.objects.first()
-    buffet_habilitado = config.buffet_habilitado if config else True
+    config = obtener_configuracion()
+    buffet_habilitado = pedidos_online_habilitados(config)
     puestos = PuntoVenta.objects.filter(abierto=True)
     return render(request, 'pedidos/bienvenida.html', {
         'puestos': puestos,
         'buffet_habilitado': buffet_habilitado
     })
 def inicio(request):
-    config = Configuracion.objects.first()
-    buffet_habilitado = (
-        config.buffet_habilitado
-        if config
-        else True
-    )
-    hora_actual = timezone.localtime(
-        timezone.now()
-    )
-    es_finde = (
-        hora_actual.weekday()
-        in [5, 6]
-    )
-    es_horario = (
-        hora_actual.hour
-        in [12, 13, 14]
-    )
-    descuento_activo = (
-        es_finde
-        and
-        es_horario
-    )
+    config = obtener_configuracion()
+    buffet_habilitado = pedidos_online_habilitados(config)
+    descuento_activo = descuento_efectivo_vigente(config)
     # ==========================================================
     # MOSTRADOR ACTUAL
     # ==========================================================
@@ -143,14 +158,9 @@ def inicio(request):
     #
     # ==========================================================
     promociones = (
-        productos
-        .filter(
-            en_promocion=True
-        )
-        .order_by(
-            'orden',
-            'nombre'
-        )
+        productos.filter(en_promocion=True).order_by('orden', 'nombre')
+        if getattr(config, 'mostrar_promociones', True)
+        else Producto.objects.none()
     )
     # ==========================================================
     # RENDER
@@ -170,7 +180,15 @@ def inicio(request):
             'descuento_activo':
                 descuento_activo,
             'mozos':
-                Mozo.objects.all().order_by('nombre')
+                Mozo.objects.all().order_by('nombre'),
+            'descuento_porcentaje': getattr(config, 'descuento_efectivo_porcentaje', 10),
+            'mostrar_promociones': getattr(config, 'mostrar_promociones', True),
+            'mostrar_opiniones': getattr(config, 'mostrar_opiniones', True),
+            'mostrar_google_reviews': getattr(config, 'mostrar_google_reviews', True),
+            'welcome_modal_enabled': getattr(config, 'mostrar_bienvenida', False) and bienvenida_disponible(),
+            'salon_habilitado': getattr(config, 'salon_habilitado', True),
+            'cierre_automatico_en_curso': cierre_automatico_en_curso(config),
+            'google_review_url': getattr(settings, 'GOOGLE_REVIEW_URL', ''),
         }
     )
 # ==========================================================================
@@ -308,8 +326,8 @@ def limpiar_carrito(request):
 # ==========================================================================
 
 def procesar_pedido(request):
-    config = Configuracion.objects.first()
-    if config and not config.buffet_habilitado:
+    config = obtener_configuracion()
+    if not pedidos_online_habilitados(config):
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
     carrito = obtener_carrito_seguro(request)
     if not carrito: return JsonResponse({'status': 'error', 'mensaje': 'El carrito está vacío'})
@@ -350,9 +368,10 @@ def procesar_pedido(request):
             salsa_elegida=data.get('salsa', ''), adicional_elegido=data.get('adicional', ''),
             hielo_elegido=data.get('hielo', '')
         )
-    # 🔥 APLICAR DESCUENTO 10% EN EFECTIVO PARA FOODTRUCK 🔥
-    if pago == 'efectivo' and puesto_slug == 'foodtruck':
-        total_pedido = float(total_pedido) * 0.90
+    # Descuento en efectivo configurable desde el panel.
+    if pago == 'efectivo' and descuento_efectivo_vigente(config):
+        porcentaje = float(getattr(config, 'descuento_efectivo_porcentaje', 10) or 0)
+        total_pedido = float(total_pedido) * (1 - (porcentaje / 100))
     pedido.total = total_pedido
     pedido.save()
     request.session['carrito'] = {}
@@ -456,7 +475,7 @@ def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     Categoria.objects.get_or_create(nombre='Salon')
-    config, created = Configuracion.objects.get_or_create(id=1)
+    config = obtener_configuracion()
     # Mantiene el filtro original de pagos online pendientes y además oculta
     # los trabajos temporales usados únicamente para imprimir desde Salón.
     pedidos = (
@@ -480,16 +499,23 @@ def panel_control(request):
     opiniones_no_leidas = opiniones.filter(leida=False).count()
 
     hoy = timezone.localdate()
-    ventas_hoy_total = (
-        pedidos
+    pedidos_hoy = (
+        Pedido.objects
         .filter(fecha_creacion__date=hoy)
+        .exclude(tipo_pago='ticket_salon_temporal')
+    )
+
+    ventas_hoy_total = (
+        pedidos_hoy
         .exclude(estado='cancelado')
         .aggregate(total=Sum('total'))
         .get('total')
         or 0
     )
+
     pedidos_pendientes_count = pedidos.filter(estado='pendiente').count()
     pedidos_preparacion_count = pedidos.filter(estado='preparacion').count()
+    pedidos_listos_count = pedidos.filter(estado='listo').count()
     productos_activos_count = Producto.objects.filter(disponible=True).count()
     productos_pausados_count = Producto.objects.filter(disponible=False).count()
 
@@ -504,9 +530,13 @@ def panel_control(request):
         'opiniones': opiniones,
         'opiniones_no_leidas': opiniones_no_leidas,
         'mozos': Mozo.objects.all().order_by('nombre'),
+        'configuracion': config,
+        'salon_habilitado': getattr(config, 'salon_habilitado', True),
+        'welcome_image_available': bienvenida_disponible(),
         'ventas_hoy_total': ventas_hoy_total,
         'pedidos_pendientes_count': pedidos_pendientes_count,
         'pedidos_preparacion_count': pedidos_preparacion_count,
+        'pedidos_listos_count': pedidos_listos_count,
         'productos_activos_count': productos_activos_count,
         'productos_pausados_count': productos_pausados_count,
     })
@@ -821,10 +851,80 @@ def estado_pedido_api(request, pedido_id):
 def seguimiento_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
+
+def actualizar_configuracion(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    config = obtener_configuracion()
+    campo = request.POST.get('campo', '').strip()
+    valor = request.POST.get('valor', '').strip()
+
+    campos_booleanos = {
+        'buffet_habilitado',
+        'descuento_efectivo_activo',
+        'cierre_automatico_activo',
+        'mostrar_promociones',
+        'mostrar_opiniones',
+        'mostrar_google_reviews',
+        'mostrar_bienvenida',
+        'salon_habilitado',
+    }
+
+    campos_actualizados = []
+
+    if campo in campos_booleanos:
+        setattr(config, campo, valor.lower() in {'1', 'true', 'on', 'yes'})
+        campos_actualizados.append(campo)
+
+    elif campo == 'descuento_efectivo_porcentaje':
+        try:
+            config.descuento_efectivo_porcentaje = max(0, min(int(valor), 100))
+        except ValueError:
+            return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un porcentaje válido.'}, status=400)
+        campos_actualizados.append(campo)
+
+    elif campo == 'hora_cierre':
+        try:
+            config.hora_cierre = datetime.strptime(valor, '%H:%M').time()
+        except ValueError:
+            return JsonResponse({'status': 'error', 'mensaje': 'Ingresá una hora válida.'}, status=400)
+        campos_actualizados.append(campo)
+
+    else:
+        return JsonResponse({'status': 'error', 'mensaje': 'Configuración no permitida.'}, status=400)
+
+    if cierre_automatico_en_curso(config) and config.buffet_habilitado:
+        config.buffet_habilitado = False
+        if 'buffet_habilitado' not in campos_actualizados:
+            campos_actualizados.append('buffet_habilitado')
+
+    config.save(update_fields=campos_actualizados)
+
+    if campo == 'hora_cierre':
+        valor_respuesta = config.hora_cierre.strftime('%H:%M')
+    else:
+        valor_respuesta = getattr(config, campo)
+
+    return JsonResponse({
+        'status': 'ok',
+        'campo': campo,
+        'valor': valor_respuesta,
+        'buffet_habilitado': config.buffet_habilitado,
+        'descuento_efectivo_activo': config.descuento_efectivo_activo,
+        'descuento_efectivo_porcentaje': config.descuento_efectivo_porcentaje,
+        'cierre_automatico_activo': config.cierre_automatico_activo,
+        'hora_cierre': config.hora_cierre.strftime('%H:%M') if config.hora_cierre else '',
+    })
+
+
 def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
-    config, created = Configuracion.objects.get_or_create(id=1)
+    config = obtener_configuracion()
     config.buffet_habilitado = not config.buffet_habilitado
     config.save()
     return redirect('pedidos:panel_control')
@@ -953,6 +1053,9 @@ def api_resumen_ventas(request):
 def salon(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
+    if not getattr(obtener_configuracion(), 'salon_habilitado', True):
+        messages.error(request, 'El módulo Salón / Mesas está desactivado.')
+        return redirect('pedidos:panel_control')
 
     productos_bd = (
         Producto.objects
