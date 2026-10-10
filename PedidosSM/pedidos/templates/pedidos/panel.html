@@ -1,5 +1,5 @@
 {% extends 'pedidos/base.html' %}
-{% block title %}Panel | Buffet Club San Martín{% endblock %}
+{% block title %}Panel | SterakFood{% endblock %}
 {% block nav_acciones %}
     <a
         href="{% url 'pedidos:inicio' %}"
@@ -19,54 +19,7 @@
     class="container dash-container"
     style="margin-top: 30px;"
 >
-    <!-- # CONTROL MAESTRO -->
-    <div class="dashboard-control-card">
-        <h2>
-            ⚙️ Interruptor Maestro del Buffet
-        </h2>
-        <p
-            style="
-                color: var(--texto-mutado);
-                margin-bottom: 0;
-            "
-        >
-            Si desactivás esto, nadie podrá realizar pedidos aunque tengan el link.
-        </p>
-        <div class="control-actions">
-            <a
-                href="{% url 'pedidos:cambiar_estado_global' %}"
-                class="
-                    btn-master
-                    {% if buffet_habilitado %}
-                        btn-master-off
-                    {% else %}
-                        btn-master-on
-                    {% endif %}
-                "
-            >
-                {{ buffet_habilitado|yesno:"🔴 DESACTIVAR PEDIDOS,🟢 ACTIVAR PEDIDOS" }}
-            </a>
-            <a
-                href="{% url 'pedidos:descargar_backup' %}"
-                class="btn-master btn-master-backup"
-            >
-                📦 DESCARGAR BACKUP
-            </a>
-            <a
-                href="javascript:void(0)"
-                onclick="abrirCierreCaja()"
-                class="btn-master"
-                style="
-                    background: rgba(58, 134, 255, 0.05);
-                    border: 2px solid #3a86ff;
-                    color: #3a86ff;
-                "
-            >
-                📊 CIERRE DE CAJA
-            </a>
-        </div>
-    </div>
-    <h1
+<h1
         style="
             margin-bottom: 25px;
             font-size: 2rem;
@@ -74,10 +27,17 @@
             letter-spacing: -0.5px;
         "
     >
-        Tablero de Control 🚀
+        Panel SterakFood
     </h1>
     <!-- # TABS -->
     <div class="panel-tabs">
+        <button
+            class="panel-tab-btn"
+            onclick="abrirTab('inicio', this)"
+            id="btn-tab-inicio"
+        >
+            🏠 Inicio
+        </button>
         <button
             class="panel-tab-btn"
             onclick="abrirTab('pedidos', this)"
@@ -89,12 +49,16 @@
             class="panel-tab-btn"
             onclick="abrirTab('mesas', this); renderizarMesas();"
             id="btn-tab-mesas"
+            data-requiere-salon
+            {% if not configuracion.salon_habilitado %}hidden{% endif %}
         >
             🍽️ Mesas
         </button>
         <a
             href="{% url 'pedidos:salon' %}"
             class="panel-tab-btn"
+            data-requiere-salon
+            {% if not configuracion.salon_habilitado %}hidden{% endif %}
             style="
                 text-decoration: none;
                 display: inline-flex;
@@ -127,8 +91,79 @@
                 <span class="opiniones-badge">{{ opiniones_no_leidas }}</span>
             {% endif %}
         </button>
+        <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">
+            ⚙️ Configuración
+        </button>
     </div>
-    <!-- # TAB PEDIDOS -->
+    <!-- # TAB INICIO -->
+    <div id="tab-inicio" class="tab-content">
+        <section class="panel-inicio-v4">
+            <div class="panel-inicio-v4__header">
+                <div>
+                    <span class="categoria-kicker">VISTA RÁPIDA</span>
+                    <h2>Panel del día</h2>
+                    <p>Resumen general. Para navegar usá solo las pestañas de abajo.</p>
+                </div>
+
+                <div class="panel-inicio-v4__estado {% if buffet_habilitado %}is-online{% else %}is-offline{% endif %}">
+                    {% if buffet_habilitado %}
+                        🟢 Pedidos online activos
+                    {% else %}
+                        🔴 Pedidos online pausados
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="panel-inicio-v4__cards">
+                <article>
+                    <small>Ventas de hoy</small>
+                    <strong>${{ ventas_hoy_total|floatformat:0 }}</strong>
+                </article>
+
+                <article>
+                    <small>Pendientes</small>
+                    <strong>{{ pedidos_pendientes_count }}</strong>
+                </article>
+
+                <article>
+                    <small>Preparación</small>
+                    <strong>{{ pedidos_preparacion_count }}</strong>
+                </article>
+
+                <article>
+                    <small>Menú activo</small>
+                    <strong>{{ productos_activos_count }}</strong>
+                </article>
+            </div>
+
+            <div class="panel-inicio-v4__herramientas">
+                <div>
+                    <strong>Herramientas rápidas</strong>
+                    <span>Acciones del sistema. No repiten la navegación principal.</span>
+                </div>
+
+                <div class="panel-inicio-v4__herramientas-botones">
+                    <a
+                        href="{% url 'pedidos:cambiar_estado_global' %}"
+                        id="btn-estado-global"
+                        class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}"
+                    >
+                        {{ buffet_habilitado|yesno:"🔴 Pausar pedidos,🟢 Activar pedidos" }}
+                    </a>
+
+                    <a href="{% url 'pedidos:descargar_backup' %}">
+                        📦 Backup
+                    </a>
+
+                    <button type="button" onclick="abrirCierreCaja()">
+                        📊 Cierre de caja
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+<!-- # TAB PEDIDOS -->
     <div
         id="tab-pedidos"
         class="tab-content"
@@ -839,6 +874,108 @@
             {% endfor %}
         </div>
     </div>
+    <!-- # TAB CONFIGURACIÓN -->
+    <div id="tab-config" class="tab-content">
+        <section class="config-sistema" data-config-url="{% url 'pedidos:actualizar_configuracion' %}">
+            <form id="config-csrf-form" hidden>{% csrf_token %}</form>
+            <div class="config-sistema__header">
+                <div>
+                    <span class="categoria-kicker">CONFIGURACIÓN RÁPIDA</span>
+                    <h2>⚙️ Funciones del sistema</h2>
+                    <p>Activá o desactivá las funciones más usadas sin tocar código.</p>
+                </div>
+                <span id="config-estado-guardado" class="config-guardado" aria-live="polite"></span>
+            </div>
+
+
+            <div class="config-ayuda-v2">
+                <div>
+                    <strong>🟢 Pedidos online</strong>
+                    <span>Activa o pausa el menú público.</span>
+                </div>
+                <div>
+                    <strong>💵 Descuento</strong>
+                    <span>Solo se aplica al pago en efectivo.</span>
+                </div>
+                <div>
+                    <strong>🕐 Cierre automático</strong>
+                    <span>Al llegar la hora, pausa los pedidos.</span>
+                </div>
+            </div>
+
+            <div class="config-grupo">
+                <h3>🛒 Ventas</h3>
+                <label class="config-fila">
+                    <span><strong>Aceptar pedidos online</strong><small>Pausa o habilita los pedidos desde el menú público.</small></span>
+                    <input type="checkbox" data-config-campo="buffet_habilitado" {% if configuracion.buffet_habilitado %}checked{% endif %}>
+                    <i class="config-switch" aria-hidden="true"></i>
+                </label>
+                <div class="config-fila config-fila--con-campo">
+                    <span><strong>Descuento en efectivo</strong><small>Se aplica cuando el switch está activo.</small></span>
+                    <div class="config-control-doble">
+                        <input class="config-input" type="number" min="0" max="100" value="{{ configuracion.descuento_efectivo_porcentaje }}" data-config-campo="descuento_efectivo_porcentaje">
+                        <span>%</span>
+                        <label class="config-switch-label" title="Activar descuento en efectivo">
+                            <input type="checkbox" data-config-campo="descuento_efectivo_activo" {% if configuracion.descuento_efectivo_activo %}checked{% endif %}>
+                            <i class="config-switch" aria-hidden="true"></i>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="config-grupo">
+                <h3>🕐 Horarios</h3>
+                <div class="config-fila config-fila--con-campo">
+                    <span><strong>Cierre automático</strong><small>Desactiva los pedidos a esa hora y quedan pausados hasta que los vuelvas a activar.</small></span>
+                    <div class="config-control-doble">
+                        <input class="config-input config-input--hora" type="time" value="{{ configuracion.hora_cierre|time:'H:i' }}" data-config-campo="hora_cierre">
+                        <label class="config-switch-label" title="Activar cierre automático">
+                            <input type="checkbox" data-config-campo="cierre_automatico_activo" {% if configuracion.cierre_automatico_activo %}checked{% endif %}>
+                            <i class="config-switch" aria-hidden="true"></i>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="config-grupo">
+                <h3>🍔 Menú público</h3>
+                <label class="config-fila">
+                    <span><strong>Mostrar promociones</strong><small>Muestra u oculta el bloque completo de Promos.</small></span>
+                    <input type="checkbox" data-config-campo="mostrar_promociones" {% if configuracion.mostrar_promociones %}checked{% endif %}>
+                    <i class="config-switch" aria-hidden="true"></i>
+                </label>
+                <label class="config-fila">
+                    <span><strong>Popup de bienvenida</strong><small>{% if welcome_image_available %}Muestra la imagen de bienvenida al entrar al menú.{% else %}Agregá static/img/bienvenida_buffet.webp para habilitarlo.{% endif %}</small></span>
+                    <input type="checkbox" data-config-campo="mostrar_bienvenida" {% if configuracion.mostrar_bienvenida %}checked{% endif %} {% if not welcome_image_available %}disabled{% endif %}>
+                    <i class="config-switch" aria-hidden="true"></i>
+                </label>
+            </div>
+
+            <div class="config-grupo">
+                <h3>💬 Clientes</h3>
+                <label class="config-fila">
+                    <span><strong>Opiniones privadas</strong><small>Muestra u oculta el formulario de comentarios privados.</small></span>
+                    <input type="checkbox" data-config-campo="mostrar_opiniones" {% if configuracion.mostrar_opiniones %}checked{% endif %}>
+                    <i class="config-switch" aria-hidden="true"></i>
+                </label>
+                <label class="config-fila">
+                    <span><strong>Google Reviews</strong><small>Muestra u oculta el acceso para dejar una reseña en Google.</small></span>
+                    <input type="checkbox" data-config-campo="mostrar_google_reviews" {% if configuracion.mostrar_google_reviews %}checked{% endif %}>
+                    <i class="config-switch" aria-hidden="true"></i>
+                </label>
+            </div>
+
+            <div class="config-grupo">
+                <h3>🍽️ Salón</h3>
+                <label class="config-fila">
+                    <span><strong>Módulo Salón / Mesas</strong><small>Activa el POS de salón, mesas y selección de mozos.</small></span>
+                    <input type="checkbox" data-config-campo="salon_habilitado" {% if configuracion.salon_habilitado %}checked{% endif %}>
+                    <i class="config-switch" aria-hidden="true"></i>
+                </label>
+            </div>
+        </section>
+    </div>
+
     <!-- # TAB OPINIONES -->
     <div id="tab-opiniones" class="tab-content">
         <div class="opiniones-dashboard-header">
@@ -969,6 +1106,7 @@
     </div>
 </div>
 <script>
+
     // =========================================================
     // IMPRIMIR CUENTA
     // =========================================================
