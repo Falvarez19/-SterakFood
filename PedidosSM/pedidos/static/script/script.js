@@ -4113,6 +4113,23 @@ function eliminarOpinion(opinionId, url) {
         recalcular(
             cuenta
         );
+
+        var actionbarPosV92 =
+            document.querySelector(
+                '.salon-pos__actionbar--pos'
+            );
+        if (
+            actionbarPosV92
+        ) {
+            actionbarPosV92
+                .classList
+                .toggle(
+                    'is-parcial',
+                    Boolean(
+                        modoParcial
+                    )
+                );
+        }
         if (
             !cuenta.items.length
         ) {
@@ -4199,21 +4216,11 @@ function eliminarOpinion(opinionId, url) {
                         +
                         '</strong>'
                         +
-                        '<small>'
-                        +
-                        dinero(
-                            item.precio
-                        )
-                        +
-                        ' c/u'
-                        +
                         (
                             item.origen === 'web'
-                                ? ' · Pedido web'
+                                ? '<small>Pedido web</small>'
                                 : ''
-                        )
-                        +
-                        '</small>';
+                        );
                     if (
                         modoParcial
                         &&
@@ -4251,6 +4258,14 @@ function eliminarOpinion(opinionId, url) {
                             '</div>';
                     }
                     html +=
+                        '</div>';
+                    html +=
+                        '<div class="salon-pos__fila-unitario">'
+                        +
+                        dinero(
+                            item.precio
+                        )
+                        +
                         '</div>';
                     html +=
                         '<div class="salon-pos__fila-total">'

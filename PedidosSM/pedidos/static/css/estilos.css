@@ -4355,3 +4355,63 @@ body:has(#tab-inicio) main {
     }
 }
 
+/* ==========================================================================
+   SISTEMA SM V92 - HTML SALÓN: GRILLA REAL + TICKET PARCIAL VISUAL
+   ========================================================================== */
+
+/* Cabecera y filas con columnas reales:
+   CANT. | CÓD. | DESCRIPCIÓN | UNITARIO | TOTAL */
+.salon-pos--clasico .salon-pos__grilla-header,
+.salon-pos--clasico .salon-pos__fila-pos {
+    grid-template-columns: 150px 85px minmax(0, 1fr) 125px 135px !important;
+}
+
+.salon-pos--clasico .salon-pos__grilla-header span:nth-child(4),
+.salon-pos--clasico .salon-pos__grilla-header span:nth-child(5) {
+    text-align: right !important;
+}
+
+.salon-pos--clasico .salon-pos__fila-unitario,
+.salon-pos--clasico .salon-pos__fila-total {
+    text-align: right !important;
+    font-weight: 950 !important;
+    white-space: nowrap !important;
+}
+
+.salon-pos--clasico .salon-pos__fila-unitario {
+    color: var(--texto-mutado) !important;
+}
+
+.salon-pos--clasico .salon-pos__fila-total {
+    color: var(--dorado-sanmartin, #dfb23e) !important;
+}
+
+/* En modo parcial, el botón Ticket dice Ticket parcial. */
+.salon-pos--clasico .ticket-label-parcial {
+    display: none !important;
+}
+
+.salon-pos--clasico .salon-pos__actionbar--pos.is-parcial .ticket-label-normal {
+    display: none !important;
+}
+
+.salon-pos--clasico .salon-pos__actionbar--pos.is-parcial .ticket-label-parcial {
+    display: inline !important;
+}
+
+/* La grilla se fuerza visible cuando hay productos. */
+.salon-pos--clasico .salon-pos__tabla-wrap.has-products .salon-pos__grilla-header {
+    display: grid !important;
+}
+
+@media (max-width: 760px) {
+    .salon-pos--clasico .salon-pos__grilla-header,
+    .salon-pos--clasico .salon-pos__fila-pos {
+        grid-template-columns: 110px 58px minmax(0, 1fr) 88px 94px !important;
+    }
+
+    .salon-pos--clasico .salon-pos__grilla-header {
+        font-size: .62rem !important;
+    }
+}
+
