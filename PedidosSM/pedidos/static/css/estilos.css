@@ -3503,3 +3503,234 @@ body.bienvenida-menu-abierta {
     }
 }
 
+/* ==========================================================================
+   SISTEMA SM V82 - MODAL SALÓN COMPACTO Y FILAS A ANCHO COMPLETO
+   ========================================================================== */
+
+/* El modal no queda gigante con espacio vacío: mide según contenido. */
+.salon-pos--clasico .salon-pos__comanda-modal {
+    width: min(1050px, calc(100vw - 32px)) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(100vh - 24px) !important;
+}
+
+/* El área interna ya no fuerza altura completa. */
+.salon-pos--clasico .salon-pos__area-comanda:not([hidden]) {
+    flex: 0 1 auto !important;
+    min-height: 0 !important;
+    max-height: calc(100vh - 155px) !important;
+    overflow: hidden !important;
+}
+
+/* La lista ocupa todo el ancho y scrollea solo cuando realmente hace falta. */
+.salon-pos--clasico .salon-pos__tabla-wrap {
+    flex: 0 1 auto !important;
+    min-height: 0 !important;
+    max-height: min(310px, calc(100vh - 330px)) !important;
+    width: 100% !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+.salon-pos--clasico .salon-pos__lista-pos {
+    display: block !important;
+    width: 100% !important;
+    max-height: min(310px, calc(100vh - 330px)) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: thin !important;
+}
+
+/* Cada producto ahora se estira de lado a lado. */
+.salon-pos--clasico .salon-pos__fila-pos {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 150px 85px minmax(0, 1fr) 135px !important;
+    align-items: center !important;
+    box-sizing: border-box !important;
+}
+
+/* Cuando no hay productos, el mensaje queda centrado y no deja huecos raros. */
+.salon-pos--clasico .salon-pos__tabla-vacia {
+    position: relative !important;
+    inset: auto !important;
+    min-height: 96px !important;
+    display: grid !important;
+    place-content: center !important;
+    text-align: center !important;
+    color: var(--texto-mutado) !important;
+    pointer-events: none !important;
+}
+
+.salon-pos--clasico .salon-pos__tabla-vacia[hidden] {
+    display: none !important;
+}
+
+.salon-pos--clasico .salon-pos__estado-seleccion {
+    flex: 0 0 auto !important;
+    min-height: 52px !important;
+}
+
+.salon-pos--clasico .salon-pos__actionbar--pos {
+    flex: 0 0 auto !important;
+}
+
+/* En pantallas más chicas, que no se rompa. */
+@media (max-width: 760px) {
+    .salon-pos--clasico .salon-pos__fila-pos {
+        grid-template-columns: 115px 65px minmax(0, 1fr) 105px !important;
+    }
+
+    .salon-pos--clasico .salon-pos__comanda-modal {
+        width: calc(100vw - 14px) !important;
+        max-height: calc(100vh - 14px) !important;
+    }
+}
+
+/* ==========================================================================
+   SISTEMA SM V83 - ALINEACIÓN MENÚ ADMIN
+   ========================================================================== */
+
+/* Sacamos la barra horizontal fea del menú de pestañas. */
+.panel-tabs--moderno,
+.panel-tabs {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+}
+
+/* La fila del producto queda con columnas fijas y limpias:
+   producto | precio | mostradores | acciones */
+.menu-admin-producto {
+    display: grid !important;
+    grid-template-columns: minmax(330px, 1fr) 175px 190px 245px !important;
+    column-gap: 18px !important;
+    row-gap: 14px !important;
+    align-items: center !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.menu-admin-producto__principal,
+.menu-admin-producto__precio,
+.menu-admin-producto__puestos,
+.menu-admin-producto__acciones {
+    min-width: 0 !important;
+}
+
+/* Precio rápido: input + OK no se pisan más con Mostradores. */
+.menu-admin-precio-form {
+    display: grid !important;
+    grid-template-columns: minmax(105px, 1fr) 48px !important;
+    gap: 8px !important;
+    align-items: center !important;
+    width: 100% !important;
+    max-width: 175px !important;
+}
+
+.menu-admin-precio-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+
+.menu-admin-precio-input input {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    text-align: right !important;
+}
+
+.menu-admin-precio-form button {
+    width: 48px !important;
+    min-width: 48px !important;
+    padding-inline: 0 !important;
+    text-align: center !important;
+}
+
+/* Mostradores queda en su columna, sin meterse en el botón OK. */
+.menu-admin-producto__puestos {
+    width: 100% !important;
+}
+
+.menu-admin-puestos-lista {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    max-width: 190px !important;
+}
+
+.menu-admin-puestos-lista span {
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+/* Acciones siempre alineadas a la derecha en una misma fila. */
+.menu-admin-producto__acciones {
+    justify-content: flex-end !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+}
+
+.menu-admin-btn {
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+}
+
+.menu-admin-btn--estado {
+    min-width: 86px !important;
+}
+
+.menu-admin-btn--editar {
+    min-width: 88px !important;
+}
+
+.menu-admin-btn--borrar {
+    min-width: 38px !important;
+}
+
+/* Toolbar superior: buscador y ayuda prolijos. */
+.menu-admin-toolbar,
+.menu-admin-topbar {
+    align-items: center !important;
+}
+
+.menu-admin-buscador {
+    min-width: 0 !important;
+}
+
+/* En pantallas medianas se apila limpio, sin pisarse. */
+@media (max-width: 1180px) {
+    .menu-admin-producto {
+        grid-template-columns: minmax(300px, 1fr) 170px 170px !important;
+    }
+
+    .menu-admin-producto__acciones {
+        grid-column: 1 / -1 !important;
+        justify-content: flex-start !important;
+    }
+}
+
+@media (max-width: 860px) {
+    .menu-admin-producto {
+        grid-template-columns: 1fr !important;
+    }
+
+    .menu-admin-precio-form {
+        max-width: 230px !important;
+    }
+
+    .menu-admin-puestos-lista {
+        max-width: 100% !important;
+    }
+
+    .menu-admin-producto__acciones {
+        justify-content: flex-start !important;
+        flex-wrap: wrap !important;
+    }
+}
+
