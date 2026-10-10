@@ -4299,3 +4299,59 @@ body:has(#tab-inicio) main {
     }
 }
 
+/* ==========================================================================
+   SISTEMA SM V91 - GRILLA SALÓN + TICKET PARCIAL
+   ========================================================================== */
+
+/* Cabecera limpia arriba de los productos. */
+.salon-pos--clasico .salon-pos__tabla-wrap.has-products .salon-pos__grilla-header {
+    display: grid !important;
+}
+
+.salon-pos--clasico .salon-pos__tabla-wrap.is-empty .salon-pos__grilla-header {
+    display: none !important;
+}
+
+.salon-pos--clasico .salon-pos__grilla-header {
+    grid-template-columns: 150px 85px minmax(0, 1fr) 135px !important;
+    align-items: center !important;
+    padding: 0 18px !important;
+    min-height: 34px !important;
+    border-bottom: 1px solid rgba(148, 163, 184, .24) !important;
+    color: var(--texto-mutado) !important;
+    font-size: .72rem !important;
+    font-weight: 950 !important;
+    letter-spacing: .08em !important;
+    text-transform: uppercase !important;
+}
+
+.salon-pos--clasico .salon-pos__fila-pos {
+    grid-template-columns: 150px 85px minmax(0, 1fr) 135px !important;
+    padding-inline: 18px !important;
+}
+
+/* El botón Ticket sirve también para ticket parcial cuando estás dividiendo. */
+.salon-pos--clasico .salon-pos__btn--ticket {
+    position: relative !important;
+}
+
+.salon-pos--clasico .salon-pos__actionbar--pos.is-parcial .salon-pos__btn--ticket::after {
+    content: " parcial" !important;
+}
+
+@media (max-width: 760px) {
+    .salon-pos--clasico .salon-pos__grilla-header,
+    .salon-pos--clasico .salon-pos__fila-pos {
+        grid-template-columns: 115px 65px minmax(0, 1fr) 105px !important;
+    }
+
+    .salon-pos--clasico .salon-pos__grilla-header {
+        padding-inline: 10px !important;
+        font-size: .66rem !important;
+    }
+
+    .salon-pos--clasico .salon-pos__fila-pos {
+        padding-inline: 10px !important;
+    }
+}
+

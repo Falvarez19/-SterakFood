@@ -4691,7 +4691,8 @@ function eliminarOpinion(opinionId, url) {
             }
         );
     }
-    function imprimirMesa() {
+    
+function imprimirMesa() {
         var cuenta =
             cuentaActual();
         if (
@@ -4703,6 +4704,157 @@ function eliminarOpinion(opinionId, url) {
         ) {
             return Promise.resolve();
         }
+
+        if (
+            modoParcial
+        ) {
+            var resumen =
+                resumenSeleccion(
+                    cuenta
+                );
+            var itemsParciales =
+                obtenerItemsTicket(
+                    cuenta,
+                    true
+                );
+
+            if (
+                !itemsParciales.length
+                ||
+                resumen.cantidad
+                <=
+                0
+            ) {
+                return Swal.fire(
+                    {
+                        icon:
+                            'warning',
+                        title:
+                            'Seleccioná productos',
+                        text:
+                            'Marcá qué productos querés imprimir en este ticket parcial.',
+                        background:
+                            'var(--card-bg)',
+                        color:
+                            'var(--text-color)'
+                    }
+                );
+            }
+
+            return enviarTicket(
+                itemsParciales,
+                'cuenta_mesa_parcial'
+            )
+            .then(
+                function () {
+                    cuenta.items.forEach(
+                        function (item) {
+                            if (
+                                !item.seleccionado
+                            ) {
+                                return;
+                            }
+
+                            var cantidad =
+                                Number(
+                                    item.cant_pagar
+                                    ||
+                                    item.cantidad
+                                );
+
+                            item.cantidad -=
+                                cantidad;
+                            item.seleccionado =
+                                false;
+                            item.cant_pagar =
+                                item.cantidad > 0
+                                    ? item.cantidad
+                                    : 0;
+                        }
+                    );
+
+                    cuenta.items =
+                        cuenta.items.filter(
+                            function (item) {
+                                return (
+                                    Number(
+                                        item.cantidad
+                                        ||
+                                        0
+                                    )
+                                    >
+                                    0
+                                );
+                            }
+                        );
+
+                    recalcular(
+                        cuenta
+                    );
+                    guardar();
+
+                    if (
+                        !cuenta.items.length
+                    ) {
+                        Swal.fire(
+                            {
+                                icon:
+                                    'success',
+                                title:
+                                    'Ticket parcial enviado',
+                                text:
+                                    'La selección se imprimió y la mesa quedó sin productos.',
+                                timer:
+                                    1400,
+                                showConfirmButton:
+                                    false,
+                                background:
+                                    'var(--card-bg)',
+                                color:
+                                    'var(--text-color)'
+                            }
+                        );
+                        liberarMesaActual();
+                        return;
+                    }
+
+                    modoParcial =
+                        false;
+                    filaTeclado =
+                        0;
+
+                    actualizarMesas();
+                    render();
+
+                    return Swal.fire(
+                        {
+                            icon:
+                                'success',
+                            title:
+                                'Ticket parcial enviado',
+                            text:
+                                'La selección se imprimió y se descontó de la mesa principal.',
+                            timer:
+                                1400,
+                            showConfirmButton:
+                                false,
+                            background:
+                                'var(--card-bg)',
+                            color:
+                                'var(--text-color)'
+                        }
+                    );
+                }
+            )
+            .catch(
+                function (error) {
+                    mostrarError(
+                        error
+                    );
+                }
+            );
+        }
+
         return enviarTicket(
             obtenerItemsTicket(
                 cuenta,
@@ -4738,6 +4890,7 @@ function eliminarOpinion(opinionId, url) {
             }
         );
     }
+
     // ======================================================================
     // # COBRAR PARCIAL
     // ======================================================================
@@ -5948,3 +6101,65 @@ document.addEventListener('DOMContentLoaded', function () {
         window.setTimeout(refrescarMesasCuandoCorresponde, 300);
     });
 })();
+
+
+// ==========================================================================
+// SISTEMA SM V91 - GRILLA SALÓN ROBUSTA + TICKET PARCIAL
+// ==========================================================================
+
+(function () {
+    function refrescarGrillaSalon() {
+        var wrap = document.querySelector('.salon-pos__tabla-wrap');
+        var lista = document.getElementById('lista-comanda');
+        var header = document.getElementById('salon-pos-grilla-header');
+
+        if (!wrap || !lista) {
+            return;
+        }
+
+        var hayProductos = lista.querySelectorAll('.salon-pos__fila-pos').length > 0;
+
+        wrap.classList.toggle('has-products', hayProductos);
+        wrap.classList.toggle('is-empty', !hayProductos);
+
+        if (header) {
+            header.style.setProperty('display', hayProductos ? 'grid' : 'none', 'important');
+        }
+    }
+
+    function iniciarGrillaSalonV91() {
+        refrescarGrillaSalon();
+
+        var lista = document.getElementById('lista-comanda');
+        if (lista && lista.dataset.grillaV91 !== '1') {
+            lista.dataset.grillaV91 = '1';
+
+            new MutationObserver(function () {
+                window.requestAnimationFrame(refrescarGrillaSalon);
+                window.setTimeout(refrescarGrillaSalon, 80);
+            }).observe(lista, {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarGrillaSalonV91);
+    } else {
+        iniciarGrillaSalonV91();
+    }
+
+    window.addEventListener('load', iniciarGrillaSalonV91);
+
+    document.addEventListener('click', function () {
+        window.setTimeout(refrescarGrillaSalon, 60);
+        window.setTimeout(refrescarGrillaSalon, 180);
+    });
+
+    document.addEventListener('input', function () {
+        window.setTimeout(refrescarGrillaSalon, 80);
+    });
+})();
+
