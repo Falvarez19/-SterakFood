@@ -5879,3 +5879,215 @@ body:has(.panel-titulo-principal) .navbar {
     }
 }
 
+/* ==========================================================================
+   SISTEMA SM V103 - FORM PRODUCTO ALINEADO Y FINO
+   Corrige alineación real: navbar no tapa, columnas parejas y cajas más prolijas.
+   ========================================================================== */
+
+/* Evita que la navbar fija pise el título. */
+.producto-form-page {
+    max-width: 1010px !important;
+    padding-top: 58px !important;
+    margin-inline: auto !important;
+}
+
+/* Header bajo y bien alineado */
+.producto-form-header {
+    min-height: 44px !important;
+    padding: 9px 14px !important;
+    align-items: center !important;
+}
+
+.producto-form-header h2 {
+    font-size: 1.08rem !important;
+    line-height: 1.1 !important;
+}
+
+.producto-form-kicker {
+    font-size: .61rem !important;
+}
+
+/* Grid general más ordenado */
+.producto-form-grid {
+    display: grid !important;
+    grid-template-columns: minmax(450px, 1fr) minmax(430px, .98fr) !important;
+    grid-template-areas:
+        "datos personalizacion"
+        "datos estado" !important;
+    gap: 10px !important;
+    padding: 10px 14px !important;
+    align-items: stretch !important;
+}
+
+.producto-form-grid > .producto-form-seccion:nth-of-type(1) {
+    grid-area: datos !important;
+}
+
+.producto-form-grid > .producto-form-seccion:nth-of-type(2) {
+    grid-area: estado !important;
+}
+
+.producto-form-grid > .producto-form-seccion:nth-of-type(3) {
+    grid-area: personalizacion !important;
+}
+
+/* Todas las tarjetas con el mismo borde, espesor y respiración. */
+.producto-form-seccion {
+    padding: 10px !important;
+    border-radius: 10px !important;
+    box-sizing: border-box !important;
+}
+
+.producto-form-seccion h3 {
+    margin-bottom: 7px !important;
+    font-size: .88rem !important;
+}
+
+/* Inputs finos pero legibles */
+.producto-form-campo {
+    margin-bottom: 7px !important;
+}
+
+.producto-form-campo > span,
+.producto-form-campo > strong {
+    font-size: .68rem !important;
+    line-height: 1.05 !important;
+}
+
+.producto-form-campo > small {
+    font-size: .61rem !important;
+    line-height: 1.15 !important;
+}
+
+.producto-form-campo input[type='text'],
+.producto-form-campo input[type='number'],
+.producto-form-campo input[type='file'],
+.producto-form-campo textarea,
+.producto-form-campo select {
+    min-height: 31px !important;
+    height: 31px !important;
+    padding: 5px 8px !important;
+    font-size: .82rem !important;
+}
+
+.producto-form-campo textarea {
+    min-height: 58px !important;
+    height: 58px !important;
+}
+
+/* El selector de categoría queda igual de alto que los demás. */
+.categoria-select-display,
+.categoria-select-trigger,
+.producto-form-campo--categoria button,
+.producto-form-campo--categoria .categoria-select {
+    min-height: 31px !important;
+    height: 31px !important;
+    padding-block: 5px !important;
+}
+
+/* Personalización: 2 columnas limpias, sin verse gigante. */
+.producto-form-seccion--personalizacion {
+    grid-column: auto !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 8px !important;
+    align-self: start !important;
+}
+
+.producto-form-seccion-titulo,
+.producto-form-ayuda {
+    grid-column: 1 / -1 !important;
+}
+
+.producto-form-seccion-titulo {
+    min-height: 20px !important;
+}
+
+.producto-form-ayuda {
+    margin: -1px 0 7px !important;
+}
+
+.producto-form-seccion--personalizacion .producto-form-campo {
+    margin-bottom: 6px !important;
+}
+
+.producto-form-seccion--personalizacion input[type='text'],
+.producto-form-seccion--personalizacion textarea {
+    min-height: 31px !important;
+    height: 31px !important;
+}
+
+/* Estado y venta queda alineado abajo de Personalización, sin desbordar. */
+.producto-form-grid > .producto-form-seccion:nth-of-type(2) {
+    align-self: start !important;
+}
+
+.producto-form-switches {
+    gap: 7px !important;
+    margin-bottom: 8px !important;
+}
+
+.producto-form-switch {
+    min-height: 43px !important;
+    padding: 7px 9px !important;
+}
+
+.producto-form-switch strong {
+    font-size: .78rem !important;
+}
+
+.producto-form-switch small {
+    font-size: .62rem !important;
+}
+
+/* Puntos de venta más prolijo y más bajo. */
+.producto-form-puestos ul {
+    max-height: 70px !important;
+    min-height: 36px !important;
+    overflow-y: auto !important;
+}
+
+.producto-form-puestos label {
+    min-height: 27px !important;
+    padding: 5px 8px !important;
+    font-size: .72rem !important;
+}
+
+/* Imagen e input file menos altos */
+.producto-form-imagen-actual {
+    width: 66px !important;
+    height: 46px !important;
+}
+
+/* Footer fino y pegado */
+.producto-form-footer {
+    padding: 8px 14px !important;
+}
+
+.producto-form-btn {
+    min-height: 33px !important;
+    padding: 6px 12px !important;
+    font-size: .82rem !important;
+}
+
+/* Responsive */
+@media (max-width: 1000px) {
+    .producto-form-page {
+        max-width: 96vw !important;
+    }
+
+    .producto-form-grid {
+        grid-template-columns: 1fr !important;
+        grid-template-areas:
+            "datos"
+            "personalizacion"
+            "estado" !important;
+    }
+}
+
+@media (max-width: 560px) {
+    .producto-form-seccion--personalizacion,
+    .producto-form-doble {
+        grid-template-columns: 1fr !important;
+    }
+}
+
