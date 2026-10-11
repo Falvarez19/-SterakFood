@@ -4591,3 +4591,433 @@ body:has(#tab-inicio) main {
     background: var(--dorado-sanmartin, #F6C055) !important;
 }
 
+/* ==========================================================================
+   SISTEMA SM V97 - FIX PRECIO RÁPIDO MENÚ ADMIN
+   Solo corrige el esqueleto del listado para que Precio / Mostradores / Botones
+   no se pisen y el cambio rápido sea clickeable.
+   ========================================================================== */
+
+/* En el panel admin la navbar no debe quedar tapando los inputs al scrollear. */
+body:has(.panel-titulo-principal) .navbar {
+    position: relative !important;
+    top: auto !important;
+    z-index: 20 !important;
+}
+
+/* Fila producto: columnas limpias y separadas. */
+.menu-admin-producto {
+    display: grid !important;
+    grid-template-columns: minmax(300px, 1fr) 250px 210px 255px !important;
+    grid-template-areas: "principal precio puestos acciones" !important;
+    align-items: center !important;
+    gap: 18px !important;
+    width: 100% !important;
+    min-height: 112px !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+}
+
+.menu-admin-producto__principal {
+    grid-area: principal !important;
+    min-width: 0 !important;
+}
+
+.menu-admin-producto__precio {
+    grid-area: precio !important;
+    align-self: center !important;
+    justify-self: stretch !important;
+    margin: 0 !important;
+    min-width: 0 !important;
+    position: relative !important;
+    z-index: 3 !important;
+}
+
+.menu-admin-producto__puestos {
+    grid-area: puestos !important;
+    align-self: center !important;
+    justify-self: stretch !important;
+    margin: 0 !important;
+    min-width: 0 !important;
+    position: relative !important;
+    z-index: 2 !important;
+}
+
+.menu-admin-producto__acciones {
+    grid-area: acciones !important;
+    justify-self: end !important;
+    align-self: center !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex-wrap: nowrap !important;
+    gap: 9px !important;
+    min-width: 0 !important;
+}
+
+/* Labels separados: ya no se montan Precio rápido y Mostradores. */
+.menu-admin-producto__precio small,
+.menu-admin-producto__puestos > small {
+    display: block !important;
+    margin: 0 0 7px !important;
+    line-height: 1.05 !important;
+    font-size: .68rem !important;
+    letter-spacing: .08em !important;
+    font-weight: 950 !important;
+    white-space: nowrap !important;
+    color: var(--texto-mutado) !important;
+}
+
+/* Form de precio: input grande + OK a la derecha. */
+.menu-admin-precio-form {
+    display: grid !important;
+    grid-template-columns: minmax(130px, 1fr) 58px !important;
+    gap: 10px !important;
+    align-items: center !important;
+    width: 100% !important;
+    max-width: none !important;
+    position: relative !important;
+    z-index: 10 !important;
+}
+
+.menu-admin-precio-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    border: 1px solid var(--borde) !important;
+    border-radius: 9px !important;
+    background: var(--bg-color) !important;
+    padding: 0 10px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    pointer-events: auto !important;
+}
+
+.menu-admin-precio-input span {
+    flex: 0 0 auto !important;
+    color: var(--dorado-sanmartin) !important;
+    font-weight: 950 !important;
+}
+
+.menu-admin-precio-input input {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    color: var(--text-color) !important;
+    font-weight: 900 !important;
+    text-align: right !important;
+    pointer-events: auto !important;
+}
+
+.menu-admin-precio-form button {
+    width: 58px !important;
+    min-width: 58px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 9px !important;
+    text-align: center !important;
+    cursor: pointer !important;
+    position: relative !important;
+    z-index: 11 !important;
+    pointer-events: auto !important;
+}
+
+/* Mostradores claro, sin meterse arriba del input. */
+.menu-admin-puestos-lista {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    max-width: 100% !important;
+}
+
+.menu-admin-puestos-lista span {
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+/* Botones de acciones estables. */
+.menu-admin-btn {
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+}
+
+.menu-admin-btn--estado {
+    min-width: 88px !important;
+}
+
+.menu-admin-btn--editar {
+    min-width: 88px !important;
+}
+
+.menu-admin-btn--borrar {
+    min-width: 40px !important;
+}
+
+/* Responsive: cuando no entra, baja prolijo en filas. */
+@media (max-width: 1180px) {
+    .menu-admin-producto {
+        grid-template-columns: minmax(280px, 1fr) 250px 210px !important;
+        grid-template-areas:
+            "principal precio puestos"
+            "acciones acciones acciones" !important;
+        align-items: center !important;
+    }
+
+    .menu-admin-producto__acciones {
+        justify-self: start !important;
+        justify-content: flex-start !important;
+    }
+}
+
+@media (max-width: 820px) {
+    .menu-admin-producto {
+        grid-template-columns: 1fr !important;
+        grid-template-areas:
+            "principal"
+            "precio"
+            "puestos"
+            "acciones" !important;
+        gap: 14px !important;
+        padding: 16px !important;
+    }
+
+    .menu-admin-producto__acciones {
+        justify-self: stretch !important;
+        justify-content: flex-start !important;
+        flex-wrap: wrap !important;
+    }
+
+    .menu-admin-precio-form {
+        max-width: 280px !important;
+    }
+}
+
+/* ==========================================================================
+   SISTEMA SM V98 - LISTADO MENÚ IGUAL AL ESQUELETO STERAK
+   Solo corrige visualmente las filas del apartado Menú.
+   ========================================================================== */
+
+/* Caja de cada producto: 4 columnas limpias */
+.menu-admin-categoria .menu-admin-producto,
+.menu-admin-lista .menu-admin-producto,
+.fila-producto-menu.menu-admin-producto {
+    display: grid !important;
+    grid-template-columns: minmax(300px, 1.55fr) 225px 175px minmax(260px, .95fr) !important;
+    grid-template-areas: "principal precio puestos acciones" !important;
+    align-items: center !important;
+    column-gap: 28px !important;
+    row-gap: 14px !important;
+    width: 100% !important;
+    min-height: 126px !important;
+    padding: 24px 22px !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+}
+
+/* Info del producto */
+.menu-admin-producto__principal {
+    grid-area: principal !important;
+    min-width: 0 !important;
+    align-self: center !important;
+}
+
+.menu-admin-producto__principal h4,
+.menu-admin-producto h4 {
+    margin: 0 0 10px !important;
+    line-height: 1.28 !important;
+    font-size: 1.02rem !important;
+    font-weight: 950 !important;
+}
+
+/* Precio rápido: label arriba, input + OK abajo */
+.menu-admin-producto__precio {
+    grid-area: precio !important;
+    min-width: 0 !important;
+    align-self: center !important;
+    justify-self: stretch !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    position: relative !important;
+    z-index: 5 !important;
+}
+
+.menu-admin-producto__precio > small {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    font-size: .68rem !important;
+    letter-spacing: .08em !important;
+    font-weight: 950 !important;
+    text-transform: uppercase !important;
+    white-space: nowrap !important;
+    color: var(--texto-mutado) !important;
+}
+
+.menu-admin-precio-form {
+    display: grid !important;
+    grid-template-columns: minmax(130px, 1fr) 58px !important;
+    align-items: center !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: 225px !important;
+    margin: 0 !important;
+    position: relative !important;
+    z-index: 30 !important;
+}
+
+.menu-admin-precio-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    box-sizing: border-box !important;
+    pointer-events: auto !important;
+}
+
+.menu-admin-precio-input input {
+    pointer-events: auto !important;
+    cursor: text !important;
+}
+
+.menu-admin-precio-form button {
+    width: 58px !important;
+    min-width: 58px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    pointer-events: auto !important;
+    cursor: pointer !important;
+}
+
+/* Mostradores: columna propia, separada del input */
+.menu-admin-producto__puestos {
+    grid-area: puestos !important;
+    min-width: 0 !important;
+    align-self: center !important;
+    justify-self: stretch !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    position: relative !important;
+    z-index: 4 !important;
+}
+
+.menu-admin-producto__puestos > small {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    font-size: .68rem !important;
+    letter-spacing: .08em !important;
+    font-weight: 950 !important;
+    text-transform: uppercase !important;
+    white-space: nowrap !important;
+    color: var(--texto-mutado) !important;
+}
+
+.menu-admin-puestos-lista {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.menu-admin-puestos-lista span {
+    display: inline-flex !important;
+    align-items: center !important;
+    max-width: 160px !important;
+    min-height: 28px !important;
+    padding: 6px 10px !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* Acciones a la derecha como Sterak */
+.menu-admin-producto__acciones {
+    grid-area: acciones !important;
+    align-self: center !important;
+    justify-self: end !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex-wrap: nowrap !important;
+    gap: 9px !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+}
+
+.menu-admin-btn,
+.menu-admin-btn--estado,
+.menu-admin-btn--editar,
+.menu-admin-btn--borrar {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+}
+
+.menu-admin-btn--estado {
+    min-width: 96px !important;
+}
+
+.menu-admin-btn--editar {
+    min-width: 96px !important;
+}
+
+.menu-admin-btn--borrar {
+    width: 42px !important;
+    min-width: 42px !important;
+}
+
+/* Responsive: cuando no entra, no pisa nada */
+@media (max-width: 1180px) {
+    .menu-admin-categoria .menu-admin-producto,
+    .menu-admin-lista .menu-admin-producto,
+    .fila-producto-menu.menu-admin-producto {
+        grid-template-columns: minmax(280px, 1fr) 225px 170px !important;
+        grid-template-areas:
+            "principal precio puestos"
+            "acciones acciones acciones" !important;
+    }
+
+    .menu-admin-producto__acciones {
+        justify-self: start !important;
+        justify-content: flex-start !important;
+        flex-wrap: wrap !important;
+    }
+}
+
+@media (max-width: 820px) {
+    .menu-admin-categoria .menu-admin-producto,
+    .menu-admin-lista .menu-admin-producto,
+    .fila-producto-menu.menu-admin-producto {
+        grid-template-columns: 1fr !important;
+        grid-template-areas:
+            "principal"
+            "precio"
+            "puestos"
+            "acciones" !important;
+        padding: 18px !important;
+    }
+
+    .menu-admin-precio-form {
+        max-width: 280px !important;
+    }
+}
+

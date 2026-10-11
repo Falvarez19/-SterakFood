@@ -6432,3 +6432,30 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('load', iniciarPopupCarouselSM);
 })();
 
+
+// ==========================================================================
+// SISTEMA SM V97 - PRECIO RÁPIDO ROBUSTO
+// ==========================================================================
+(function () {
+    function iniciarPrecioRapidoV97() {
+        document.querySelectorAll('.menu-admin-precio-form').forEach(function (form) {
+            if (form.dataset.precioRapidoV97 === '1') return;
+            form.dataset.precioRapidoV97 = '1';
+
+            form.addEventListener('submit', function (event) {
+                if (typeof window.editarPrecioAjax === 'function') {
+                    window.editarPrecioAjax(event, form);
+                }
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarPrecioRapidoV97);
+    } else {
+        iniciarPrecioRapidoV97();
+    }
+
+    window.addEventListener('load', iniciarPrecioRapidoV97);
+})();
+
