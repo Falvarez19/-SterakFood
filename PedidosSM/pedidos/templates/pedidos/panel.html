@@ -963,11 +963,66 @@
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
 
-                <label class="config-fila {% if not welcome_image_available %}is-disabled{% endif %}">
-                    <span><strong>Popup de bienvenida</strong><small>{% if welcome_image_available %}Muestra una imagen de bienvenida al abrir el menú.{% else %}Agregá static/img/bienvenida_buffet.webp para habilitarlo.{% endif %}</small></span>
-                    <input type="checkbox" data-config-campo="mostrar_bienvenida" {% if configuracion.mostrar_bienvenida %}checked{% endif %} {% if not welcome_image_available %}disabled{% endif %}>
-                    <i class="config-switch" aria-hidden="true"></i>
-                </label>
+                <div class="config-fila config-fila--popup {% if not welcome_image_available %}is-disabled{% endif %}">
+                    <span>
+                        <strong>Popup de bienvenida</strong>
+                        <small>
+                            Subí una foto para mostrarla cuando abran el menú público.
+                            {% if not welcome_image_available %}Primero cargá una imagen para poder activarlo.{% endif %}
+                        </small>
+                    </span>
+
+                    <label class="config-switch-label" title="Activar popup de bienvenida">
+                        <input type="checkbox" data-config-campo="mostrar_bienvenida" {% if configuracion.mostrar_bienvenida %}checked{% endif %} {% if not welcome_image_available %}disabled{% endif %}>
+                        <i class="config-switch" aria-hidden="true"></i>
+                    </label>
+                </div>
+
+                <div class="popup-bienvenida-panel">
+                    {% if welcome_image_available %}
+                        <div class="popup-bienvenida-preview">
+                            <img src="{{ welcome_image_url }}" alt="Foto actual del popup de bienvenida">
+                            <div>
+                                <strong>Foto actual cargada</strong>
+                                <small>Podés reemplazarla subiendo otra imagen.</small>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="popup-bienvenida-vacia">
+                            <strong>Sin foto cargada</strong>
+                            <small>Subí una imagen JPG, PNG o WEBP para usarla como popup.</small>
+                        </div>
+                    {% endif %}
+
+                    <form
+                        action="{% url 'pedidos:subir_popup_bienvenida' %}"
+                        method="post"
+                        enctype="multipart/form-data"
+                        class="popup-bienvenida-form"
+                    >
+                        {% csrf_token %}
+                        <label class="popup-bienvenida-file">
+                            <span>📷 Subir foto</span>
+                            <input type="file" name="popup_bienvenida" accept="image/png,image/jpeg,image/webp" required>
+                        </label>
+                        <button type="submit" class="config-accion-link">
+                            Guardar foto
+                        </button>
+                    </form>
+
+                    {% if welcome_image_available %}
+                        <form
+                            action="{% url 'pedidos:eliminar_popup_bienvenida' %}"
+                            method="post"
+                            class="popup-bienvenida-delete-form"
+                        >
+                            {% csrf_token %}
+                            <button type="submit" class="config-accion-link is-danger" onclick="return confirm('¿Eliminar la foto actual del popup?');">
+                                🗑️ Eliminar foto
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
             </div>
 
             <div class="config-grupo">

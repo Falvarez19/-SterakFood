@@ -52,8 +52,52 @@ def pedidos_online_habilitados(config):
     return config.buffet_habilitado
 
 
+def obtener_popup_bienvenida_archivo():
+    carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
+    extensiones = ['webp', 'png', 'jpg', 'jpeg']
+
+    for extension in extensiones:
+        ruta = os.path.join(carpeta_popup, f'bienvenida_popup.{extension}')
+        if os.path.exists(ruta):
+            return ruta
+
+    ruta_static = finders.find('img/bienvenida_buffet.webp')
+    if ruta_static:
+        return ruta_static
+
+    return None
+
+
 def bienvenida_disponible():
-    return bool(finders.find('img/bienvenida_buffet.webp'))
+    return bool(obtener_popup_bienvenida_archivo())
+
+
+def bienvenida_popup_url():
+    ruta = obtener_popup_bienvenida_archivo()
+
+    if not ruta:
+        return ''
+
+    carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
+
+    try:
+        if os.path.commonpath([os.path.abspath(ruta), os.path.abspath(carpeta_popup)]) == os.path.abspath(carpeta_popup):
+            nombre_archivo = os.path.basename(ruta)
+            version = int(os.path.getmtime(ruta))
+            return f"{settings.MEDIA_URL}popup/{nombre_archivo}?v={version}"
+    except ValueError:
+        pass
+
+    # Imagen incluida en static como fallback.
+    return f"{settings.STATIC_URL}img/bienvenida_buffet.webp"
+
+
+def limpiar_popup_bienvenida_media():
+    carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
+    for extension in ['webp', 'png', 'jpg', 'jpeg']:
+        ruta = os.path.join(carpeta_popup, f'bienvenida_popup.{extension}')
+        if os.path.exists(ruta):
+            os.remove(ruta)
 
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
@@ -186,6 +230,7 @@ def inicio(request):
             'mostrar_opiniones': getattr(config, 'mostrar_opiniones', True),
             'mostrar_google_reviews': getattr(config, 'mostrar_google_reviews', True),
             'welcome_modal_enabled': getattr(config, 'mostrar_bienvenida', False) and bienvenida_disponible(),
+            'bienvenida_popup_url': bienvenida_popup_url(),
             'salon_habilitado': getattr(config, 'salon_habilitado', True),
             'cierre_automatico_en_curso': cierre_automatico_en_curso(config),
             'google_review_url': getattr(settings, 'GOOGLE_REVIEW_URL', ''),
@@ -533,6 +578,7 @@ def panel_control(request):
         'configuracion': config,
         'salon_habilitado': getattr(config, 'salon_habilitado', True),
         'welcome_image_available': bienvenida_disponible(),
+        'welcome_image_url': bienvenida_popup_url(),
         'ventas_hoy_total': ventas_hoy_total,
         'pedidos_pendientes_count': pedidos_pendientes_count,
         'pedidos_preparacion_count': pedidos_preparacion_count,
@@ -938,6 +984,70 @@ def actualizar_configuracion(request):
         'mostrar_bienvenida': config.mostrar_bienvenida,
         'salon_habilitado': config.salon_habilitado,
     })
+
+
+@csrf_exempt
+def subir_popup_bienvenida(request):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+
+    if request.method != 'POST':
+        return redirect('pedidos:panel_control')
+
+    archivo = request.FILES.get('popup_bienvenida')
+
+    if not archivo:
+        messages.error(request, 'Seleccioná una imagen para el popup.')
+        return redirect('pedidos:panel_control')
+
+    extension = os.path.splitext(archivo.name)[1].lower().replace('.', '')
+    extensiones_validas = {'jpg', 'jpeg', 'png', 'webp'}
+
+    if extension not in extensiones_validas:
+        messages.error(request, 'Usá una imagen JPG, PNG o WEBP.')
+        return redirect('pedidos:panel_control')
+
+    if archivo.size > 5 * 1024 * 1024:
+        messages.error(request, 'La imagen no puede pesar más de 5 MB.')
+        return redirect('pedidos:panel_control')
+
+    carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
+    os.makedirs(carpeta_popup, exist_ok=True)
+
+    limpiar_popup_bienvenida_media()
+
+    nombre_final = f'bienvenida_popup.{extension}'
+    ruta_final = os.path.join(carpeta_popup, nombre_final)
+
+    with open(ruta_final, 'wb+') as destino:
+        for chunk in archivo.chunks():
+            destino.write(chunk)
+
+    config = obtener_configuracion()
+    config.mostrar_bienvenida = True
+    config.save(update_fields=['mostrar_bienvenida'])
+
+    messages.success(request, 'Foto del popup actualizada.')
+    return redirect('pedidos:panel_control')
+
+
+@csrf_exempt
+def eliminar_popup_bienvenida(request):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+
+    if request.method != 'POST':
+        return redirect('pedidos:panel_control')
+
+    limpiar_popup_bienvenida_media()
+
+    config = obtener_configuracion()
+    config.mostrar_bienvenida = False
+    config.save(update_fields=['mostrar_bienvenida'])
+
+    messages.success(request, 'Foto del popup eliminada.')
+    return redirect('pedidos:panel_control')
+
 
 def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'):

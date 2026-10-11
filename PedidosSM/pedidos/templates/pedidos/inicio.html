@@ -3,6 +3,7 @@
 {% block title %}Menú {{ puesto_activo.nombre }} | Buffet Club San Martín{% endblock %}
 {% block content %}
 
+    {% if welcome_modal_enabled and bienvenida_popup_url %}
     <!-- # MODAL DE BIENVENIDA DEL MENÚ -->
     <div
         id="modal-bienvenida-menu"
@@ -30,12 +31,13 @@
             </button>
 
             <img
-                src="{% static 'img/bienvenida_buffet.webp' %}"
+                src="{{ bienvenida_popup_url }}"
                 alt="Bienvenido al Buffet Club San Martín. Podés pedir al mozo o hacer tu pedido desde el celular."
                 class="bienvenida-menu-modal__imagen"
             >
         </div>
     </div>
+    {% endif %}
     {% if not buffet_habilitado %}
     <div class="aviso-pedidos-pausados">
         ⚠️ LOS PEDIDOS POR EL CELULAR ESTÁN DESACTIVADOS POR ALTA DEMANDA
