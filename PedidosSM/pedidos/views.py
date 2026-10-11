@@ -852,16 +852,27 @@ def seguimiento_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
+@csrf_exempt
 def actualizar_configuracion(request):
     if not request.session.get('dashboard_auth'):
-        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado. Volvé a iniciar sesión en el panel.'}, status=403)
 
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
 
+    # Acepta FormData normal y también JSON por si el navegador no manda bien el form.
+    if request.POST:
+        campo = request.POST.get('campo', '').strip()
+        valor = request.POST.get('valor', '').strip()
+    else:
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            payload = {}
+        campo = str(payload.get('campo', '')).strip()
+        valor = str(payload.get('valor', '')).strip()
+
     config = obtener_configuracion()
-    campo = request.POST.get('campo', '').strip()
-    valor = request.POST.get('valor', '').strip()
 
     campos_booleanos = {
         'buffet_habilitado',
@@ -877,40 +888,43 @@ def actualizar_configuracion(request):
     campos_actualizados = []
 
     if campo in campos_booleanos:
-        setattr(config, campo, valor.lower() in {'1', 'true', 'on', 'yes'})
+        setattr(config, campo, valor.lower() in {'1', 'true', 'on', 'yes', 'si', 'sí'})
         campos_actualizados.append(campo)
 
     elif campo == 'descuento_efectivo_porcentaje':
         try:
             config.descuento_efectivo_porcentaje = max(0, min(int(valor), 100))
-        except ValueError:
+        except (TypeError, ValueError):
             return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un porcentaje válido.'}, status=400)
         campos_actualizados.append(campo)
 
     elif campo == 'hora_cierre':
         try:
             config.hora_cierre = datetime.strptime(valor, '%H:%M').time()
-        except ValueError:
+        except (TypeError, ValueError):
             return JsonResponse({'status': 'error', 'mensaje': 'Ingresá una hora válida.'}, status=400)
         campos_actualizados.append(campo)
 
     else:
         return JsonResponse({'status': 'error', 'mensaje': 'Configuración no permitida.'}, status=400)
 
+    # Si el cierre automático está prendido y ya pasó la hora, pausa pedidos.
     if cierre_automatico_en_curso(config) and config.buffet_habilitado:
         config.buffet_habilitado = False
         if 'buffet_habilitado' not in campos_actualizados:
             campos_actualizados.append('buffet_habilitado')
 
     config.save(update_fields=campos_actualizados)
+    config.refresh_from_db()
 
     if campo == 'hora_cierre':
-        valor_respuesta = config.hora_cierre.strftime('%H:%M')
+        valor_respuesta = config.hora_cierre.strftime('%H:%M') if config.hora_cierre else ''
     else:
         valor_respuesta = getattr(config, campo)
 
     return JsonResponse({
         'status': 'ok',
+        'mensaje': 'Configuración guardada.',
         'campo': campo,
         'valor': valor_respuesta,
         'buffet_habilitado': config.buffet_habilitado,
@@ -918,8 +932,12 @@ def actualizar_configuracion(request):
         'descuento_efectivo_porcentaje': config.descuento_efectivo_porcentaje,
         'cierre_automatico_activo': config.cierre_automatico_activo,
         'hora_cierre': config.hora_cierre.strftime('%H:%M') if config.hora_cierre else '',
+        'mostrar_promociones': config.mostrar_promociones,
+        'mostrar_opiniones': config.mostrar_opiniones,
+        'mostrar_google_reviews': config.mostrar_google_reviews,
+        'mostrar_bienvenida': config.mostrar_bienvenida,
+        'salon_habilitado': config.salon_habilitado,
     })
-
 
 def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'):

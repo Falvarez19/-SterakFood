@@ -6040,9 +6040,7 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 
 
-// ==========================================================================
-// SISTEMA SM V88 - SWITCH CONFIG ROBUSTO
-// Hace que los switches guarden aunque el click caiga sobre la perilla visual.
+
 // ==========================================================================
 
 (function () {
@@ -6178,3 +6176,175 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 })();
 
+
+// ==========================================================================
+// SISTEMA SM V93 - CONFIGURACIÓN ROBUSTA
+// Guarda switches de Configuración y recarga para reflejar el cambio real.
+// ==========================================================================
+
+(function () {
+    function obtenerCsrfConfigV93() {
+        var input = document.querySelector('#config-csrf-form input[name="csrfmiddlewaretoken"]');
+        if (input && input.value) {
+            return input.value;
+        }
+
+        var cookie = document.cookie.split(';').map(function (c) { return c.trim(); }).find(function (c) {
+            return c.indexOf('csrftoken=') === 0;
+        });
+
+        return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
+    }
+
+    function estadoConfigV93(mensaje, tipo) {
+        var estado = document.getElementById('config-estado-guardado');
+        if (!estado) return;
+
+        estado.textContent = mensaje || '';
+        estado.classList.toggle('is-error', tipo === 'error');
+
+        if (mensaje && tipo !== 'error') {
+            window.clearTimeout(estado.dataset.timer);
+            estado.dataset.timer = window.setTimeout(function () {
+                estado.textContent = '';
+            }, 2600);
+        }
+    }
+
+    window.guardarConfiguracion = async function guardarConfiguracion(elemento) {
+        var panel = document.querySelector('.config-sistema');
+        if (!panel || !elemento) return;
+
+        var campo = elemento.dataset.configCampo;
+        if (!campo) return;
+
+        var url = panel.dataset.configUrl || '/dashboard/configuracion/actualizar/';
+        var valor = elemento.type === 'checkbox' ? (elemento.checked ? 'true' : 'false') : elemento.value;
+        var valorAnterior = elemento.type === 'checkbox' ? !elemento.checked : elemento.defaultValue;
+
+        if (campo === 'descuento_efectivo_porcentaje') {
+            var numero = parseInt(valor || '0', 10);
+            if (Number.isNaN(numero)) numero = 0;
+            numero = Math.max(0, Math.min(numero, 100));
+            elemento.value = numero;
+            valor = String(numero);
+        }
+
+        if (campo === 'hora_cierre' && !valor) {
+            estadoConfigV93('Ingresá una hora válida.', 'error');
+            return;
+        }
+
+        var datos = new FormData();
+        datos.append('campo', campo);
+        datos.append('valor', valor);
+
+        elemento.disabled = true;
+        estadoConfigV93('Guardando...');
+
+        try {
+            var response = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRFToken': obtenerCsrfConfigV93(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: datos
+            });
+
+            var data = await response.json().catch(function () {
+                return {status: 'error', mensaje: 'Respuesta inválida del servidor.'};
+            });
+
+            if (!response.ok || data.status !== 'ok') {
+                throw new Error(data.mensaje || 'No se pudo guardar la configuración.');
+            }
+
+            if (elemento.type !== 'checkbox') {
+                elemento.defaultValue = elemento.value;
+            }
+
+            estadoConfigV93('Guardado ✓');
+
+            // Recargamos para que el panel, menú público y banners tomen el estado real.
+            window.setTimeout(function () {
+                window.location.reload();
+            }, 550);
+
+        } catch (error) {
+            console.error(error);
+            estadoConfigV93(error.message || 'No se pudo guardar.', 'error');
+
+            if (elemento.type === 'checkbox') {
+                elemento.checked = valorAnterior;
+            } else {
+                elemento.value = valorAnterior;
+            }
+
+            window.alert(error.message || 'No se pudo guardar la configuración.');
+        } finally {
+            elemento.disabled = false;
+        }
+    };
+
+    function inputDeSwitch(switchVisual) {
+        if (!switchVisual) return null;
+
+        var label = switchVisual.closest('label');
+        var input = label ? label.querySelector('input[type="checkbox"][data-config-campo]') : null;
+
+        if (!input) {
+            input = switchVisual.previousElementSibling;
+        }
+
+        if (!input || !input.dataset || !input.dataset.configCampo) {
+            return null;
+        }
+
+        return input;
+    }
+
+    function iniciarConfigV93() {
+        var panel = document.querySelector('.config-sistema');
+        if (!panel || panel.dataset.configV93 === '1') return;
+
+        panel.dataset.configV93 = '1';
+
+        // Click sobre la perilla visual: manejamos nosotros, antes del label.
+        panel.addEventListener('click', function (event) {
+            var switchVisual = event.target.closest('.config-switch');
+            if (!switchVisual || !panel.contains(switchVisual)) return;
+
+            var input = inputDeSwitch(switchVisual);
+            if (!input || input.disabled) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+            if (typeof event.stopImmediatePropagation === 'function') {
+                event.stopImmediatePropagation();
+            }
+
+            input.checked = !input.checked;
+            window.guardarConfiguracion(input);
+        }, true);
+
+        // Cambios sobre input real / time / number.
+        panel.querySelectorAll('[data-config-campo]').forEach(function (campo) {
+            if (campo.dataset.configV93Ready === '1') return;
+            campo.dataset.configV93Ready = '1';
+
+            campo.addEventListener('change', function () {
+                window.guardarConfiguracion(campo);
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarConfigV93);
+    } else {
+        iniciarConfigV93();
+    }
+
+    window.addEventListener('load', iniciarConfigV93);
+})();
