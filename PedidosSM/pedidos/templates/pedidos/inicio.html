@@ -95,6 +95,7 @@
     </header>
     <main class="container menu-principal-moderno">
         {% regroup productos by categoria.nombre as categorias_lista %}
+        {% if mostrar_promociones %}
         <!-- # PROMOCIONES -->
         <section
             id="zona-promos"
@@ -226,10 +227,12 @@
                 </div>
             {% endif %}
         </section>
+        {% endif %}
         <!-- =====================================================
              OPINIONES Y RESEÑAS
              ===================================================== -->
 
+        {% if mostrar_opiniones or mostrar_google_reviews %}
         <section class="feedback-cliente">
             <div class="feedback-cliente__header">
                 <span class="categoria-kicker">TU OPINIÓN IMPORTA</span>
@@ -237,6 +240,7 @@
             </div>
 
             <div class="feedback-cliente__grid">
+                {% if mostrar_google_reviews %}
                 <a
                     href="https://share.google/8KFezox0rrf2E9vwa"
                     target="_blank"
@@ -250,7 +254,9 @@
                         <span class="feedback-card__accion">Opinar en Google →</span>
                     </div>
                 </a>
+                {% endif %}
 
+                {% if mostrar_opiniones %}
                 <button
                     type="button"
                     class="feedback-card feedback-card--privado"
@@ -263,9 +269,13 @@
                         <span class="feedback-card__accion">Hacenos saber →</span>
                     </div>
                 </button>
+                {% endif %}
             </div>
         </section>
 
+                {% endif %}
+
+{% if mostrar_opiniones %}
         <!-- =====================================================
              MODAL DE OPINIÓN PRIVADA
              ===================================================== -->
@@ -328,6 +338,8 @@
                 </form>
             </div>
         </div>
+
+        {% endif %}
 
         <!-- # CARTA COMPLETA -->
         <section class="menu-completo-header">

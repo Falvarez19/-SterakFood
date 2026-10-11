@@ -16,6 +16,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.cache import never_cache
 from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
@@ -162,6 +163,7 @@ def limpiar_popup_bienvenida_media(nombre_archivo=None):
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
 # ==========================================================================
 
+@never_cache
 def bienvenida(request):
     config = obtener_configuracion()
     buffet_habilitado = pedidos_online_habilitados(config)
@@ -170,6 +172,7 @@ def bienvenida(request):
         'puestos': puestos,
         'buffet_habilitado': buffet_habilitado
     })
+@never_cache
 def inicio(request):
     config = obtener_configuracion()
     buffet_habilitado = pedidos_online_habilitados(config)
