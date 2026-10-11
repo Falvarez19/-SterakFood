@@ -6091,3 +6091,72 @@ body:has(.panel-titulo-principal) .navbar {
     }
 }
 
+
+/* ==========================================================================
+   SISTEMA SM V104 - PUNTOS DE VENTA DEBAJO DE IMAGEN
+   Aprovecha mejor la columna izquierda y libera la derecha.
+   ========================================================================== */
+
+.producto-form-page {
+    max-width: 1040px !important;
+}
+
+.producto-form-grid {
+    grid-template-columns: minmax(500px, 1.08fr) minmax(390px, 0.92fr) !important;
+    gap: 10px !important;
+    align-items: start !important;
+}
+
+.producto-form-grid > .producto-form-seccion:nth-of-type(1),
+.producto-form-grid > .producto-form-seccion:nth-of-type(2),
+.producto-form-grid > .producto-form-seccion:nth-of-type(3) {
+    align-self: start !important;
+}
+
+.producto-form-campo--puestos-bajo {
+    margin-top: 8px !important;
+}
+
+.producto-form-campo--puestos-bajo > span {
+    display: block !important;
+    margin-bottom: 6px !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos {
+    border: 1px solid rgba(255,255,255,.08) !important;
+    border-radius: 10px !important;
+    background: rgba(8,10,14,.55) !important;
+    padding: 8px !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos ul {
+    max-height: 82px !important;
+    min-height: 44px !important;
+    overflow-y: auto !important;
+    margin: 0 !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos label {
+    min-height: 28px !important;
+    padding: 5px 8px !important;
+    font-size: .74rem !important;
+}
+
+.producto-form-imagen-actual {
+    margin-bottom: 7px !important;
+}
+
+.producto-form-grid > .producto-form-seccion:nth-of-type(2) .producto-form-switches {
+    margin-bottom: 0 !important;
+}
+
+.producto-form-grid > .producto-form-seccion:nth-of-type(2) {
+    padding-bottom: 8px !important;
+}
+
+@media (max-width: 1000px) {
+    .producto-form-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+

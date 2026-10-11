@@ -85,6 +85,13 @@
                         {% endif %}
                         {{ form.imagen }}
                     </label>
+
+                    <div class="producto-form-campo producto-form-campo--puestos-bajo">
+                        <span>Puntos de venta</span>
+                        <div class="producto-form-puestos">
+                            {{ form.puntos_venta }}
+                        </div>
+                    </div>
                 </section>
 
                 <section class="producto-form-seccion">
@@ -110,12 +117,7 @@
                         {% endif %}
                     </div>
 
-                    <div class="producto-form-campo">
-                        <span>Puntos de venta</span>
-                        <div class="producto-form-puestos">
-                            {{ form.puntos_venta }}
-                        </div>
-                    </div>
+
                 </section>
 
                 <section class="producto-form-seccion producto-form-seccion--personalizacion">
