@@ -5231,3 +5231,401 @@ body:has(.panel-titulo-principal) .navbar {
     }
 }
 
+
+/* ==========================================================================
+   SISTEMA SM V100 - FORMULARIO DE PRODUCTO MÁS COMPACTO
+   Hace la pantalla de alta/edición más chica y cómoda de cargar.
+   ========================================================================== */
+.producto-form-page {
+    max-width: 980px !important;
+    padding-top: 14px !important;
+}
+.producto-form-card {
+    border-radius: 14px !important;
+}
+.producto-form-header {
+    gap: 14px !important;
+    padding: 16px 18px !important;
+}
+.producto-form-kicker {
+    font-size: .68rem !important;
+    margin-bottom: 2px !important;
+}
+.producto-form-header h2 {
+    font-size: 1.28rem !important;
+    line-height: 1.2 !important;
+}
+.producto-form-header p {
+    margin-top: 4px !important;
+    font-size: .83rem !important;
+}
+.producto-form-volver {
+    padding: 7px 11px !important;
+    font-size: .9rem !important;
+}
+.producto-form-alerta {
+    margin: 12px 18px 0 !important;
+    padding: 10px 12px !important;
+}
+.producto-form-grid {
+    grid-template-columns: 1.18fr .82fr !important;
+    gap: 12px !important;
+    padding: 14px 18px !important;
+}
+.producto-form-seccion {
+    padding: 14px !important;
+    border-radius: 11px !important;
+}
+.producto-form-seccion--personalizacion {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0 12px !important;
+}
+.producto-form-seccion h3 {
+    margin: 0 0 10px !important;
+    font-size: .98rem !important;
+}
+.producto-form-seccion-titulo small,
+.producto-form-ayuda {
+    font-size: .74rem !important;
+}
+.producto-form-ayuda {
+    margin: -2px 0 10px !important;
+}
+.producto-form-doble {
+    gap: 10px !important;
+}
+.producto-form-campo {
+    gap: 4px !important;
+    margin-bottom: 10px !important;
+}
+.producto-form-campo > span,
+.producto-form-campo > strong {
+    font-size: .75rem !important;
+}
+.producto-form-campo > small {
+    font-size: .69rem !important;
+    line-height: 1.28 !important;
+}
+.producto-form-campo input[type='text'],
+.producto-form-campo input[type='number'],
+.producto-form-campo input[type='file'],
+.producto-form-campo textarea,
+.producto-form-campo select {
+    min-height: 38px !important;
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+}
+.producto-form-campo textarea {
+    min-height: 92px !important;
+    resize: vertical !important;
+}
+.producto-form-imagen-actual {
+    width: 92px !important;
+    height: 68px !important;
+}
+.producto-form-switches {
+    gap: 8px !important;
+    margin-bottom: 12px !important;
+}
+.producto-form-switch {
+    gap: 9px !important;
+    padding: 10px !important;
+}
+.producto-form-switch strong { font-size: .86rem !important; }
+.producto-form-switch small { font-size: .73rem !important; line-height: 1.25 !important; }
+.producto-form-puestos ul {
+    gap: 6px !important;
+}
+.producto-form-puestos label {
+    padding: 6px 9px !important;
+    font-size: .78rem !important;
+}
+.producto-form-footer {
+    position: sticky !important;
+    bottom: 0 !important;
+    z-index: 5 !important;
+    gap: 10px !important;
+    padding: 12px 18px !important;
+    background: color-mix(in srgb, var(--card-bg) 94%, var(--bg-color) 6%) !important;
+    backdrop-filter: blur(4px) !important;
+}
+.producto-form-btn {
+    min-height: 40px !important;
+    padding: 8px 14px !important;
+}
+
+@media (max-width: 1080px) {
+    .producto-form-seccion--personalizacion {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (max-width: 780px) {
+    .producto-form-grid {
+        grid-template-columns: 1fr !important;
+        padding: 12px !important;
+    }
+    .producto-form-seccion--personalizacion {
+        grid-template-columns: 1fr !important;
+    }
+    .producto-form-header {
+        padding: 14px !important;
+    }
+    .producto-form-footer {
+        padding: 12px !important;
+    }
+}
+
+/* ==========================================================================
+   SISTEMA SM V101 - FORMULARIO PRODUCTO ULTRA COMPACTO
+   Carga rápida: menos alto, menos espacios, más campos visibles sin bajar.
+   ========================================================================== */
+
+.producto-form-page {
+    max-width: 940px !important;
+    padding-top: 8px !important;
+}
+
+.producto-form-card {
+    border-radius: 12px !important;
+}
+
+.producto-form-header {
+    padding: 10px 14px !important;
+    gap: 10px !important;
+    align-items: center !important;
+}
+
+.producto-form-kicker {
+    font-size: .63rem !important;
+    margin-bottom: 1px !important;
+    letter-spacing: .10em !important;
+}
+
+.producto-form-header h2 {
+    font-size: 1.12rem !important;
+    line-height: 1.05 !important;
+}
+
+.producto-form-header p {
+    display: none !important;
+}
+
+.producto-form-volver {
+    padding: 6px 9px !important;
+    font-size: .82rem !important;
+    border-radius: 8px !important;
+}
+
+.producto-form-alerta {
+    margin: 8px 14px 0 !important;
+    padding: 8px 10px !important;
+    font-size: .8rem !important;
+}
+
+.producto-form-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr) !important;
+    gap: 8px !important;
+    padding: 10px 14px !important;
+    align-items: start !important;
+}
+
+.producto-form-seccion {
+    padding: 10px !important;
+    border-radius: 10px !important;
+}
+
+.producto-form-seccion h3 {
+    margin: 0 0 7px !important;
+    font-size: .88rem !important;
+}
+
+.producto-form-doble {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+}
+
+.producto-form-campo {
+    gap: 3px !important;
+    margin-bottom: 7px !important;
+}
+
+.producto-form-campo > span,
+.producto-form-campo > strong {
+    font-size: .69rem !important;
+    line-height: 1.05 !important;
+}
+
+.producto-form-campo > small {
+    font-size: .64rem !important;
+    line-height: 1.18 !important;
+    margin-top: 1px !important;
+}
+
+.producto-form-campo input[type='text'],
+.producto-form-campo input[type='number'],
+.producto-form-campo input[type='file'],
+.producto-form-campo textarea,
+.producto-form-campo select {
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 6px 8px !important;
+    border-radius: 7px !important;
+    font-size: .86rem !important;
+}
+
+.producto-form-campo textarea {
+    min-height: 56px !important;
+    height: 56px !important;
+    resize: vertical !important;
+}
+
+.producto-form-imagen-actual {
+    width: 70px !important;
+    height: 48px !important;
+    border-radius: 7px !important;
+}
+
+/* Estado y puntos de venta más bajos */
+.producto-form-switches {
+    gap: 6px !important;
+    margin-bottom: 8px !important;
+}
+
+.producto-form-switch {
+    min-height: 46px !important;
+    padding: 7px 8px !important;
+    gap: 7px !important;
+    border-radius: 8px !important;
+}
+
+.producto-form-switch input {
+    width: 17px !important;
+    height: 17px !important;
+    margin-top: 1px !important;
+}
+
+.producto-form-switch strong {
+    font-size: .78rem !important;
+    line-height: 1.1 !important;
+}
+
+.producto-form-switch small {
+    font-size: .65rem !important;
+    line-height: 1.15 !important;
+}
+
+.producto-form-puestos ul {
+    gap: 5px !important;
+    max-height: 96px !important;
+    overflow-y: auto !important;
+    padding-right: 4px !important;
+}
+
+.producto-form-puestos label {
+    padding: 5px 8px !important;
+    font-size: .72rem !important;
+    border-radius: 7px !important;
+}
+
+/* Personalización súper compacta en 4 columnas cuando entra */
+.producto-form-seccion--personalizacion {
+    grid-column: 1 / -1 !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0 8px !important;
+    padding-bottom: 6px !important;
+}
+
+.producto-form-seccion-titulo,
+.producto-form-ayuda {
+    grid-column: 1 / -1 !important;
+}
+
+.producto-form-seccion-titulo {
+    min-height: 22px !important;
+}
+
+.producto-form-seccion-titulo small,
+.producto-form-ayuda {
+    font-size: .66rem !important;
+}
+
+.producto-form-ayuda {
+    margin: -2px 0 7px !important;
+}
+
+.producto-form-seccion--personalizacion .producto-form-campo {
+    margin-bottom: 6px !important;
+}
+
+.producto-form-seccion--personalizacion textarea,
+.producto-form-seccion--personalizacion input[type='text'] {
+    min-height: 32px !important;
+    height: 32px !important;
+}
+
+/* Footer más chico y siempre a mano */
+.producto-form-footer {
+    position: sticky !important;
+    bottom: 0 !important;
+    z-index: 20 !important;
+    padding: 8px 14px !important;
+    gap: 8px !important;
+    background: color-mix(in srgb, var(--card-bg) 96%, var(--bg-color) 4%) !important;
+    border-top: 1px solid var(--borde) !important;
+}
+
+.producto-form-btn {
+    min-height: 34px !important;
+    padding: 7px 12px !important;
+    border-radius: 8px !important;
+    font-size: .84rem !important;
+}
+
+@media (max-width: 980px) {
+    .producto-form-page {
+        max-width: 96vw !important;
+    }
+
+    .producto-form-seccion--personalizacion {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (max-width: 780px) {
+    .producto-form-grid {
+        grid-template-columns: 1fr !important;
+        padding: 10px !important;
+    }
+
+    .producto-form-seccion--personalizacion {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .producto-form-header {
+        flex-direction: row !important;
+        align-items: center !important;
+    }
+}
+
+@media (max-width: 540px) {
+    .producto-form-seccion--personalizacion {
+        grid-template-columns: 1fr !important;
+    }
+
+    .producto-form-header {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    .producto-form-footer {
+        flex-direction: column-reverse !important;
+    }
+
+    .producto-form-btn {
+        width: 100% !important;
+    }
+}
+
