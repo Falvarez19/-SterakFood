@@ -6351,169 +6351,33 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 // ==========================================================================
-// SISTEMA SM V97 - CONFIG REAL + POPUP MULTI IMAGEN
+// SISTEMA SM - POPUP MULTI IMAGEN (solo agregado)
 // ==========================================================================
 
 (function () {
-    function csrfV97() {
-        var input = document.querySelector('#config-csrf-form input[name="csrfmiddlewaretoken"]');
-        if (input && input.value) return input.value;
+    function iniciarPopupCarouselSM() {
+        var modal = document.getElementById('modal-bienvenida-menu');
 
-        var cookie = document.cookie.split(';').map(function (c) { return c.trim(); }).find(function (c) {
-            return c.indexOf('csrftoken=') === 0;
-        });
-
-        return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
-    }
-
-    function estadoV97(mensaje, tipo) {
-        var estado = document.getElementById('config-estado-guardado');
-        if (!estado) return;
-
-        estado.textContent = mensaje || '';
-        estado.classList.toggle('is-error', tipo === 'error');
-    }
-
-    async function guardarConfigV97(elemento) {
-        var panel = document.querySelector('.config-sistema');
-        if (!panel || !elemento || elemento.dataset.guardandoV97 === '1') return;
-
-        var campo = elemento.dataset.configCampo;
-        if (!campo) return;
-
-        var url = panel.dataset.configUrl || '/dashboard/configuracion/actualizar/';
-        var valor = elemento.type === 'checkbox' ? (elemento.checked ? 'true' : 'false') : elemento.value;
-        var valorAnterior = elemento.type === 'checkbox' ? !elemento.checked : elemento.defaultValue;
-
-        if (campo === 'descuento_efectivo_porcentaje') {
-            var numero = parseInt(valor || '0', 10);
-            if (Number.isNaN(numero)) numero = 0;
-            numero = Math.max(0, Math.min(numero, 100));
-            elemento.value = numero;
-            valor = String(numero);
-        }
-
-        if (campo === 'hora_cierre' && !valor) {
-            estadoV97('Ingresá una hora válida.', 'error');
+        if (!modal || modal.dataset.carouselSm === '1') {
             return;
         }
 
-        var datos = new FormData();
-        datos.append('campo', campo);
-        datos.append('valor', valor);
+        modal.dataset.carouselSm = '1';
 
-        elemento.dataset.guardandoV97 = '1';
-        elemento.disabled = true;
-        estadoV97('Guardando...');
-
-        try {
-            var response = await fetch(url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers: {
-                    'X-CSRFToken': csrfV97(),
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Cache-Control': 'no-cache'
-                },
-                body: datos
-            });
-
-            var data = await response.json().catch(function () {
-                return {status: 'error', mensaje: 'Respuesta inválida del servidor.'};
-            });
-
-            if (!response.ok || data.status !== 'ok') {
-                throw new Error(data.mensaje || 'No se pudo guardar la configuración.');
-            }
-
-            if (Object.prototype.hasOwnProperty.call(data, campo)) {
-                if (elemento.type === 'checkbox') {
-                    elemento.checked = Boolean(data[campo]);
-                } else {
-                    elemento.value = data[campo];
-                    elemento.defaultValue = data[campo];
-                }
-            }
-
-            estadoV97('Guardado ✓');
-
-            window.setTimeout(function () {
-                window.location.reload();
-            }, 450);
-
-        } catch (error) {
-            console.error(error);
-            if (elemento.type === 'checkbox') {
-                elemento.checked = valorAnterior;
-            } else {
-                elemento.value = valorAnterior;
-            }
-            estadoV97(error.message || 'No se pudo guardar.', 'error');
-            window.alert(error.message || 'No se pudo guardar la configuración.');
-        } finally {
-            elemento.disabled = false;
-            delete elemento.dataset.guardandoV97;
-        }
-    }
-
-    window.guardarConfiguracion = guardarConfigV97;
-
-    function inputDesdeSwitchV97(switchVisual) {
-        var label = switchVisual ? switchVisual.closest('label') : null;
-        var input = label ? label.querySelector('input[type="checkbox"][data-config-campo]') : null;
-
-        if (!input && switchVisual) {
-            input = switchVisual.previousElementSibling;
-        }
-
-        return input && input.dataset && input.dataset.configCampo ? input : null;
-    }
-
-    document.addEventListener('click', function (event) {
-        var panel = document.querySelector('.config-sistema');
-        if (!panel) return;
-
-        var switchVisual = event.target.closest('.config-switch');
-        if (!switchVisual || !panel.contains(switchVisual)) return;
-
-        var input = inputDesdeSwitchV97(switchVisual);
-        if (!input || input.disabled) return;
-
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.stopImmediatePropagation) event.stopImmediatePropagation();
-
-        input.checked = !input.checked;
-        guardarConfigV97(input);
-    }, true);
-
-    document.addEventListener('change', function (event) {
-        var campo = event.target.closest && event.target.closest('.config-sistema [data-config-campo]');
-        if (!campo) return;
-
-        event.stopPropagation();
-        if (event.stopImmediatePropagation) event.stopImmediatePropagation();
-
-        guardarConfigV97(campo);
-    }, true);
-})();
-
-(function () {
-    function iniciarPopupCarouselV97() {
-        var modal = document.getElementById('modal-bienvenida-menu');
-        if (!modal || modal.dataset.carouselV97 === '1') return;
-
-        modal.dataset.carouselV97 = '1';
-
-        var slides = Array.prototype.slice.call(modal.querySelectorAll('.bienvenida-popup-slide'));
-        var dots = Array.prototype.slice.call(modal.querySelectorAll('.bienvenida-popup-dot'));
+        var slides = Array.prototype.slice.call(
+            modal.querySelectorAll('.bienvenida-popup-slide')
+        );
+        var dots = Array.prototype.slice.call(
+            modal.querySelectorAll('.bienvenida-popup-dot')
+        );
         var btnPrev = modal.querySelector('[data-popup-prev]');
         var btnNext = modal.querySelector('[data-popup-next]');
         var index = 0;
 
         function mostrar(n) {
-            if (!slides.length) return;
+            if (!slides.length) {
+                return;
+            }
 
             index = (n + slides.length) % slides.length;
 
@@ -6546,7 +6410,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (slides.length > 1) {
             window.setInterval(function () {
-                if (modal.classList.contains('is-open') || modal.getAttribute('aria-hidden') === 'false') {
+                if (
+                    modal.classList.contains('is-open')
+                    ||
+                    modal.getAttribute('aria-hidden') === 'false'
+                ) {
                     mostrar(index + 1);
                 }
             }, 4200);
@@ -6556,11 +6424,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', iniciarPopupCarouselV97);
+        document.addEventListener('DOMContentLoaded', iniciarPopupCarouselSM);
     } else {
-        iniciarPopupCarouselV97();
+        iniciarPopupCarouselSM();
     }
 
-    window.addEventListener('load', iniciarPopupCarouselV97);
+    window.addEventListener('load', iniciarPopupCarouselSM);
 })();
 

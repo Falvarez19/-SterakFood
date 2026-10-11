@@ -1,6 +1,6 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
-{% block title %}Buffet Club San Martín | Menú{% endblock %}
+{% block title %}Menú {{ puesto_activo.nombre }} | Buffet Club San Martín{% endblock %}
 {% block content %}
 
     {% if welcome_modal_enabled and bienvenida_popup_urls %}
@@ -61,48 +61,41 @@
     {% endif %}
     {% if not buffet_habilitado %}
     <div class="aviso-pedidos-pausados">
-        {% if cierre_automatico_en_curso %}
-            🕐 LOS PEDIDOS ONLINE ESTÁN CERRADOS POR HORARIO
-        {% else %}
-            ⚠️ LOS PEDIDOS POR EL CELULAR ESTÁN DESACTIVADOS TEMPORALMENTE
-        {% endif %}
+        ⚠️ LOS PEDIDOS POR EL CELULAR ESTÁN DESACTIVADOS POR ALTA DEMANDA
     </div>
     {% endif %}
     {% if descuento_activo %}
     <div class="aviso-descuento-efectivo">
         <span>💵</span>
-        ¡{{ descuento_porcentaje }}% DE DESCUENTO pagando en EFECTIVO!
+        ¡10% DE DESCUENTO pagando en EFECTIVO el total de la mesa!
         <span>💵</span>
     </div>
     {% endif %}
-    <!-- # HERO CON FOTO PRINCIPAL -->
-    <header class="hero hero-menu-moderno hero-solo-fondo">
+    <!-- # HERO -->
+    <header class="hero hero-menu-moderno">
         <div class="hero-content">
             <div class="hero-texto">
                 <span class="hero-kicker">
-                    BUFFET SAN MARTÍN
+                    BUFFET CLUB SAN MARTÍN
                 </span>
                 <h1>
                     {{ puesto_activo.nombre }}
                 </h1>
                 <p>
-                    Elegí lo que quieras y armá tu pedido.
+                    Elegí lo que quieras. ¡Que tengas buen provecho!
                 </p>
             </div>
-
-            <!-- FOTO PRINCIPAL DEL BUFFET -->
-            <div class="hero-logo-side hero-logo-side--solo">
+            <div class="hero-logo-side">
                 <img
                     src="{% static 'img/logo.png' %}"
                     alt="Escudo Club San Martín"
                 >
             </div>
-</div>
+        </div>
     </header>
     <main class="container menu-principal-moderno">
         {% regroup productos by categoria.nombre as categorias_lista %}
         <!-- # PROMOCIONES -->
-        {% if mostrar_promociones %}
         <section
             id="zona-promos"
             class="seccion-categoria seccion-promos"
@@ -233,12 +226,10 @@
                 </div>
             {% endif %}
         </section>
-        {% endif %}
         <!-- =====================================================
              OPINIONES Y RESEÑAS
              ===================================================== -->
 
-        {% if mostrar_opiniones or mostrar_google_reviews %}
         <section class="feedback-cliente">
             <div class="feedback-cliente__header">
                 <span class="categoria-kicker">TU OPINIÓN IMPORTA</span>
@@ -246,9 +237,8 @@
             </div>
 
             <div class="feedback-cliente__grid">
-                {% if mostrar_google_reviews and google_review_url %}
                 <a
-                    href="{{ google_review_url }}"
+                    href="https://share.google/8KFezox0rrf2E9vwa"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="feedback-card feedback-card--google"
@@ -260,9 +250,7 @@
                         <span class="feedback-card__accion">Opinar en Google →</span>
                     </div>
                 </a>
-                {% endif %}
 
-                {% if mostrar_opiniones %}
                 <button
                     type="button"
                     class="feedback-card feedback-card--privado"
@@ -275,23 +263,20 @@
                         <span class="feedback-card__accion">Hacenos saber →</span>
                     </div>
                 </button>
-                {% endif %}
             </div>
         </section>
-        {% endif %}
 
         <!-- =====================================================
              MODAL DE OPINIÓN PRIVADA
              ===================================================== -->
 
-        {% if mostrar_opiniones %}
         <div id="modal-opinion" class="opinion-modal" aria-hidden="true">
             <div class="opinion-modal__fondo" onclick="cerrarModalOpinion()"></div>
             <div class="opinion-modal__contenido">
                 <button type="button" class="opinion-modal__cerrar" onclick="cerrarModalOpinion()">×</button>
                 <span class="categoria-kicker">QUEREMOS MEJORAR</span>
                 <h2>💬 Contanos qué pasó</h2>
-                <p class="opinion-modal__intro">Este comentario es privado y solamente lo verá el equipo de Buffet San Martín.</p>
+                <p class="opinion-modal__intro">Este comentario es privado y solamente lo verá el equipo del Buffet Club San Martín.</p>
 
                 <form id="form-opinion" action="{% url 'pedidos:enviar_opinion' %}" method="POST">
                     {% csrf_token %}
@@ -308,7 +293,6 @@
                         </label>
                     </div>
 
-                    {% if salon_habilitado %}
                     <label class="opinion-campo">
                         <span>Mozo que te atendió</span>
                         <input
@@ -326,7 +310,6 @@
                             {% endfor %}
                         </datalist>
                     </label>
-                    {% endif %}
 
                     <label class="opinion-campo">
                         <span>Tu opinión</span>
@@ -345,7 +328,6 @@
                 </form>
             </div>
         </div>
-        {% endif %}
 
         <!-- # CARTA COMPLETA -->
         <section class="menu-completo-header">
