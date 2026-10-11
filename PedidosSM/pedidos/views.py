@@ -16,6 +16,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.cache import never_cache
 from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
@@ -52,52 +53,83 @@ def pedidos_online_habilitados(config):
     return config.buffet_habilitado
 
 
-def obtener_popup_bienvenida_archivo():
+POPUP_BIENVENIDA_MAX = 3
+POPUP_BIENVENIDA_EXTS = ['webp', 'png', 'jpg', 'jpeg']
+
+
+def carpeta_popup_bienvenida():
     carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
-    extensiones = ['webp', 'png', 'jpg', 'jpeg']
+    os.makedirs(carpeta_popup, exist_ok=True)
+    return carpeta_popup
 
-    for extension in extensiones:
-        ruta = os.path.join(carpeta_popup, f'bienvenida_popup.{extension}')
-        if os.path.exists(ruta):
-            return ruta
 
-    ruta_static = finders.find('img/bienvenida_buffet.webp')
-    if ruta_static:
-        return ruta_static
+def obtener_popup_bienvenida_archivos():
+    carpeta_popup = carpeta_popup_bienvenida()
+    archivos = []
 
-    return None
+    # Soporta el nombre viejo bienvenida_popup.ext y los nuevos bienvenida_popup_1.ext, etc.
+    for nombre in os.listdir(carpeta_popup):
+        nombre_lower = nombre.lower()
+        if not nombre_lower.startswith('bienvenida_popup'):
+            continue
+
+        extension = os.path.splitext(nombre_lower)[1].replace('.', '')
+        if extension not in POPUP_BIENVENIDA_EXTS:
+            continue
+
+        ruta = os.path.join(carpeta_popup, nombre)
+        if os.path.isfile(ruta):
+            archivos.append(ruta)
+
+    def clave_orden(ruta):
+        nombre = os.path.basename(ruta)
+        match = re.search(r'bienvenida_popup_(\d+)', nombre)
+        if match:
+            return int(match.group(1))
+        return 0
+
+    return sorted(archivos, key=clave_orden)[:POPUP_BIENVENIDA_MAX]
 
 
 def bienvenida_disponible():
-    return bool(obtener_popup_bienvenida_archivo())
+    return bool(obtener_popup_bienvenida_archivos())
+
+
+def bienvenida_popup_urls():
+    archivos = []
+
+    for ruta in obtener_popup_bienvenida_archivos():
+        nombre_archivo = os.path.basename(ruta)
+        version = int(os.path.getmtime(ruta))
+        archivos.append({
+            'nombre': nombre_archivo,
+            'url': f"{settings.MEDIA_URL}popup/{nombre_archivo}?v={version}",
+        })
+
+    return archivos
 
 
 def bienvenida_popup_url():
-    ruta = obtener_popup_bienvenida_archivo()
-
-    if not ruta:
-        return ''
-
-    carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
-
-    try:
-        if os.path.commonpath([os.path.abspath(ruta), os.path.abspath(carpeta_popup)]) == os.path.abspath(carpeta_popup):
-            nombre_archivo = os.path.basename(ruta)
-            version = int(os.path.getmtime(ruta))
-            return f"{settings.MEDIA_URL}popup/{nombre_archivo}?v={version}"
-    except ValueError:
-        pass
-
-    # Imagen incluida en static como fallback.
-    return f"{settings.STATIC_URL}img/bienvenida_buffet.webp"
+    urls = bienvenida_popup_urls()
+    return urls[0]['url'] if urls else ''
 
 
-def limpiar_popup_bienvenida_media():
-    carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
-    for extension in ['webp', 'png', 'jpg', 'jpeg']:
-        ruta = os.path.join(carpeta_popup, f'bienvenida_popup.{extension}')
+def limpiar_popup_bienvenida_media(nombre_archivo=None):
+    carpeta_popup = carpeta_popup_bienvenida()
+
+    if nombre_archivo:
+        nombre_seguro = os.path.basename(nombre_archivo)
+        if not nombre_seguro.lower().startswith('bienvenida_popup'):
+            return
+        ruta = os.path.join(carpeta_popup, nombre_seguro)
         if os.path.exists(ruta):
             os.remove(ruta)
+        return
+
+    for ruta in obtener_popup_bienvenida_archivos():
+        if os.path.exists(ruta):
+            os.remove(ruta)
+
 
 # ==========================================================================
 # MÓDULO 1: VISTAS DEL CLIENTE (MENÚ PÚBLICO)
@@ -111,6 +143,7 @@ def bienvenida(request):
         'puestos': puestos,
         'buffet_habilitado': buffet_habilitado
     })
+@never_cache
 def inicio(request):
     config = obtener_configuracion()
     buffet_habilitado = pedidos_online_habilitados(config)
@@ -231,6 +264,7 @@ def inicio(request):
             'mostrar_google_reviews': getattr(config, 'mostrar_google_reviews', True),
             'welcome_modal_enabled': getattr(config, 'mostrar_bienvenida', False) and bienvenida_disponible(),
             'bienvenida_popup_url': bienvenida_popup_url(),
+            'bienvenida_popup_urls': bienvenida_popup_urls(),
             'salon_habilitado': getattr(config, 'salon_habilitado', True),
             'cierre_automatico_en_curso': cierre_automatico_en_curso(config),
             'google_review_url': getattr(settings, 'GOOGLE_REVIEW_URL', ''),
@@ -516,6 +550,7 @@ def login_dashboard(request):
             return redirect('pedidos:panel_control')
         else: messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html')
+@never_cache
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -579,6 +614,7 @@ def panel_control(request):
         'salon_habilitado': getattr(config, 'salon_habilitado', True),
         'welcome_image_available': bienvenida_disponible(),
         'welcome_image_url': bienvenida_popup_url(),
+        'welcome_images': bienvenida_popup_urls(),
         'ventas_hoy_total': ventas_hoy_total,
         'pedidos_pendientes_count': pedidos_pendientes_count,
         'pedidos_preparacion_count': pedidos_preparacion_count,
@@ -899,6 +935,7 @@ def seguimiento_pedido(request, pedido_id):
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 @csrf_exempt
+@never_cache
 def actualizar_configuracion(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado. Volvé a iniciar sesión en el panel.'}, status=403)
@@ -968,7 +1005,9 @@ def actualizar_configuracion(request):
     else:
         valor_respuesta = getattr(config, campo)
 
-    return JsonResponse({
+    request.session.modified = True
+
+    response = JsonResponse({
         'status': 'ok',
         'mensaje': 'Configuración guardada.',
         'campo': campo,
@@ -984,9 +1023,13 @@ def actualizar_configuracion(request):
         'mostrar_bienvenida': config.mostrar_bienvenida,
         'salon_habilitado': config.salon_habilitado,
     })
+    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    response['Pragma'] = 'no-cache'
+    return response
 
 
 @csrf_exempt
+@never_cache
 def subir_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -994,44 +1037,70 @@ def subir_popup_bienvenida(request):
     if request.method != 'POST':
         return redirect('pedidos:panel_control')
 
-    archivo = request.FILES.get('popup_bienvenida')
+    archivos = request.FILES.getlist('popup_bienvenida')
 
-    if not archivo:
-        messages.error(request, 'Seleccioná una imagen para el popup.')
+    if not archivos:
+        messages.error(request, 'Seleccioná una o más imágenes para el popup.')
         return redirect('pedidos:panel_control')
 
-    extension = os.path.splitext(archivo.name)[1].lower().replace('.', '')
-    extensiones_validas = {'jpg', 'jpeg', 'png', 'webp'}
+    existentes = obtener_popup_bienvenida_archivos()
 
-    if extension not in extensiones_validas:
-        messages.error(request, 'Usá una imagen JPG, PNG o WEBP.')
+    def slot_usado(ruta):
+        match = re.search(r'bienvenida_popup_(\d+)', os.path.basename(ruta))
+        if match:
+            return int(match.group(1))
+        return 1
+
+    slots_ocupados = {slot_usado(ruta) for ruta in existentes}
+    slots_libres = [slot for slot in range(1, POPUP_BIENVENIDA_MAX + 1) if slot not in slots_ocupados]
+
+    if len(archivos) > len(slots_libres):
+        messages.error(
+            request,
+            f'Solo podés tener hasta {POPUP_BIENVENIDA_MAX} imágenes. Eliminá una antes de subir más.'
+        )
         return redirect('pedidos:panel_control')
 
-    if archivo.size > 5 * 1024 * 1024:
-        messages.error(request, 'La imagen no puede pesar más de 5 MB.')
-        return redirect('pedidos:panel_control')
+    carpeta_popup = carpeta_popup_bienvenida()
+    guardadas = 0
 
-    carpeta_popup = os.path.join(settings.MEDIA_ROOT, 'popup')
-    os.makedirs(carpeta_popup, exist_ok=True)
+    for archivo, slot in zip(archivos, slots_libres):
+        extension = os.path.splitext(archivo.name)[1].lower().replace('.', '')
+        extensiones_validas = set(POPUP_BIENVENIDA_EXTS)
 
-    limpiar_popup_bienvenida_media()
+        if extension not in extensiones_validas:
+            messages.error(request, 'Usá imágenes JPG, PNG o WEBP.')
+            return redirect('pedidos:panel_control')
 
-    nombre_final = f'bienvenida_popup.{extension}'
-    ruta_final = os.path.join(carpeta_popup, nombre_final)
+        if archivo.size > 5 * 1024 * 1024:
+            messages.error(request, 'Cada imagen no puede pesar más de 5 MB.')
+            return redirect('pedidos:panel_control')
 
-    with open(ruta_final, 'wb+') as destino:
-        for chunk in archivo.chunks():
-            destino.write(chunk)
+        # Limpia cualquier extensión anterior de ese slot.
+        for extension_anterior in POPUP_BIENVENIDA_EXTS:
+            ruta_anterior = os.path.join(carpeta_popup, f'bienvenida_popup_{slot}.{extension_anterior}')
+            if os.path.exists(ruta_anterior):
+                os.remove(ruta_anterior)
+
+        nombre_final = f'bienvenida_popup_{slot}.{extension}'
+        ruta_final = os.path.join(carpeta_popup, nombre_final)
+
+        with open(ruta_final, 'wb+') as destino:
+            for chunk in archivo.chunks():
+                destino.write(chunk)
+
+        guardadas += 1
 
     config = obtener_configuracion()
     config.mostrar_bienvenida = True
     config.save(update_fields=['mostrar_bienvenida'])
 
-    messages.success(request, 'Foto del popup actualizada.')
+    messages.success(request, f'{guardadas} imagen/es del popup actualizada/s.')
     return redirect('pedidos:panel_control')
 
 
 @csrf_exempt
+@never_cache
 def eliminar_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1039,13 +1108,19 @@ def eliminar_popup_bienvenida(request):
     if request.method != 'POST':
         return redirect('pedidos:panel_control')
 
-    limpiar_popup_bienvenida_media()
+    nombre_archivo = request.POST.get('archivo', '').strip()
+
+    if nombre_archivo:
+        limpiar_popup_bienvenida_media(nombre_archivo)
+        messages.success(request, 'Imagen del popup eliminada.')
+    else:
+        limpiar_popup_bienvenida_media()
+        messages.success(request, 'Todas las imágenes del popup fueron eliminadas.')
 
     config = obtener_configuracion()
-    config.mostrar_bienvenida = False
+    config.mostrar_bienvenida = bienvenida_disponible()
     config.save(update_fields=['mostrar_bienvenida'])
 
-    messages.success(request, 'Foto del popup eliminada.')
     return redirect('pedidos:panel_control')
 
 
