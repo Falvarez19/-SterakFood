@@ -1,5 +1,5 @@
 {% extends 'pedidos/base.html' %}
-{% block title %}Panel | Buffet San Martín{% endblock %}
+{% block title %}Panel | Buffet Club San Martín{% endblock %}
 {% block nav_acciones %}
     <a
         href="{% url 'pedidos:inicio' %}"
@@ -19,76 +19,37 @@
     class="container dash-container"
     style="margin-top: 30px;"
 >
-<h1
-        style="
-            margin-bottom: 25px;
-            font-size: 2rem;
-            font-weight: 900;
-            letter-spacing: -0.5px;
-        "
-    >
+
+    <h1 class="panel-titulo-principal">
         Panel Buffet San Martín
     </h1>
+
     <!-- # TABS -->
-    <div class="panel-tabs">
-        <button
-            class="panel-tab-btn"
-            onclick="abrirTab('inicio', this)"
-            id="btn-tab-inicio"
-        >
-            🏠 Inicio
-        </button>
-        <button
-            class="panel-tab-btn"
-            onclick="abrirTab('pedidos', this)"
-            id="btn-tab-pedidos"
-        >
-            📝 Pedidos
-        </button>
+    <div class="panel-tabs panel-tabs--moderno">
+        <button class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">🏠 Inicio</button>
+        <button class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">📝 Pedidos</button>
         <a
             href="{% url 'pedidos:salon' %}"
             class="panel-tab-btn"
-            data-requiere-salon
-            {% if not configuracion.salon_habilitado %}hidden{% endif %}
-            style="
-                text-decoration: none;
-                display: inline-flex;
-                align-items: center;
-            "
+            {% if not salon_habilitado %}hidden{% endif %}
+            style="text-decoration: none; display: inline-flex; align-items: center;"
         >
             🧾 Salón POS
         </a>
-        <button
-            class="panel-tab-btn"
-            onclick="abrirTab('menu', this)"
-            id="btn-tab-menu"
-        >
-            🍔 Menú
-        </button>
-        <button
-            class="panel-tab-btn"
-            onclick="abrirTab('mostradores', this)"
-            id="btn-tab-mostradores"
-        >
-            🏪 Mostradores
-        </button>
-        <button
-            class="panel-tab-btn"
-            onclick="abrirTab('opiniones', this)"
-            id="btn-tab-opiniones"
-        >
+        <button class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">🍔 Menú</button>
+        <button class="panel-tab-btn" onclick="abrirTab('mostradores', this)" id="btn-tab-mostradores">🏪 Mostradores</button>
+        <button class="panel-tab-btn" onclick="abrirTab('opiniones', this)" id="btn-tab-opiniones">
             💬 Opiniones
             {% if opiniones_no_leidas %}
                 <span class="opiniones-badge">{{ opiniones_no_leidas }}</span>
             {% endif %}
         </button>
-        <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">
-            ⚙️ Configuración
-        </button>
+        <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">⚙️ Configuración</button>
     </div>
+
     <!-- # TAB INICIO -->
     <div id="tab-inicio" class="tab-content">
-        <section class="panel-inicio-v4">
+        <section class="panel-inicio-v4 panel-inicio-v4--sm">
             <div class="panel-inicio-v4__header">
                 <div>
                     <span class="categoria-kicker">VISTA RÁPIDA</span>
@@ -109,21 +70,25 @@
                 <article>
                     <small>Ventas de hoy</small>
                     <strong>${{ ventas_hoy_total|floatformat:0 }}</strong>
+                    <span>Total registrado del día.</span>
                 </article>
 
                 <article>
                     <small>Pendientes</small>
                     <strong>{{ pedidos_pendientes_count }}</strong>
+                    <span>Pedidos esperando atención.</span>
                 </article>
 
                 <article>
-                    <small>Preparación</small>
+                    <small>En preparación</small>
                     <strong>{{ pedidos_preparacion_count }}</strong>
+                    <span>Pedidos que ya se están haciendo.</span>
                 </article>
 
                 <article>
-                    <small>Menú activo</small>
+                    <small>Productos activos</small>
                     <strong>{{ productos_activos_count }}</strong>
+                    <span>{{ productos_pausados_count }} pausados.</span>
                 </article>
             </div>
 
@@ -134,21 +99,13 @@
                 </div>
 
                 <div class="panel-inicio-v4__herramientas-botones">
-                    <a
-                        href="{% url 'pedidos:cambiar_estado_global' %}"
-                        id="btn-estado-global"
-                        class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}"
-                    >
+                    <a href="{% url 'pedidos:cambiar_estado_global' %}" id="btn-estado-global" class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}">
                         {{ buffet_habilitado|yesno:"🔴 Pausar pedidos,🟢 Activar pedidos" }}
                     </a>
 
-                    <a href="{% url 'pedidos:descargar_backup' %}">
-                        📦 Backup
-                    </a>
+                    <a href="{% url 'pedidos:descargar_backup' %}">📦 Backup</a>
 
-                    <button type="button" onclick="abrirCierreCaja()">
-                        📊 Cierre de caja
-                    </button>
+                    <button type="button" onclick="abrirCierreCaja()">📊 Cierre de caja</button>
                 </div>
             </div>
         </section>
@@ -249,6 +206,10 @@
                         id="pedido-{{ pedido.id }}"
                         class="fila-pedido"
                         data-puesto="{{ pedido.punto_venta.slug|default:'general' }}"
+                        data-mesa="{{ pedido.numero_mesa|default:'' }}"
+                        data-total="{{ pedido.total }}"
+                        data-pago="{{ pedido.tipo_pago|default:'' }}"
+                        data-estado="{{ pedido.estado|default:'' }}"
                     >
                         <td>
                             <strong
@@ -865,6 +826,72 @@
             {% endfor %}
         </div>
     </div>
+    <!-- # TAB OPINIONES -->
+    <div id="tab-opiniones" class="tab-content">
+        <div class="opiniones-dashboard-header">
+            <div>
+                <span class="categoria-kicker">FEEDBACK</span>
+                <h2>💬 Opiniones de clientes</h2>
+                <p>Comentarios privados enviados desde el menú.</p>
+            </div>
+        </div>
+
+        <div class="opiniones-dashboard-lista" id="lista-opiniones">
+            {% for opinion in opiniones %}
+                <article
+                    class="opinion-dashboard-card {% if not opinion.leida %}is-nueva{% endif %}"
+                    id="opinion-{{ opinion.id }}"
+                >
+                    <div class="opinion-dashboard-card__top">
+                        <div class="opinion-dashboard-card__badges">
+                            {% if not opinion.leida %}
+                                <span class="opinion-nueva-badge">NUEVA</span>
+                            {% endif %}
+
+                            <span class="opinion-tipo">💬 Opinión privada</span>
+                        </div>
+                        <time>{{ opinion.fecha_creacion|date:"d/m/Y H:i" }}</time>
+                    </div>
+
+                    <p class="opinion-dashboard-card__mensaje">{{ opinion.mensaje }}</p>
+
+                    <div class="opinion-dashboard-card__datos">
+                        <span>🍽 Mesa: <strong>{{ opinion.mesa|default:"-" }}</strong></span>
+                        <span>👤 Cliente: <strong>{{ opinion.nombre|default:"-" }}</strong></span>
+                        <span>🧑‍🍳 Mozo: <strong>{{ opinion.mozo|default:"-" }}</strong></span>
+                    </div>
+
+                    <div class="opinion-dashboard-card__acciones">
+                        {% if not opinion.leida %}
+                            <button
+                                type="button"
+                                class="opinion-btn opinion-btn--leida"
+                                onclick="marcarOpinionLeida({{ opinion.id }}, '{% url 'pedidos:marcar_opinion_leida' opinion.id %}')"
+                            >
+                                ✓ Marcar como vista
+                            </button>
+                        {% endif %}
+
+                        <button
+                            type="button"
+                            class="opinion-btn opinion-btn--borrar"
+                            onclick="eliminarOpinion({{ opinion.id }}, '{% url 'pedidos:eliminar_opinion' opinion.id %}')"
+                        >
+                            🗑 Eliminar
+                        </button>
+                    </div>
+                </article>
+            {% empty %}
+                <div class="opiniones-vacio">
+                    <span>💬</span>
+                    <strong>Todavía no recibiste comentarios.</strong>
+                    <p>Cuando un cliente envíe uno, aparecerá acá.</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+
     <!-- # TAB CONFIGURACIÓN -->
     <div id="tab-config" class="tab-content">
         <section class="config-sistema" data-config-url="{% url 'pedidos:actualizar_configuracion' %}">
@@ -877,7 +904,6 @@
                 </div>
                 <span id="config-estado-guardado" class="config-guardado" aria-live="polite"></span>
             </div>
-
 
             <div class="config-ayuda-v2">
                 <div>
@@ -901,6 +927,7 @@
                     <input type="checkbox" data-config-campo="buffet_habilitado" {% if configuracion.buffet_habilitado %}checked{% endif %}>
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
+
                 <div class="config-fila config-fila--con-campo">
                     <span><strong>Descuento en efectivo</strong><small>Se aplica cuando el switch está activo.</small></span>
                     <div class="config-control-doble">
@@ -919,7 +946,7 @@
                 <div class="config-fila config-fila--con-campo">
                     <span><strong>Cierre automático</strong><small>Desactiva los pedidos a esa hora y quedan pausados hasta que los vuelvas a activar.</small></span>
                     <div class="config-control-doble">
-                        <input class="config-input config-input--hora" type="time" value="{{ configuracion.hora_cierre|time:'H:i' }}" data-config-campo="hora_cierre">
+                        <input class="config-input" type="time" value="{{ configuracion.hora_cierre|time:'H:i' }}" data-config-campo="hora_cierre">
                         <label class="config-switch-label" title="Activar cierre automático">
                             <input type="checkbox" data-config-campo="cierre_automatico_activo" {% if configuracion.cierre_automatico_activo %}checked{% endif %}>
                             <i class="config-switch" aria-hidden="true"></i>
@@ -935,6 +962,7 @@
                     <input type="checkbox" data-config-campo="mostrar_promociones" {% if configuracion.mostrar_promociones %}checked{% endif %}>
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
+
                 <div class="config-fila config-fila--popup {% if not welcome_image_available %}is-disabled{% endif %}">
                     <span>
                         <strong>Popup de bienvenida</strong>
@@ -1004,6 +1032,7 @@
                     <input type="checkbox" data-config-campo="mostrar_opiniones" {% if configuracion.mostrar_opiniones %}checked{% endif %}>
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
+
                 <label class="config-fila">
                     <span><strong>Google Reviews</strong><small>Muestra u oculta el acceso para dejar una reseña en Google.</small></span>
                     <input type="checkbox" data-config-campo="mostrar_google_reviews" {% if configuracion.mostrar_google_reviews %}checked{% endif %}>
@@ -1014,7 +1043,7 @@
             <div class="config-grupo">
                 <h3>🍽️ Salón</h3>
                 <label class="config-fila">
-                    <span><strong>Módulo Salón / Mesas</strong><small>Activa el POS de salón, mesas y selección de mozos.</small></span>
+                    <span><strong>Módulo Salón / Mesas</strong><small>Oculta el Salón POS del panel y bloquea el acceso directo.</small></span>
                     <input type="checkbox" data-config-campo="salon_habilitado" {% if configuracion.salon_habilitado %}checked{% endif %}>
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
@@ -1022,70 +1051,6 @@
         </section>
     </div>
 
-    <!-- # TAB OPINIONES -->
-    <div id="tab-opiniones" class="tab-content">
-        <div class="opiniones-dashboard-header">
-            <div>
-                <span class="categoria-kicker">FEEDBACK</span>
-                <h2>💬 Opiniones de clientes</h2>
-                <p>Comentarios privados enviados desde el menú.</p>
-            </div>
-        </div>
-
-        <div class="opiniones-dashboard-lista" id="lista-opiniones">
-            {% for opinion in opiniones %}
-                <article
-                    class="opinion-dashboard-card {% if not opinion.leida %}is-nueva{% endif %}"
-                    id="opinion-{{ opinion.id }}"
-                >
-                    <div class="opinion-dashboard-card__top">
-                        <div class="opinion-dashboard-card__badges">
-                            {% if not opinion.leida %}
-                                <span class="opinion-nueva-badge">NUEVA</span>
-                            {% endif %}
-
-                            <span class="opinion-tipo">💬 Opinión privada</span>
-                        </div>
-                        <time>{{ opinion.fecha_creacion|date:"d/m/Y H:i" }}</time>
-                    </div>
-
-                    <p class="opinion-dashboard-card__mensaje">{{ opinion.mensaje }}</p>
-
-                    <div class="opinion-dashboard-card__datos">
-                        <span>🍽 Mesa: <strong>{{ opinion.mesa|default:"-" }}</strong></span>
-                        <span>👤 Cliente: <strong>{{ opinion.nombre|default:"-" }}</strong></span>
-                        <span>🧑‍🍳 Mozo: <strong>{{ opinion.mozo|default:"-" }}</strong></span>
-                    </div>
-
-                    <div class="opinion-dashboard-card__acciones">
-                        {% if not opinion.leida %}
-                            <button
-                                type="button"
-                                class="opinion-btn opinion-btn--leida"
-                                onclick="marcarOpinionLeida({{ opinion.id }}, '{% url 'pedidos:marcar_opinion_leida' opinion.id %}')"
-                            >
-                                ✓ Marcar como vista
-                            </button>
-                        {% endif %}
-
-                        <button
-                            type="button"
-                            class="opinion-btn opinion-btn--borrar"
-                            onclick="eliminarOpinion({{ opinion.id }}, '{% url 'pedidos:eliminar_opinion' opinion.id %}')"
-                        >
-                            🗑 Eliminar
-                        </button>
-                    </div>
-                </article>
-            {% empty %}
-                <div class="opiniones-vacio">
-                    <span>💬</span>
-                    <strong>Todavía no recibiste comentarios.</strong>
-                    <p>Cuando un cliente envíe uno, aparecerá acá.</p>
-                </div>
-            {% endfor %}
-        </div>
-    </div>
 
     <!-- # MODAL CIERRE -->
     <div
@@ -1152,7 +1117,6 @@
     </div>
 </div>
 <script>
-
     // =========================================================
     // IMPRIMIR CUENTA
     // =========================================================
