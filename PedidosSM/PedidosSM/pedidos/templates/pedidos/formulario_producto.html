@@ -1,0 +1,168 @@
+{% extends 'pedidos/base.html' %}
+
+{% block title %}{{ accion }} | Panel{% endblock %}
+
+{% block nav_acciones %}
+    <a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">← Volver al Tablero</a>
+{% endblock %}
+
+{% block content %}
+<div class="container dash-container producto-form-page">
+    <div class="producto-form-card">
+        <div class="producto-form-header">
+            <div>
+                <span class="producto-form-kicker">GESTOR DE MENÚ</span>
+                <h2>{{ accion }}</h2>
+                {% if not producto %}
+                    <p>Guardá el producto y vas a quedar en esta misma pantalla para poder cargar el siguiente.</p>
+                {% endif %}
+            </div>
+            <a href="{% url 'pedidos:panel_control' %}" class="producto-form-volver">← Menú del Dashboard</a>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="producto-form-alerta producto-form-alerta--ok">
+                    ✅ {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% if form.errors %}
+            <div class="producto-form-alerta producto-form-alerta--error">
+                <strong>Revisá estos datos:</strong>
+                {{ form.errors }}
+            </div>
+        {% endif %}
+
+        <form method="POST" enctype="multipart/form-data" class="producto-form">
+            {% csrf_token %}
+
+            <div class="producto-form-grid">
+                <section class="producto-form-seccion">
+                    <h3>Datos principales</h3>
+
+                    <label class="producto-form-campo">
+                        <span>Nombre</span>
+                        {{ form.nombre }}
+                    </label>
+
+                    <div class="producto-form-doble">
+                        <label class="producto-form-campo">
+                            <span>Código rápido (Salón)</span>
+                            {{ form.codigo_rapido }}
+                            <small>Ej: 500 para Gaseosa.</small>
+                        </label>
+
+                        <label class="producto-form-campo">
+                            <span>Orden en menú</span>
+                            {{ form.orden }}
+                        </label>
+                    </div>
+
+                    <div class="producto-form-doble">
+                        <label class="producto-form-campo">
+                            <span>Precio ($)</span>
+                            {{ form.precio }}
+                        </label>
+
+                        <label class="producto-form-campo producto-form-campo--categoria">
+                            <span>Categoría</span>
+                            {{ form.categoria }}
+                            <small>Podés escribir para buscar. “Salon” deja el producto solo para el POS.</small>
+                        </label>
+                    </div>
+
+                    <label class="producto-form-campo">
+                        <span>Descripción</span>
+                        {{ form.descripcion }}
+                    </label>
+
+                    <label class="producto-form-campo">
+                        <span>Imagen</span>
+                        {% if producto.imagen %}
+                            <img src="{{ producto.imagen.url }}" alt="Imagen actual" class="producto-form-imagen-actual">
+                        {% endif %}
+                        {{ form.imagen }}
+                    </label>
+                </section>
+
+                <section class="producto-form-seccion">
+                    <h3>Estado y venta</h3>
+
+                    <div class="producto-form-switches">
+                        <label class="producto-form-switch">
+                            {{ form.disponible }}
+                            <span>
+                                <strong>Disponible</strong>
+                                <small>Permite venderlo y buscarlo desde el sistema.</small>
+                            </span>
+                        </label>
+
+                        {% if form.en_promocion %}
+                            <label class="producto-form-switch producto-form-switch--promo">
+                                {{ form.en_promocion }}
+                                <span>
+                                    <strong>🔥 Mostrar en Promos</strong>
+                                    <small>Lo destaca en la sección Promos del menú público.</small>
+                                </span>
+                            </label>
+                        {% endif %}
+                    </div>
+
+                    <div class="producto-form-campo">
+                        <span>Puntos de venta</span>
+                        <div class="producto-form-puestos">
+                            {{ form.puntos_venta }}
+                        </div>
+                    </div>
+                </section>
+
+                <section class="producto-form-seccion producto-form-seccion--personalizacion">
+                    <div class="producto-form-seccion-titulo">
+                        <h3>Personalización</h3>
+                        <small>Opcional</small>
+                    </div>
+                    <p class="producto-form-ayuda">Separá las opciones con comas. Ej: Papas, Ensalada.</p>
+
+                    <label class="producto-form-campo">
+                        <span>Variantes</span>
+                        {{ form.variantes }}
+                    </label>
+                    <label class="producto-form-campo">
+                        <span>Guarniciones</span>
+                        {{ form.guarniciones }}
+                    </label>
+                    <label class="producto-form-campo">
+                        <span>Puntos de cocción</span>
+                        {{ form.puntos_coccion }}
+                    </label>
+                    <label class="producto-form-campo">
+                        <span>Rellenos</span>
+                        {{ form.rellenos }}
+                    </label>
+                    <label class="producto-form-campo">
+                        <span>Salsas con precio</span>
+                        {{ form.salsas }}
+                    </label>
+                    <label class="producto-form-campo">
+                        <span>Adicionales</span>
+                        {{ form.adicionales }}
+                    </label>
+                    <label class="producto-form-campo">
+                        <span>Opción de hielo</span>
+                        {{ form.opcion_hielo }}
+                    </label>
+                </section>
+            </div>
+
+            <div class="producto-form-footer">
+                <a href="{% url 'pedidos:panel_control' %}" class="producto-form-btn producto-form-btn--cancelar">Cancelar</a>
+                <button type="submit" class="producto-form-btn producto-form-btn--guardar">
+                    {% if producto %}💾 Guardar cambios{% else %}💾 Guardar y cargar otro{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
