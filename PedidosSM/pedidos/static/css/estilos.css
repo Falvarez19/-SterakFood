@@ -6160,3 +6160,105 @@ body:has(.panel-titulo-principal) .navbar {
     }
 }
 
+/* ==========================================================================
+   SISTEMA SM V105 - PUNTOS DE VENTA PROLIJO
+   Acomoda el selector debajo de Imagen para que no se vea como caja gigante.
+   ========================================================================== */
+
+.producto-form-campo--puestos-bajo {
+    margin-top: 10px !important;
+    padding: 10px !important;
+    border: 1px solid rgba(255,255,255,.08) !important;
+    border-radius: 12px !important;
+    background: rgba(8,10,14,.42) !important;
+}
+
+.producto-form-campo--puestos-bajo > span {
+    display: block !important;
+    margin: 0 0 7px !important;
+    color: var(--texto-mutado) !important;
+    font-size: .7rem !important;
+    font-weight: 900 !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos ul {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    min-height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos label {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    min-height: 34px !important;
+    padding: 7px 11px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(246,192,85,.35) !important;
+    background: rgba(246,192,85,.07) !important;
+    color: var(--text-color) !important;
+    font-size: .78rem !important;
+    font-weight: 800 !important;
+    cursor: pointer !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos input[type="checkbox"] {
+    width: 15px !important;
+    height: 15px !important;
+    accent-color: var(--dorado-sanmartin) !important;
+}
+
+/* Si Django lo renderiza como select múltiple, lo dejamos como lista fina. */
+.producto-form-campo--puestos-bajo .producto-form-puestos select {
+    width: 100% !important;
+    min-height: 74px !important;
+    height: 74px !important;
+    padding: 7px !important;
+    border: 1px solid rgba(255,255,255,.10) !important;
+    border-radius: 12px !important;
+    background: #090b0f !important;
+    color: var(--text-color) !important;
+    font-size: .82rem !important;
+    font-weight: 750 !important;
+    outline: none !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--dorado-sanmartin) rgba(255,255,255,.08) !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos select option {
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+    margin: 2px 0 !important;
+    background: #090b0f !important;
+    color: var(--text-color) !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos select option:checked {
+    background: linear-gradient(90deg, rgba(246,192,85,.35), rgba(246,192,85,.18)) !important;
+    color: #fff !important;
+}
+
+.producto-form-campo--puestos-bajo .producto-form-puestos select:focus {
+    border-color: var(--dorado-sanmartin) !important;
+    box-shadow: 0 0 0 3px rgba(246,192,85,.10) !important;
+}
+
+@media (max-width: 760px) {
+    .producto-form-campo--puestos-bajo .producto-form-puestos label {
+        width: 100% !important;
+        justify-content: flex-start !important;
+    }
+}
+
