@@ -1004,7 +1004,7 @@
                             {% endfor %}
                         </div>
                         <small class="popup-bienvenida-ayuda">
-                            Podés tener hasta 3 imágenes. Si subís más de una, se muestran como carrusel al abrir el menú.
+                            Podés tener hasta 3 imágenes. Al subir otra, se agrega sin borrar las anteriores.
                         </small>
                     {% else %}
                         <div class="popup-bienvenida-vacia">
@@ -1021,11 +1021,11 @@
                     >
                         {% csrf_token %}
                         <label class="popup-bienvenida-file">
-                            <span>📷 Subir foto/s</span>
+                            <span>📷 Agregar foto/s</span>
                             <input type="file" name="popup_bienvenida" accept="image/png,image/jpeg,image/webp" multiple required>
                         </label>
                         <button type="submit" class="config-accion-link">
-                            Guardar foto/s
+                            Agregar foto/s
                         </button>
                     </form>
 

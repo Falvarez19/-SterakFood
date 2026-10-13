@@ -6350,19 +6350,21 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 
 
+
 // ==========================================================================
-// SISTEMA SM - POPUP MULTI IMAGEN (solo agregado)
+// SISTEMA SM V107 - POPUP SECUENCIAL CON X
+// X = siguiente imagen. En la última X, cierra el popup.
 // ==========================================================================
 
 (function () {
-    function iniciarPopupCarouselSM() {
+    function iniciarPopupSecuencialSM() {
         var modal = document.getElementById('modal-bienvenida-menu');
 
-        if (!modal || modal.dataset.carouselSm === '1') {
+        if (!modal || modal.dataset.popupSecuencialV107 === '1') {
             return;
         }
 
-        modal.dataset.carouselSm = '1';
+        modal.dataset.popupSecuencialV107 = '1';
 
         var slides = Array.prototype.slice.call(
             modal.querySelectorAll('.bienvenida-popup-slide')
@@ -6372,6 +6374,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
         var btnPrev = modal.querySelector('[data-popup-prev]');
         var btnNext = modal.querySelector('[data-popup-next]');
+        var botonCerrar = document.getElementById('btn-cerrar-bienvenida-menu');
         var index = 0;
 
         function mostrar(n) {
@@ -6379,7 +6382,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            index = (n + slides.length) % slides.length;
+            index = Math.max(0, Math.min(n, slides.length - 1));
 
             slides.forEach(function (slide, i) {
                 slide.classList.toggle('is-active', i === index);
@@ -6390,48 +6393,79 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
+        function cerrarModal() {
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('bienvenida-menu-abierta');
+        }
+
         if (btnPrev) {
-            btnPrev.addEventListener('click', function () {
+            btnPrev.addEventListener('click', function (event) {
+                event.preventDefault();
                 mostrar(index - 1);
             });
         }
 
         if (btnNext) {
-            btnNext.addEventListener('click', function () {
-                mostrar(index + 1);
+            btnNext.addEventListener('click', function (event) {
+                event.preventDefault();
+
+                if (index < slides.length - 1) {
+                    mostrar(index + 1);
+                } else {
+                    mostrar(0);
+                }
             });
         }
 
         dots.forEach(function (dot, i) {
-            dot.addEventListener('click', function () {
+            dot.addEventListener('click', function (event) {
+                event.preventDefault();
                 mostrar(i);
             });
         });
 
-        if (slides.length > 1) {
-            window.setInterval(function () {
-                if (
-                    modal.classList.contains('is-open')
-                    ||
-                    modal.getAttribute('aria-hidden') === 'false'
-                ) {
-                    mostrar(index + 1);
+        if (botonCerrar) {
+            botonCerrar.addEventListener('click', function (event) {
+                // Frenamos el cierre viejo para que la X primero pase al siguiente popup.
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.stopImmediatePropagation) {
+                    event.stopImmediatePropagation();
                 }
-            }, 4200);
+
+                if (slides.length > 1 && index < slides.length - 1) {
+                    mostrar(index + 1);
+                    return;
+                }
+
+                cerrarModal();
+            }, true);
         }
+
+        // Siempre arranca en la primera imagen cuando se abre.
+        var observer = new MutationObserver(function () {
+            if (modal.classList.contains('is-open')) {
+                mostrar(0);
+            }
+        });
+
+        observer.observe(modal, {
+            attributes: true,
+            attributeFilter: ['class']
+        });
 
         mostrar(0);
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', iniciarPopupCarouselSM);
+        document.addEventListener('DOMContentLoaded', iniciarPopupSecuencialSM);
     } else {
-        iniciarPopupCarouselSM();
+        iniciarPopupSecuencialSM();
     }
 
-    window.addEventListener('load', iniciarPopupCarouselSM);
+    window.addEventListener('load', iniciarPopupSecuencialSM);
 })();
-
 
 // ==========================================================================
 // SISTEMA SM V97 - PRECIO RÁPIDO ROBUSTO

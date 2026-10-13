@@ -1064,37 +1064,42 @@ def subir_popup_bienvenida(request):
         messages.error(request, 'Seleccioná una o más imágenes para el popup.')
         return redirect('pedidos:panel_control')
 
-    existentes = obtener_popup_bienvenida_archivos()
-
-    def slot_popup(ruta):
-        nombre = os.path.basename(ruta).lower()
-        match = re.search(r'bienvenida_popup_(\d+)', nombre)
-        if match:
-            return int(match.group(1))
-        return 1
-
-    slots_ocupados = {slot_popup(ruta) for ruta in existentes}
-    slots_libres = [
-        slot
-        for slot in range(1, POPUP_BIENVENIDA_MAX + 1)
-        if slot not in slots_ocupados
-    ]
-
-    if len(archivos) > len(slots_libres):
-        messages.error(
-            request,
-            f'Solo podés tener hasta {POPUP_BIENVENIDA_MAX} imágenes. Eliminá una antes de subir más.'
-        )
-        return redirect('pedidos:panel_control')
-
     carpeta_popup = carpeta_popup_bienvenida()
-    guardadas = 0
 
-    for archivo, slot in zip(archivos, slots_libres):
+    def slot_ocupado(slot):
+        # Revisa por existencia real del archivo, no solo por la lista precargada.
+        # Así, si ya existe bienvenida_popup_1.png, nunca se pisa al subir otra foto.
+        for extension in POPUP_BIENVENIDA_EXTS:
+            ruta_slot = os.path.join(
+                carpeta_popup,
+                f'bienvenida_popup_{slot}.{extension}'
+            )
+            if os.path.exists(ruta_slot):
+                return True
+
+        # Compatibilidad con el nombre viejo bienvenida_popup.ext.
+        if slot == 1:
+            for extension in POPUP_BIENVENIDA_EXTS:
+                ruta_vieja = os.path.join(
+                    carpeta_popup,
+                    f'bienvenida_popup.{extension}'
+                )
+                if os.path.exists(ruta_vieja):
+                    return True
+
+        return False
+
+    def proximo_slot_libre():
+        for slot in range(1, POPUP_BIENVENIDA_MAX + 1):
+            if not slot_ocupado(slot):
+                return slot
+        return None
+
+    # Validamos todo antes de guardar para no dejar cargas a medias.
+    for archivo in archivos:
         extension = os.path.splitext(archivo.name)[1].lower().replace('.', '')
-        extensiones_validas = set(POPUP_BIENVENIDA_EXTS)
 
-        if extension not in extensiones_validas:
+        if extension not in set(POPUP_BIENVENIDA_EXTS):
             messages.error(request, 'Usá imágenes JPG, PNG o WEBP.')
             return redirect('pedidos:panel_control')
 
@@ -1102,17 +1107,24 @@ def subir_popup_bienvenida(request):
             messages.error(request, 'Cada imagen no puede pesar más de 5 MB.')
             return redirect('pedidos:panel_control')
 
-        for extension_anterior in POPUP_BIENVENIDA_EXTS:
-            ruta_anterior = os.path.join(
-                carpeta_popup,
-                f'bienvenida_popup_{slot}.{extension_anterior}'
-            )
-            if os.path.exists(ruta_anterior):
-                os.remove(ruta_anterior)
+    guardadas = 0
 
+    for archivo in archivos:
+        slot = proximo_slot_libre()
+
+        if not slot:
+            messages.error(
+                request,
+                f'Ya tenés {POPUP_BIENVENIDA_MAX} imágenes. Eliminá una antes de subir otra.'
+            )
+            return redirect('pedidos:panel_control')
+
+        extension = os.path.splitext(archivo.name)[1].lower().replace('.', '')
         nombre_final = f'bienvenida_popup_{slot}.{extension}'
         ruta_final = os.path.join(carpeta_popup, nombre_final)
 
+        # Importante: no borramos ni reemplazamos imágenes anteriores.
+        # Solo guardamos en un slot vacío.
         with open(ruta_final, 'wb+') as destino:
             for chunk in archivo.chunks():
                 destino.write(chunk)
@@ -1123,7 +1135,10 @@ def subir_popup_bienvenida(request):
     config.mostrar_bienvenida = True
     config.save(update_fields=['mostrar_bienvenida'])
 
-    messages.success(request, f'{guardadas} imagen/es del popup actualizada/s.')
+    messages.success(
+        request,
+        f'{guardadas} imagen/es agregada/s al popup. Las anteriores se mantienen.'
+    )
     return redirect('pedidos:panel_control')
 
 
