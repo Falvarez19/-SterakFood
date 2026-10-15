@@ -3763,7 +3763,14 @@ function eliminarOpinion(opinionId, url) {
             if (event.key === "Escape") {
                 event.preventDefault();
                 event.stopPropagation();
-                cerrarSugerencias();
+                // Primer Esc: cerrar la lista; segundo Esc: volver a las mesas.
+                if (listaSugerencias && listaSugerencias.classList.contains("is-visible")) {
+                    cerrarSugerencias();
+                } else if (modoParcial) {
+                    cambiarModoParcial(false);
+                } else {
+                    cerrarComanda();
+                }
                 return;
             }
             if (event.key !== "Enter") {
@@ -3793,9 +3800,17 @@ function eliminarOpinion(opinionId, url) {
                 enfocarCantidad();
                 return;
             }
-            if (sugerencias.length) {
-                var index = sugerenciaActiva >= 0 ? sugerenciaActiva : 0;
-                agregarProducto(sugerencias[index]);
+            // Resolver la busqueda usando el texto ACTUAL, no una lista vieja
+            // o una segunda capa de listeners (v124).
+            var resultados = buscarProductos(valor);
+            if (resultados.length) {
+                var index = sugerenciaActiva >= 0 && sugerenciaActiva < resultados.length
+                    ? sugerenciaActiva : 0;
+                agregarProducto(resultados[index]);
+            } else if (valor) {
+                sugerencias = [];
+                sugerenciaActiva = -1;
+                cerrarSugerencias();
             }
         });
     }
@@ -3894,6 +3909,11 @@ function eliminarOpinion(opinionId, url) {
             else {
                 cobrarMesa(false);
             }
+            return;
+        }
+        // Mientras se escribe un producto, las flechas y Enter son del buscador.
+        // No permitir que la seleccion parcial capture esas teclas.
+        if (modoParcial && event.target === buscador) {
             return;
         }
         if (modoParcial) {
@@ -5355,43 +5375,3 @@ document.addEventListener('DOMContentLoaded', function () {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarModalesSalonV120);
     else iniciarModalesSalonV120();
 })();
-
-/* SM v124 - Teclado de la comanda */
-document.addEventListener('keydown', function(e) {
-    const modal = document.getElementById('salon-comanda-modal');
-    const input = document.getElementById('buscador');
-    const lista = document.getElementById('lista-sugerencias');
-
-    if (!modal?.classList.contains('is-open') ||
-        document.activeElement !== input) return;
-
-    if (e.key === 'Enter') {
-        if (['..', '//', '*'].includes(input.value.trim())) return;
-
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        let opcion = lista?.querySelector(
-            '.salon-pos__sugerencia.is-activa, .salon-pos__sugerencia'
-        );
-
-        if (!opcion) {
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            opcion = lista?.querySelector('.salon-pos__sugerencia');
-        }
-
-        opcion?.click();
-    }
-
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        if (lista?.classList.contains('is-visible')) {
-            input.value = '';
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-        } else {
-            document.getElementById('btn-cerrar-comanda')?.click();
-        }
-    }
-}, true);
