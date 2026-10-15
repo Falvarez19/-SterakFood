@@ -2490,6 +2490,14 @@ function eliminarOpinion(opinionId, url) {
     }).filter(function (mozo) {
         return (mozo.id && mozo.nombre);
     });
+    var mozosNumerados = mozos.map(function (mozo, indice) {
+        return {
+            id: mozo.id,
+            nombre: mozo.nombre,
+            numero: indice + 1,
+            etiqueta: (indice + 1) + '. ' + mozo.nombre
+        };
+    });
     // Clientes activos para el cobro a cuenta corriente.
     var cuentasCorrientesPOS = [];
     try {
@@ -2544,6 +2552,7 @@ function eliminarOpinion(opinionId, url) {
     var modalOverlay = document.getElementById("salon-modal-overlay");
     var btnCerrarComanda = document.getElementById("btn-cerrar-comanda");
     var btnCerrarComandaInferior = document.getElementById("btn-cerrar-comanda-inferior");
+    reconstruirSelectorMozos();
     function cargarCuentas() {
         var claves = [
             storageKey
@@ -2744,6 +2753,118 @@ function eliminarOpinion(opinionId, url) {
             }
         }, 70);
     }
+    function obtenerMozoPorId(mozoId) {
+        var id = Number(mozoId || 0);
+        return mozosNumerados.find(function (item) {
+            return Number(item.id) === id;
+        }) || null;
+    }
+    function obtenerMozoPorNumero(numeroMozo) {
+        var numero = Number(numeroMozo || 0);
+        return mozosNumerados.find(function (item) {
+            return Number(item.numero) === numero;
+        }) || null;
+    }
+    function reconstruirSelectorMozos() {
+        if (!selectorMozoMesa) return;
+        var actual = selectorMozoMesa.value || '';
+        var html = ['<option value="">Sin asignar</option>'];
+        mozosNumerados.forEach(function (mozo) {
+            html.push('<option value="' + mozo.id + '" data-numero="' + mozo.numero + '">' + escapar(mozo.etiqueta) + '</option>');
+        });
+        selectorMozoMesa.innerHTML = html.join('');
+        if (actual && selectorMozoMesa.querySelector('option[value="' + actual + '"]')) {
+            selectorMozoMesa.value = actual;
+        }
+    }
+    function abrirSelectorMozoMesa(numeroMesa, cuenta) {
+        if (!mozosNumerados.length) {
+            finalizarAperturaMesa(cuenta);
+            return;
+        }
+        var opcionesSelect = ['<option value="">Elegí un mozo...</option>'];
+        mozosNumerados.forEach(function (mozo) {
+            opcionesSelect.push('<option value="' + mozo.id + '" data-numero="' + mozo.numero + '">' + escapar(mozo.etiqueta) + '</option>');
+        });
+        Swal.fire({
+            title: 'Mesa ' + numeroMesa,
+            html:
+                '<div class="salon-mozo-popup">' +
+                    '<p class="salon-mozo-popup__texto">¿Qué mozo atiende esta mesa?</p>' +
+                    '<div class="salon-mozo-popup__grid">' +
+                        '<div class="salon-mozo-popup__campo">' +
+                            '<label for="swal-mozo-numero">Número de mozo</label>' +
+                            '<input id="swal-mozo-numero" class="swal2-input salon-mozo-popup__input" inputmode="numeric" autocomplete="off" placeholder="Ej: 1">' +
+                        '</div>' +
+                        '<div class="salon-mozo-popup__campo">' +
+                            '<label for="swal-mozo-select">O elegir de la lista</label>' +
+                            '<select id="swal-mozo-select" class="swal2-select salon-mozo-popup__select">' + opcionesSelect.join('') + '</select>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="salon-mozo-popup__ayuda">Podés escribir el número del mozo o elegirlo de la lista.</div>' +
+                '</div>',
+            showCancelButton: true,
+            confirmButtonText: 'Abrir mesa',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: 'var(--verde-sanmartin)',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)',
+            customClass: {
+                popup: 'salon-mozo-popup__swal'
+            },
+            didOpen: function () {
+                var popup = Swal.getPopup();
+                if (!popup) return;
+                var inputNumero = popup.querySelector('#swal-mozo-numero');
+                var selectMozo = popup.querySelector('#swal-mozo-select');
+                if (inputNumero) {
+                    inputNumero.focus();
+                    inputNumero.select();
+                    inputNumero.addEventListener('input', function () {
+                        this.value = this.value.replace(/\D+/g, '');
+                        var encontrado = obtenerMozoPorNumero(this.value);
+                        selectMozo.value = encontrado ? String(encontrado.id) : '';
+                    });
+                    inputNumero.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            Swal.clickConfirm();
+                        }
+                    });
+                }
+                if (selectMozo) {
+                    selectMozo.addEventListener('change', function () {
+                        var elegido = obtenerMozoPorId(this.value);
+                        if (elegido && inputNumero) {
+                            inputNumero.value = String(elegido.numero);
+                        }
+                    });
+                }
+            },
+            preConfirm: function () {
+                var popup = Swal.getPopup();
+                var inputNumero = popup.querySelector('#swal-mozo-numero');
+                var selectMozo = popup.querySelector('#swal-mozo-select');
+                var numero = (inputNumero && inputNumero.value || '').trim();
+                var idElegido = (selectMozo && selectMozo.value || '').trim();
+                var mozo = numero ? obtenerMozoPorNumero(numero) : obtenerMozoPorId(idElegido);
+                if (!mozo) {
+                    Swal.showValidationMessage('Ingresá un número válido o elegí un mozo de la lista.');
+                    return false;
+                }
+                return mozo.id;
+            }
+        }).then(function (resultado) {
+            if (!resultado.isConfirmed) {
+                mesaActual = null;
+                borrarMesaActualGuardada();
+                enfocarMesaRapida();
+                return;
+            }
+            asignarMozoCuenta(cuenta, resultado.value);
+            finalizarAperturaMesa(cuenta);
+        });
+    }
     function enfocarCantidad() {
         window.setTimeout(function () {
             if (inputCant) {
@@ -2802,10 +2923,7 @@ function eliminarOpinion(opinionId, url) {
         abrirComanda();
     }
     function asignarMozoCuenta(cuenta, mozoId) {
-        var id = Number(mozoId || 0);
-        var mozo = mozos.find(function (item) {
-            return Number(item.id) === id;
-        });
+        var mozo = obtenerMozoPorId(mozoId);
         if (!mozo) {
             cuenta.mozo_id = null;
             cuenta.mozo_nombre = "";

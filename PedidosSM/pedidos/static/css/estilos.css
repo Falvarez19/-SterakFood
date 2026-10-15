@@ -7891,3 +7891,60 @@ body:has(.panel-titulo-principal) .navbar {
         min-height: 42px !important;
     }
 }
+
+
+/* ==========================================================================
+   SAN MARTIN V119 — ASIGNACION DE MOZOS MAS RAPIDA
+   ========================================================================== */
+.salon-mozo-popup__swal {
+    width: min(560px, calc(100vw - 28px)) !important;
+    border-radius: 22px !important;
+}
+.salon-mozo-popup {
+    text-align: left;
+}
+.salon-mozo-popup__texto {
+    margin: 0 0 14px;
+    text-align: center;
+    color: var(--text-color);
+    font-size: 1rem;
+    font-weight: 700;
+}
+.salon-mozo-popup__grid {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: 12px;
+    align-items: end;
+}
+.salon-mozo-popup__campo label {
+    display: block;
+    margin: 0 0 6px;
+    color: var(--texto-mutado);
+    font-size: .82rem;
+    font-weight: 800;
+}
+.salon-mozo-popup__input,
+.salon-mozo-popup__select {
+    width: 100% !important;
+    margin: 0 !important;
+    min-height: 52px !important;
+    border-radius: 14px !important;
+    border: 1px solid rgba(214, 170, 76, .42) !important;
+    background: rgba(10, 13, 20, .9) !important;
+    color: #f5f7fb !important;
+    box-shadow: none !important;
+}
+.salon-mozo-popup__input::placeholder {
+    color: rgba(255,255,255,.48) !important;
+}
+.salon-mozo-popup__ayuda {
+    margin-top: 12px;
+    text-align: center;
+    color: var(--texto-mutado);
+    font-size: .86rem;
+}
+@media (max-width: 640px) {
+    .salon-mozo-popup__grid {
+        grid-template-columns: 1fr;
+    }
+}
