@@ -5317,3 +5317,70 @@ document.addEventListener('DOMContentLoaded', function () {
         iniciarWheelComandaSalon();
     }
 })();
+
+// SAN MARTIN V120 — Ventanas independientes para Mozos, Importar y Editar catálogo.
+(function () {
+    function iniciarModalesSalonV120() {
+        var salon = document.getElementById('salon-pos');
+        if (!salon || salon.dataset.herramientasV120 === '1') return;
+        salon.dataset.herramientasV120 = '1';
+        var modalActual = null;
+        var botonAnterior = null;
+        function cerrar() {
+            if (!modalActual) return;
+            var bloque = modalActual.querySelector('details.salon-pos__tool');
+            if (bloque) bloque.open = false;
+            modalActual.hidden = true;
+            modalActual.setAttribute('aria-hidden', 'true');
+            modalActual = null;
+            document.body.classList.remove('salon-tools-modal-open');
+            if (botonAnterior && document.contains(botonAnterior)) botonAnterior.focus();
+            botonAnterior = null;
+        }
+        function abrir(tipo, boton) {
+            var modal = document.getElementById('salon-tool-dialog-' + tipo);
+            if (!modal) return;
+            cerrar();
+            modalActual = modal;
+            botonAnterior = boton;
+            modal.hidden = false;
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('salon-tools-modal-open');
+            var bloque = modal.querySelector('details.salon-pos__tool');
+            if (bloque) bloque.open = true; // El editor AJAX escucha este 'toggle'.
+            var foco = modal.querySelector('input[type="text"],input[type="search"],input[type="file"],.salon-pos__tool-cerrar');
+            if (foco) foco.focus({preventScroll: true});
+        }
+        salon.addEventListener('click', function (event) {
+            var abrirBoton = event.target.closest('[data-salon-tool-open]');
+            if (abrirBoton) {
+                event.preventDefault();
+                abrir(abrirBoton.getAttribute('data-salon-tool-open'), abrirBoton);
+                return;
+            }
+            if (event.target.closest('[data-salon-tool-close]')) {
+                event.preventDefault();
+                cerrar();
+            }
+        });
+        document.addEventListener('keydown', function (event) {
+            if (!modalActual) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                cerrar();
+                return;
+            }
+            if (event.key !== 'Tab') return;
+            var selectores = 'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]';
+            var posibles = Array.prototype.slice.call(modalActual.querySelectorAll(selectores));
+            var visibles = posibles.filter(function (el) { return el.getClientRects().length > 0; });
+            if (!visibles.length) return;
+            var primero = visibles[0], ultimo = visibles[visibles.length - 1];
+            if (event.shiftKey && document.activeElement === primero) { event.preventDefault(); ultimo.focus(); }
+            else if (!event.shiftKey && document.activeElement === ultimo) { event.preventDefault(); primero.focus(); }
+        }, true);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarModalesSalonV120);
+    else iniciarModalesSalonV120();
+})();

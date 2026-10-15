@@ -7948,3 +7948,79 @@ body:has(.panel-titulo-principal) .navbar {
         grid-template-columns: 1fr;
     }
 }
+
+/* SAN MARTIN V120: Herramientas del salón en ventanas, no acordeones gigantes. */
+.salon-pos--clasico .salon-pos__herramientas-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+    gap: 10px !important; margin: 0 0 14px !important;
+}
+.salon-pos--clasico .salon-pos__herramienta-boton {
+    display:flex; align-items:center; gap:12px; width:100%; min-width:0;
+    padding:12px 14px; border:1px solid var(--borde,#383b40);
+    border-radius:12px; background:var(--card-bg,#1a1c20);
+    color:var(--text-color,#f4f4f4); text-align:left; cursor:pointer;
+}
+.salon-pos--clasico .salon-pos__herramienta-boton:hover,
+.salon-pos--clasico .salon-pos__herramienta-boton:focus-visible {
+    border-color:var(--dorado-sanmartin,#deb964); background:rgba(204,168,82,.08);
+}
+.salon-pos__herramienta-icono {
+    display:grid;place-items:center; width:40px;height:40px;flex:0 0 40px;
+    background:rgba(207,166,76,.11);border:1px solid rgba(207,166,76,.20);
+    border-radius:10px; font-size:1.12rem;
+}
+.salon-pos__herramienta-textos {display:flex; flex:1 1 0; min-width:0; flex-direction:column;gap:3px;}
+.salon-pos__herramienta-textos strong {font-size:.91rem; line-height:1.2; color:var(--text-color,#fff);}
+.salon-pos__herramienta-textos small {font-size:.73rem; line-height:1.3; color:var(--texto-mutado,#aab1ba);}
+.salon-pos__herramienta-flecha {font-size:1.1rem; color:var(--dorado-sanmartin,#deb964);}
+.salon-pos__tool-overlay {display:flex;position:fixed;inset:0;z-index:12050;align-items:center;justify-content:center;padding:16px;}
+.salon-pos__tool-overlay[hidden] {display:none !important;}
+.salon-pos__tool-fondo {position:absolute;inset:0;border:0;padding:0;background:rgba(2,4,8,.80);backdrop-filter:blur(4px);}
+.salon-pos__tool-ventana {
+    position:relative;z-index:1;display:flex;flex-direction:column;
+    width:min(680px,100%);max-height:calc(100dvh - 32px);min-height:0;
+    background:var(--card-bg,#1b1d21);color:var(--text-color,#fff);
+    border:1px solid var(--borde,#3c4045);border-radius:18px;
+    box-shadow:0 22px 80px rgba(0,0,0,.60);overflow:hidden;
+}
+.salon-pos__tool-ventana--catalogo {width:min(970px,100%);}
+.salon-pos__tool-ventana-header {
+    display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+    flex:0 0 auto;padding:17px 20px 14px;border-bottom:1px solid var(--borde,#363b42);
+}
+.salon-pos__tool-ventana-header small {font-size:.66rem;font-weight:850;letter-spacing:.08em;color:var(--dorado-sanmartin,#deb964);}
+.salon-pos__tool-ventana-header h2 {margin:3px 0;font-size:1.4rem;color:var(--text-color,#fff);}
+.salon-pos__tool-ventana-header p {margin:3px 0 0;font-size:.82rem;color:var(--texto-mutado,#afb4bd);}
+.salon-pos__tool-cerrar {display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--borde,#383b42);border-radius:9px;background:rgba(255,255,255,.045);color:var(--text-color,#fff);cursor:pointer;}
+.salon-pos__tool-cerrar:hover {border-color:var(--dorado-sanmartin,#deb964);}
+.salon-pos__tool-ventana-cuerpo {min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:16px 20px 20px;}
+.salon-pos__tool-ventana-cuerpo > details.salon-pos__tool {
+    margin:0 !important; padding:0 !important; width:100%; border:0 !important;
+    box-shadow:none !important; border-radius:0 !important;
+    background:transparent !important;overflow:visible !important;
+}
+.salon-pos__tool-ventana-cuerpo > details.salon-pos__tool > summary {display:none !important;}
+.salon-pos__tool-ventana .salon-pos__personal-contenido,
+.salon-pos__tool-ventana .salon-catalogo__contenido {padding:0 !important;margin:0 !important;border:0 !important;}
+.salon-pos__tool-ventana .salon-pos__importacion form {display:grid;gap:12px;padding:0 !important;border:0 !important;}
+.salon-pos__tool-ventana .salon-pos__importacion input[type=file] {width:100%;max-width:none;padding:10px;border:1px dashed var(--borde,#444);border-radius:9px;}
+.salon-pos__tool-ventana .salon-catalogo__lista {max-height:min(460px,49dvh);overflow-y:auto;scrollbar-width:thin;}
+.salon-pos__tool-ventana .salon-pos__personal-lista {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.salon-pos__tool-ventana .salon-pos__personal-chip {display:flex;align-items:center;min-width:0;gap:8px;border-radius:9px;padding:9px;}
+.salon-pos__tool-ventana .salon-pos__personal-chip button {margin-left:auto !important;}
+.salon-pos__personal-numero {flex:0 0 25px;width:25px;height:25px;display:grid;place-items:center;border-radius:7px;background:rgba(220,174,77,.12);color:var(--dorado-sanmartin,#e0bc68);font-weight:900;font-size:.75rem;}
+body.salon-tools-modal-open {overflow:hidden !important;}
+/* Mozo por número, con desplegable oscuro: soluciona el contraste de opciones. */
+#swal-mozo-select, #swal-mozo-numero {color-scheme:dark;background:#202228 !important;color:#fafafa !important;}
+#swal-mozo-select option {background:#202228 !important;color:#fafafa !important;}
+.salon-mozo-popup__swal {border:1px solid var(--borde,#3a4047);}
+.salon-mozo-popup__swal .swal2-confirm {background:var(--verde-sanmartin,#238257) !important;color:#fff !important;}
+@media(max-width:980px) {.salon-pos--clasico .salon-pos__herramientas-grid {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}}
+@media(max-width:640px) {
+    .salon-pos--clasico .salon-pos__herramientas-grid {grid-template-columns:1fr !important;}
+    .salon-pos__tool-overlay {padding:8px;}
+    .salon-pos__tool-ventana {max-height:calc(100dvh - 16px);}
+    .salon-pos__tool-ventana-header {padding:14px 14px 11px;}
+    .salon-pos__tool-ventana-cuerpo {padding:12px 14px 14px;}
+    .salon-pos__tool-ventana .salon-pos__personal-lista {grid-template-columns:1fr;}
+}
