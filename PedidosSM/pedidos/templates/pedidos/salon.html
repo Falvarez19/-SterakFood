@@ -86,6 +86,42 @@
         </div>
     </details>
 
+    <!-- Importar los codigos viejos DTMax SOLO al Salon. No publica en el menu web. -->
+    <details class="salon-pos__importacion" id="salon-importador-codigos">
+        <summary>📋 Códigos antiguos del Salón <span>Importar CSV ▾</span></summary>
+        <form action="{% url 'pedidos:importar_codigos_salon' %}" method="post" enctype="multipart/form-data"
+              onsubmit="return confirm('¿Importar códigos al Salón POS? Los productos actuales y los del menú público no se modificarán.');">
+            {% csrf_token %}
+            <label for="catalogo-salon-csv">Archivo CSV DTMax (Código, Producto, Precio, Activo)</label>
+            <input type="file" name="catalogo_salon_csv" id="catalogo-salon-csv" accept=".csv,text/csv" required>
+            <button type="submit">Importar al Salón</button>
+            <small>Solo aparecen en Salón POS. Si el código ya existe en Salón, no se duplica ni cambia el precio. No afecta el menú público.</small>
+        </form>
+    </details>
+
+
+    <!-- SM v111: los productos con códigos DTMax se editan sin afectar el menú web. -->
+    <details class="salon-pos__catalogo" id="salon-editor-codigos"
+             data-list-url="{% url 'pedidos:catalogo_salon_api' %}"
+             data-edit-url-template="{% url 'pedidos:editar_producto_salon' 999999 %}">
+        <summary>✏️ Editar precios y productos <span>Buscar por código o nombre ▾</span></summary>
+        <div class="salon-catalogo__contenido">
+            <div class="salon-catalogo__barra">
+                <label for="salon-catalogo-buscar">Buscar producto
+                    <input id="salon-catalogo-buscar" type="search" autocomplete="off"
+                           placeholder="Ej: 1, café, milanesa..." aria-label="Buscar producto del salón">
+                </label>
+                <small id="salon-catalogo-contador" aria-live="polite"></small>
+                <button type="button" id="salon-catalogo-recargar">Actualizar</button>
+            </div>
+            <p class="salon-catalogo__ayuda">Precio rápido: escribí el importe y pulsá <strong>Enter</strong> o <strong>Guardar</strong>.
+                Para cambiar el código, el nombre o la disponibilidad, usá <strong>Editar</strong>.
+                Los cambios se aplican a consumos nuevos, no a cuentas ya cargadas.</p>
+            <div id="salon-catalogo-mensaje" class="salon-catalogo__mensaje" role="status" aria-live="polite"></div>
+            <div id="salon-catalogo-lista" class="salon-catalogo__lista" aria-label="Productos internos del salón"></div>
+        </div>
+    </details>
+
     <section class="salon-pos__card salon-pos__mesas-panel">
 
         <div class="salon-pos__section-header">
@@ -392,7 +428,7 @@
 
                     <label for="buscador">
 
-                        CÓDIGO / PRODUCTO
+                        CÓDIGO DEL PRODUCTO
 
                     </label>
 
@@ -404,7 +440,7 @@
 
                         class="salon-pos__input"
 
-                        placeholder="Ej: 157 o Coca..."
+                        placeholder="Ej: 1, 2, 157..."
 
                         autocomplete="off"
 
@@ -422,6 +458,13 @@
 
                 </div>
 
+            </div>
+
+            <div class="salon-pos__atajos-v115" aria-label="Atajos de caja">
+                <span><b>..</b> imprimir ticket</span>
+                <span><b>//</b> cobrar</span>
+                <span><b>*</b> cierre fiscal</span>
+                <span><b>F2</b> dividir cuenta</span>
             </div>
 
             <!-- TABLA -->
@@ -531,6 +574,16 @@
 
                     🖨 Ticket
 
+                </button>
+
+                <button
+                    type="button"
+                    id="btn-pago-parcial"
+                    class="salon-pos__btn salon-pos__btn--dividir"
+                    title="Dividir cuenta (F2): elegí los productos que querés cobrar"
+                    aria-label="Dividir cuenta y cobrar solo productos seleccionados"
+                >
+                    ✂ Dividir cuenta
                 </button>
 
                 <button

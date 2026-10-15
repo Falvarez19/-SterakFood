@@ -1601,14 +1601,16 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
     if (deferredPrompt) {
         deferredPrompt.prompt();
         deferredPrompt = null;
-        document.getElementById('btn-instalar-nav').style.display = 'none';
+        document.getElementById('btn-instalar-nav').style.display = 'inline-flex';
     } else if (isIOS) {
-        clicsIOS++;
-        localStorage.setItem('clicsIOS', clicsIOS);
-        if (clicsIOS >= 1) { alert("Para tener el Buffet en tu inicio: Tocá el botón 'Compartir' (el cuadrado con la flecha) y elegí 'Agregar al inicio'."); }
+        // Safari/iOS no ofrece beforeinstallprompt.
+        alert("Para instalar Buffet San Martín: tocá Compartir y elegí 'Agregar a pantalla de inicio'.");
+    } else {
+        // En algunos navegadores el evento de instalación no está disponible.
+        alert("Si tu navegador permite instalar esta web, abrí su menú (⋮ o ⋯) y elegí 'Instalar app' o 'Agregar a pantalla de inicio'.");
     }
 });
-window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').style.display = 'none'; });
+window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').textContent = 'App instalada'; });
 // ==========================================================================
 // # SELECTOR DE CATEGORÍAS BUSCABLE
 // ========================================================================== 
@@ -2446,9 +2448,31 @@ function eliminarOpinion(opinionId, url) {
             id: Number(producto.id || 0),
             codigo: String(producto.codigo || producto.codigo_rapido || producto.id || ""),
             nombre: String(producto.nombre || "Producto"),
-            precio: Number(producto.precio || 0)
+            precio: Number(producto.precio || 0),
+            es_salon: Boolean(producto.es_salon)
         };
     });
+
+    // SM v111: cambios de precio/código del editor disponibles al instante
+    // para consumos NUEVOS. Las líneas ya agregadas mantienen el importe original.
+    window.addEventListener('salon-catalogo-actualizado', function (event) {
+        var item = event.detail || {};
+        var id = Number(item.id);
+        if (!id) return;
+        productos = productos.filter(function (p) {
+            return p.id !== id;
+        });
+        if (item.disponible) {
+            productos.push({
+                id: id,
+                codigo: String(item.codigo || id),
+                nombre: String(item.nombre || 'Producto'),
+                precio: Number(item.precio || 0),
+                es_salon: true
+            });
+        }
+    });
+
     var mozosData = document.getElementById("salon-mozos-data");
     var mozos = [];
     try {
@@ -2954,7 +2978,9 @@ function eliminarOpinion(opinionId, url) {
             var codigo = String(producto.codigo).toLowerCase();
             var nombre = String(producto.nombre).toLowerCase();
             if (codigo === texto) {
-                exactos.unshift(producto);
+                // Ante el mismo codigo en web y Salon, elegir el articulo del Salon.
+                if (producto.es_salon) exactos.unshift(producto);
+                else exactos.push(producto);
                 return;
             }
             if (codigo.indexOf(texto) === 0) {
@@ -3332,11 +3358,14 @@ function eliminarOpinion(opinionId, url) {
             title: titulo || 'Registrar cobro',
             html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
                   '<div style="font-size:1.55rem;font-weight:900;margin-bottom:14px;">' + dinero(total) + '</div>',
+            // Mantener el radio de SweetAlert para conservar los cobros actuales.
+            // CSS aislado evita la franja blanca y dispone opciones en tarjetas 2 x 2.
             input: 'radio', inputOptions: opciones,
+            customClass: { popup: 'salon-cobro-alert' },
             inputValidator: function (valor) { return !valor ? 'Elegí el medio de cobro.' : null; },
             showCancelButton: true,
             confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar',
-            confirmButtonColor: 'var(--naranja-sterak)',
+            confirmButtonColor: 'var(--verde-sanmartin, #188659)',
             background: 'var(--card-bg)', color: 'var(--text-color)'
         }).then(function (res) {
             if (!res.isConfirmed || res.value !== 'cuenta_corriente') return res;
@@ -4918,4 +4947,223 @@ document.addEventListener('DOMContentLoaded', function () {
                 Swal.fire({icon:'error',title:'No se pudo imprimir',text:error.message || 'Error de conexión.',background:'var(--card-bg)',color:'var(--text-color)'});
             }).finally(function () {boton.disabled=false;});
     });
+})();
+
+
+// ==========================================================================
+// SAN MARTÍN V111 - EDITOR RÁPIDO DEL CATÁLOGO PRIVADO DE SALÓN
+// ==========================================================================
+(function () {
+    'use strict';
+
+    function iniciarEditorSalonV111() {
+        var panel = document.getElementById('salon-editor-codigos');
+        if (!panel || panel.dataset.editorSalonV111 === '1') return;
+        panel.dataset.editorSalonV111 = '1';
+
+        var inputBuscar = document.getElementById('salon-catalogo-buscar');
+        var lista = document.getElementById('salon-catalogo-lista');
+        var contador = document.getElementById('salon-catalogo-contador');
+        var mensaje = document.getElementById('salon-catalogo-mensaje');
+        var recargar = document.getElementById('salon-catalogo-recargar');
+        var productos = [];
+        var cargando = false;
+        var cargado = false;
+        var maxVisibles = 40;
+
+        function normalizar(valor) {
+            return String(valor || '').normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLocaleLowerCase('es').trim();
+        }
+        function escapar(valor) {
+            return String(valor === undefined || valor === null ? '' : valor)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function avisar(texto, error) {
+            mensaje.textContent = texto || '';
+            mensaje.classList.toggle('is-error', Boolean(error));
+        }
+        function tokenCsrf() {
+            var campo = document.querySelector('#salon-csrf-form input[name="csrfmiddlewaretoken"]');
+            if (campo && campo.value) return campo.value;
+            var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+            return match ? decodeURIComponent(match[1]) : '';
+        }
+        function precioVisible(valor) {
+            // Base de datos usa punto decimal. Se permite editar el importe.
+            return String(valor === undefined || valor === null ? '0' : valor);
+        }
+        function renderizar() {
+            lista.textContent = '';
+            if (!cargado) return;
+
+            var busqueda = normalizar(inputBuscar.value);
+            var palabras = busqueda.split(/\s+/).filter(Boolean);
+            var encontrados = productos.filter(function (producto) {
+                var campo = normalizar(producto.codigo + ' ' + producto.nombre);
+                return palabras.every(function (p) { return campo.indexOf(p) !== -1; });
+            });
+            contador.textContent = encontrados.length + ' de ' + productos.length + ' productos';
+            if (!encontrados.length) {
+                var p = document.createElement('p');
+                p.className = 'salon-catalogo__vacio';
+                p.textContent = 'No encontramos productos con ese código o nombre.';
+                lista.appendChild(p);
+                return;
+            }
+            encontrados.slice(0, maxVisibles).forEach(function (producto) {
+                var fila = document.createElement('article');
+                fila.className = 'salon-catalogo__fila';
+                fila.dataset.id = producto.id;
+                fila.innerHTML =
+                    '<div class="salon-catalogo__identidad">' +
+                      '<span class="salon-catalogo__codigo">#' + escapar(producto.codigo) + '</span>' +
+                      '<div class="salon-catalogo__nombre">' + escapar(producto.nombre) +
+                      (!producto.disponible ? ' <small class="salon-catalogo__inactivo">Inactivo</small>' : '') +
+                      '</div>' +
+                    '</div>' +
+                    '<label class="salon-catalogo__precio-label">Precio $' +
+                      '<input class="salon-catalogo__precio" type="text" inputmode="decimal" aria-label="Precio de ' +
+                      escapar(producto.nombre) + '" value="' + escapar(precioVisible(producto.precio)) + '">' +
+                    '</label>' +
+                    '<div class="salon-catalogo__acciones">' +
+                      '<button type="button" class="salon-catalogo__guardar">Guardar</button>' +
+                      '<button type="button" class="salon-catalogo__editar" aria-expanded="false">Editar</button>' +
+                    '</div>' +
+                    '<div class="salon-catalogo__extras" hidden>' +
+                      '<label>Código<input type="text" class="salon-catalogo__codigo-input" inputmode="numeric" maxlength="20" value="' + escapar(producto.codigo) + '"></label>' +
+                      '<label>Nombre<input type="text" class="salon-catalogo__nombre-input" maxlength="200" value="' + escapar(producto.nombre) + '"></label>' +
+                      '<label class="salon-catalogo__disponibilidad"><input class="salon-catalogo__activo" type="checkbox"' +
+                        (producto.disponible ? ' checked' : '') + '> Disponible en Salón POS</label>' +
+                    '</div>';
+                var inputPrecio = fila.querySelector('.salon-catalogo__precio');
+                var botonGuardar = fila.querySelector('.salon-catalogo__guardar');
+                var botonEditar = fila.querySelector('.salon-catalogo__editar');
+                var extras = fila.querySelector('.salon-catalogo__extras');
+                var inputCodigo = fila.querySelector('.salon-catalogo__codigo-input');
+                var inputNombre = fila.querySelector('.salon-catalogo__nombre-input');
+                var inputActivo = fila.querySelector('.salon-catalogo__activo');
+
+                function guardar() {
+                    if (botonGuardar.disabled) return;
+                    var datos = {
+                        codigo: inputCodigo.value.trim(),
+                        nombre: inputNombre.value.trim(),
+                        precio: inputPrecio.value.trim(),
+                        disponible: inputActivo.checked
+                    };
+                    if (!datos.nombre || !datos.codigo || !datos.precio) {
+                        avisar('Completá el código, el nombre y el precio.', true);
+                        return;
+                    }
+                    botonGuardar.disabled = true;
+                    botonEditar.disabled = true;
+                    botonGuardar.textContent = 'Guardando...';
+                    avisar('');
+                    fetch(panel.dataset.editUrlTemplate.replace('999999', String(producto.id)), {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-CSRFToken': tokenCsrf(),
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(datos)
+                    }).then(function (res) {
+                        return res.json().then(function (data) {
+                            if (!res.ok || data.status !== 'ok') {
+                                throw Error(data.mensaje || 'No se pudo guardar.');
+                            }
+                            return data;
+                        });
+                    }).then(function (data) {
+                        var actualizado = data.producto;
+                        producto.codigo = actualizado.codigo;
+                        producto.nombre = actualizado.nombre;
+                        producto.precio = actualizado.precio;
+                        producto.disponible = actualizado.disponible;
+                        fila.querySelector('.salon-catalogo__codigo').textContent = '#' + producto.codigo;
+                        fila.querySelector('.salon-catalogo__nombre').textContent = producto.nombre;
+                        inputPrecio.value = precioVisible(producto.precio);
+                        extras.hidden = true;
+                        botonEditar.setAttribute('aria-expanded', 'false');
+                        botonEditar.textContent = 'Editar';
+                        fila.classList.add('is-guardado');
+                        setTimeout(function () { fila.classList.remove('is-guardado'); }, 1700);
+                        avisar(data.mensaje || 'Cambios guardados.');
+
+                        // Hace que el buscador del POS utilice el nuevo precio sin recargar.
+                        window.dispatchEvent(new CustomEvent('salon-catalogo-actualizado', {
+                            detail: actualizado
+                        }));
+                    }).catch(function (error) {
+                        avisar(error.message || 'Error de conexión. Intentá otra vez.', true);
+                    }).finally(function () {
+                        botonGuardar.disabled = false;
+                        botonEditar.disabled = false;
+                        botonGuardar.textContent = 'Guardar';
+                    });
+                }
+
+                botonGuardar.addEventListener('click', guardar);
+                botonEditar.addEventListener('click', function () {
+                    extras.hidden = !extras.hidden;
+                    botonEditar.setAttribute('aria-expanded', String(!extras.hidden));
+                    botonEditar.textContent = extras.hidden ? 'Editar' : 'Cerrar';
+                    if (!extras.hidden) inputCodigo.focus();
+                });
+                [inputPrecio, inputCodigo, inputNombre].forEach(function (input) {
+                    input.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            guardar();
+                        }
+                    });
+                });
+                lista.appendChild(fila);
+            });
+            if (encontrados.length > maxVisibles) {
+                var aviso = document.createElement('p');
+                aviso.className = 'salon-catalogo__vacio';
+                aviso.textContent = 'Mostrando los primeros ' + maxVisibles + ' resultados. Escribí más para encontrar otro artículo.';
+                lista.appendChild(aviso);
+            }
+        }
+        function cargar() {
+            if (cargando) return;
+            cargando = true;
+            avisar('Cargando productos...');
+            fetch(panel.dataset.listUrl, {credentials: 'same-origin', cache: 'no-store'})
+                .then(function (res) {
+                    return res.json().then(function (data) {
+                        if (!res.ok || data.status !== 'ok') throw Error(data.mensaje || 'No se pudo cargar el catálogo.');
+                        return data;
+                    });
+                })
+                .then(function (data) {
+                    productos = data.productos || [];
+                    cargado = true;
+                    avisar('');
+                    renderizar();
+                })
+                .catch(function (error) { avisar(error.message, true); })
+                .finally(function () { cargando = false; });
+        }
+
+        panel.addEventListener('toggle', function () {
+            if (panel.open && !cargado) cargar();
+        });
+        inputBuscar.addEventListener('input', renderizar);
+        recargar.addEventListener('click', cargar);
+        if (panel.open) cargar();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarEditorSalonV111);
+    } else {
+        iniciarEditorSalonV111();
+    }
 })();

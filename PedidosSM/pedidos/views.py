@@ -1487,6 +1487,9 @@ def api_resumen_ventas(request):
 # MÓDULO 8: POS DE SALÓN
 # ===========================================================================
 
+from .salon_csv import leer_catalogo_salon, importar_catalogo_salon, ErrorCatalogoSalon
+
+
 # SAN MARTIN - SALON POS UNIFICADO + COBRO A CUENTA + IMPRESION
 
 def imprimir_ticket_salon(request):
@@ -1594,6 +1597,151 @@ def salon_pedidos_web_api(request):
     return respuesta
 
 
+
+def importar_codigos_salon(request):
+    """Carga CSV solo en categoria Salon (no aparece en el menu publico)."""
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+    if request.method != 'POST':
+        return redirect('pedidos:salon')
+    archivo = request.FILES.get('catalogo_salon_csv')
+    if not archivo:
+        messages.error(request, 'Seleccioná el CSV de los códigos del salón.')
+        return redirect('pedidos:salon')
+    try:
+        filas = leer_catalogo_salon(archivo.read())
+        resultado = importar_catalogo_salon(filas)
+        messages.success(request,
+            f"Salón: {resultado['creados']} productos importados, "
+            f"{resultado['existentes']} ya existentes (sin cambios) y "
+            f"{resultado['inactivos']} inactivos omitidos. No se agregó nada al menú público."
+        )
+    except (ErrorCatalogoSalon, ValueError) as exc:
+        messages.error(request, f'No se importó el CSV: {exc}')
+    return redirect('pedidos:salon')
+
+
+
+# ---------------------------------------------------------------------------
+# San Martin v111: editor rápido de productos EXCLUSIVOS del salón.
+# No puede modificar productos del menú web.
+# ---------------------------------------------------------------------------
+@never_cache
+def catalogo_salon_api(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sesión vencida.'}, status=403)
+    if request.method != 'GET':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido.'}, status=405)
+    if not obtener_configuracion().salon_habilitado:
+        return JsonResponse({'status': 'error', 'mensaje': 'El salón está desactivado.'}, status=403)
+
+    articulos = list(
+        Producto.objects.filter(categoria__nombre='Salon')
+        .values('id', 'codigo_rapido', 'nombre', 'precio', 'disponible')
+    )
+    articulos.sort(key=lambda a: (
+        0 if str(a['codigo_rapido'] or '').isdigit() else 1,
+        int(a['codigo_rapido']) if str(a['codigo_rapido'] or '').isdigit() else 0,
+        str(a['codigo_rapido'] or ''),
+        str(a['nombre']).casefold(),
+        a['id'],
+    ))
+    return JsonResponse({
+        'status': 'ok',
+        'productos': [
+            {
+                'id': a['id'],
+                'codigo': a['codigo_rapido'] or str(a['id']),
+                'nombre': a['nombre'],
+                'precio': str(a['precio']),
+                'disponible': a['disponible'],
+            }
+            for a in articulos
+        ],
+    })
+
+
+def editar_producto_salon(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sesión vencida.'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido.'}, status=405)
+    if not obtener_configuracion().salon_habilitado:
+        return JsonResponse({'status': 'error', 'mensaje': 'El salón está desactivado.'}, status=403)
+
+    try:
+        datos = json.loads(request.body.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'mensaje': 'Solicitud inválida.'}, status=400)
+    if not isinstance(datos, dict):
+        return JsonResponse({'status': 'error', 'mensaje': 'Solicitud inválida.'}, status=400)
+
+    codigo = str(datos.get('codigo') or '').strip()
+    nombre = str(datos.get('nombre') or '').strip()
+    texto_precio = str(datos.get('precio') or '').strip().replace(' ', '')
+    disponible = datos.get('disponible')
+
+    if not codigo.isascii() or not codigo.isdecimal() or not (1 <= len(codigo) <= 20) or int(codigo) <= 0:
+        return JsonResponse({'status': 'error', 'mensaje': 'El código debe ser un número positivo (máximo 20 dígitos).'}, status=400)
+    if not nombre or len(nombre) > 200:
+        return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un nombre de hasta 200 caracteres.'}, status=400)
+    if not isinstance(disponible, bool):
+        return JsonResponse({'status': 'error', 'mensaje': 'El estado del producto no es válido.'}, status=400)
+
+    # Admite 3500, 3500.50, 3500,50 o 3.500,50.
+    if ',' in texto_precio:
+        texto_precio = texto_precio.replace('.', '').replace(',', '.')
+    elif re.fullmatch(r'\d{1,3}(?:\.\d{3})+', texto_precio):
+        # Precio argentino con separador de miles: 3.500 => 3500.
+        texto_precio = texto_precio.replace('.', '')
+    try:
+        precio = Decimal(texto_precio)
+    except (InvalidOperation, ValueError):
+        return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un precio válido.'}, status=400)
+    if not precio.is_finite() or precio < 0 or precio > Decimal('99999999.99'):
+        return JsonResponse({'status': 'error', 'mensaje': 'El precio debe estar entre $0 y $99.999.999,99.'}, status=400)
+    if precio.as_tuple().exponent < -2:
+        return JsonResponse({'status': 'error', 'mensaje': 'El precio admite hasta dos decimales.'}, status=400)
+
+    with transaction.atomic():
+        # El filtro por categoría protege el menú público incluso con un ID manipulado.
+        producto = (
+            Producto.objects.select_for_update()
+            .filter(pk=producto_id, categoria__nombre='Salon')
+            .first()
+        )
+        if not producto:
+            return JsonResponse({'status': 'error', 'mensaje': 'Producto del salón no encontrado.'}, status=404)
+
+        existe = Producto.objects.filter(
+            categoria__nombre='Salon', codigo_rapido=codigo,
+        ).exclude(pk=producto.pk).exists()
+        if existe:
+            return JsonResponse({
+                'status': 'error', 'mensaje': f'El código {codigo} ya lo utiliza otro producto del salón.'
+            }, status=409)
+
+        producto.codigo_rapido = codigo
+        producto.nombre = nombre
+        producto.precio = precio
+        producto.disponible = disponible
+        producto.save(update_fields=['codigo_rapido', 'nombre', 'precio', 'disponible'])
+
+    return JsonResponse({
+        'status': 'ok',
+        'mensaje': f'{nombre}: cambios guardados.',
+        'producto': {
+            'id': producto.id,
+            'codigo': codigo,
+            'nombre': nombre,
+            'precio': str(precio),
+            'disponible': disponible,
+            'es_salon': True,
+        },
+    })
+
+
+
 def salon(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1601,7 +1749,7 @@ def salon(request):
         messages.warning(request, 'El módulo Salón / Mesas está desactivado desde Configuración.')
         return redirect('pedidos:panel_control')
     productos_bd = Producto.objects.filter(disponible=True).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
-    productos_js = [{'id': producto.id, 'codigo': producto.codigo_rapido if producto.codigo_rapido else str(producto.id), 'nombre': producto.nombre, 'precio': float(producto.precio)} for producto in productos_bd]
+    productos_js = [{'id': producto.id, 'codigo': producto.codigo_rapido if producto.codigo_rapido else str(producto.id), 'nombre': producto.nombre, 'precio': float(producto.precio), 'es_salon': producto.categoria.nombre == 'Salon'} for producto in productos_bd]
     mozos_js = [{'id': mozo.id, 'nombre': mozo.nombre} for mozo in Mozo.objects.all().order_by('nombre')]
     cuentas_credito_js = [
         {

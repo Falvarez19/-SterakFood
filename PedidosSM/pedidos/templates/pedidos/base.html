@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=108">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=115">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -55,7 +55,7 @@
             </a>
             
             <div class="nav-acciones">
-                <button id="btn-instalar-nav" class="btn-instalar-app" style="display: none;">
+                <button id="btn-instalar-nav" class="btn-instalar-app" type="button">
                     Descargar App
                 </button>
 
@@ -215,7 +215,7 @@
     </div>
 
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
-    <script src="{% static 'script/script.js' %}?v=108"></script>
+    <script src="{% static 'script/script.js' %}?v=115"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
