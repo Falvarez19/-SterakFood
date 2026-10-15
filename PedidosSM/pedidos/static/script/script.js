@@ -2954,41 +2954,12 @@ function eliminarOpinion(opinionId, url) {
         }
         mesaActual = String(numeroInt);
         var cuenta = normalizarCuenta(mesaActual);
-        if (cuenta.mozo_nombre || !mozos.length) {
+        // v121: usar la ventana de mozos numerados (1, 2, 3...) en vez del selector antiguo.
+        if (cuenta.mozo_nombre || !mozosNumerados.length) {
             finalizarAperturaMesa(cuenta);
             return;
         }
-        var opciones = {};
-        mozos.forEach(function (mozo) {
-            opciones[String(mozo.id)] = mozo.nombre;
-        });
-        Swal.fire({
-            title: "Mesa " + mesaActual,
-            text: "\u00BFQu\u00E9 mozo atiende esta mesa?",
-            input: "select",
-            inputOptions: opciones,
-            inputPlaceholder: "Seleccion\u00E1 un mozo",
-            showCancelButton: true,
-            confirmButtonText: "Abrir mesa",
-            cancelButtonText: "Cancelar",
-            confirmButtonColor: "var(--verde-sanmartin)",
-            background: "var(--card-bg)",
-            color: "var(--text-color)",
-            inputValidator: function (valor) {
-                if (!valor)
-                    return "Seleccion\u00E1 el mozo de la mesa.";
-                return null;
-            }
-        }).then(function (resultado) {
-            if (!resultado.isConfirmed) {
-                mesaActual = null;
-                borrarMesaActualGuardada();
-                enfocarMesaRapida();
-                return;
-            }
-            asignarMozoCuenta(cuenta, resultado.value);
-            finalizarAperturaMesa(cuenta);
-        });
+        abrirSelectorMozoMesa(mesaActual, cuenta);
     }
     function liberarMesaActual() {
         var numeroMesa = mesaActual;
