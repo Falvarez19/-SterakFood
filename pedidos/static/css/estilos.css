@@ -8025,171 +8025,184 @@ body.salon-tools-modal-open {overflow:hidden !important;}
     .salon-pos__tool-ventana .salon-pos__personal-lista {grid-template-columns:1fr;}
 }
 
+#salon-tool-dialog-catalogo .salon-pos__tool-ventana {
+    width: min(1080px, calc(100vw - 24px)) !important;
+    height: min(820px, calc(100dvh - 24px)) !important;
+}
+
+#salon-tool-dialog-catalogo .salon-pos__tool-ventana-cuerpo {
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+}
+
+#salon-tool-dialog-catalogo #salon-editor-codigos,
+#salon-tool-dialog-catalogo .salon-catalogo__contenido {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__lista {
+    flex: 1 1 auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    align-content: start !important;
+    grid-auto-rows: min-content !important;
+    gap: 3px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__fila {
+    grid-template-columns: minmax(0,1fr) 190px 148px !important;
+    align-items: center !important;
+    min-height: 44px !important;
+    padding: 5px 9px !important;
+    gap: 10px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__identidad,
+#salon-tool-dialog-catalogo .salon-catalogo__precio-label {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__codigo {
+    flex: 0 0 45px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__nombre {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__precio-label input {
+    height: 31px !important;
+    min-width: 0 !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__acciones button {
+    min-height: 31px !important;
+    padding: 5px 8px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__extras {
+    grid-column: 1 / -1 !important;
+}
 
 /* ==========================================================================
-   SAN MARTÍN v122 — CANTIDAD PARCIAL MÍNIMA, MOZOS LEGIBLES Y COLORES MATE
+   SAN MARTIN V127 - MENÚ PÚBLICO EN CELULARES
+   La barra del menú no debe ensanchar la página por la suma de sus controles.
    ========================================================================== */
-/* Dar espacio a la identificación del mozo sin recortar productos o montos. */
-.salon-pos--clasico .salon-pos__grilla-mesas .salon-pos__mesa {
-    height: 100px;
-    gap: 3px;
-    padding: 8px 6px;
-}
-.salon-pos--clasico .salon-pos__grilla-mesas .salon-pos__mesa .salon-pos__mesa-numero {
-    font-size: 1.24rem;
-}
-.salon-pos--clasico .salon-pos__grilla-mesas .salon-pos__mesa-mozo {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    margin: 2px auto 1px;
-    max-width: 100%;
-    min-width: 0;
-    padding: 3px 7px;
-    border-radius: 7px;
-    border: 1px solid rgba(233, 190, 112, .28);
-    background: rgba(0, 0, 0, .24);
-    color: #f4e6ca;
-    font-size: .74rem;
-    font-weight: 800;
-    line-height: 1.18;
-    overflow: hidden;
-}
-.salon-pos--clasico .salon-pos__grilla-mesas .salon-pos__mesa-mozo-numero {
-    flex: 0 0 auto;
-    min-width: 19px;
-    min-height: 19px;
-    padding: 1px 3px;
-    border-radius: 5px;
-    background: rgba(223, 175, 87, .22);
-    color: #ffe3ad;
-    font-size: .75rem;
-    font-weight: 900;
-}
-.salon-pos--clasico .salon-pos__grilla-mesas .salon-pos__mesa-mozo-nombre {
-    display: block;
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 850;
-}
-.salon-pos--clasico .salon-pos__grilla-mesas .salon-pos__mesa-items {
-    font-size: .65rem;
-    line-height: 1.2;
-}
-.salon-pos--clasico #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn {
-    font-size: .78rem !important;
-    border-radius: 10px !important;
-    font-weight: 850 !important;
-    text-shadow: none !important;
-}
-.salon-pos--clasico #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--cerrar {
-    background: #301f24 !important;
-    border-color: #87505a !important;
-    color: #f0b2bd !important;
-}
-.salon-pos--clasico #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--ticket {
-    background: #292c32 !important;
-    border-color: #70757b !important;
-    color: #ecece7 !important;
-}
-.salon-pos--clasico #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--dividir {
-    background: #40372b !important;
-    border-color: #927953 !important;
-    color: #f4e3c3 !important;
-}
-.salon-pos--clasico #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--dividir.is-activo {
-    background: #6c5435 !important;
-    border-color: #af9160 !important;
-    color: #fff6e8 !important;
-}
-.salon-pos--clasico #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
-    background: #286c4c !important;
-    border-color: #468765 !important;
-    color: #f5fff8 !important;
-}
-.salon-pos--clasico #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn:not(:disabled):hover {
-    filter: brightness(1.12) !important;
+@media (max-width: 768px) {
+    html,
+    body {
+        max-width: 100%;
+        overflow-x: clip;
+    }
+
+    .navbar,
+    .nav-container,
+    .navbar + main,
+    main {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .navbar .nav-container {
+        width: 100%;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .navbar .marca {
+        width: 100%;
+        min-width: 0;
+        gap: 10px;
+        justify-content: center;
+    }
+
+    .navbar .nav-logo {
+        height: 42px;
+        max-width: 54px;
+        flex-shrink: 0;
+    }
+
+    .navbar .logo-texto {
+        margin: 0;
+        min-width: 0;
+        font-size: clamp(1.05rem, 5vw, 1.4rem);
+        line-height: 1.15;
+        white-space: normal;
+    }
+
+    .navbar .nav-acciones {
+        width: 100%;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+    }
+
+    .navbar .btn-instalar-app {
+        margin: 0;
+        padding: 7px 9px;
+        font-size: .75rem;
+        line-height: 1.15;
+        white-space: nowrap;
+    }
+
+    .navbar .theme-switch-wrapper {
+        margin: 0;
+        gap: 4px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        font-size: .9rem;
+    }
+
+    .navbar .theme-switch-wrapper .switch {
+        margin: 0;
+        flex-shrink: 0;
+    }
+
+    .navbar .btn-nav-ghost {
+        padding: 7px 9px;
+        font-size: .83rem;
+        white-space: nowrap;
+    }
+
+    .navbar .btn-nav-cart-icon {
+        flex-shrink: 0;
+        padding: 7px 9px !important;
+        min-width: 42px;
+        min-height: 40px;
+    }
+
+    .navbar .btn-nav-cart-icon svg {
+        width: 23px;
+        height: 23px;
+    }
+
+    .hero-menu-moderno,
+    .hero-menu-moderno .hero-content,
+    .menu-principal-moderno,
+    .menu-principal-moderno .container {
+        max-width: 100%;
+        min-width: 0;
+    }
 }
 
-
-/* San Martín v123: editor de precios del Salón, más productos por pantalla */
-#salon-tool-dialog-catalogo .salon-pos__tool-ventana {
-  width: min(1080px, calc(100vw - 24px)) !important;
-  height: min(820px, calc(100dvh - 24px)) !important;
-  max-height: calc(100dvh - 24px) !important;
-}
-#salon-tool-dialog-catalogo .salon-pos__tool-ventana-header { padding: 11px 18px !important; }
-#salon-tool-dialog-catalogo .salon-pos__tool-ventana-header h2 { font-size: 1.14rem !important; }
-#salon-tool-dialog-catalogo .salon-pos__tool-ventana-header p { margin: 0 !important; }
-#salon-tool-dialog-catalogo .salon-pos__tool-ventana-cuerpo {
-  flex: 1 1 auto !important; overflow: hidden !important; padding: 10px 14px 12px !important;
-}
-#salon-tool-dialog-catalogo #salon-editor-codigos {
-  display: flex !important; flex-direction: column !important; height: 100% !important; min-height: 0 !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__contenido {
-  display: flex !important; flex-direction: column !important; flex: 1 1 auto !important; min-height: 0 !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__barra {
-  align-items: center !important; flex-wrap: nowrap !important; gap: 10px !important;
-  padding: 0 2px 8px !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__barra > label {
-  display: flex !important; flex: 1 1 auto !important; align-items: center !important; gap: 10px !important; min-width: 0 !important;
-}
-#salon-tool-dialog-catalogo #salon-catalogo-buscar { flex: 1 1 auto !important; height: 34px !important; }
-#salon-tool-dialog-catalogo .salon-catalogo__barra small { padding: 0 !important; white-space: nowrap !important; }
-#salon-tool-dialog-catalogo .salon-catalogo__barra button { min-height: 34px !important; padding: 6px 10px !important; }
-#salon-tool-dialog-catalogo .salon-catalogo__ayuda { margin: 0 2px 7px !important; font-size: .73rem !important; line-height: 1.3 !important; }
-#salon-tool-dialog-catalogo .salon-catalogo__mensaje { margin: 0 2px 5px !important; }
-#salon-tool-dialog-catalogo .salon-catalogo__lista {
-  display: grid !important; flex: 1 1 auto !important; min-height: 0 !important;
-  max-height: none !important; overflow-y: auto !important; align-content: start !important;
-  grid-auto-rows: min-content !important; gap: 3px !important; padding: 1px 5px 6px 0 !important;
-  overscroll-behavior: contain !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__fila {
-  display: grid !important; grid-template-columns: minmax(0, 1fr) 190px 148px !important;
-  align-items: center !important; gap: 10px !important; padding: 5px 9px !important;
-  min-height: 44px !important; border-radius: 7px !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__identidad {
-  display: flex !important; align-items: center !important; gap: 12px !important; min-width: 0 !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__codigo {
-  flex: 0 0 45px !important; font-size: .72rem !important; font-variant-numeric: tabular-nums !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__nombre {
-  min-width: 0 !important; font-size: .8rem !important; font-weight: 750 !important;
-  overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__precio-label {
-  display: flex !important; align-items: center !important; gap: 7px !important; min-width: 0 !important;
-  white-space: nowrap !important; font-size: .73rem !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__precio-label input {
-  flex: 1 1 auto !important; width: 100% !important; height: 31px !important;
-  padding: 4px 7px !important; font-size: .82rem !important; font-weight: 700 !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__acciones { gap: 5px !important; }
-#salon-tool-dialog-catalogo .salon-catalogo__acciones button {
-  flex: 1 1 0 !important; min-height: 31px !important; padding: 5px 8px !important;
-  font-size: .74rem !important;
-}
-#salon-tool-dialog-catalogo .salon-catalogo__extras { grid-column: 1 / -1 !important; }
-@media (max-width: 720px) {
-  #salon-tool-dialog-catalogo .salon-catalogo__barra { flex-wrap: wrap !important; }
-  #salon-tool-dialog-catalogo .salon-catalogo__barra > label { flex-basis: 100% !important; }
-  #salon-tool-dialog-catalogo .salon-catalogo__fila {
-    grid-template-columns: minmax(0, 1fr) 125px !important; gap: 5px 8px !important; padding: 7px !important;
-  }
-  #salon-tool-dialog-catalogo .salon-catalogo__identidad { grid-column: 1 / -1 !important; }
-  #salon-tool-dialog-catalogo .salon-catalogo__acciones { grid-column: 2 !important; }
-  #salon-tool-dialog-catalogo .salon-catalogo__precio-label { grid-column: 1 !important; }
-  #salon-tool-dialog-catalogo .salon-catalogo__extras { grid-column: 1 / -1 !important; }
-  #salon-tool-dialog-catalogo .salon-catalogo__ayuda { display: none !important; }
+@media (max-width: 390px) {
+    .navbar .nav-acciones { gap: 6px; }
+    .navbar .btn-instalar-app { padding-inline: 7px; font-size: .71rem; }
+    .navbar .btn-nav-ghost { padding-inline: 7px; }
+    .navbar .icono-clima { font-size: .85rem; }
 }
