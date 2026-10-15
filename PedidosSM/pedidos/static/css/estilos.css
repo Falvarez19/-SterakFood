@@ -8024,3 +8024,70 @@ body.salon-tools-modal-open {overflow:hidden !important;}
     .salon-pos__tool-ventana-cuerpo {padding:12px 14px 14px;}
     .salon-pos__tool-ventana .salon-pos__personal-lista {grid-template-columns:1fr;}
 }
+
+#salon-tool-dialog-catalogo .salon-pos__tool-ventana {
+    width: min(1080px, calc(100vw - 24px)) !important;
+    height: min(820px, calc(100dvh - 24px)) !important;
+}
+
+#salon-tool-dialog-catalogo .salon-pos__tool-ventana-cuerpo {
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+}
+
+#salon-tool-dialog-catalogo #salon-editor-codigos,
+#salon-tool-dialog-catalogo .salon-catalogo__contenido {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__lista {
+    flex: 1 1 auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    align-content: start !important;
+    grid-auto-rows: min-content !important;
+    gap: 3px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__fila {
+    grid-template-columns: minmax(0,1fr) 190px 148px !important;
+    align-items: center !important;
+    min-height: 44px !important;
+    padding: 5px 9px !important;
+    gap: 10px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__identidad,
+#salon-tool-dialog-catalogo .salon-catalogo__precio-label {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__codigo {
+    flex: 0 0 45px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__nombre {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__precio-label input {
+    height: 31px !important;
+    min-width: 0 !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__acciones button {
+    min-height: 31px !important;
+    padding: 5px 8px !important;
+}
+
+#salon-tool-dialog-catalogo .salon-catalogo__extras {
+    grid-column: 1 / -1 !important;
+}
