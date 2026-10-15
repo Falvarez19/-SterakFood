@@ -75,4 +75,15 @@ urlpatterns = [
     # ==========================================
     path('manifest.json', TemplateView.as_view(template_name='manifest.json', content_type='application/json')),
     path('sw.js', TemplateView.as_view(template_name='sw.js', content_type='application/javascript')),
+
+    # SAN MARTIN - CUENTAS CORRIENTES Y COMPROBANTES
+    path('dashboard/cuentas/crear/', views.crear_cuenta_corriente, name='crear_cuenta_corriente'),
+    path('dashboard/cuentas/<int:cuenta_id>/movimiento/', views.agregar_movimiento_cuenta, name='agregar_movimiento_cuenta'),
+    path('dashboard/cuentas/<int:cuenta_id>/eliminar/', views.eliminar_cuenta_corriente, name='eliminar_cuenta_corriente'),
+    path('dashboard/cuentas/movimiento/<int:movimiento_id>/eliminar/', views.eliminar_movimiento_cuenta, name='eliminar_movimiento_cuenta'),
+    path('dashboard/cuentas/comprobante/<int:comprobante_id>/imprimir/', views.imprimir_comprobante_cuenta, name='imprimir_comprobante_cuenta'),
+    path('dashboard/cuentas/<int:cuenta_id>/imprimir-estado/', views.imprimir_estado_cuenta, name='imprimir_estado_cuenta'),
+    path('salon/api/pedidos-web/', views.salon_pedidos_web_api, name='salon_pedidos_web_api'),
+    path('api/tickets-cuenta-pendientes/', views.api_tickets_cuenta_pendientes, name='api_tickets_cuenta_pendientes'),
+    path('api/marcar-ticket-cuenta-impreso/<int:trabajo_id>/', views.api_ticket_cuenta_impreso, name='api_ticket_cuenta_impreso'),
 ]

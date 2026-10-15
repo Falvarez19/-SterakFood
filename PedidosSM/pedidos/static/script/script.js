@@ -2423,317 +2423,123 @@ function eliminarOpinion(opinionId, url) {
 }
 
 // ==========================================================================
-// # MÓDULO 9: POS DE SALÓN - TECLADO + COMANDA FLOTANTE + PAGO PARCIAL
+// MÓDULO 9: POS DE SALÓN - TECLADO, COMANDA Y PAGO PARCIAL
 // ==========================================================================
 
 (function () {
-    'use strict';
-    var root = document.getElementById('salon-pos');
+    "use strict";
+    var root = document.getElementById("salon-pos");
     if (!root) {
         return;
     }
-    // ======================================================================
-    // # PRODUCTOS
-    // ======================================================================
-    var productosData = document.getElementById('salon-productos-data');
+    var productosData = document.getElementById("salon-productos-data");
     var productos = [];
     try {
-        productos = JSON.parse(
-            productosData
-                ? productosData.textContent
-                : '[]'
-        );
-    } catch (error) {
-        console.error(
-            'No se pudieron leer los productos del salón:',
-            error
-        );
+        productos = JSON.parse(productosData ? productosData.textContent : "[]");
+    }
+    catch (error) {
+        console.error("No se pudieron leer los productos del sal\u00F3n:", error);
         productos = [];
     }
     productos = productos.map(function (producto) {
         return {
-            id: Number(
-                producto.id
-                ||
-                0
-            ),
-            codigo: String(
-                producto.codigo
-                ||
-                producto.codigo_rapido
-                ||
-                producto.id
-                ||
-                ''
-            ),
-            nombre: String(
-                producto.nombre
-                ||
-                'Producto'
-            ),
-            precio: Number(
-                producto.precio
-                ||
-                0
-            )
+            id: Number(producto.id || 0),
+            codigo: String(producto.codigo || producto.codigo_rapido || producto.id || ""),
+            nombre: String(producto.nombre || "Producto"),
+            precio: Number(producto.precio || 0)
         };
     });
-    var mozosData =
-        document.getElementById(
-            'salon-mozos-data'
-        );
-    var mozos =
-        [];
+    var mozosData = document.getElementById("salon-mozos-data");
+    var mozos = [];
     try {
-        mozos =
-            JSON.parse(
-                mozosData
-                    ? mozosData.textContent
-                    : '[]'
-            );
-    } catch (error) {
-        console.error(
-            'No se pudieron leer los mozos del salón:',
-            error
-        );
-        mozos =
-            [];
+        mozos = JSON.parse(mozosData ? mozosData.textContent : "[]");
     }
-    mozos =
-        mozos.map(
-            function (mozo) {
-                return {
-                    id:
-                        Number(
-                            mozo.id
-                            ||
-                            0
-                        ),
-                    nombre:
-                        String(
-                            mozo.nombre
-                            ||
-                            ''
-                        )
-                };
-            }
-        )
-
-        .filter(
-            function (mozo) {
-                return (
-                    mozo.id
-                    &&
-                    mozo.nombre
-                );
-            }
-        );
-
-    var pedidosWebData =
-        document.getElementById(
-            'salon-pedidos-web-data'
-        );
-    var pedidosWebSalon =
-        [];
+    catch (error) {
+        console.error("No se pudieron leer los mozos del sal\u00F3n:", error);
+        mozos = [];
+    }
+    mozos = mozos.map(function (mozo) {
+        return {
+            id: Number(mozo.id || 0),
+            nombre: String(mozo.nombre || "")
+        };
+    }).filter(function (mozo) {
+        return (mozo.id && mozo.nombre);
+    });
+    // Clientes activos para el cobro a cuenta corriente.
+    var cuentasCorrientesPOS = [];
     try {
-        pedidosWebSalon =
-            JSON.parse(
-                pedidosWebData
-                    ? pedidosWebData.textContent
-                    : '[]'
-            );
+        var cuentasData = document.getElementById('salon-cuentas-corrientes-data');
+        cuentasCorrientesPOS = JSON.parse(cuentasData ? cuentasData.textContent : '[]');
     } catch (error) {
-        console.warn(
-            'No se pudieron leer los pedidos web de salón:',
-            error
-        );
-        pedidosWebSalon =
-            [];
+        console.warn('No se pudieron cargar los clientes de cuenta corriente', error);
     }
-
-
-    // ======================================================================
-    // # ESTADO / STORAGE
-    // ======================================================================
-    var storageKey =
-        'sistemasm_salon_cuentas_v2';
+    var pedidosWebData = document.getElementById('salon-pedidos-web-data');
+    var pedidosWebIniciales = [];
+    try { pedidosWebIniciales = JSON.parse(pedidosWebData ? pedidosWebData.textContent : '[]'); }
+    catch (error) { console.warn('No se pudo leer pedidos web de mesa',error); }
+    var storageKey = "sistemasm_salon_cuentas_v2";
     var storageAnteriores = [
-        'sistemasm_salon_cuentas_v1',
-        'sistemasm_salon_cuentas_v0',
-        'sterakfood_salon_cuentas_v5',
-        'sterakfood_salon_cuentas_v4',
-        'sterakfood_salon_cuentas_v3',
-        'sterakfood_salon_cuentas_v2',
-        'sterakfood_salon_cuentas_v1',
-        'shortyfood_pos_salon_v2'
+        "sistemasm_salon_cuentas_v1",
+        "sistemasm_salon_cuentas_v0",
+        "sterakfood_salon_cuentas_v5",
+        "sterakfood_salon_cuentas_v4",
+        "sterakfood_salon_cuentas_v3",
+        "sterakfood_salon_cuentas_v2",
+        "sterakfood_salon_cuentas_v1",
+        "shortyfood_pos_salon_v2"
     ];
-    var mesaActualKey =
-        'sistemasm_salon_mesa_actual_v2';
-    var cuentas =
-        cargarCuentas();
-    var mesaActual =
-        cargarUltimaMesa();
-    var sugerencias =
-        [];
-    var sugerenciaActiva =
-        -1;
-    var enviando =
-        false;
-    var modoParcial =
-        false;
-    var filaTeclado =
-        0;
-    // ======================================================================
-    // # DOM
-    // ======================================================================
-    var botonesMesa =
-        Array.prototype.slice.call(
-            document.querySelectorAll(
-                '.salon-pos__mesa'
-            )
-        );
-    var inputMesaRapida =
-        document.getElementById(
-            'input-mesa-rapida'
-        );
-    var tituloMesa =
-        document.getElementById(
-            'titulo-mesa'
-        );
-    var estadoMesa =
-        document.getElementById(
-            'estado-mesa'
-        );
-    var selectorMozoMesa =
-        document.getElementById(
-            'selector-mozo-mesa'
-        );
-    var mensajeSeleccionar =
-        document.getElementById(
-            'mensaje-seleccionar-mesa'
-        );
-    var areaComanda =
-        document.getElementById(
-            'area-comanda'
-        );
-    var inputCant =
-        document.getElementById(
-            'input-cant'
-        );
-    var buscador =
-        document.getElementById(
-            'buscador'
-        );
-    var listaSugerencias =
-        document.getElementById(
-            'lista-sugerencias'
-        );
-    var listaComanda =
-        document.getElementById(
-            'lista-comanda'
-        );
-    var listaVacia =
-        document.getElementById(
-            'salon-lista-vacia'
-        );
-    var totalCuenta =
-        document.getElementById(
-            'total-cuenta'
-        );
-    var cantidadLineas =
-        document.getElementById(
-            'cantidad-lineas'
-        );
-    var resumenAccion =
-        document.getElementById(
-            'resumen-accion'
-        );
-    var totalSeleccionado =
-        document.getElementById(
-            'total-seleccionado'
-        );
-    var btnParcial =
-        document.getElementById(
-            'btn-pago-parcial'
-        );
-    var btnAccion =
-        document.getElementById(
-            'btn-accion-principal'
-        );
-    var btnTicket =
-        document.getElementById(
-            'btn-imprimir-mesa'
-        );
-    var modalComanda =
-        document.getElementById(
-            'salon-comanda-modal'
-        );
-    var modalOverlay =
-        document.getElementById(
-            'salon-modal-overlay'
-        );
-    var btnCerrarComanda =
-        document.getElementById(
-            'btn-cerrar-comanda'
-        );
-    var btnCerrarComandaInferior =
-        document.getElementById(
-            'btn-cerrar-comanda-inferior'
-        );
-    // ======================================================================
-    // # STORAGE
-    // ======================================================================
+    var mesaActualKey = "sistemasm_salon_mesa_actual_v2";
+    var cuentas = cargarCuentas();
+    var mesaActual = cargarUltimaMesa();
+    var sugerencias = [];
+    var sugerenciaActiva = -1;
+    var enviando = false;
+    var modoParcial = false;
+    var filaTeclado = 0;
+    var botonesMesa = Array.prototype.slice.call(document.querySelectorAll(".salon-pos__mesa"));
+    var inputMesaRapida = document.getElementById("input-mesa-rapida");
+    var tituloMesa = document.getElementById("titulo-mesa");
+    var estadoMesa = document.getElementById("estado-mesa");
+    var selectorMozoMesa = document.getElementById("selector-mozo-mesa");
+    var mensajeSeleccionar = document.getElementById("mensaje-seleccionar-mesa");
+    var areaComanda = document.getElementById("area-comanda");
+    var inputCant = document.getElementById("input-cant");
+    var buscador = document.getElementById("buscador");
+    var listaSugerencias = document.getElementById("lista-sugerencias");
+    var listaComanda = document.getElementById("lista-comanda");
+    var listaVacia = document.getElementById("salon-lista-vacia");
+    var totalCuenta = document.getElementById("total-cuenta");
+    var cantidadLineas = document.getElementById("cantidad-lineas");
+    var resumenAccion = document.getElementById("resumen-accion");
+    var totalSeleccionado = document.getElementById("total-seleccionado");
+    var btnParcial = document.getElementById("btn-pago-parcial");
+    var btnAccion = document.getElementById("btn-accion-principal");
+    var btnTicket = document.getElementById("btn-imprimir-mesa");
+    var modalComanda = document.getElementById("salon-comanda-modal");
+    var modalOverlay = document.getElementById("salon-modal-overlay");
+    var btnCerrarComanda = document.getElementById("btn-cerrar-comanda");
+    var btnCerrarComandaInferior = document.getElementById("btn-cerrar-comanda-inferior");
     function cargarCuentas() {
-        var claves =
-            [
-                storageKey
-            ]
-            .concat(
-                storageAnteriores
-            );
-        for (
-            var i = 0;
-            i < claves.length;
-            i++
-        ) {
+        var claves = [
+            storageKey
+        ].concat(storageAnteriores);
+        for (var i = 0; i < claves.length; i++) {
             try {
-                var guardado =
-                    localStorage.getItem(
-                        claves[i]
-                    );
+                var guardado = localStorage.getItem(claves[i]);
                 if (!guardado) {
                     continue;
                 }
-                var datos =
-                    JSON.parse(
-                        guardado
-                    );
-                if (
-                    datos
-                    &&
-                    typeof datos
-                    ===
-                    'object'
-                ) {
-                    if (
-                        claves[i]
-                        !==
-                        storageKey
-                    ) {
-                        localStorage.setItem(
-                            storageKey,
-                            JSON.stringify(
-                                datos
-                            )
-                        );
+                var datos = JSON.parse(guardado);
+                if (datos && typeof datos === "object") {
+                    if (claves[i] !== storageKey) {
+                        localStorage.setItem(storageKey, JSON.stringify(datos));
                     }
                     return datos;
                 }
-            } catch (error) {
-                console.warn(
-                    'No se pudo recuperar el salón:',
-                    error
-                );
+            }
+            catch (error) {
+                console.warn("No se pudo recuperar el sal\u00F3n:", error);
             }
         }
         return {};
@@ -2741,2957 +2547,1308 @@ function eliminarOpinion(opinionId, url) {
     function cargarUltimaMesa() {
         var claves = [
             mesaActualKey,
-            'sistemasm_salon_mesa_actual_v1'
+            "sistemasm_salon_mesa_actual_v1"
         ];
-        for (
-            var i = 0;
-            i < claves.length;
-            i++
-        ) {
+        for (var i = 0; i < claves.length; i++) {
             try {
-                var guardada =
-                    localStorage.getItem(
-                        claves[i]
-                    );
+                var guardada = localStorage.getItem(claves[i]);
                 if (guardada) {
-                    return String(
-                        guardada
-                    );
+                    return String(guardada);
                 }
-            } catch (error) {
-                console.warn(
-                    'No se pudo recuperar la última mesa:',
-                    error
-                );
+            }
+            catch (error) {
+                console.warn("No se pudo recuperar la \u00FAltima mesa:", error);
             }
         }
         return null;
     }
     function guardar() {
         try {
-            localStorage.setItem(
-                storageKey,
-                JSON.stringify(
-                    cuentas
-                )
-            );
+            localStorage.setItem(storageKey, JSON.stringify(cuentas));
             if (mesaActual) {
-                localStorage.setItem(
-                    mesaActualKey,
-                    String(
-                        mesaActual
-                    )
-                );
+                localStorage.setItem(mesaActualKey, String(mesaActual));
             }
-        } catch (error) {
-            console.error(
-                'No se pudo guardar el salón:',
-                error
-            );
+        }
+        catch (error) {
+            console.error("No se pudo guardar el sal\u00F3n:", error);
         }
     }
     function borrarMesaActualGuardada() {
         try {
-            localStorage.removeItem(
-                mesaActualKey
-            );
-            localStorage.removeItem(
-                'sistemasm_salon_mesa_actual_v1'
-            );
-        } catch (error) {
-            console.warn(
-                'No se pudo limpiar la mesa actual:',
-                error
-            );
+            localStorage.removeItem(mesaActualKey);
+            localStorage.removeItem("sistemasm_salon_mesa_actual_v1");
+        }
+        catch (error) {
+            console.warn("No se pudo limpiar la mesa actual:", error);
         }
     }
-    // ======================================================================
-    // # CUENTAS
-    // ======================================================================
-    function normalizarCuenta(
-        numeroMesa
-    ) {
-        var clave =
-            String(
-                numeroMesa
-            );
-        if (
-            !cuentas[clave]
-            ||
-            !Array.isArray(
-                cuentas[clave].items
-            )
-        ) {
+    function normalizarCuenta(numeroMesa) {
+        var clave = String(numeroMesa);
+        if (!cuentas[clave] || !Array.isArray(cuentas[clave].items)) {
             cuentas[clave] = {
                 items: [],
                 total: 0,
                 mozo_id: null,
-                mozo_nombre: ''
+                mozo_nombre: ""
             };
         }
-        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], 'mozo_id')) {
+        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], "mozo_id")) {
             cuentas[clave].mozo_id = null;
         }
-        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], 'mozo_nombre')) {
-            cuentas[clave].mozo_nombre = '';
+        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], "mozo_nombre")) {
+            cuentas[clave].mozo_nombre = "";
         }
-        cuentas[clave].items =
-            cuentas[clave].items
-                .filter(
-                    function (item) {
-                        return (
-                            item
-                            &&
-                            Number(
-                                item.cantidad
-                                ||
-                                0
-                            )
-                            >
-                            0
-                        );
-                    }
-                )
-                .map(
-                    function (item) {
-                        var cantidad =
-                            Number(
-                                item.cantidad
-                                ||
-                                1
-                            );
-                        var cantPagar =
-                            Number(
-                                item.cant_pagar
-                                ||
-                                cantidad
-                            );
-                        if (
-                            cantidad
-                            <
-                            1
-                        ) {
-                            cantidad =
-                                1;
-                        }
-                        if (
-                            cantPagar
-                            <
-                            1
-                        ) {
-                            cantPagar =
-                                1;
-                        }
-                        if (
-                            cantPagar
-                            >
-                            cantidad
-                        ) {
-                            cantPagar =
-                                cantidad;
-                        }
-                        return {
-                            producto_id:
-                                Number(
-                                    item.producto_id
-                                    ||
-                                    item.id
-                                    ||
-                                    0
-                                ),
-                            codigo:
-                                String(
-                                    item.codigo
-                                    ||
-                                    ''
-                                ),
-                            nombre:
-                                String(
-                                    item.nombre
-                                    ||
-                                    'Producto'
-                                ),
-                            precio:
-                                Number(
-                                    item.precio
-                                    ||
-                                    0
-                                ),
-                            cantidad:
-                                cantidad,
-                            seleccionado:
-                                Boolean(
-                                    item.seleccionado
-                                ),
-                            cant_pagar:
-                                cantPagar,
-                            origen:
-                                String(
-                                    item.origen
-                                    ||
-                                    ''
-                                ),
-                            pedido_id:
-                                Number(
-                                    item.pedido_id
-                                    ||
-                                    0
-                                ),
-                            detalle_id:
-                                Number(
-                                    item.detalle_id
-                                    ||
-                                    0
-                                )
-                        };
-                    }
-                );
-        recalcular(
-            cuentas[clave]
-        );
-        return cuentas[
-            clave
-        ];
-    }
-
-    function integrarPedidosWebSalon() {
-        if (!Array.isArray(pedidosWebSalon) || !pedidosWebSalon.length) {
-            return;
-        }
-
-        pedidosWebSalon.forEach(function (itemWeb) {
-            var mesa = String(itemWeb.mesa || '').trim();
-            if (!mesa) {
-                return;
-            }
-
-            var cuenta = normalizarCuenta(mesa);
-            var pedidoId = Number(itemWeb.pedido_id || 0);
-            var detalleId = Number(itemWeb.detalle_id || 0);
-
-            var existe = cuenta.items.some(function (item) {
-                return (
-                    item.origen === 'web'
-                    &&
-                    Number(item.pedido_id || 0) === pedidoId
-                    &&
-                    Number(item.detalle_id || 0) === detalleId
-                );
-            });
-
-            if (existe) {
-                return;
-            }
-
-            var cantidad = Number(itemWeb.cantidad || 1);
-            if (!cantidad || cantidad < 1) {
+        cuentas[clave].items = cuentas[clave].items.filter(function (item) {
+            return (item && Number(item.cantidad || 0) > 0);
+        }).map(function (item) {
+            var cantidad = Number(item.cantidad || 1);
+            var cantPagar = Number(item.cant_pagar || cantidad);
+            if (cantidad < 1) {
                 cantidad = 1;
             }
-
-            cuenta.items.push({
-                producto_id: Number(itemWeb.producto_id || 0),
-                codigo: String(itemWeb.codigo || ''),
-                nombre: String(itemWeb.nombre || 'Producto'),
-                precio: Number(itemWeb.precio || 0),
+            if (cantPagar < 1) {
+                cantPagar = 1;
+            }
+            if (cantPagar > cantidad) {
+                cantPagar = cantidad;
+            }
+            return {
+                producto_id: Number(item.producto_id || item.id || 0),
+                codigo: String(item.codigo || ""),
+                nombre: String(item.nombre || "Producto"),
+                precio: Number(item.precio || 0),
                 cantidad: cantidad,
-                seleccionado: false,
-                cant_pagar: cantidad,
-                origen: 'web',
-                pedido_id: pedidoId,
-                detalle_id: detalleId
+                seleccionado: Boolean(item.seleccionado),
+                cant_pagar: cantPagar,
+                origen: String(item.origen || ''),
+                pedido_id: Number(item.pedido_id || 0),
+                detalle_id: Number(item.detalle_id || 0)
+            };
+        });
+        recalcular(cuentas[clave]);
+        return cuentas[clave];
+    }
+    // Pedidos del menú público se fusionan por ID: NO se crean ventas POS duplicadas.
+    function sincronizarPedidosWebSalon(itemsWeb) {
+        if (!Array.isArray(itemsWeb)) return;
+        var pendientes = new Map();
+        itemsWeb.forEach(function (web) {
+            var id = Number(web.detalle_id || 0);
+            var mesa = String(web.mesa || '').trim();
+            if (id && mesa) pendientes.set(id, web);
+        });
+        Object.keys(cuentas).forEach(function (clave) {
+            var cuenta = normalizarCuenta(clave);
+            cuenta.items = cuenta.items.filter(function (item) {
+                return item.origen !== 'web' || pendientes.has(Number(item.detalle_id || 0));
             });
-
             recalcular(cuenta);
         });
-
+        pendientes.forEach(function (web, detalleId) {
+            var mesa = String(web.mesa || '').trim();
+            var cuenta = normalizarCuenta(mesa);
+            var existente = cuenta.items.find(function (item) {
+                return item.origen === 'web' && Number(item.detalle_id) === detalleId;
+            });
+            var cantidad = Math.max(1, Number(web.cantidad || 1));
+            if (existente) {
+                existente.cantidad = cantidad;
+                existente.cant_pagar = Math.max(1,Math.min(Number(existente.cant_pagar || cantidad),cantidad));
+                existente.precio = Number(web.precio || 0);
+                existente.nombre = String(web.nombre || 'Producto');
+            } else {
+                cuenta.items.push({
+                    producto_id: Number(web.producto_id || 0),codigo: String(web.codigo || ''),
+                    nombre: String(web.nombre || 'Producto'),precio: Number(web.precio || 0),
+                    cantidad: cantidad,seleccionado: false,cant_pagar: cantidad,
+                    origen: 'web',pedido_id: Number(web.pedido_id || 0),detalle_id: detalleId
+                });
+            }
+            recalcular(cuenta);
+        });
         guardar();
+        if (mesaActual) render();
+        else actualizarMesas();
+    }
+    function refrescarPedidosWebSalon() {
+        var url = root.getAttribute('data-web-pedidos-url');
+        if (!url || enviando || modoParcial || document.hidden) return;
+        fetch(url, {credentials:'same-origin',cache:'no-store'})
+          .then(function (resp) { if (!resp.ok) throw new Error('No se pudo sincronizar salón');return resp.json(); })
+          .then(function (resp) { if (resp.status === 'ok') sincronizarPedidosWebSalon(resp.items); })
+          .catch(function (error) {console.warn('Sincronización de pedidos web:',error.message);});
     }
 
     function cuentaActual() {
         if (!mesaActual) {
             return null;
         }
-        return normalizarCuenta(
-            mesaActual
-        );
+        return normalizarCuenta(mesaActual);
     }
-    function recalcular(
-        cuenta
-    ) {
-        cuenta.total =
-            cuenta.items.reduce(
-                function (
-                    total,
-                    item
-                ) {
-                    return (
-                        total
-                        +
-                        Number(
-                            item.precio
-                            ||
-                            0
-                        )
-                        *
-                        Number(
-                            item.cantidad
-                            ||
-                            0
-                        )
-                    );
-                },
-                0
-            );
+    function recalcular(cuenta) {
+        cuenta.total = cuenta.items.reduce(function (total, item) {
+            return (total + Number(item.precio || 0) * Number(item.cantidad || 0));
+        }, 0);
     }
-    function limpiarSeleccion(
-        cuenta
-    ) {
+    function limpiarSeleccion(cuenta) {
         if (!cuenta) {
             return;
         }
-        cuenta.items.forEach(
-            function (item) {
-                item.seleccionado =
-                    false;
-                item.cant_pagar =
-                    Number(
-                        item.cantidad
-                        ||
-                        1
-                    );
-            }
-        );
+        cuenta.items.forEach(function (item) {
+            item.seleccionado = false;
+            item.cant_pagar = Number(item.cantidad || 1);
+        });
     }
-    // ======================================================================
-    // # HELPERS
-    // ======================================================================
-    function dinero(
-        valor
-    ) {
-        return (
-            '$'
-            +
-            Number(
-                valor
-                ||
-                0
-            )
-            .toLocaleString(
-                'es-AR',
-                {
-                    minimumFractionDigits:
-                        0,
-                    maximumFractionDigits:
-                        2
-                }
-            )
-        );
+    function dinero(valor) {
+        return ("$" + Number(valor || 0).toLocaleString("es-AR", {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        }));
     }
-    function escapar(
-        valor
-    ) {
-        return String(
-            valor
-            ||
-            ''
-        )
-        .replace(
-            /&/g,
-            '&amp;'
-        )
-        .replace(
-            /</g,
-            '&lt;'
-        )
-        .replace(
-            />/g,
-            '&gt;'
-        )
-        .replace(
-            /"/g,
-            '&quot;'
-        )
-        .replace(
-            /'/g,
-            '&#039;'
-        );
+    function escapar(valor) {
+        return String(valor || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     }
     function modalEstaAbierto() {
-        return Boolean(
-            modalComanda
-            &&
-            modalComanda
-                .classList
-                .contains(
-                    'is-open'
-                )
-        );
+        return Boolean(modalComanda && modalComanda.classList.contains("is-open"));
     }
     function enfocarMesaRapida() {
-        window.setTimeout(
-            function () {
-                if (inputMesaRapida) {
-                    inputMesaRapida.value =
-                        '';
-                    inputMesaRapida.focus();
-                    inputMesaRapida.select();
-                }
-            },
-            70
-        );
+        window.setTimeout(function () {
+            if (inputMesaRapida) {
+                inputMesaRapida.value = "";
+                inputMesaRapida.focus();
+                inputMesaRapida.select();
+            }
+        }, 70);
     }
     function enfocarCantidad() {
-        window.setTimeout(
-            function () {
-                if (inputCant) {
-                    inputCant.focus();
-                    inputCant.select();
-                }
-            },
-            60
-        );
+        window.setTimeout(function () {
+            if (inputCant) {
+                inputCant.focus();
+                inputCant.select();
+            }
+        }, 60);
     }
     function abrirComanda() {
         if (modalComanda) {
-            modalComanda
-                .classList
-                .add(
-                    'is-open'
-                );
+            modalComanda.classList.add("is-open");
         }
         if (modalOverlay) {
-            modalOverlay
-                .classList
-                .add(
-                    'is-open'
-                );
-            modalOverlay.setAttribute(
-                'aria-hidden',
-                'false'
-            );
+            modalOverlay.classList.add("is-open");
+            modalOverlay.setAttribute("aria-hidden", "false");
         }
-        document.body.style.overflow =
-            'hidden';
-        // Al abrir la mesa, cae en CANTIDAD.
+        document.body.style.overflow = "hidden";
         enfocarCantidad();
     }
     function cerrarComanda() {
         cerrarSugerencias();
-        modoParcial =
-            false;
-        filaTeclado =
-            0;
-        var cuenta =
-            cuentaActual();
-        limpiarSeleccion(
-            cuenta
-        );
+        modoParcial = false;
+        filaTeclado = 0;
+        var cuenta = cuentaActual();
+        limpiarSeleccion(cuenta);
         guardar();
         if (modalComanda) {
-            modalComanda
-                .classList
-                .remove(
-                    'is-open'
-                );
+            modalComanda.classList.remove("is-open");
         }
         if (modalOverlay) {
-            modalOverlay
-                .classList
-                .remove(
-                    'is-open'
-                );
-            modalOverlay.setAttribute(
-                'aria-hidden',
-                'true'
-            );
+            modalOverlay.classList.remove("is-open");
+            modalOverlay.setAttribute("aria-hidden", "true");
         }
-        document.body.style.overflow =
-            '';
+        document.body.style.overflow = "";
         actualizarMesas();
-        // Al cerrar vuelve automáticamente al número de mesa.
         enfocarMesaRapida();
     }
-    // ======================================================================
-    // # MESAS
-    // ======================================================================
     function actualizarSelectorMozo(cuenta) {
-        if (!selectorMozoMesa) return;
-
-        selectorMozoMesa.value =
-            cuenta && cuenta.mozo_id
-                ? String(cuenta.mozo_id)
-                : '';
+        if (!selectorMozoMesa)
+            return;
+        selectorMozoMesa.value = cuenta && cuenta.mozo_id ? String(cuenta.mozo_id) : "";
     }
-
     function finalizarAperturaMesa(cuenta) {
         modoParcial = false;
         filaTeclado = 0;
-
         limpiarSeleccion(cuenta);
-
-        tituloMesa.textContent = 'Mesa ' + mesaActual;
-
-        estadoMesa.textContent =
-            cuenta.mozo_nombre
-                ? 'MESA ' + mesaActual + ' · ' + cuenta.mozo_nombre
-                : 'MESA ' + mesaActual;
-
+        tituloMesa.textContent = "Mesa " + mesaActual;
+        estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
         actualizarSelectorMozo(cuenta);
-
         mensajeSeleccionar.hidden = true;
-        mensajeSeleccionar.classList.add('is-hidden');
+        mensajeSeleccionar.classList.add("is-hidden");
         areaComanda.hidden = false;
-
         guardar();
         actualizarMesas();
         render();
         abrirComanda();
     }
-
     function asignarMozoCuenta(cuenta, mozoId) {
         var id = Number(mozoId || 0);
-
-        var mozo = mozos.find(function(item) {
+        var mozo = mozos.find(function (item) {
             return Number(item.id) === id;
         });
-
         if (!mozo) {
             cuenta.mozo_id = null;
-            cuenta.mozo_nombre = '';
-        } else {
+            cuenta.mozo_nombre = "";
+        }
+        else {
             cuenta.mozo_id = mozo.id;
             cuenta.mozo_nombre = mozo.nombre;
         }
-
         guardar();
-
-        estadoMesa.textContent =
-            cuenta.mozo_nombre
-                ? 'MESA ' + mesaActual + ' · ' + cuenta.mozo_nombre
-                : 'MESA ' + mesaActual;
-
+        estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
         actualizarMesas();
     }
-
     function seleccionarMesa(numero) {
-        var numeroStr = String(numero || '').trim();
+        var numeroStr = String(numero || "").trim();
         var numeroInt = parseInt(numeroStr, 10);
-
         if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 100) {
             Swal.fire({
-                icon: 'warning',
-                title: 'Mesa inválida',
-                text: 'Ingresá una mesa del 1 al 100.',
-                confirmButtonColor: 'var(--azul-sanmartin)',
-                background: 'var(--card-bg)',
-                color: 'var(--text-color)'
-            }).then(function() {
+                icon: "warning",
+                title: "Mesa inv\u00E1lida",
+                text: "Ingres\u00E1 una mesa del 1 al 100.",
+                confirmButtonColor: "var(--azul-sanmartin)",
+                background: "var(--card-bg)",
+                color: "var(--text-color)"
+            }).then(function () {
                 enfocarMesaRapida();
             });
             return;
         }
-
         mesaActual = String(numeroInt);
-
         var cuenta = normalizarCuenta(mesaActual);
-
         if (cuenta.mozo_nombre || !mozos.length) {
             finalizarAperturaMesa(cuenta);
             return;
         }
-
         var opciones = {};
-
-        mozos.forEach(function(mozo) {
+        mozos.forEach(function (mozo) {
             opciones[String(mozo.id)] = mozo.nombre;
         });
-
         Swal.fire({
-            title: 'Mesa ' + mesaActual,
-            text: '¿Qué mozo atiende esta mesa?',
-            input: 'select',
+            title: "Mesa " + mesaActual,
+            text: "\u00BFQu\u00E9 mozo atiende esta mesa?",
+            input: "select",
             inputOptions: opciones,
-            inputPlaceholder: 'Seleccioná un mozo',
+            inputPlaceholder: "Seleccion\u00E1 un mozo",
             showCancelButton: true,
-            confirmButtonText: 'Abrir mesa',
-            cancelButtonText: 'Cancelar',
-            confirmButtonColor: 'var(--verde-sanmartin)',
-            background: 'var(--card-bg)',
-            color: 'var(--text-color)',
-            inputValidator: function(valor) {
-                if (!valor) return 'Seleccioná el mozo de la mesa.';
+            confirmButtonText: "Abrir mesa",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "var(--verde-sanmartin)",
+            background: "var(--card-bg)",
+            color: "var(--text-color)",
+            inputValidator: function (valor) {
+                if (!valor)
+                    return "Seleccion\u00E1 el mozo de la mesa.";
                 return null;
             }
-        }).then(function(resultado) {
+        }).then(function (resultado) {
             if (!resultado.isConfirmed) {
                 mesaActual = null;
                 borrarMesaActualGuardada();
                 enfocarMesaRapida();
                 return;
             }
-
             asignarMozoCuenta(cuenta, resultado.value);
             finalizarAperturaMesa(cuenta);
         });
     }
-
     function liberarMesaActual() {
-        var numeroMesa =
-            mesaActual;
+        var numeroMesa = mesaActual;
         if (numeroMesa) {
-            cuentas[
-                numeroMesa
-            ] = {
+            cuentas[numeroMesa] = {
                 items: [],
                 total: 0,
                 mozo_id: null,
-                mozo_nombre: ''
+                mozo_nombre: ""
             };
         }
-        modoParcial =
-            false;
-        filaTeclado =
-            0;
-        mesaActual =
-            null;
+        modoParcial = false;
+        filaTeclado = 0;
+        mesaActual = null;
         borrarMesaActualGuardada();
         guardar();
         actualizarMesas();
         if (modalComanda) {
-            modalComanda
-                .classList
-                .remove(
-                    'is-open'
-                );
+            modalComanda.classList.remove("is-open");
         }
         if (modalOverlay) {
-            modalOverlay
-                .classList
-                .remove(
-                    'is-open'
-                );
-            modalOverlay.setAttribute(
-                'aria-hidden',
-                'true'
-            );
+            modalOverlay.classList.remove("is-open");
+            modalOverlay.setAttribute("aria-hidden", "true");
         }
-        document.body.style.overflow =
-            '';
-        // Mesa cobrada: listo para escribir la siguiente.
+        document.body.style.overflow = "";
         enfocarMesaRapida();
     }
     function actualizarMesas() {
-        botonesMesa.forEach(
-            function (boton) {
-                var numero =
-                    String(
-                        boton.getAttribute(
-                            'data-mesa'
-                        )
-                    );
-                var cuenta =
-                    cuentas[
-                        numero
-                    ];
-                var items =
-                    [];
-                if (
-                    cuenta
-                    &&
-                    Array.isArray(
-                        cuenta.items
-                    )
-                ) {
-                    items =
-                        cuenta.items.filter(
-                            function (item) {
-                                return (
-                                    item
-                                    &&
-                                    Number(
-                                        item.cantidad
-                                        ||
-                                        0
-                                    )
-                                    >
-                                    0
-                                );
-                            }
-                        );
-                }
-                var ocupada =
-                    items.length
-                    >
-                    0;
-                var total =
-                    0;
-                items.forEach(
-                    function (item) {
-                        total +=
-                            Number(
-                                item.precio
-                                ||
-                                0
-                            )
-                            *
-                            Number(
-                                item.cantidad
-                                ||
-                                0
-                            );
-                    }
-                );
-                var seleccionada =
-                    numero
-                    ===
-                    String(
-                        mesaActual
-                        ||
-                        ''
-                    );
-                boton.classList.toggle(
-                    'mesa-ocupada',
-                    ocupada
-                );
-                boton.classList.toggle(
-                    'is-ocupada',
-                    ocupada
-                );
-                boton.classList.toggle(
-                    'mesa-seleccionada',
-                    seleccionada
-                );
-                boton.classList.toggle(
-                    'is-actual',
-                    seleccionada
-                );
-                if (
-                    ocupada
-                ) {
-                    boton.innerHTML =
-                        '<span class="salon-pos__mesa-numero">'
-                        +
-                        escapar(
-                            numero
-                        )
-                        +
-                        '</span>'
-                        +
-                        '<span class="salon-pos__mesa-total">'
-                        +
-                        dinero(
-                            total
-                        )
-                        +
-                        '</span>'
-                        +
-                        (
-                            cuenta && cuenta.mozo_nombre
-                                ? '<span class="salon-pos__mesa-mozo">🧑‍🍳 '
-                                    + escapar(cuenta.mozo_nombre)
-                                    + '</span>'
-                                : ''
-                        )
-                        +
-                        '<span class="salon-pos__mesa-items">'
-                        +
-                        items.length
-                        +
-                        (
-                            items.length
-                            ===
-                            1
-                                ?
-                                ' producto'
-                                :
-                                ' productos'
-                        )
-                        +
-                        '</span>';
-                } else {
-                    boton.innerHTML =
-                        '<span class="salon-pos__mesa-numero">'
-                        +
-                        escapar(
-                            numero
-                        )
-                        +
-                        '</span>'
-                        +
-                        '<span class="salon-pos__mesa-libre">Libre</span>';
-                }
+        botonesMesa.forEach(function (boton) {
+            var numero = String(boton.getAttribute("data-mesa"));
+            var cuenta = cuentas[numero];
+            var items = [];
+            if (cuenta && Array.isArray(cuenta.items)) {
+                items = cuenta.items.filter(function (item) {
+                    return (item && Number(item.cantidad || 0) > 0);
+                });
             }
-        );
+            var ocupada = items.length > 0;
+            var total = 0;
+            items.forEach(function (item) {
+                total += Number(item.precio || 0) * Number(item.cantidad || 0);
+            });
+            var seleccionada = numero === String(mesaActual || "");
+            boton.classList.toggle("mesa-ocupada", ocupada);
+            boton.classList.toggle("is-ocupada", ocupada);
+            boton.classList.toggle("mesa-seleccionada", seleccionada);
+            boton.classList.toggle("is-actual", seleccionada);
+            if (ocupada) {
+                boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>";
+            }
+            else {
+                boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
+            }
+        });
     }
-    // ======================================================================
-    // # AGREGAR PRODUCTO
-    // ======================================================================
-    function agregarProducto(
-        producto
-    ) {
-        var cuenta =
-            cuentaActual();
+    function agregarProducto(producto) {
+        var cuenta = cuentaActual();
         if (!cuenta) {
             return;
         }
-        var cantidad =
-            parseInt(
-                inputCant.value,
-                10
-            );
-        if (
-            !cantidad
-            ||
-            cantidad
-            <
-            1
-        ) {
-            cantidad =
-                1;
+        var cantidad = parseInt(inputCant.value, 10);
+        if (!cantidad || cantidad < 1) {
+            cantidad = 1;
         }
-        var existente =
-            cuenta.items.find(
-                function (item) {
-                    if (item.origen === 'web') {
-                        return false;
-                    }
-                    if (
-                        producto.id
-                        &&
-                        item.producto_id
-                    ) {
-                        return (
-                            Number(
-                                producto.id
-                            )
-                            ===
-                            Number(
-                                item.producto_id
-                            )
-                        );
-                    }
-                    return (
-                        String(
-                            producto.codigo
-                        )
-                        ===
-                        String(
-                            item.codigo
-                        )
-                    );
-                }
-            );
-        if (existente) {
-            existente.cantidad +=
-                cantidad;
-            if (
-                existente.seleccionado
-            ) {
-                existente.cant_pagar =
-                    existente.cantidad;
+        var existente = cuenta.items.find(function (item) {
+            if (producto.id && item.producto_id) {
+                return (Number(producto.id) === Number(item.producto_id));
             }
-        } else {
-            cuenta.items.push(
-                {
-                    producto_id:
-                        producto.id,
-                    codigo:
-                        producto.codigo,
-                    nombre:
-                        producto.nombre,
-                    precio:
-                        producto.precio,
-                    cantidad:
-                        cantidad,
-                    seleccionado:
-                        false,
-                    cant_pagar:
-                        cantidad
-                }
-            );
+            return (String(producto.codigo) === String(item.codigo));
+        });
+        if (existente) {
+            existente.cantidad += cantidad;
+            if (existente.seleccionado) {
+                existente.cant_pagar = existente.cantidad;
+            }
         }
-        recalcular(
-            cuenta
-        );
+        else {
+            cuenta.items.push({
+                producto_id: producto.id,
+                codigo: producto.codigo,
+                nombre: producto.nombre,
+                precio: producto.precio,
+                cantidad: cantidad,
+                seleccionado: false,
+                cant_pagar: cantidad
+            });
+        }
+        recalcular(cuenta);
         guardar();
         actualizarMesas();
         render();
-        inputCant.value =
-            1;
-        buscador.value =
-            '';
+        inputCant.value = 1;
+        buscador.value = "";
         cerrarSugerencias();
-        // Después de agregar el producto vuelve a CANTIDAD.
         enfocarCantidad();
     }
-    // ======================================================================
-    // # BUSCADOR
-    // ======================================================================
-    function buscarProductos(
-        texto
-    ) {
-        texto =
-            String(
-                texto
-                ||
-                ''
-            )
-            .trim()
-            .toLowerCase();
-        if (
-            !texto
-            ||
-            texto
-            ===
-            '..'
-        ) {
+    function buscarProductos(texto) {
+        texto = String(texto || "").trim().toLowerCase();
+        if (!texto || texto === ".." || texto === "//" || texto === "*") {
             return [];
         }
-        var exactos =
-            [];
-        var otros =
-            [];
-        productos.forEach(
-            function (producto) {
-                var codigo =
-                    String(
-                        producto.codigo
-                    )
-                    .toLowerCase();
-                var nombre =
-                    String(
-                        producto.nombre
-                    )
-                    .toLowerCase();
-                if (
-                    codigo
-                    ===
-                    texto
-                ) {
-                    exactos.unshift(
-                        producto
-                    );
-                    return;
-                }
-                if (
-                    codigo.indexOf(
-                        texto
-                    )
-                    ===
-                    0
-                ) {
-                    exactos.push(
-                        producto
-                    );
-                    return;
-                }
-                if (
-                    codigo.indexOf(
-                        texto
-                    )
-                    !==
-                    -1
-                    ||
-                    nombre.indexOf(
-                        texto
-                    )
-                    !==
-                    -1
-                ) {
-                    otros.push(
-                        producto
-                    );
-                }
+        var exactos = [];
+        var otros = [];
+        productos.forEach(function (producto) {
+            var codigo = String(producto.codigo).toLowerCase();
+            var nombre = String(producto.nombre).toLowerCase();
+            if (codigo === texto) {
+                exactos.unshift(producto);
+                return;
             }
-        );
-        return exactos
-            .concat(
-                otros
-            )
-            .slice(
-                0,
-                8
-            );
+            if (codigo.indexOf(texto) === 0) {
+                exactos.push(producto);
+                return;
+            }
+            if (codigo.indexOf(texto) !== -1 || nombre.indexOf(texto) !== -1) {
+                otros.push(producto);
+            }
+        });
+        return exactos.concat(otros).slice(0, 8);
     }
     function cerrarSugerencias() {
-        sugerencias =
-            [];
-        sugerenciaActiva =
-            -1;
-        if (
-            listaSugerencias
-        ) {
-            listaSugerencias.innerHTML =
-                '';
-            listaSugerencias
-                .classList
-                .remove(
-                    'is-visible'
-                );
+        sugerencias = [];
+        sugerenciaActiva = -1;
+        if (listaSugerencias) {
+            listaSugerencias.innerHTML = "";
+            listaSugerencias.classList.remove("is-visible");
         }
     }
     function pintarSugerencias() {
-        if (
-            !listaSugerencias
-            ||
-            !sugerencias.length
-        ) {
+        if (!listaSugerencias || !sugerencias.length) {
             cerrarSugerencias();
             return;
         }
-        var html =
-            '';
-        sugerencias.forEach(
-            function (
-                producto,
-                index
-            ) {
-                var clase =
-                    index
-                    ===
-                    sugerenciaActiva
-                        ?
-                        ' is-activa'
-                        :
-                        '';
-                html +=
-                    '<li class="salon-pos__sugerencia'
-                    +
-                    clase
-                    +
-                    '" data-index="'
-                    +
-                    index
-                    +
-                    '">'
-                    +
-                    '<div class="salon-pos__sugerencia-main">'
-                    +
-                    '<strong>'
-                    +
-                    escapar(
-                        producto.nombre
-                    )
-                    +
-                    '</strong>'
-                    +
-                    '<span>Cód. '
-                    +
-                    escapar(
-                        producto.codigo
-                    )
-                    +
-                    '</span>'
-                    +
-                    '</div>'
-                    +
-                    '<b>'
-                    +
-                    dinero(
-                        producto.precio
-                    )
-                    +
-                    '</b>'
-                    +
-                    '</li>';
-            }
-        );
-        listaSugerencias.innerHTML =
-            html;
-        listaSugerencias
-            .classList
-            .add(
-                'is-visible'
-            );
+        var html = "";
+        sugerencias.forEach(function (producto, index) {
+            var clase = index === sugerenciaActiva ? " is-activa" : "";
+            html += "<li class=\"salon-pos__sugerencia" + clase + "\" data-index=\"" + index + "\">" + "<div class=\"salon-pos__sugerencia-main\">" + "<strong>" + escapar(producto.nombre) + "</strong>" + "<span>C\u00F3d. " + escapar(producto.codigo) + "</span>" + "</div>" + "<b>" + dinero(producto.precio) + "</b>" + "</li>";
+        });
+        listaSugerencias.innerHTML = html;
+        listaSugerencias.classList.add("is-visible");
     }
-    // ======================================================================
-    // # PAGO PARCIAL
-    // ======================================================================
-    function resumenSeleccion(
-        cuenta
-    ) {
-        var cantidad =
-            0;
-        var total =
-            0;
+    function resumenSeleccion(cuenta) {
+        var cantidad = 0;
+        var total = 0;
         if (!cuenta) {
             return {
                 cantidad: 0,
                 total: 0
             };
         }
-        cuenta.items.forEach(
-            function (item) {
-                if (
-                    !item.seleccionado
-                ) {
-                    return;
-                }
-                var cant =
-                    Number(
-                        item.cant_pagar
-                        ||
-                        item.cantidad
-                    );
-                if (
-                    cant
-                    <
-                    1
-                ) {
-                    cant =
-                        1;
-                }
-                if (
-                    cant
-                    >
-                    item.cantidad
-                ) {
-                    cant =
-                        item.cantidad;
-                }
-                cantidad +=
-                    cant;
-                total +=
-                    item.precio
-                    *
-                    cant;
+        cuenta.items.forEach(function (item) {
+            if (!item.seleccionado) {
+                return;
             }
-        );
+            var cant = Number(item.cant_pagar || item.cantidad);
+            if (cant < 1) {
+                cant = 1;
+            }
+            if (cant > item.cantidad) {
+                cant = item.cantidad;
+            }
+            cantidad += cant;
+            total += item.precio * cant;
+        });
         return {
             cantidad: cantidad,
             total: total
         };
     }
-    function toggleSeleccion(
-        index
-    ) {
-        var cuenta =
-            cuentaActual();
-        if (
-            !cuenta
-            ||
-            !cuenta.items[
-                index
-            ]
-        ) {
+    function toggleSeleccion(index) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items[index]) {
             return;
         }
-        var item =
-            cuenta.items[
-                index
-            ];
-        item.seleccionado =
-            !item.seleccionado;
-        item.cant_pagar =
-            item.cantidad;
+        var item = cuenta.items[index];
+        item.seleccionado = !item.seleccionado;
+        item.cant_pagar = item.cantidad;
         guardar();
         render();
     }
-    function cambiarPago(
-        index,
-        diferencia
-    ) {
-        var cuenta =
-            cuentaActual();
-        if (
-            !cuenta
-            ||
-            !cuenta.items[
-                index
-            ]
-        ) {
+    function cambiarPago(index, diferencia) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items[index]) {
             return;
         }
-        var item =
-            cuenta.items[
-                index
-            ];
-        if (
-            !item.seleccionado
-        ) {
+        var item = cuenta.items[index];
+        if (!item.seleccionado) {
             return;
         }
-        var cantidad =
-            Number(
-                item.cant_pagar
-                ||
-                item.cantidad
-            )
-            +
-            diferencia;
-        if (
-            cantidad
-            <
-            1
-        ) {
-            cantidad =
-                1;
+        var cantidad = Number(item.cant_pagar || item.cantidad) + diferencia;
+        if (cantidad < 1) {
+            cantidad = 1;
         }
-        if (
-            cantidad
-            >
-            item.cantidad
-        ) {
-            cantidad =
-                item.cantidad;
+        if (cantidad > item.cantidad) {
+            cantidad = item.cantidad;
         }
-        item.cant_pagar =
-            cantidad;
+        item.cant_pagar = cantidad;
         guardar();
         render();
     }
-    function cambiarCantidad(
-        index,
-        diferencia
-    ) {
-        var cuenta =
-            cuentaActual();
-        if (
-            !cuenta
-            ||
-            !cuenta.items[
-                index
-            ]
-        ) {
+    function cambiarCantidad(index, diferencia) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items[index]) {
             return;
         }
-        var item =
-            cuenta.items[
-                index
-            ];
-        item.cantidad +=
-            diferencia;
-        if (
-            item.cantidad
-            <=
-            0
-        ) {
-            cuenta.items.splice(
-                index,
-                1
-            );
-        } else if (
-            item.cant_pagar
-            >
-            item.cantidad
-        ) {
-            item.cant_pagar =
-                item.cantidad;
+        var item = cuenta.items[index];
+        item.cantidad += diferencia;
+        if (item.cantidad <= 0) {
+            cuenta.items.splice(index, 1);
         }
-        if (
-            filaTeclado
-            >=
-            cuenta.items.length
-        ) {
-            filaTeclado =
-                Math.max(
-                    0,
-                    cuenta.items.length
-                    -
-                    1
-                );
+        else if (item.cant_pagar > item.cantidad) {
+            item.cant_pagar = item.cantidad;
         }
-        recalcular(
-            cuenta
-        );
+        if (filaTeclado >= cuenta.items.length) {
+            filaTeclado = Math.max(0, cuenta.items.length - 1);
+        }
+        recalcular(cuenta);
         guardar();
         actualizarMesas();
         render();
     }
-    function cambiarModoParcial(
-        activar
-    ) {
-        var cuenta =
-            cuentaActual();
-        if (
-            !cuenta
-            ||
-            !cuenta.items.length
-        ) {
+    function cambiarModoParcial(activar) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items.length) {
             return;
         }
-        modoParcial =
-            Boolean(
-                activar
-            );
-        filaTeclado =
-            0;
-        limpiarSeleccion(
-            cuenta
-        );
-        if (
-            modoParcial
-        ) {
+        modoParcial = Boolean(activar);
+        filaTeclado = 0;
+        limpiarSeleccion(cuenta);
+        if (modoParcial) {
             cerrarSugerencias();
-            if (
-                document.activeElement
-                &&
-                typeof document.activeElement.blur
-                ===
-                'function'
-            ) {
+            if (document.activeElement && typeof document.activeElement.blur === "function") {
                 document.activeElement.blur();
             }
-        } else {
+        }
+        else {
             enfocarCantidad();
         }
         guardar();
         render();
     }
     function toggleModoParcial() {
-        cambiarModoParcial(
-            !modoParcial
-        );
+        cambiarModoParcial(!modoParcial);
     }
-    function moverFilaTeclado(
-        diferencia
-    ) {
-        var cuenta =
-            cuentaActual();
-        if (
-            !modoParcial
-            ||
-            !cuenta
-            ||
-            !cuenta.items.length
-        ) {
+    function moverFilaTeclado(diferencia) {
+        var cuenta = cuentaActual();
+        if (!modoParcial || !cuenta || !cuenta.items.length) {
             return;
         }
-        filaTeclado +=
-            diferencia;
-        if (
-            filaTeclado
-            <
-            0
-        ) {
-            filaTeclado =
-                cuenta.items.length
-                -
-                1;
+        filaTeclado += diferencia;
+        if (filaTeclado < 0) {
+            filaTeclado = cuenta.items.length - 1;
         }
-        if (
-            filaTeclado
-            >=
-            cuenta.items.length
-        ) {
-            filaTeclado =
-                0;
+        if (filaTeclado >= cuenta.items.length) {
+            filaTeclado = 0;
         }
         render();
-        var fila =
-            listaComanda.querySelector(
-                '.salon-pos__fila-pos[data-index="'
-                +
-                filaTeclado
-                +
-                '"]'
-            );
-        if (
-            fila
-            &&
-            typeof fila.scrollIntoView
-            ===
-            'function'
-        ) {
-            fila.scrollIntoView(
-                {
-                    block:
-                        'nearest'
-                }
-            );
+        var fila = listaComanda.querySelector(".salon-pos__fila-pos[data-index=\"" + filaTeclado + "\"]");
+        if (fila && typeof fila.scrollIntoView === "function") {
+            fila.scrollIntoView({
+                block: "nearest"
+            });
         }
     }
-    // ======================================================================
-    // # RENDER
-    // ======================================================================
     function render() {
-        var cuenta =
-            cuentaActual();
+        var cuenta = cuentaActual();
         if (!cuenta) {
             return;
         }
-        recalcular(
-            cuenta
-        );
-
-        var actionbarPosV92 =
-            document.querySelector(
-                '.salon-pos__actionbar--pos'
-            );
-        if (
-            actionbarPosV92
-        ) {
-            actionbarPosV92
-                .classList
-                .toggle(
-                    'is-parcial',
-                    Boolean(
-                        modoParcial
-                    )
-                );
+        recalcular(cuenta);
+        if (!cuenta.items.length) {
+            listaComanda.innerHTML = "";
+            listaVacia.hidden = false;
         }
-        if (
-            !cuenta.items.length
-        ) {
-            listaComanda.innerHTML =
-                '';
-            listaVacia.hidden =
-                false;
-        } else {
-            listaVacia.hidden =
-                true;
-            var html =
-                '';
-            cuenta.items.forEach(
-                function (
-                    item,
-                    index
-                ) {
-                    var clase =
-                        '';
-                    if (
-                        item.seleccionado
-                    ) {
-                        clase +=
-                            ' is-seleccionado';
-                    }
-                    if (
-                        modoParcial
-                        &&
-                        index
-                        ===
-                        filaTeclado
-                    ) {
-                        clase +=
-                            ' is-teclado';
-                    }
-                    html +=
-                        '<div class="salon-pos__fila-pos'
-                        +
-                        clase
-                        +
-                        '" data-index="'
-                        +
-                        index
-                        +
-                        '">';
-                    html +=
-                        '<div class="salon-pos__fila-cant" data-no-toggle="1">'
-                        +
-                        '<button type="button" data-action="restar" data-index="'
-                        +
-                        index
-                        +
-                        '">−</button>'
-                        +
-                        '<strong>'
-                        +
-                        item.cantidad
-                        +
-                        '</strong>'
-                        +
-                        '<button type="button" data-action="sumar" data-index="'
-                        +
-                        index
-                        +
-                        '">+</button>'
-                        +
-                        '</div>';
-                    html +=
-                        '<div class="salon-pos__fila-codigo">'
-                        +
-                        escapar(
-                            item.codigo
-                        )
-                        +
-                        '</div>';
-                    html +=
-                        '<div class="salon-pos__fila-descripcion">'
-                        +
-                        '<strong>'
-                        +
-                        escapar(
-                            item.nombre
-                        )
-                        +
-                        '</strong>'
-                        +
-                        (
-                            item.origen === 'web'
-                                ? '<small>Pedido web</small>'
-                                : ''
-                        );
-                    if (
-                        modoParcial
-                        &&
-                        item.seleccionado
-                    ) {
-                        html +=
-                            '<div class="salon-pos__pago-inline" data-no-toggle="1">'
-                            +
-                            '<span>Cobrar</span>'
-                            +
-                            '<button type="button" data-action="pagar-menos" data-index="'
-                            +
-                            index
-                            +
-                            '">−</button>'
-                            +
-                            '<strong>'
-                            +
-                            item.cant_pagar
-                            +
-                            '</strong>'
-                            +
-                            '<button type="button" data-action="pagar-mas" data-index="'
-                            +
-                            index
-                            +
-                            '">+</button>'
-                            +
-                            '<small>de '
-                            +
-                            item.cantidad
-                            +
-                            '</small>'
-                            +
-                            '</div>';
-                    }
-                    html +=
-                        '</div>';
-                    html +=
-                        '<div class="salon-pos__fila-unitario">'
-                        +
-                        dinero(
-                            item.precio
-                        )
-                        +
-                        '</div>';
-                    html +=
-                        '<div class="salon-pos__fila-total">'
-                        +
-                        dinero(
-                            item.precio
-                            *
-                            item.cantidad
-                        )
-                        +
-                        '</div>';
-                    html +=
-                        '</div>';
+        else {
+            listaVacia.hidden = true;
+            var html = "";
+            cuenta.items.forEach(function (item, index) {
+                var clase = "";
+                if (item.seleccionado) {
+                    clase += " is-seleccionado";
                 }
-            );
-            listaComanda.innerHTML =
-                html;
+                if (modoParcial && index === filaTeclado) {
+                    clase += " is-teclado";
+                }
+                html += "<div class=\"salon-pos__fila-pos" + clase + "\" data-index=\"" + index + "\">";
+                if (item.origen === 'web') {
+                    html += "<div class=\"salon-pos__fila-cant\" data-no-toggle=\"1\"><strong>" + item.cantidad + "</strong></div>";
+                } else {
+                    html += "<div class=\"salon-pos__fila-cant\" data-no-toggle=\"1\">" + "<button type=\"button\" data-action=\"restar\" data-index=\"" + index + "\">\u2212</button>" + "<strong>" + item.cantidad + "</strong>" + "<button type=\"button\" data-action=\"sumar\" data-index=\"" + index + "\">+</button>" + "</div>";
+                }
+                html += "<div class=\"salon-pos__fila-codigo\">" + escapar(item.codigo) + "</div>";
+                html += "<div class=\"salon-pos__fila-descripcion\">" + "<strong>" + escapar(item.nombre) + "</strong>";
+                if (modoParcial && item.seleccionado) {
+                    html += "<div class=\"salon-pos__pago-inline\" data-no-toggle=\"1\">" + "<span>Cobrar</span>" + "<button type=\"button\" data-action=\"pagar-menos\" data-index=\"" + index + "\">\u2212</button>" + "<strong>" + item.cant_pagar + "</strong>" + "<button type=\"button\" data-action=\"pagar-mas\" data-index=\"" + index + "\">+</button>" + "<small>de " + item.cantidad + "</small>" + "</div>";
+                }
+                if (item.origen === 'web') html += '<small class="salon-pos__origen-web">Pedido web</small>';
+                html += "</div>";
+                html += "<div class=\"salon-pos__fila-unitario\">" + dinero(item.precio) + "</div>";
+                html += "<div class=\"salon-pos__fila-total\">" + dinero(item.precio * item.cantidad) + "</div>";
+                html += "</div>";
+            });
+            listaComanda.innerHTML = html;
         }
-        var resumen =
-            resumenSeleccion(
-                cuenta
-            );
-        cantidadLineas.textContent =
-            cuenta.items.length
-            ===
-            1
-                ?
-                '1 producto'
-                :
-                cuenta.items.length
-                +
-                ' productos';
-        totalCuenta.textContent =
-            dinero(
-                cuenta.total
-            );
-        if (
-            modoParcial
-        ) {
-            resumenAccion.textContent =
-                resumen.cantidad
-                >
-                0
-                    ?
-                    (
-                        resumen.cantidad
-                        +
-                        (
-                            resumen.cantidad
-                            ===
-                            1
-                                ?
-                                ' unidad seleccionada'
-                                :
-                                ' unidades seleccionadas'
-                        )
-                    )
-                    :
-                    'F2 salir · ↑↓ mover · Enter seleccionar · +/- cantidad';
-            totalSeleccionado.textContent =
-                resumen.cantidad
-                >
-                0
-                    ?
-                    dinero(
-                        resumen.total
-                    )
-                    :
-                    '$0';
-            if (
-                btnParcial
-            ) {
-                btnParcial.textContent =
-                    '✕ Cancelar parcial';
-                btnParcial
-                    .classList
-                    .add(
-                        'is-activo'
-                    );
+        var resumen = resumenSeleccion(cuenta);
+        cantidadLineas.textContent = cuenta.items.length === 1 ? "1 producto" : cuenta.items.length + " productos";
+        totalCuenta.textContent = dinero(cuenta.total);
+        if (modoParcial) {
+            resumenAccion.textContent = resumen.cantidad > 0 ? (resumen.cantidad + (resumen.cantidad === 1 ? " unidad seleccionada" : " unidades seleccionadas")) : "F2 salir \u00B7 \u2191\u2193 mover \u00B7 Enter seleccionar \u00B7 +/- cantidad";
+            totalSeleccionado.textContent = resumen.cantidad > 0 ? dinero(resumen.total) : "$0";
+            if (btnParcial) {
+                btnParcial.textContent = "\u2715 Cancelar parcial";
+                btnParcial.classList.add("is-activo");
             }
-            btnAccion.textContent =
-                resumen.cantidad
-                >
-                0
-                    ?
-                    (
-                        '💵 Cobrar selección · '
-                        +
-                        dinero(
-                            resumen.total
-                        )
-                    )
-                    :
-                    '💵 Seleccioná productos';
-            btnAccion
-                .classList
-                .add(
-                    'is-parcial'
-                );
-            btnAccion
-                .classList
-                .remove(
-                    'is-completa'
-                );
-        } else {
-            resumenAccion.textContent =
-                cuenta.items.length
-                    ?
-                    (
-                        'Mesa '
-                        +
-                        mesaActual
-                        +
-                        ' · '
-                        +
-                        cuenta.items.length
-                        +
-                        (
-                            cuenta.items.length
-                            ===
-                            1
-                                ?
-                                ' producto'
-                                :
-                                ' productos'
-                        )
-                    )
-                    :
-                    'Mesa sin productos';
-            totalSeleccionado.textContent =
-                cuenta.items.length
-                    ?
-                    dinero(
-                        cuenta.total
-                    )
-                    :
-                    '$0';
-            if (
-                btnParcial
-            ) {
-                btnParcial.textContent =
-                    '✂ Dividir / Pago parcial';
-                btnParcial
-                    .classList
-                    .remove(
-                        'is-activo'
-                    );
+            btnAccion.textContent = resumen.cantidad > 0 ? ("\uD83D\uDCB5 Cobrar selecci\u00F3n \u00B7 " + dinero(resumen.total)) : "\uD83D\uDCB5 Seleccion\u00E1 productos";
+            btnAccion.classList.add("is-parcial");
+            btnAccion.classList.remove("is-completa");
+        }
+        else {
+            resumenAccion.textContent = cuenta.items.length ? ("Mesa " + mesaActual + " \u00B7 " + cuenta.items.length + (cuenta.items.length === 1 ? " producto" : " productos")) : "Mesa sin productos";
+            totalSeleccionado.textContent = cuenta.items.length ? dinero(cuenta.total) : "$0";
+            if (btnParcial) {
+                btnParcial.textContent = "\u2702 Dividir / Pago parcial";
+                btnParcial.classList.remove("is-activo");
             }
-            btnAccion.textContent =
-                cuenta.items.length
-                    ?
-                    (
-                        '💵 Pagar mesa · '
-                        +
-                        dinero(
-                            cuenta.total
-                        )
-                    )
-                    :
-                    '💵 Pagar mesa';
-            btnAccion
-                .classList
-                .add(
-                    'is-completa'
-                );
-            btnAccion
-                .classList
-                .remove(
-                    'is-parcial'
-                );
+            btnAccion.textContent = cuenta.items.length ? ("\uD83D\uDCB5 Pagar mesa \u00B7 " + dinero(cuenta.total)) : "\uD83D\uDCB5 Pagar mesa";
+            btnAccion.classList.add("is-completa");
+            btnAccion.classList.remove("is-parcial");
         }
-        if (
-            btnParcial
-        ) {
-            btnParcial.disabled =
-                !cuenta.items.length
-                ||
-                enviando;
+        if (btnParcial) {
+            btnParcial.disabled = !cuenta.items.length || enviando;
         }
-        btnAccion.disabled =
-            !cuenta.items.length
-            ||
-            enviando
-            ||
-            (
-                modoParcial
-                &&
-                resumen.cantidad
-                ===
-                0
-            );
-        btnTicket.disabled =
-            !cuenta.items.length
-            ||
-            enviando;
+        btnAccion.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
+        btnTicket.disabled = !cuenta.items.length || enviando;
         guardar();
         actualizarMesas();
     }
-    // ======================================================================
-    // # TICKET
-    // ======================================================================
     function obtenerCsrf() {
-        var input =
-            document.querySelector(
-                '#salon-csrf-form input[name="csrfmiddlewaretoken"]'
-            );
-        return input
-            ?
-            input.value
-            :
-            '';
+        var input = document.querySelector("#salon-csrf-form input[name=\"csrfmiddlewaretoken\"]");
+        return input ? input.value : "";
     }
-    function obtenerItemsTicket(
-        cuenta,
-        soloSeleccionados
-    ) {
-        var items =
-            [];
-        cuenta.items.forEach(
-            function (item) {
-                if (
-                    soloSeleccionados
-                    &&
-                    !item.seleccionado
-                ) {
-                    return;
-                }
-                var cantidad =
-                    soloSeleccionados
-                        ?
-                        Number(
-                            item.cant_pagar
-                            ||
-                            item.cantidad
-                        )
-                        :
-                        Number(
-                            item.cantidad
-                        );
-                items.push(
-                    {
-                        producto_id:
-                            item.producto_id,
-                        codigo:
-                            item.codigo,
-                        nombre:
-                            item.nombre,
-                        precio:
-                            item.precio,
-                        cantidad:
-                            cantidad,
-                        origen:
-                            item.origen || '',
-                        pedido_id:
-                            item.pedido_id || 0,
-                        detalle_id:
-                            item.detalle_id || 0
-                    }
-                );
+    function obtenerItemsTicket(cuenta, soloSeleccionados) {
+        var items = [];
+        cuenta.items.forEach(function (item) {
+            if (soloSeleccionados && !item.seleccionado) {
+                return;
             }
-        );
+            var cantidad = soloSeleccionados ? Number(item.cant_pagar || item.cantidad) : Number(item.cantidad);
+            items.push({
+                producto_id: item.producto_id,
+                codigo: item.codigo,
+                nombre: item.nombre,
+                precio: item.precio,
+                cantidad: cantidad,
+                origen: item.origen || '',
+                pedido_id: item.pedido_id || 0,
+                detalle_id: item.detalle_id || 0
+            });
+        });
         return items;
     }
-    function enviarTicket(
-        items,
-        tipo
-    ) {
-        var url =
-            root.getAttribute(
-                'data-print-url'
-            );
+    function enviarTicket(items, tipo) {
+        var url = root.getAttribute("data-print-url");
         if (!url) {
-            return Promise.reject(
-                new Error(
-                    'No se encontró la URL de impresión.'
-                )
-            );
+            return Promise.reject(new Error("No se encontr\u00F3 la URL de impresi\u00F3n."));
         }
-        enviando =
-            true;
-        render();
-        return fetch(
-            url,
-            {
-                method:
-                    'POST',
-                headers: {
-                    'Content-Type':
-                        'application/json',
-                    'X-CSRFToken':
-                        obtenerCsrf()
-                },
-                body:
-                    JSON.stringify(
-                        {
-                            mesa:
-                                mesaActual,
-                            mozo:
-                                (cuentaActual() && cuentaActual().mozo_nombre)
-                                    ? cuentaActual().mozo_nombre
-                                    : '',
-                            tipo:
-                                tipo,
-                            items:
-                                items
-                        }
-                    )
-            }
-        )
-        .then(
-            function (response) {
-                return response
-                    .json()
-                    .catch(
-                        function () {
-                            return {};
-                        }
-                    )
-                    .then(
-                        function (data) {
-                            if (
-                                !response.ok
-                                ||
-                                data.status
-                                !==
-                                'ok'
-                            ) {
-                                throw new Error(
-                                    data.mensaje
-                                    ||
-                                    'No se pudo enviar el ticket.'
-                                );
-                            }
-                            return data;
-                        }
-                    );
-            }
-        )
-        .finally(
-            function () {
-                enviando =
-                    false;
-                if (
-                    mesaActual
-                ) {
-                    render();
-                }
-            }
-        );
-    }
-    function elegirMedioPago(total, titulo) {
-        return Swal.fire({
-            title: titulo || 'Registrar cobro',
-            html:
-                '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total a cobrar</div>'
-                + '<div style="font-size:1.55rem;font-weight:900;margin-bottom:14px;">'
-                + dinero(total)
-                + '</div>',
-            input: 'radio',
-            inputOptions: {
-                efectivo: '💵 Efectivo',
-                mercadopago: '📱 Mercado Pago',
-                debito: '💳 Débito'
-            },
-            inputValidator: function(valor) {
-                if (!valor) return 'Elegí cómo se pagó la mesa.';
-                return null;
-            },
-            showCancelButton: true,
-            confirmButtonText: 'Cobrar',
-            cancelButtonText: 'Cancelar',
-            confirmButtonColor: 'var(--verde-sanmartin)',
-            cancelButtonColor: 'var(--texto-mutado)',
-            background: 'var(--card-bg)',
-            color: 'var(--text-color)'
-        });
-    }
-
-    function registrarCobroSalon(items, tipoPago, modoFiscal) {
-        var cuenta = cuentaActual();
-        if (!cuenta || !items.length) {
-            return Promise.reject(new Error('No hay productos para cobrar.'));
-        }
-
-        var url = root.getAttribute('data-charge-url');
-        if (!url) {
-            return Promise.reject(new Error('Falta configurar la URL de cobro del salón.'));
-        }
-
         enviando = true;
         render();
-
         return fetch(url, {
-            method: 'POST',
+            method: "POST",
             headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': obtenerCsrf()
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrf()
             },
             body: JSON.stringify({
                 mesa: mesaActual,
-                mozo: cuenta.mozo_nombre || '',
-                tipo_pago: tipoPago,
-                modo_fiscal: !!modoFiscal,
+                mozo: (cuentaActual() && cuentaActual().mozo_nombre) ? cuentaActual().mozo_nombre : "",
+                tipo: tipo,
                 items: items
             })
-        })
-        .then(function(response) {
-            return response.json().catch(function() { return {}; }).then(function(data) {
-                if (!response.ok || data.status !== 'ok') {
-                    throw new Error(data.mensaje || 'No se pudo registrar el cobro.');
+        }).then(function (response) {
+            return response.json().catch(function () {
+                return {};
+            }).then(function (data) {
+                if (!response.ok || data.status !== "ok") {
+                    throw new Error(data.mensaje || "No se pudo enviar el ticket.");
                 }
                 return data;
             });
-        })
-        .finally(function() {
+        }).finally(function () {
             enviando = false;
-            if (mesaActual) render();
+            if (mesaActual) {
+                render();
+            }
+        });
+    }
+    function buscarClienteCuentaCorriente(total) {
+        if (!cuentasCorrientesPOS.length) {
+            return Swal.fire({
+                icon: 'info', title: 'No hay clientes cargados',
+                text: 'Creá primero una persona desde Panel → Cuentas.',
+                confirmButtonColor: 'var(--naranja-sterak)',
+                background: 'var(--card-bg)', color: 'var(--text-color)'
+            }).then(function () { return {isConfirmed: false}; });
+        }
+
+        return Swal.fire({
+            title: 'Cargar a cuenta corriente',
+            html: '<p class="salon-credito__aviso">No se recibe dinero ahora. El consumo se sumará a la deuda o descontará el saldo a favor.</p>' +
+                  '<label class="salon-credito__label" for="salon-credito-buscar">Buscar cliente</label>' +
+                  '<input id="salon-credito-buscar" class="salon-credito__buscador" placeholder="Nombre o teléfono" autocomplete="off">' +
+                  '<label class="salon-credito__label" for="salon-credito-cliente">Seleccioná una persona</label>' +
+                  '<select id="salon-credito-cliente" class="salon-credito__clientes" size="6"></select>' +
+                  '<div class="salon-credito__saldo" id="salon-credito-saldo"></div>' +
+                  '<strong class="salon-credito__importe">Consumo: ' + dinero(total) + '</strong>',
+            showCancelButton: true,
+            confirmButtonText: 'Agregar consumo',
+            cancelButtonText: 'Volver',
+            confirmButtonColor: 'var(--naranja-sterak)',
+            background: 'var(--card-bg)', color: 'var(--text-color)',
+            didOpen: function () {
+                var buscador = document.getElementById('salon-credito-buscar');
+                var selector = document.getElementById('salon-credito-cliente');
+                var saldo = document.getElementById('salon-credito-saldo');
+                function normalizar(texto) {
+                    return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                }
+                function mostrarSaldo() {
+                    var cliente = cuentasCorrientesPOS.find(function (c) { return String(c.id) === selector.value; });
+                    if (!cliente) { saldo.textContent = 'Elegí un cliente de la lista.'; return; }
+                    var actual = Number(cliente.saldo || 0);
+                    var despues = actual - Number(total || 0);
+                    saldo.textContent = 'Saldo actual: ' + dinero(actual) + ' · Después: ' + dinero(despues);
+                }
+                function filtrar() {
+                    var filtro = normalizar(buscador.value.trim());
+                    var previo = selector.value;
+                    selector.textContent = '';
+                    cuentasCorrientesPOS.filter(function (c) {
+                        return normalizar(c.nombre + ' ' + (c.telefono || '')).includes(filtro);
+                    }).slice(0, 100).forEach(function (c) {
+                        var opcion = document.createElement('option');
+                        opcion.value = c.id;
+                        opcion.textContent = c.nombre + (c.telefono ? ' · ' + c.telefono : '');
+                        selector.appendChild(opcion);
+                    });
+                    if ([].some.call(selector.options, function (o) { return o.value === previo; })) {
+                        selector.value = previo;
+                    } else {
+                        selector.selectedIndex = -1;
+                    }
+                    mostrarSaldo();
+                }
+                buscador.addEventListener('input', filtrar);
+                selector.addEventListener('change', mostrarSaldo);
+                filtrar();
+                buscador.focus();
+            },
+            preConfirm: function () {
+                var selector = document.getElementById('salon-credito-cliente');
+                var id = Number(selector && selector.value || 0);
+                var cliente = cuentasCorrientesPOS.find(function (c) { return Number(c.id) === id; });
+                if (!cliente) {
+                    Swal.showValidationMessage('Elegí una persona para registrar el consumo.');
+                    return false;
+                }
+                return {id: cliente.id, nombre: cliente.nombre};
+            }
+        }).then(function (res) {
+            if (!res.isConfirmed) return {isConfirmed: false};
+            return {isConfirmed: true, value: 'cuenta_corriente', cuentaCorrienteId: res.value.id, cuentaCorrienteNombre: res.value.nombre};
         });
     }
 
-    function mostrarError(
-        error
-    ) {
-        Swal.fire(
-            {
-                icon:
-                    'error',
-                title:
-                    'No se pudo completar',
-                text:
-                    error.message
-                    ||
-                    'Ocurrió un error.',
-                background:
-                    'var(--card-bg)',
-                color:
-                    'var(--text-color)'
-            }
-        );
+    function elegirMedioPago(total, titulo, modoFiscal) {
+        var opciones = {
+            efectivo: '\uD83D\uDCB5 Efectivo',
+            mercadopago: '\uD83D\uDCF1 Mercado Pago',
+            debito: '\uD83D\uDCB3 Débito'
+        };
+        if (!modoFiscal) opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
+        return Swal.fire({
+            title: titulo || 'Registrar cobro',
+            html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
+                  '<div style="font-size:1.55rem;font-weight:900;margin-bottom:14px;">' + dinero(total) + '</div>',
+            input: 'radio', inputOptions: opciones,
+            inputValidator: function (valor) { return !valor ? 'Elegí el medio de cobro.' : null; },
+            showCancelButton: true,
+            confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar',
+            confirmButtonColor: 'var(--naranja-sterak)',
+            background: 'var(--card-bg)', color: 'var(--text-color)'
+        }).then(function (res) {
+            if (!res.isConfirmed || res.value !== 'cuenta_corriente') return res;
+            return buscarClienteCuentaCorriente(total);
+        });
     }
-    
-function imprimirMesa() {
-        var cuenta =
-            cuentaActual();
-        if (
-            !cuenta
-            ||
-            !cuenta.items.length
-            ||
-            enviando
-        ) {
+
+    function registrarCobroSalon(items, tipoPago, modoFiscal, cuentaCorrienteId) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !items.length) {
+            return Promise.reject(new Error("No hay productos para cobrar."));
+        }
+        var url = root.getAttribute("data-charge-url");
+        if (!url) {
+            return Promise.reject(new Error("Falta configurar la URL de cobro del sal\u00F3n."));
+        }
+        var opPendiente = null;
+        if (tipoPago === 'cuenta_corriente') {
+            // Se conserva la misma operación al reintentar un envío fallido.
+            var firma = JSON.stringify({mesa: mesaActual, cliente: cuentaCorrienteId, items: items});
+            try {
+                var previa = JSON.parse(localStorage.getItem('sterak_pos_credito_pendiente') || 'null');
+                if (previa && previa.firma === firma && previa.creado > Date.now() - 24*60*60*1000) {
+                    opPendiente = previa;
+                }
+            } catch (error) { /* navegador sin storage: seguimos con el cobro */ }
+            if (!opPendiente) {
+                opPendiente = {
+                    firma: firma,
+                    creado: Date.now(),
+                    id: (window.crypto && window.crypto.randomUUID
+                        ? window.crypto.randomUUID().replace(/-/g, '')
+                        : Date.now().toString(36) + Math.random().toString(36).slice(2))
+                };
+                try { localStorage.setItem('sterak_pos_credito_pendiente', JSON.stringify(opPendiente)); }
+                catch (error) { /* continúa sin persistencia */ }
+            }
+        }
+        enviando = true;
+        render();
+        return fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrf()
+            },
+            body: JSON.stringify({
+                mesa: mesaActual,
+                mozo: cuenta.mozo_nombre || "",
+                tipo_pago: tipoPago,
+                cuenta_corriente_id: cuentaCorrienteId || null,
+                operacion_id: opPendiente ? opPendiente.id : '',
+                modo_fiscal: Boolean(modoFiscal),
+                items: items
+            })
+        }).then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (data) {
+                if (!response.ok || data.status !== "ok") {
+                    throw new Error(data.mensaje || "No se pudo registrar el cobro.");
+                }
+                if (tipoPago === 'cuenta_corriente') {
+                    try { localStorage.removeItem('sterak_pos_credito_pendiente'); }
+                    catch (error) { /* no afecta el cobro */ }
+                    var cliente = cuentasCorrientesPOS.find(function (c) {
+                        return Number(c.id) === Number(data.cuenta_corriente_id);
+                    });
+                    if (cliente) cliente.saldo = Number(data.cuenta_saldo || 0);
+                }
+                return data;
+            });
+        }).finally(function () {
+            enviando = false;
+            if (mesaActual)
+                render();
+        });
+    }
+    function mostrarError(error) {
+        Swal.fire({
+            icon: "error",
+            title: "No se pudo completar",
+            text: error.message || "Ocurri\u00F3 un error.",
+            background: "var(--card-bg)",
+            color: "var(--text-color)"
+        });
+    }
+    function preguntarTicketCuenta(datos) {
+        if (!datos || !datos.comprobante_id) return Promise.resolve();
+        return Swal.fire({
+            icon: 'success',
+            title: 'Consumo pasado a cuenta',
+            html: '<div style="margin:6px 0 12px">Se registró la deuda a nombre de <b></b>.</div>' +
+                  '<div style="font-weight:800;margin:10px 0">Consumo: ' + dinero(datos.total || 0) + '</div>' +
+                  '<small>No ingresó dinero a caja. ¿Imprimir comprobante no fiscal?</small>',
+            showCancelButton: true,
+            confirmButtonText: '🖨 Imprimir ticket',
+            cancelButtonText: 'Listo, sin imprimir',
+            confirmButtonColor: 'var(--naranja-sterak)',
+            background: 'var(--card-bg)', color: 'var(--text-color)',
+            didOpen: function (popup) {
+                // Usar textContent para el nombre ingresado, nunca HTML.
+                var nombre = popup.querySelector('b');
+                if (nombre) nombre.textContent = datos.cuenta_corriente_nombre || 'cliente';
+            }
+        }).then(function (res) {
+            if (!res.isConfirmed) return;
+            return fetch('/dashboard/cuentas/comprobante/' + Number(datos.comprobante_id) + '/imprimir/', {
+                method: 'POST', headers: {'X-CSRFToken': obtenerCsrf()}
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se pudo encolar el ticket.');
+                    return Swal.fire({icon:'success',title:'Ticket enviado a caja',text:'La ticketera lo imprimirá cuando esté conectada.',timer:1600,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+                });
+            }).catch(mostrarError);
+        });
+    }
+    function imprimirMesa() {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items.length || enviando) {
             return Promise.resolve();
         }
-
-        if (
-            modoParcial
-        ) {
-            var resumen =
-                resumenSeleccion(
-                    cuenta
-                );
-            var itemsParciales =
-                obtenerItemsTicket(
-                    cuenta,
-                    true
-                );
-
-            if (
-                !itemsParciales.length
-                ||
-                resumen.cantidad
-                <=
-                0
-            ) {
-                return Swal.fire(
-                    {
-                        icon:
-                            'warning',
-                        title:
-                            'Seleccioná productos',
-                        text:
-                            'Marcá qué productos querés imprimir en este ticket parcial.',
-                        background:
-                            'var(--card-bg)',
-                        color:
-                            'var(--text-color)'
-                    }
-                );
-            }
-
-            return enviarTicket(
-                itemsParciales,
-                'cuenta_mesa_parcial'
-            )
-            .then(
-                function () {
-                    cuenta.items.forEach(
-                        function (item) {
-                            if (
-                                !item.seleccionado
-                            ) {
-                                return;
-                            }
-
-                            var cantidad =
-                                Number(
-                                    item.cant_pagar
-                                    ||
-                                    item.cantidad
-                                );
-
-                            item.cantidad -=
-                                cantidad;
-                            item.seleccionado =
-                                false;
-                            item.cant_pagar =
-                                item.cantidad > 0
-                                    ? item.cantidad
-                                    : 0;
-                        }
-                    );
-
-                    cuenta.items =
-                        cuenta.items.filter(
-                            function (item) {
-                                return (
-                                    Number(
-                                        item.cantidad
-                                        ||
-                                        0
-                                    )
-                                    >
-                                    0
-                                );
-                            }
-                        );
-
-                    recalcular(
-                        cuenta
-                    );
-                    guardar();
-
-                    if (
-                        !cuenta.items.length
-                    ) {
-                        Swal.fire(
-                            {
-                                icon:
-                                    'success',
-                                title:
-                                    'Ticket parcial enviado',
-                                text:
-                                    'La selección se imprimió y la mesa quedó sin productos.',
-                                timer:
-                                    1400,
-                                showConfirmButton:
-                                    false,
-                                background:
-                                    'var(--card-bg)',
-                                color:
-                                    'var(--text-color)'
-                            }
-                        );
-                        liberarMesaActual();
-                        return;
-                    }
-
-                    modoParcial =
-                        false;
-                    filaTeclado =
-                        0;
-
-                    actualizarMesas();
-                    render();
-
-                    return Swal.fire(
-                        {
-                            icon:
-                                'success',
-                            title:
-                                'Ticket parcial enviado',
-                            text:
-                                'La selección se imprimió y se descontó de la mesa principal.',
-                            timer:
-                                1400,
-                            showConfirmButton:
-                                false,
-                            background:
-                                'var(--card-bg)',
-                            color:
-                                'var(--text-color)'
-                        }
-                    );
-                }
-            )
-            .catch(
-                function (error) {
-                    mostrarError(
-                        error
-                    );
-                }
-            );
-        }
-
-        return enviarTicket(
-            obtenerItemsTicket(
-                cuenta,
-                false
-            ),
-            'cuenta_mesa'
-        )
-        .then(
-            function () {
-                return Swal.fire(
-                    {
-                        icon:
-                            'success',
-                        title:
-                            'Ticket enviado',
-                        timer:
-                            900,
-                        showConfirmButton:
-                            false,
-                        background:
-                            'var(--card-bg)',
-                        color:
-                            'var(--text-color)'
-                    }
-                );
-            }
-        )
-        .catch(
-            function (error) {
-                mostrarError(
-                    error
-                );
-            }
-        );
+        return enviarTicket(obtenerItemsTicket(cuenta, false), "cuenta_mesa").then(function () {
+            return Swal.fire({
+                icon: "success",
+                title: "Ticket enviado",
+                timer: 900,
+                showConfirmButton: false,
+                background: "var(--card-bg)",
+                color: "var(--text-color)"
+            });
+        }).catch(function (error) {
+            mostrarError(error);
+        });
     }
-
-    // ======================================================================
-    // # COBRAR PARCIAL
-    // ======================================================================
     function cobrarParcial() {
         var cuenta = cuentaActual();
-        if (!cuenta) return;
-
+        if (!cuenta)
+            return;
         var resumen = resumenSeleccion(cuenta);
         var items = obtenerItemsTicket(cuenta, true);
-
-        if (!items.length || resumen.cantidad <= 0) return;
-
-        elegirMedioPago(
-            resumen.total,
-            'Cobro parcial · Mesa ' + mesaActual
-        ).then(function(resultado) {
-            if (!resultado.isConfirmed) return;
-
-            registrarCobroSalon(items, resultado.value, !!modoFiscal)
-            .then(function() {
-                cuenta.items.forEach(function(item) {
-                    if (!item.seleccionado) return;
-
+        if (!items.length || resumen.cantidad <= 0)
+            return;
+        elegirMedioPago(resumen.total, "Cobro parcial \u00B7 Mesa " + mesaActual, false).then(function (resultado) {
+            if (!resultado.isConfirmed)
+                return;
+            registrarCobroSalon(items, resultado.value, false, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                cuenta.items.forEach(function (item) {
+                    if (!item.seleccionado)
+                        return;
                     var cantidad = Number(item.cant_pagar || item.cantidad);
                     item.cantidad -= cantidad;
                     item.seleccionado = false;
                     item.cant_pagar = item.cantidad > 0 ? item.cantidad : 0;
                 });
-
-                cuenta.items = cuenta.items.filter(function(item) {
+                cuenta.items = cuenta.items.filter(function (item) {
                     return item.cantidad > 0;
                 });
-
                 recalcular(cuenta);
                 guardar();
-
                 if (!cuenta.items.length) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Pago registrado',
-                        text: 'La venta ya quedó incluida en el cierre de caja.',
+                    if (resultado.value !== 'cuenta_corriente') Swal.fire({
+                        icon: "success",
+                        title: resultado.value === 'cuenta_corriente' ? 'Consumo a cuenta registrado' : 'Pago registrado',
+                        text: resultado.value === 'cuenta_corriente' ? 'El importe se cargó al cliente. No entró dinero a caja.' : 'La venta ya quedó incluida en el cierre de caja.', 
                         timer: 1200,
                         showConfirmButton: false,
-                        background: 'var(--card-bg)',
-                        color: 'var(--text-color)'
+                        background: "var(--card-bg)",
+                        color: "var(--text-color)"
                     });
                     liberarMesaActual();
+                    if (resultado.value === 'cuenta_corriente') preguntarTicketCuenta(datosCobro);
                     return;
                 }
-
                 filaTeclado = Math.min(filaTeclado, cuenta.items.length - 1);
                 actualizarMesas();
                 render();
-
+                if (resultado.value === 'cuenta_corriente') {
+                    preguntarTicketCuenta(datosCobro);
+                    return;
+                }
                 Swal.fire({
-                    icon: 'success',
-                    title: 'Pago parcial registrado',
-                    text: 'Ya suma al cierre de caja.',
+                    icon: "success",
+                    title: resultado.value === 'cuenta_corriente' ? 'Consumo parcial a cuenta' : 'Pago parcial registrado',
+                    text: resultado.value === 'cuenta_corriente' ? 'El importe fue agregado a la cuenta del cliente.' : 'Ya suma al cierre de caja.', 
                     timer: 1100,
                     showConfirmButton: false,
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-color)'
+                    background: "var(--card-bg)",
+                    color: "var(--text-color)"
                 });
-            })
-            .catch(mostrarError);
+            }).catch(mostrarError);
         });
     }
-
-    // ======================================================================
-    // # COBRAR MESA COMPLETA Y REGISTRAR EN CAJA
-    // ======================================================================
     function cobrarMesa(modoFiscal) {
         var cuenta = cuentaActual();
-        if (!cuenta || !cuenta.items.length) return;
-
+        modoFiscal = Boolean(modoFiscal);
+        if (!cuenta || !cuenta.items.length)
+            return;
         var numeroMesa = mesaActual;
         var items = obtenerItemsTicket(cuenta, false);
-
-        elegirMedioPago(
-            cuenta.total,
-            modoFiscal ? ('Cierre fiscal Mesa ' + numeroMesa) : ('Cobrar Mesa ' + numeroMesa)
-        ).then(function(resultado) {
-            if (!resultado.isConfirmed) return;
-
-            registrarCobroSalon(items, resultado.value, !!modoFiscal)
-            .then(function() {
+        var titulo = modoFiscal ? "Cierre fiscal · Mesa " + numeroMesa : "Cobrar Mesa " + numeroMesa;
+        elegirMedioPago(cuenta.total, titulo, modoFiscal).then(function (resultado) {
+            if (!resultado.isConfirmed)
+                return;
+            registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (resultado.value === 'cuenta_corriente') {
+                    liberarMesaActual();
+                    preguntarTicketCuenta(datosCobro);
+                    return;
+                }
                 Swal.fire({
-                    icon: 'success',
-                    title: 'Mesa cobrada',
-                    text: 'La venta quedó registrada en el cierre de caja.',
-                    timer: 1200,
+                    icon: "success",
+                    title: modoFiscal ? "Cierre fiscal registrado" : (resultado.value === 'cuenta_corriente' ? 'Mesa enviada a cuenta corriente' : 'Mesa cobrada'),
+                    text: modoFiscal ? "La venta quedó marcada para facturación fiscal." : (resultado.value === 'cuenta_corriente' ? 'El importe pasó a la cuenta del cliente; no ingresó dinero a caja.' : 'La venta quedó registrada en el cierre de caja.'),
+                    timer: 1400,
                     showConfirmButton: false,
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-color)'
+                    background: "var(--card-bg)",
+                    color: "var(--text-color)"
                 });
                 liberarMesaActual();
-            })
-            .catch(mostrarError);
+            }).catch(mostrarError);
         });
     }
 
-    // ======================================================================
-    // # EVENTOS MESAS
-    // ======================================================================
-    botonesMesa.forEach(
-        function (boton) {
-            boton.addEventListener(
-                'click',
-                function () {
-                    seleccionarMesa(
-                        boton.getAttribute(
-                            'data-mesa'
-                        )
-                    );
-                }
-            );
-        }
-    );
-    // ======================================================================
-    // MESA RÁPIDA
-    // NÚMERO + ENTER
-    // ======================================================================
-    if (
-        inputMesaRapida
-    ) {
-        inputMesaRapida.addEventListener(
-            'keydown',
-            function (event) {
-                if (
-                    event.key
-                    !==
-                    'Enter'
-                ) {
-                    return;
-                }
+    function cobrarMesaFiscal() {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items.length)
+            return;
+        Swal.fire({
+            icon: "warning",
+            title: "Cierre fiscal",
+            text: "Se va a cerrar la mesa como factura/ticket fiscal real.",
+            showCancelButton: true,
+            confirmButtonText: "Continuar",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "var(--naranja-sterak)",
+            background: "var(--card-bg)",
+            color: "var(--text-color)"
+        }).then(function (resultado) {
+            if (resultado.isConfirmed) {
+                cobrarMesa(true);
+            }
+        });
+    }
+    botonesMesa.forEach(function (boton) {
+        boton.addEventListener("click", function () {
+            seleccionarMesa(boton.getAttribute("data-mesa"));
+        });
+    });
+    if (inputMesaRapida) {
+        inputMesaRapida.addEventListener("keydown", function (event) {
+            if (event.key !== "Enter") {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            seleccionarMesa(inputMesaRapida.value);
+        });
+    }
+    if (inputCant) {
+        inputCant.addEventListener("keydown", function (event) {
+            if (event.key !== "Enter") {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            var cantidad = parseInt(inputCant.value, 10);
+            if (!cantidad || cantidad < 1) {
+                inputCant.value = 1;
+            }
+            if (buscador) {
+                buscador.focus();
+                buscador.select();
+            }
+        });
+    }
+    if (buscador) {
+        buscador.addEventListener("input", function () {
+            if (String(buscador.value || "").trim() === "..") {
+                cerrarSugerencias();
+                return;
+            }
+            sugerencias = buscarProductos(buscador.value);
+            sugerenciaActiva = sugerencias.length ? 0 : -1;
+            pintarSugerencias();
+        });
+        buscador.addEventListener("keydown", function (event) {
+            if (event.key === "ArrowDown" && sugerencias.length) {
                 event.preventDefault();
                 event.stopPropagation();
-                seleccionarMesa(
-                    inputMesaRapida.value
-                );
-            }
-        );
-    }
-    // ======================================================================
-    // # CANTIDAD + ENTER -> CÓDIGO / PRODUCTO
-    // ======================================================================
-    if (
-        inputCant
-    ) {
-        inputCant.addEventListener(
-            'keydown',
-            function (event) {
-                if (
-                    event.key
-                    !==
-                    'Enter'
-                ) {
-                    return;
+                sugerenciaActiva++;
+                if (sugerenciaActiva >= sugerencias.length) {
+                    sugerenciaActiva = 0;
                 }
-                event.preventDefault();
-                event.stopPropagation();
-                var cantidad =
-                    parseInt(
-                        inputCant.value,
-                        10
-                    );
-                if (
-                    !cantidad
-                    ||
-                    cantidad
-                    <
-                    1
-                ) {
-                    inputCant.value =
-                        1;
-                }
-                if (
-                    buscador
-                ) {
-                    buscador.focus();
-                    buscador.select();
-                }
-            }
-        );
-    }
-    // ======================================================================
-    // # BUSCADOR
-    // ======================================================================
-    if (
-        buscador
-    ) {
-        buscador.addEventListener(
-            'input',
-            function () {
-                if (
-                    String(
-                        buscador.value
-                        ||
-                        ''
-                    )
-                    .trim()
-                    ===
-                    '..'
-                ) {
-                    cerrarSugerencias();
-                    return;
-                }
-                sugerencias =
-                    buscarProductos(
-                        buscador.value
-                    );
-                sugerenciaActiva =
-                    sugerencias.length
-                        ?
-                        0
-                        :
-                        -1;
                 pintarSugerencias();
+                return;
             }
-        );
-        buscador.addEventListener(
-            'keydown',
-            function (event) {
-                if (
-                    event.key
-                    ===
-                    'ArrowDown'
-                    &&
-                    sugerencias.length
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    sugerenciaActiva++;
-                    if (
-                        sugerenciaActiva
-                        >=
-                        sugerencias.length
-                    ) {
-                        sugerenciaActiva =
-                            0;
-                    }
-                    pintarSugerencias();
-                    return;
-                }
-                if (
-                    event.key
-                    ===
-                    'ArrowUp'
-                    &&
-                    sugerencias.length
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    sugerenciaActiva--;
-                    if (
-                        sugerenciaActiva
-                        <
-                        0
-                    ) {
-                        sugerenciaActiva =
-                            sugerencias.length
-                            -
-                            1;
-                    }
-                    pintarSugerencias();
-                    return;
-                }
-                if (
-                    event.key
-                    ===
-                    'Escape'
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    cerrarSugerencias();
-                    return;
-                }
-                if (
-                    event.key
-                    !==
-                    'Enter'
-                ) {
-                    return;
-                }
+            if (event.key === "ArrowUp" && sugerencias.length) {
                 event.preventDefault();
                 event.stopPropagation();
-                var valor =
-                    String(
-                        buscador.value
-                        ||
-                        ''
-                    )
-                    .trim();
-
-                if (
-                    valor
-                    ===
-                    '//'
-                ) {
-                    buscador.value =
-                        '';
-                    cerrarSugerencias();
-                    cobrarMesa(false);
-                    enfocarCantidad();
-                    return;
+                sugerenciaActiva--;
+                if (sugerenciaActiva < 0) {
+                    sugerenciaActiva = sugerencias.length - 1;
                 }
-                if (
-                    valor
-                    ===
-                    '*'
-                ) {
-                    buscador.value =
-                        '';
-                    cerrarSugerencias();
-                    cobrarMesa(true);
-                    enfocarCantidad();
-                    return;
-                }
-                // ==========================================================
-                // # ".." + ENTER = IMPRIMIR TICKET
-                // ==========================================================
-                if (
-                    valor
-                    ===
-                    '..'
-                ) {
-                    buscador.value =
-                        '';
-                    cerrarSugerencias();
-                    imprimirMesa();
-                    enfocarCantidad();
-                    return;
-                }
-                // ==========================================================
-                // # ENTER = AGREGAR PRODUCTO
-                // ==========================================================
-                if (
-                    sugerencias.length
-                ) {
-                    var index =
-                        sugerenciaActiva
-                        >=
-                        0
-                            ?
-                            sugerenciaActiva
-                            :
-                            0;
-                    agregarProducto(
-                        sugerencias[
-                            index
-                        ]
-                    );
-                }
+                pintarSugerencias();
+                return;
             }
-        );
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                cerrarSugerencias();
+                return;
+            }
+            if (event.key !== "Enter") {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            var valor = String(buscador.value || "").trim();
+            if (valor === "..") {
+                buscador.value = "";
+                cerrarSugerencias();
+                imprimirMesa();
+                enfocarCantidad();
+                return;
+            }
+            if (valor === "//") {
+                buscador.value = "";
+                cerrarSugerencias();
+                cobrarMesa(false);
+                enfocarCantidad();
+                return;
+            }
+            if (valor === "*") {
+                buscador.value = "";
+                cerrarSugerencias();
+                cobrarMesaFiscal();
+                enfocarCantidad();
+                return;
+            }
+            if (sugerencias.length) {
+                var index = sugerenciaActiva >= 0 ? sugerenciaActiva : 0;
+                agregarProducto(sugerencias[index]);
+            }
+        });
     }
-    if (
-        listaSugerencias
-    ) {
-        listaSugerencias.addEventListener(
-            'click',
-            function (event) {
-                var item =
-                    event.target.closest(
-                        '.salon-pos__sugerencia'
-                    );
-                if (
-                    !item
-                ) {
-                    return;
-                }
-                var index =
-                    Number(
-                        item.getAttribute(
-                            'data-index'
-                        )
-                    );
-                if (
-                    sugerencias[
-                        index
-                    ]
-                ) {
-                    agregarProducto(
-                        sugerencias[
-                            index
-                        ]
-                    );
-                }
+    if (listaSugerencias) {
+        listaSugerencias.addEventListener("click", function (event) {
+            var item = event.target.closest(".salon-pos__sugerencia");
+            if (!item) {
+                return;
             }
-        );
+            var index = Number(item.getAttribute("data-index"));
+            if (sugerencias[index]) {
+                agregarProducto(sugerencias[index]);
+            }
+        });
     }
-    // ======================================================================
-    // # COMANDA
-    // ======================================================================
-    if (
-        listaComanda
-    ) {
-        listaComanda.addEventListener(
-            'click',
-            function (event) {
-                var boton =
-                    event.target.closest(
-                        '[data-action]'
-                    );
-                if (
-                    boton
-                ) {
-                    event.stopPropagation();
-                    var index =
-                        Number(
-                            boton.getAttribute(
-                                'data-index'
-                            )
-                        );
-                    var accion =
-                        boton.getAttribute(
-                            'data-action'
-                        );
-                    if (
-                        accion
-                        ===
-                        'sumar'
-                    ) {
-                        cambiarCantidad(
-                            index,
-                            1
-                        );
-                    }
-                    if (
-                        accion
-                        ===
-                        'restar'
-                    ) {
-                        cambiarCantidad(
-                            index,
-                            -1
-                        );
-                    }
-                    if (
-                        accion
-                        ===
-                        'pagar-mas'
-                    ) {
-                        cambiarPago(
-                            index,
-                            1
-                        );
-                    }
-                    if (
-                        accion
-                        ===
-                        'pagar-menos'
-                    ) {
-                        cambiarPago(
-                            index,
-                            -1
-                        );
-                    }
-                    return;
+    if (listaComanda) {
+        listaComanda.addEventListener("click", function (event) {
+            var boton = event.target.closest("[data-action]");
+            if (boton) {
+                event.stopPropagation();
+                var index = Number(boton.getAttribute("data-index"));
+                var accion = boton.getAttribute("data-action");
+                if (accion === "sumar") {
+                    cambiarCantidad(index, 1);
                 }
-                if (
-                    event.target.closest(
-                        '[data-no-toggle="1"]'
-                    )
-                ) {
-                    return;
+                if (accion === "restar") {
+                    cambiarCantidad(index, -1);
                 }
-                var fila =
-                    event.target.closest(
-                        '.salon-pos__fila-pos'
-                    );
-                if (
-                    fila
-                    &&
-                    modoParcial
-                ) {
-                    filaTeclado =
-                        Number(
-                            fila.getAttribute(
-                                'data-index'
-                            )
-                        );
-                    toggleSeleccion(
-                        filaTeclado
-                    );
+                if (accion === "pagar-mas") {
+                    cambiarPago(index, 1);
                 }
+                if (accion === "pagar-menos") {
+                    cambiarPago(index, -1);
+                }
+                return;
             }
-        );
+            if (event.target.closest("[data-no-toggle=\"1\"]")) {
+                return;
+            }
+            var fila = event.target.closest(".salon-pos__fila-pos");
+            if (fila && modoParcial) {
+                filaTeclado = Number(fila.getAttribute("data-index"));
+                toggleSeleccion(filaTeclado);
+            }
+        });
     }
     if (selectorMozoMesa) {
-        selectorMozoMesa.addEventListener(
-            'change',
-            function () {
-                var cuenta = cuentaActual();
-                if (!cuenta) return;
-
-                asignarMozoCuenta(
-                    cuenta,
-                    selectorMozoMesa.value
-                );
-            }
-        );
-    }
-
-    // ======================================================================
-    // # BOTONES
-    // ======================================================================
-    if (
-        btnParcial
-    ) {
-        btnParcial.addEventListener(
-            'click',
-            toggleModoParcial
-        );
-    }
-    if (
-        btnAccion
-    ) {
-        btnAccion.addEventListener(
-            'click',
-            function () {
-                if (
-                    modoParcial
-                ) {
-                    cobrarParcial();
-                } else {
-                    cobrarMesa();
-                }
-            }
-        );
-    }
-    if (
-        btnTicket
-    ) {
-        btnTicket.addEventListener(
-            'click',
-            imprimirMesa
-        );
-    }
-    if (
-        btnCerrarComanda
-    ) {
-        btnCerrarComanda.addEventListener(
-            'click',
-            cerrarComanda
-        );
-    }
-    if (
-        btnCerrarComandaInferior
-    ) {
-        btnCerrarComandaInferior.addEventListener(
-            'click',
-            cerrarComanda
-        );
-    }
-    if (
-        modalOverlay
-    ) {
-        modalOverlay.addEventListener(
-            'click',
-            cerrarComanda
-        );
-    }
-    // ======================================================================
-    // # ATAJOS GENERALES
-    // ======================================================================
-    document.addEventListener(
-        'keydown',
-        function (event) {
-            if (
-                !mesaActual
-            ) {
+        selectorMozoMesa.addEventListener("change", function () {
+            var cuenta = cuentaActual();
+            if (!cuenta)
                 return;
+            asignarMozoCuenta(cuenta, selectorMozoMesa.value);
+        });
+    }
+    if (btnParcial) {
+        btnParcial.addEventListener("click", toggleModoParcial);
+    }
+    if (btnAccion) {
+        btnAccion.addEventListener("click", function () {
+            if (modoParcial) {
+                cobrarParcial();
             }
-            // ==============================================================
-            // # F2 = DIVIDIR / PAGO PARCIAL
-            // ==============================================================
-            if (
-                event.key
-                ===
-                'F2'
-            ) {
+            else {
+                cobrarMesa(false);
+            }
+        });
+    }
+    if (btnTicket) {
+        btnTicket.addEventListener("click", imprimirMesa);
+    }
+    if (btnCerrarComanda) {
+        btnCerrarComanda.addEventListener("click", cerrarComanda);
+    }
+    if (btnCerrarComandaInferior) {
+        btnCerrarComandaInferior.addEventListener("click", cerrarComanda);
+    }
+    if (modalOverlay) {
+        modalOverlay.addEventListener("click", cerrarComanda);
+    }
+    document.addEventListener("keydown", function (event) {
+        if (!mesaActual) {
+            return;
+        }
+        if (event.key === "F2") {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleModoParcial();
+            return;
+        }
+        if (event.ctrlKey && event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
+            if (modoParcial) {
+                cobrarParcial();
+            }
+            else {
+                cobrarMesa(false);
+            }
+            return;
+        }
+        if (modoParcial) {
+            if (event.key === "ArrowDown") {
                 event.preventDefault();
                 event.stopPropagation();
-                toggleModoParcial();
+                moverFilaTeclado(1);
                 return;
             }
-            // ==============================================================
-            // # CTRL + ENTER = COBRAR
-            // ==============================================================
-            if (
-                event.ctrlKey
-                &&
-                event.key
-                ===
-                'Enter'
-            ) {
+            if (event.key === "ArrowUp") {
                 event.preventDefault();
                 event.stopPropagation();
-                if (
-                    modoParcial
-                ) {
-                    cobrarParcial();
-                } else {
-                    cobrarMesa();
-                }
+                moverFilaTeclado(-1);
                 return;
             }
-            // ==============================================================
-            // # MODO PAGO PARCIAL POR TECLADO
-            // ==============================================================
-            if (
-                modoParcial
-            ) {
-                if (
-                    event.key
-                    ===
-                    'ArrowDown'
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    moverFilaTeclado(
-                        1
-                    );
-                    return;
-                }
-                if (
-                    event.key
-                    ===
-                    'ArrowUp'
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    moverFilaTeclado(
-                        -1
-                    );
-                    return;
-                }
-                if (
-                    event.key
-                    ===
-                    'Enter'
-                    ||
-                    event.key
-                    ===
-                    ' '
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    toggleSeleccion(
-                        filaTeclado
-                    );
-                    return;
-                }
-                if (
-                    event.key
-                    ===
-                    '+'
-                    ||
-                    event.key
-                    ===
-                    '='
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    cambiarPago(
-                        filaTeclado,
-                        1
-                    );
-                    return;
-                }
-                if (
-                    event.key
-                    ===
-                    '-'
-                ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    cambiarPago(
-                        filaTeclado,
-                        -1
-                    );
-                    return;
-                }
-            }
-            // ==============================================================
-            // # ESC
-            // ==============================================================
-            if (
-                event.key
-                ===
-                'Escape'
-            ) {
+            if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                if (
-                    listaSugerencias
-                    &&
-                    listaSugerencias
-                        .classList
-                        .contains(
-                            'is-visible'
-                        )
-                ) {
-                    cerrarSugerencias();
-                    return;
-                }
-                if (
-                    modoParcial
-                ) {
-                    cambiarModoParcial(
-                        false
-                    );
-                    return;
-                }
-                if (
-                    modalEstaAbierto()
-                ) {
-                    cerrarComanda();
-                }
+                event.stopPropagation();
+                toggleSeleccion(filaTeclado);
+                return;
+            }
+            if (event.key === "+" || event.key === "=") {
+                event.preventDefault();
+                event.stopPropagation();
+                cambiarPago(filaTeclado, 1);
+                return;
+            }
+            if (event.key === "-") {
+                event.preventDefault();
+                event.stopPropagation();
+                cambiarPago(filaTeclado, -1);
+                return;
             }
         }
-    );
-    document.addEventListener(
-        'click',
-        function (event) {
-            if (
-                !event.target.closest(
-                    '.salon-pos__field--buscador'
-                )
-            ) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            if (listaSugerencias && listaSugerencias.classList.contains("is-visible")) {
                 cerrarSugerencias();
+                return;
+            }
+            if (modoParcial) {
+                cambiarModoParcial(false);
+                return;
+            }
+            if (modalEstaAbierto()) {
+                cerrarComanda();
             }
         }
-    );
-    window.addEventListener(
-        'pagehide',
-        guardar
-    );
-    window.addEventListener(
-        'beforeunload',
-        guardar
-    );
-    integrarPedidosWebSalon();
-
-    // ======================================================================
-    // # INICIO
-    // ======================================================================
-    if (
-        mesaActual
-        &&
-        document.querySelector(
-            '.salon-pos__mesa[data-mesa="'
-            +
-            mesaActual
-            +
-            '"]'
-        )
-    ) {
-        normalizarCuenta(
-            mesaActual
-        );
-        tituloMesa.textContent =
-            'Mesa '
-            +
-            mesaActual;
-        estadoMesa.textContent =
-            'MESA '
-            +
-            mesaActual;
-        mensajeSeleccionar.hidden =
-            true;
-        mensajeSeleccionar
-            .classList
-            .add(
-                'is-hidden'
-            );
-        areaComanda.hidden =
-            false;
+    });
+    document.addEventListener("click", function (event) {
+        if (!event.target.closest(".salon-pos__field--buscador")) {
+            cerrarSugerencias();
+        }
+    });
+    sincronizarPedidosWebSalon(pedidosWebIniciales);
+    window.setInterval(refrescarPedidosWebSalon, 15000);
+    document.addEventListener('visibilitychange',function () { if (!document.hidden) refrescarPedidosWebSalon(); });
+    window.addEventListener("pagehide", guardar);
+    window.addEventListener("beforeunload", guardar);
+    if (mesaActual && document.querySelector(".salon-pos__mesa[data-mesa=\"" + mesaActual + "\"]")) {
+        normalizarCuenta(mesaActual);
+        tituloMesa.textContent = "Mesa " + mesaActual;
+        estadoMesa.textContent = "MESA " + mesaActual;
+        mensajeSeleccionar.hidden = true;
+        mensajeSeleccionar.classList.add("is-hidden");
+        areaComanda.hidden = false;
         render();
-    } else {
-        mesaActual =
-            null;
+    }
+    else {
+        mesaActual = null;
         borrarMesaActualGuardada();
         actualizarMesas();
     }
-    // Al entrar al Salón queda listo para escribir la mesa.
     enfocarMesaRapida();
 })();
 
@@ -6493,3 +4650,272 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('load', iniciarPrecioRapidoV97);
 })();
 
+
+
+// SAN MARTIN v108 - CUENTAS E IMPRESION
+// ==========================================================================
+// STERAKFOOD V100 - CUENTAS: NO SALTAR AL INICIO + ENTER AVANZA CAMPOS
+// ==========================================================================
+
+(function () {
+    function abrirCuentasDesdeUrl() {
+        var params = new URLSearchParams(window.location.search);
+        var tab = params.get('tab');
+        var hash = window.location.hash || '';
+
+        if (tab !== 'cuentas' && hash.indexOf('cuenta-') === -1 && hash !== '#tab-cuentas') {
+            return;
+        }
+
+        var btn = document.getElementById('btn-tab-cuentas');
+
+        if (typeof abrirTab === 'function') {
+            abrirTab('cuentas', btn);
+        }
+
+        if (hash.indexOf('cuenta-') !== -1) {
+            var cuenta = document.querySelector(hash);
+            if (cuenta) {
+                cuenta.open = true;
+                window.setTimeout(function () {
+                    cuenta.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center'
+                    });
+                }, 120);
+            }
+        }
+    }
+
+    function camposNavegables(form) {
+        return Array.prototype.slice.call(
+            form.querySelectorAll(
+                'input:not([type="hidden"]):not([type="checkbox"]), select, textarea, button[type="submit"]'
+            )
+        ).filter(function (campo) {
+            return (
+                !campo.disabled
+                &&
+                campo.offsetParent !== null
+            );
+        });
+    }
+
+    function instalarEnterCuentas() {
+        var panel = document.querySelector('.cuentas-panel');
+
+        if (!panel || panel.dataset.enterCuentasV100 === '1') {
+            return;
+        }
+
+        panel.dataset.enterCuentasV100 = '1';
+
+        panel.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') {
+                return;
+            }
+
+            var target = event.target;
+
+            if (!target.matches('input, select, textarea')) {
+                return;
+            }
+
+            // En textarea dejamos Shift+Enter para salto de línea si algún día se usa.
+            if (target.tagName === 'TEXTAREA' && event.shiftKey) {
+                return;
+            }
+
+            var form = target.closest('form');
+
+            if (!form || !panel.contains(form)) {
+                return;
+            }
+
+            var campos = camposNavegables(form);
+            var index = campos.indexOf(target);
+
+            if (index === -1) {
+                return;
+            }
+
+            event.preventDefault();
+
+            var siguiente = campos[index + 1];
+
+            if (siguiente) {
+                siguiente.focus();
+
+                if (
+                    siguiente.tagName === 'INPUT'
+                    &&
+                    siguiente.type !== 'file'
+                    &&
+                    typeof siguiente.select === 'function'
+                ) {
+                    siguiente.select();
+                }
+
+                return;
+            }
+
+            // Si ya estás en el último campo, recién ahí manda el formulario.
+            var boton = form.querySelector('button[type="submit"]');
+            if (boton) {
+                boton.focus();
+                boton.click();
+            }
+        });
+    }
+
+    function iniciarCuentasV100() {
+        abrirCuentasDesdeUrl();
+        instalarEnterCuentas();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarCuentasV100);
+    } else {
+        iniciarCuentasV100();
+    }
+
+    window.addEventListener('load', iniciarCuentasV100);
+})();
+
+
+
+// ==========================================================================
+// STERAKFOOD V102 - BUSCADOR INMEDIATO DE CUENTAS
+// Busca nombre, teléfono o nota; filtra estado y mantiene los acordeones.
+// ==========================================================================
+(function () {
+    function iniciarBuscadorCuentasV102() {
+        var panel = document.getElementById('tab-cuentas');
+        if (!panel || panel.dataset.buscadorCuentasV102 === '1') return;
+        panel.dataset.buscadorCuentasV102 = '1';
+
+        var entrada = panel.querySelector('#cuentas-buscar');
+        var estado = panel.querySelector('#cuentas-filtro-estado');
+        var borrar = panel.querySelector('#cuentas-limpiar');
+        var contador = panel.querySelector('#cuentas-resultados');
+        var vacio = panel.querySelector('#cuentas-sin-resultados');
+        var cuentas = Array.prototype.slice.call(panel.querySelectorAll('.cuentas-lista .cuenta-card'));
+
+        if (!entrada || !estado) return;
+
+        function normalizar(valor) {
+            return String(valor || '').normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLocaleLowerCase('es')
+                .trim();
+        }
+
+        // Solo se busca en datos de la persona, no en sus movimientos.
+        var catalogo = cuentas.map(function (card) {
+            return {
+                card: card,
+                texto: normalizar([
+                    card.dataset.cuentaNombre,
+                    card.dataset.cuentaTelefono,
+                    card.dataset.cuentaNota
+                ].join(' ')),
+                estado: card.dataset.cuentaEstado || ''
+            };
+        });
+
+        function filtrar() {
+            var palabras = normalizar(entrada.value).split(/\s+/).filter(Boolean);
+            var tipo = estado.value;
+            var visibles = 0;
+
+            catalogo.forEach(function (item) {
+                var coincideTexto = palabras.every(function (p) { return item.texto.includes(p); });
+                var coincideEstado = tipo === 'todos' || item.estado === tipo;
+                var mostrar = coincideTexto && coincideEstado;
+                item.card.hidden = !mostrar;
+                if (mostrar) visibles += 1;
+            });
+
+            if (contador) contador.textContent = visibles + ' de ' + catalogo.length;
+            if (vacio) vacio.hidden = visibles !== 0 || catalogo.length === 0;
+        }
+
+        entrada.addEventListener('input', filtrar);
+        estado.addEventListener('change', filtrar);
+        if (borrar) borrar.addEventListener('click', function () {
+            entrada.value = '';
+            estado.value = 'todos';
+            filtrar();
+            entrada.focus();
+        });
+
+        filtrar();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarBuscadorCuentasV102);
+    } else {
+        iniciarBuscadorCuentasV102();
+    }
+})();
+
+// STERAK V103 - Personal de Salón dentro del POS unificado
+(function(){
+    function init(){
+        var form=document.getElementById('salon-form-agregar-mozo');
+        var bloque=document.getElementById('salon-gestion-mozos');
+        if(!form||!bloque||bloque.dataset.iniciado==='1')return;
+        bloque.dataset.iniciado='1';
+        var csrf=form.querySelector('input[name="csrfmiddlewaretoken"]');
+        form.addEventListener('submit',function(event){
+            event.preventDefault();
+            var boton=form.querySelector('button[type="submit"]');
+            if(boton)boton.disabled=true;
+            fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf.value},body:new FormData(form)})
+              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo agregar');return d;});})
+              .then(function(){location.reload();})
+              .catch(function(e){alert(e.message);if(boton)boton.disabled=false;});
+        });
+        bloque.addEventListener('click',function(event){
+            var boton=event.target.closest('[data-salon-borrar-mozo]');
+            if(!boton)return;
+            if(!confirm('¿Eliminar a '+(boton.dataset.nombre||'este mozo')+'?'))return;
+            boton.disabled=true;
+            fetch(boton.dataset.salonBorrarMozo,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf.value}})
+              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo eliminar');return d;});})
+              .then(function(){location.reload();})
+              .catch(function(e){alert(e.message);boton.disabled=false;});
+        });
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+    else init();
+})();
+
+
+// SterakFood v105 - Reimpresión desde Cuentas sin navegar fuera del panel
+(function () {
+    function obtenerTokenCSRF() {
+        var campo = document.querySelector('.cuentas-form-card input[name="csrfmiddlewaretoken"]');
+        if (campo && campo.value) return campo.value;
+        var cookie = document.cookie.split(';').map(function (x) { return x.trim(); }).find(function (x) {return x.startsWith('csrftoken=');});
+        return cookie ? decodeURIComponent(cookie.substring(10)) : '';
+    }
+    document.addEventListener('click', function (event) {
+        var boton = event.target.closest('#tab-cuentas [data-cuenta-imprimir-url]');
+        if (!boton || boton.disabled) return;
+        event.preventDefault();
+        var url = boton.getAttribute('data-cuenta-imprimir-url');
+        boton.disabled = true;
+        fetch(url, {method:'POST', headers:{'X-CSRFToken': obtenerTokenCSRF()}})
+            .then(function (res) {
+                return res.json().then(function (data) {
+                    if (!res.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se pudo solicitar la impresión.');
+                    return data;
+                });
+            }).then(function (data) {
+                Swal.fire({toast:true,position:'top-end',icon:'success',title:data.mensaje || 'Ticket enviado a caja',timer:2500,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+            }).catch(function (error) {
+                Swal.fire({icon:'error',title:'No se pudo imprimir',text:error.message || 'Error de conexión.',background:'var(--card-bg)',color:'var(--text-color)'});
+            }).finally(function () {boton.disabled=false;});
+    });
+})();

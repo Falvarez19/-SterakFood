@@ -4799,3 +4799,884 @@ body:has(.panel-titulo-principal) .navbar {
     }
 }
 
+
+
+/* SAN MARTIN V108 - CUENTAS PLEGABLES Y SALON POS */
+/* ==========================================================================
+   STERAKFOOD V98 - CUENTAS CORRIENTES
+   ========================================================================== */
+.cuentas-panel {
+    display: grid;
+    gap: 18px;
+}
+
+.cuentas-panel__header {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    align-items: center;
+    padding: 26px;
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--dorado-sanmartin) 15%, var(--card-bg) 85%), var(--card-bg));
+}
+
+.cuentas-panel__header h2 {
+    margin: 6px 0 6px;
+    font-size: clamp(1.7rem, 3vw, 2.4rem);
+    font-weight: 950;
+}
+
+.cuentas-panel__header p {
+    margin: 0;
+    color: var(--texto-mutado);
+}
+
+.cuentas-resumen {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.cuentas-resumen article {
+    min-width: 155px;
+    padding: 14px 16px;
+    border: 1px solid var(--borde);
+    border-radius: 16px;
+    background: rgba(0,0,0,.18);
+}
+
+.cuentas-resumen small,
+.cuenta-card__saldo small {
+    display: block;
+    color: var(--texto-mutado);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-size: .72rem;
+    margin-bottom: 4px;
+}
+
+.cuentas-resumen strong,
+.cuenta-card__saldo strong {
+    font-size: 1.45rem;
+    font-weight: 950;
+}
+
+.is-deuda { color: #ff5c5c !important; }
+.is-favor { color: #22c55e !important; }
+
+.cuentas-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(280px, .55fr);
+    gap: 14px;
+    align-items: stretch;
+}
+
+.cuentas-form-card,
+.cuentas-ayuda-card,
+.cuenta-card,
+.cuentas-vacio {
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    background: var(--card-bg);
+    box-shadow: 0 16px 35px rgba(0,0,0,.12);
+}
+
+.cuentas-form-card,
+.cuentas-ayuda-card {
+    padding: 18px;
+}
+
+.cuentas-form-card__title strong,
+.cuentas-ayuda-card strong {
+    display: block;
+    font-size: 1.08rem;
+    font-weight: 950;
+    margin-bottom: 4px;
+}
+
+.cuentas-form-card__title small,
+.cuentas-ayuda-card p,
+.cuentas-ayuda-card li {
+    color: var(--texto-mutado);
+}
+
+.cuentas-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.cuentas-form-grid label,
+.cuenta-mov-form label {
+    display: grid;
+    gap: 5px;
+}
+
+.cuentas-form-grid label span {
+    color: var(--texto-mutado);
+    font-size: .78rem;
+    font-weight: 900;
+}
+
+.cuentas-form-grid .is-full { grid-column: 1 / -1; }
+
+.cuentas-form-grid input,
+.cuentas-form-grid select,
+.cuenta-mov-form input,
+.cuenta-mov-form select {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    background: var(--input-bg, #0b0f17);
+    color: var(--text-color);
+    padding: 9px 12px;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.cuentas-form-grid input:focus,
+.cuentas-form-grid select:focus,
+.cuenta-mov-form input:focus,
+.cuenta-mov-form select:focus {
+    border-color: var(--dorado-sanmartin);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--dorado-sanmartin) 18%, transparent);
+}
+
+.cuentas-btn,
+.cuenta-mov-form button {
+    border: 0;
+    border-radius: 12px;
+    min-height: 42px;
+    padding: 9px 16px;
+    font-weight: 950;
+    cursor: pointer;
+}
+
+.cuentas-btn--crear,
+.cuenta-mov-form button {
+    background: var(--verde-sanmartin, #16a34a);
+    color: white;
+}
+
+.cuentas-lista {
+    display: grid;
+    gap: 14px;
+}
+
+.cuenta-card {
+    padding: 18px;
+    border-left: 4px solid var(--borde);
+}
+
+.cuenta-card--debe { border-left-color: #ff5c5c; }
+.cuenta-card--favor { border-left-color: #22c55e; }
+.cuenta-card--aldia { border-left-color: var(--dorado-sanmartin); }
+
+.cuenta-card__top {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    align-items: flex-start;
+    margin-bottom: 14px;
+}
+
+.cuenta-card__estado {
+    display: inline-flex;
+    width: max-content;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    color: var(--texto-mutado);
+    font-size: .72rem;
+    font-weight: 950;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 8px;
+}
+
+.cuenta-card h3 {
+    margin: 0 0 5px;
+    font-size: 1.35rem;
+    font-weight: 950;
+}
+
+.cuenta-card p { margin: 0; color: var(--texto-mutado); }
+
+.cuenta-card__saldo { text-align: right; min-width: 170px; }
+
+.cuenta-mov-form {
+    display: grid;
+    grid-template-columns: minmax(175px, .9fr) 120px minmax(200px, 1fr) 105px;
+    gap: 9px;
+    align-items: center;
+    padding: 12px;
+    border: 1px solid var(--borde);
+    border-radius: 14px;
+    background: rgba(0,0,0,.12);
+    margin-bottom: 14px;
+}
+
+.cuenta-historial {
+    display: grid;
+    gap: 8px;
+}
+
+.cuenta-historial > strong {
+    font-size: .9rem;
+    color: var(--texto-mutado);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+}
+
+.cuenta-movimiento {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px 34px;
+    gap: 10px;
+    align-items: center;
+    padding: 9px 10px;
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    background: rgba(255,255,255,.025);
+}
+
+.cuenta-movimiento span {
+    color: var(--texto-mutado);
+    font-size: .75rem;
+    font-weight: 800;
+}
+
+.cuenta-movimiento p {
+    margin: 2px 0 0;
+    color: var(--text-color);
+    font-weight: 800;
+}
+
+.cuenta-movimiento__monto {
+    font-weight: 950;
+    text-align: right;
+}
+
+.cuenta-movimiento form button,
+.cuenta-eliminar-form button {
+    border: 1px solid rgba(255,92,92,.35);
+    background: rgba(255,92,92,.12);
+    color: #ff5c5c;
+    border-radius: 10px;
+    cursor: pointer;
+    min-height: 30px;
+    font-weight: 950;
+}
+
+.cuenta-movimiento form button { width: 30px; }
+
+.cuenta-eliminar-form {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+.cuenta-eliminar-form button {
+    padding: 8px 12px;
+}
+
+.cuenta-historial__vacio,
+.cuentas-vacio {
+    color: var(--texto-mutado);
+}
+
+.cuentas-vacio {
+    text-align: center;
+    padding: 38px 20px;
+}
+
+.cuentas-vacio span {
+    display: block;
+    font-size: 2rem;
+    margin-bottom: 8px;
+}
+
+.cuentas-vacio strong {
+    display: block;
+    color: var(--text-color);
+    font-size: 1.15rem;
+    margin-bottom: 5px;
+}
+
+@media (max-width: 980px) {
+    .cuentas-panel__header,
+    .cuenta-card__top {
+        flex-direction: column;
+    }
+    .cuentas-resumen,
+    .cuenta-card__saldo {
+        justify-content: flex-start;
+        text-align: left;
+    }
+    .cuentas-layout,
+    .cuenta-mov-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .cuentas-form-grid,
+    .cuenta-movimiento {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ==========================================================================
+   STERAKFOOD V99 - CUENTAS PLEGABLES COMPACTAS
+   ========================================================================== */
+
+.cuentas-lista {
+    gap: 10px !important;
+}
+
+.cuenta-card {
+    padding: 0 !important;
+    overflow: hidden !important;
+    border-radius: 16px !important;
+}
+
+.cuenta-card__summary {
+    list-style: none !important;
+    cursor: pointer !important;
+    padding: 13px 16px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 14px !important;
+    align-items: center !important;
+}
+
+.cuenta-card__summary::-webkit-details-marker {
+    display: none !important;
+}
+
+.cuenta-card__top {
+    margin: 0 !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 16px !important;
+    width: 100% !important;
+}
+
+.cuenta-card__persona {
+    min-width: 0 !important;
+}
+
+.cuenta-card__estado {
+    margin: 0 0 5px !important;
+    padding: 3px 8px !important;
+    font-size: .64rem !important;
+}
+
+.cuenta-card h3 {
+    margin: 0 0 3px !important;
+    font-size: 1.05rem !important;
+    line-height: 1.1 !important;
+}
+
+.cuenta-card p {
+    font-size: .86rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 620px !important;
+}
+
+.cuenta-card__saldo {
+    min-width: 150px !important;
+    text-align: right !important;
+}
+
+.cuenta-card__saldo small {
+    margin-bottom: 2px !important;
+    font-size: .62rem !important;
+}
+
+.cuenta-card__saldo strong {
+    font-size: 1.05rem !important;
+    line-height: 1.1 !important;
+}
+
+.cuenta-card__toggle {
+    min-width: 92px !important;
+    display: inline-flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 8px 10px !important;
+    border: 1px solid var(--borde) !important;
+    border-radius: 999px !important;
+    background: rgba(255,255,255,.035) !important;
+    color: var(--texto-mutado) !important;
+    font-size: .78rem !important;
+    font-weight: 900 !important;
+}
+
+.cuenta-card__toggle::after {
+    content: "Ver ▼" !important;
+}
+
+.cuenta-card[open] .cuenta-card__toggle::after {
+    content: "Ocultar ▲" !important;
+}
+
+.cuenta-card__body {
+    display: grid !important;
+    gap: 10px !important;
+    padding: 12px 16px 14px !important;
+    border-top: 1px solid var(--borde) !important;
+    background: rgba(0,0,0,.08) !important;
+}
+
+.cuenta-mov-form {
+    margin: 0 !important;
+    padding: 10px !important;
+    grid-template-columns: minmax(160px, .9fr) 115px minmax(180px, 1fr) 95px !important;
+    gap: 8px !important;
+    border-radius: 12px !important;
+}
+
+.cuenta-mov-form input,
+.cuenta-mov-form select {
+    min-height: 36px !important;
+    padding: 7px 10px !important;
+    border-radius: 10px !important;
+}
+
+.cuenta-mov-form button {
+    min-height: 36px !important;
+    padding: 7px 12px !important;
+    border-radius: 10px !important;
+}
+
+.cuenta-historial {
+    gap: 7px !important;
+    max-height: 235px !important;
+    overflow-y: auto !important;
+    padding-right: 3px !important;
+}
+
+.cuenta-historial > strong {
+    font-size: .76rem !important;
+}
+
+.cuenta-movimiento {
+    padding: 8px 9px !important;
+    border-radius: 10px !important;
+    grid-template-columns: minmax(0, 1fr) 100px 32px !important;
+}
+
+.cuenta-movimiento span {
+    font-size: .68rem !important;
+}
+
+.cuenta-movimiento p {
+    font-size: .84rem !important;
+}
+
+.cuenta-eliminar-form {
+    margin-top: 0 !important;
+}
+
+.cuenta-eliminar-form button {
+    min-height: 32px !important;
+    padding: 7px 10px !important;
+    font-size: .78rem !important;
+}
+
+@media (max-width: 760px) {
+    .cuenta-card__summary,
+    .cuenta-card__top {
+        grid-template-columns: 1fr !important;
+    }
+
+    .cuenta-card__saldo {
+        text-align: left !important;
+        min-width: 0 !important;
+    }
+
+    .cuenta-card__toggle {
+        width: 100% !important;
+    }
+
+    .cuenta-mov-form {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* ==========================================================================
+   STERAKFOOD V101 - CUENTAS MÁS SIMPLE Y COMPACTO
+   ========================================================================== */
+
+#tab-cuentas .cuentas-panel {
+    gap: 12px !important;
+}
+
+/* Header más liviano */
+#tab-cuentas .cuentas-panel__header {
+    padding: 18px 22px !important;
+    border-radius: 16px !important;
+    min-height: 118px !important;
+}
+
+#tab-cuentas .cuentas-panel__header h2 {
+    margin: 4px 0 !important;
+    font-size: clamp(1.45rem, 2.2vw, 2rem) !important;
+    line-height: 1.05 !important;
+}
+
+#tab-cuentas .cuentas-panel__header p {
+    font-size: .92rem !important;
+}
+
+#tab-cuentas .cuentas-resumen {
+    gap: 8px !important;
+}
+
+#tab-cuentas .cuentas-resumen article {
+    min-width: 126px !important;
+    padding: 11px 13px !important;
+    border-radius: 14px !important;
+}
+
+#tab-cuentas .cuentas-resumen small {
+    font-size: .64rem !important;
+}
+
+#tab-cuentas .cuentas-resumen strong {
+    font-size: 1.2rem !important;
+}
+
+/* Alta rápida en una sola tarjeta, sin bloque gigante de ayuda */
+#tab-cuentas .cuentas-quickbar {
+    display: grid !important;
+    gap: 10px !important;
+}
+
+#tab-cuentas .cuentas-form-card--simple {
+    padding: 14px !important;
+    border-radius: 16px !important;
+}
+
+#tab-cuentas .cuentas-form-card--simple .cuentas-form-card__title {
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    margin-bottom: 10px !important;
+}
+
+#tab-cuentas .cuentas-form-card--simple .cuentas-form-card__title strong {
+    font-size: 1rem !important;
+    margin: 0 !important;
+}
+
+#tab-cuentas .cuentas-form-card--simple .cuentas-form-card__title small {
+    font-size: .78rem !important;
+}
+
+#tab-cuentas .cuentas-form-grid--simple {
+    display: grid !important;
+    grid-template-columns: minmax(160px, 1.25fr) minmax(125px, .85fr) 120px 120px minmax(170px, 1fr) 86px !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    align-items: end !important;
+}
+
+#tab-cuentas .cuentas-form-grid--simple label {
+    gap: 4px !important;
+}
+
+#tab-cuentas .cuentas-form-grid--simple label span {
+    font-size: .68rem !important;
+    margin: 0 !important;
+}
+
+#tab-cuentas .cuentas-form-grid--simple input,
+#tab-cuentas .cuentas-form-grid--simple select {
+    min-height: 38px !important;
+    height: 38px !important;
+    border-radius: 11px !important;
+    padding: 8px 11px !important;
+    font-size: .88rem !important;
+}
+
+#tab-cuentas .cuentas-form-grid--simple .cuentas-btn--crear {
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 0 14px !important;
+    border-radius: 11px !important;
+    align-self: end !important;
+}
+
+#tab-cuentas .cuentas-mini-ayuda {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 7px !important;
+    margin-top: 10px !important;
+}
+
+#tab-cuentas .cuentas-mini-ayuda span {
+    display: inline-flex !important;
+    align-items: center !important;
+    min-height: 28px !important;
+    padding: 5px 9px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(255,255,255,.08) !important;
+    background: rgba(255,255,255,.035) !important;
+    color: var(--texto-mutado) !important;
+    font-size: .76rem !important;
+}
+
+#tab-cuentas .cuentas-mini-ayuda b {
+    color: var(--text-color) !important;
+}
+
+/* Tarjetas de cuentas más fáciles de leer */
+#tab-cuentas .cuenta-card__summary {
+    padding: 12px 14px !important;
+}
+
+#tab-cuentas .cuenta-card h3 {
+    font-size: 1rem !important;
+}
+
+#tab-cuentas .cuenta-card p {
+    font-size: .8rem !important;
+}
+
+#tab-cuentas .cuenta-card__saldo strong {
+    font-size: 1rem !important;
+}
+
+#tab-cuentas .cuenta-card__body {
+    padding: 10px 14px 12px !important;
+}
+
+#tab-cuentas .cuenta-mov-form {
+    grid-template-columns: minmax(150px, .95fr) 110px minmax(160px, 1fr) 88px !important;
+    padding: 9px !important;
+}
+
+#tab-cuentas .cuenta-mov-form input,
+#tab-cuentas .cuenta-mov-form select,
+#tab-cuentas .cuenta-mov-form button {
+    min-height: 34px !important;
+    height: 34px !important;
+    font-size: .82rem !important;
+    border-radius: 10px !important;
+}
+
+#tab-cuentas .cuenta-historial {
+    max-height: 190px !important;
+}
+
+#tab-cuentas .cuenta-movimiento {
+    padding: 7px 8px !important;
+}
+
+/* Responsive */
+@media (max-width: 1180px) {
+    #tab-cuentas .cuentas-form-grid--simple {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+
+    #tab-cuentas .cuentas-form-grid--simple .is-wide {
+        grid-column: span 3 !important;
+    }
+}
+
+@media (max-width: 820px) {
+    #tab-cuentas .cuentas-panel__header {
+        display: grid !important;
+    }
+
+    #tab-cuentas .cuentas-resumen {
+        justify-content: flex-start !important;
+    }
+
+    #tab-cuentas .cuentas-form-grid--simple {
+        grid-template-columns: 1fr 1fr !important;
+    }
+
+    #tab-cuentas .cuentas-form-grid--simple .is-wide,
+    #tab-cuentas .cuentas-form-grid--simple .cuentas-btn--crear {
+        grid-column: 1 / -1 !important;
+    }
+
+    #tab-cuentas .cuenta-mov-form {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 560px) {
+    #tab-cuentas .cuentas-form-grid--simple {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+
+
+/* =======================================================================
+   STERAKFOOD V102 - CUENTAS ORDENADAS, BUSCADOR Y ACORDEÓN COMPACTO
+   ======================================================================= */
+#tab-cuentas .cuentas-panel { gap: 12px !important; }
+#tab-cuentas .cuentas-alta-acordeon {
+    border: 1px solid var(--borde);
+    border-radius: 13px;
+    overflow: hidden;
+    background: var(--card-bg, #181b21);
+}
+#tab-cuentas .cuentas-alta-toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 15px; cursor: pointer; list-style: none;
+}
+#tab-cuentas .cuentas-alta-toggle::-webkit-details-marker { display: none; }
+#tab-cuentas .cuentas-alta-toggle strong {
+    display: block; color: var(--dorado-sanmartin, #F6C055);
+    font-weight: 850; font-size: .96rem;
+}
+#tab-cuentas .cuentas-alta-toggle small {
+    display: block; margin-top: 2px; color: var(--texto-mutado, #9ca3af);
+    font-size: .76rem;
+}
+#tab-cuentas .cuentas-alta-flecha { font-size: 1.4rem; transition: transform .2s; }
+#tab-cuentas .cuentas-alta-acordeon[open] .cuentas-alta-flecha { transform: rotate(180deg); }
+#tab-cuentas .cuentas-alta-acordeon .cuentas-form-card {
+    margin: 0 !important; border: 0 !important; border-top: 1px solid var(--borde) !important;
+    border-radius: 0 !important; padding: 12px 15px !important;
+}
+
+#tab-cuentas .cuentas-filtros {
+    display: flex; align-items: center; flex-wrap: wrap;
+    gap: 9px; padding: 9px; border-radius: 13px;
+    background: var(--card-bg, #181b21);
+    border: 1px solid var(--borde);
+}
+#tab-cuentas .cuentas-filtros__buscador {
+    flex: 1 1 310px; min-width: 0; display: flex;
+    align-items: center; gap: 9px;
+    padding: 0 11px; border-radius: 9px;
+    border: 1px solid var(--borde);
+    background: var(--bg-color, #0b0f16);
+}
+#tab-cuentas .cuentas-filtros__buscador span {
+    font-size: 1.25rem; color: var(--texto-mutado, #9ca3af);
+}
+#tab-cuentas #cuentas-buscar {
+    flex: 1; min-width: 0; width: 100%; height: 39px !important;
+    border: 0 !important; outline: 0 !important;
+    box-shadow: none !important; background: transparent !important;
+    color: var(--text-color, #fff); font-size: .88rem;
+}
+#tab-cuentas #cuentas-filtro-estado {
+    height: 40px; min-width: 145px; max-width: 185px;
+    border-radius: 9px; padding: 0 9px; border: 1px solid var(--borde);
+    background: var(--bg-color, #0b0f16); color: var(--text-color, #fff);
+    font-size: .82rem;
+}
+#tab-cuentas .cuentas-filtros__contador {
+    white-space: nowrap; font-size: .78rem;
+    color: var(--texto-mutado, #9ca3af); margin-left: auto;
+}
+#tab-cuentas .cuentas-filtros__limpiar {
+    border: 1px solid var(--borde); border-radius: 9px;
+    padding: 8px 11px; color: var(--text-color, #fff);
+    background: transparent; cursor: pointer; font-weight: 700;
+    font-size: .78rem;
+}
+#tab-cuentas .cuentas-filtros__limpiar:hover { border-color: var(--dorado-sanmartin, #F6C055); }
+#tab-cuentas .cuentas-sin-resultados {
+    padding: 18px; border: 1px dashed var(--borde);
+    border-radius: 12px; text-align: center;
+    color: var(--texto-mutado, #9ca3af); font-size: .86rem;
+}
+#tab-cuentas .cuentas-sin-resultados[hidden],
+#tab-cuentas .cuenta-card[hidden] { display: none !important; }
+
+/* Cerrada: una fila fina y legible, en vez de una tarjeta alta */
+#tab-cuentas .cuentas-lista { gap: 7px !important; }
+#tab-cuentas .cuenta-card { border-radius: 12px !important; }
+#tab-cuentas .cuenta-card__summary {
+    padding: 10px 13px !important;
+    grid-template-columns: minmax(0, 1fr) 75px !important;
+    gap: 10px !important;
+}
+#tab-cuentas .cuenta-card__top {
+    grid-template-columns: minmax(0, 1fr) minmax(130px, auto) !important;
+    gap: 10px !important;
+}
+#tab-cuentas .cuenta-card__persona { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
+#tab-cuentas .cuenta-card__estado { margin: 0 !important; font-size: .61rem !important; }
+#tab-cuentas .cuenta-card h3 { margin: 0 !important; font-size: .94rem !important; }
+#tab-cuentas .cuenta-card p {
+    width: 100%; margin: 0 !important; font-size: .72rem !important;
+    opacity: .8; line-height: 1.2 !important;
+}
+#tab-cuentas .cuenta-card__saldo { min-width: 0 !important; }
+#tab-cuentas .cuenta-card__saldo small { display: none !important; }
+#tab-cuentas .cuenta-card__saldo strong { font-size: .96rem !important; white-space: nowrap; }
+#tab-cuentas .cuenta-card__toggle {
+    min-width: 0 !important; width: 75px !important; padding: 6px !important;
+    font-size: .74rem !important;
+}
+#tab-cuentas .cuenta-card__body { padding: 10px 13px !important; }
+#tab-cuentas .cuenta-card__summary:focus-visible,
+#tab-cuentas .cuentas-alta-toggle:focus-visible { outline: 2px solid var(--dorado-sanmartin, #F6C055); outline-offset: -3px; }
+
+@media (max-width: 720px) {
+    #tab-cuentas .cuenta-card__top { grid-template-columns: minmax(0, 1fr) !important; }
+    #tab-cuentas .cuenta-card__saldo { text-align: left !important; }
+    #tab-cuentas .cuentas-filtros__buscador { flex-basis: 100% !important; }
+    #tab-cuentas .cuentas-filtros__contador { margin-left: 0; }
+}
+
+/* STERAK V103 - POS + Mesas unificados */
+.salon-pos__personal {margin:0 0 16px;border:1px solid var(--borde, #34383f);border-radius:12px;background:var(--card-bg, #181a20)}
+.salon-pos__personal summary {cursor:pointer;list-style:none;padding:12px 16px;font-weight:800;color:var(--text-color, #fff)}
+.salon-pos__personal summary::-webkit-details-marker{display:none}
+.salon-pos__personal summary span{float:right;font-weight:500;color:var(--texto-mutado, #abb0ba);font-size:.84rem}
+.salon-pos__personal-contenido{padding:0 16px 14px}
+#salon-form-agregar-mozo{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#salon-form-agregar-mozo input{min-width:180px;flex:1;height:38px;padding:8px 12px;border-radius:9px;border:1px solid var(--borde);background:var(--bg-color,#0b0d11);color:var(--text-color,#fff)}
+#salon-form-agregar-mozo button {border:0;background:var(--dorado-sanmartin,#F6C055);color:#101010;border-radius:9px;padding:8px 14px;font-weight:800;cursor:pointer}
+.salon-pos__personal-lista{display:flex;gap:6px;flex-wrap:wrap}
+.salon-pos__personal-chip{border:1px solid var(--borde);border-radius:999px;padding:5px 10px;font-size:.8rem}
+.salon-pos__personal-chip button{margin-left:8px;border:0;background:transparent;color:#ff656b;cursor:pointer;font-weight:800;font-size:1rem}
+.salon-pos--clasico .salon-pos__tabla-wrap #lista-comanda,
+.salon-pos--clasico .salon-pos__tabla-wrap.has-products #lista-comanda{display:block !important;width:100% !important}
+.salon-pos--clasico .salon-pos__lista-head{display:grid!important;grid-template-columns:132px 96px minmax(260px,1fr) 128px 128px!important;gap:14px!important;padding:8px 12px!important;border-bottom:1px solid var(--borde);font-size:.73rem;font-weight:900;color:var(--texto-mutado)}
+.salon-pos--clasico .salon-pos__lista-head .col-unitario,
+.salon-pos--clasico .salon-pos__lista-head .col-total{text-align:right}
+.salon-pos--clasico .salon-pos__fila-pos{display:grid!important;grid-template-columns:132px 96px minmax(260px,1fr) 128px 128px!important;gap:14px!important;align-items:center!important;padding:10px 12px!important;box-sizing:border-box!important}
+.salon-pos__origen-web{display:block;font-size:.65rem;margin-top:4px;color:var(--dorado-sanmartin,#F6C055)}
+@media(max-width:900px){.salon-pos--clasico .salon-pos__lista-head{display:none!important}.salon-pos--clasico .salon-pos__fila-pos{grid-template-columns:1fr!important;gap:7px!important}}
+
+
+/* San Martín v104: selector de clientes de cuenta corriente en Salón POS */
+.salon-credito__aviso {font-size:.87rem;line-height:1.4;color:var(--texto-mutado,#9aa1ac);margin:0 0 15px;text-align:left}
+.salon-credito__label {display:block;margin:12px 0 5px;text-align:left;font-size:.77rem;font-weight:800;color:var(--text-color,#eee)}
+.salon-credito__buscador,.salon-credito__clientes {display:block;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--borde,#30343b);border-radius:9px;background:var(--bg-color,#151820);color:var(--text-color,#fff);font-size:.93rem}
+.salon-credito__buscador {padding:11px 12px;min-height:43px}
+.salon-credito__clientes {min-height:145px;padding:5px}
+.salon-credito__clientes option {padding:9px 7px;border-radius:5px}
+.salon-credito__saldo {font-size:.85rem;color:var(--texto-mutado,#a1a1aa);margin:9px 0;text-align:left}
+.salon-credito__importe {display:block;font-size:1.05rem;color:var(--dorado-sanmartin,#ff7900);margin:14px 0 2px;text-align:left}
+
+
+/* San Martín v105 - Botones de ticket de deuda */
+#tab-cuentas .cuenta-ticket-acciones {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:2px}
+#tab-cuentas .cuenta-ticket-btn {background:rgba(255,133,0,.09);border:1px solid var(--borde,#333);color:var(--text-color,#fff);border-radius:9px;padding:8px 12px;font-weight:750;cursor:pointer;font-size:.81rem}
+#tab-cuentas .cuenta-ticket-btn:hover {border-color:var(--dorado-sanmartin,#ff7900)}
+#tab-cuentas .cuenta-ticket-reimprimir {background:transparent;color:var(--text-color,#eee);border:1px solid var(--borde,#333);border-radius:8px;cursor:pointer;min-width:32px;height:32px}
+#tab-cuentas .cuenta-ticket-reimprimir:hover {border-color:var(--dorado-sanmartin,#ff7900)}
+#tab-cuentas .cuenta-movimiento:has(.cuenta-ticket-reimprimir) {grid-template-columns:minmax(0,1fr) 100px 32px 32px !important}
+@media (max-width:600px) {#tab-cuentas .cuenta-movimiento:has(.cuenta-ticket-reimprimir) {grid-template-columns:minmax(0,1fr) auto 32px 32px !important}}

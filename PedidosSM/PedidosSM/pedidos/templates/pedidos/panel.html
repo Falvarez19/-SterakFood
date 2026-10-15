@@ -44,6 +44,7 @@
                 <span class="opiniones-badge">{{ opiniones_no_leidas }}</span>
             {% endif %}
         </button>
+        <button class="panel-tab-btn" onclick="abrirTab('cuentas', this)" id="btn-tab-cuentas">💳 Cuentas</button>
         <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">⚙️ Configuración</button>
     </div>
 
@@ -403,85 +404,6 @@
                 {% endfor %}
             </tbody>
         </table>
-    </div>
-    <!-- # TAB MESAS -->
-    <div
-        id="tab-mesas"
-        class="tab-content"
-        style="display: none;"
-    >
-        <div
-            class="dashboard-header-row"
-            style="margin-bottom: 10px;"
-        >
-            <div>
-                <h3
-                    style="
-                        margin: 0;
-                        font-size: 1.5rem;
-                    "
-                >
-                    Cuentas por Mesa
-                </h3>
-                <p
-                    style="
-                        margin: 5px 0 0 0;
-                        color: var(--texto-mutado);
-                        font-size: 0.9rem;
-                    "
-                >
-                    Agrupa automáticamente los pedidos en EFECTIVO que aún no fueron cobrados.
-                </p>
-            </div>
-            <button
-                onclick="if(typeof renderizarMesas === 'function') renderizarMesas();"
-                class="btn-panel btn-azul"
-                style="border-radius: 8px;"
-            >
-                🔄 Refrescar
-            </button>
-        </div>
-        <section class="mozos-admin">
-            <div class="mozos-admin__encabezado">
-                <div>
-                    <span class="categoria-kicker">PERSONAL DE SALÓN</span>
-                    <h3>👤 Mozos del turno</h3>
-                    <p>Agregá o eliminá los mozos disponibles. Después podés asignarlos cuando abrís una mesa en Salón POS.</p>
-                </div>
-            </div>
-
-            <form
-                id="form-agregar-mozo"
-                class="mozos-admin__form"
-                action="{% url 'pedidos:agregar_mozo' %}"
-                method="POST"
-                onsubmit="agregarMozoDashboard(event, this)"
-            >
-                {% csrf_token %}
-                <input type="text" name="nombre" maxlength="100" placeholder="Nombre del mozo..." autocomplete="off" required>
-                <button type="submit" class="btn-panel btn-verde">+ Agregar mozo</button>
-            </form>
-
-            <div id="lista-mozos-admin" class="mozos-admin__lista">
-                {% for mozo in mozos %}
-                    <div class="mozo-chip" id="mozo-admin-{{ mozo.id }}">
-                        <span>👤 {{ mozo.nombre }}</span>
-                        <button
-                            type="button"
-                            title="Eliminar mozo"
-                            onclick="eliminarMozoDashboard({{ mozo.id }}, '{% url 'pedidos:eliminar_mozo' mozo.id %}')"
-                        >×</button>
-                    </div>
-                {% empty %}
-                    <div class="mozos-admin__vacio" id="mozos-admin-vacio">Todavía no cargaste mozos.</div>
-                {% endfor %}
-            </div>
-        </section>
-
-        <div
-            id="grid-mesas"
-            class="mesas-grid"
-        ></div>
     </div>
     <!-- # TAB MENÚ -->
     <div id="tab-menu" class="tab-content">
@@ -891,6 +813,195 @@
         </div>
     </div>
 
+
+    <!-- # TAB CUENTAS CORRIENTES -->
+    <div id="tab-cuentas" class="tab-content">
+        <section class="cuentas-panel">
+            <div class="cuentas-panel__header">
+                <div>
+                    <span class="categoria-kicker">CUENTAS CORRIENTES</span>
+                    <h2>💳 Cuentas</h2>
+                    <p>Clientes con deuda o saldo a favor, todo en una vista simple.</p>
+                </div>
+                <div class="cuentas-resumen">
+                    <article>
+                        <small>Total deben</small>
+                        <strong class="is-deuda">${{ cuentas_total_deuda|floatformat:0 }}</strong>
+                    </article>
+                    <article>
+                        <small>Total a favor</small>
+                        <strong class="is-favor">${{ cuentas_total_favor|floatformat:0 }}</strong>
+                    </article>
+                </div>
+            </div>
+
+            <div class="cuentas-quickbar">
+                <details class="cuentas-alta-acordeon">
+                    <summary class="cuentas-alta-toggle">
+                        <span><strong>＋ Nueva cuenta</strong><small>Crear una cuenta para otro cliente</small></span>
+                        <span class="cuentas-alta-flecha" aria-hidden="true">⌄</span>
+                    </summary>
+                <form class="cuentas-form-card cuentas-form-card--simple" action="{% url 'pedidos:crear_cuenta_corriente' %}" method="post">
+                    {% csrf_token %}
+                    <div class="cuentas-form-grid cuentas-form-grid--simple">
+                        <label>
+                            <span>Nombre</span>
+                            <input type="text" name="nombre" placeholder="Ej: Juan Pérez" required>
+                        </label>
+
+                        <label>
+                            <span>Teléfono</span>
+                            <input type="text" name="telefono" placeholder="Opcional">
+                        </label>
+
+                        <label>
+                            <span>Monto inicial</span>
+                            <input type="text" name="saldo_inicial" placeholder="Ej: 10000">
+                        </label>
+
+                        <label>
+                            <span>Estado</span>
+                            <select name="estado_inicial">
+                                <option value="debe">Debe</option>
+                                <option value="favor">A favor</option>
+                            </select>
+                        </label>
+
+                        <label class="is-wide">
+                            <span>Nota</span>
+                            <input type="text" name="nota" placeholder="Opcional: equipo, área, referencia...">
+                        </label>
+
+                        <button type="submit" class="cuentas-btn cuentas-btn--crear">
+                            Crear
+                        </button>
+                    </div>
+
+                    <div class="cuentas-mini-ayuda" aria-label="Ayuda rápida">
+                        <span><b>Consumo</b> suma deuda</span>
+                        <span><b>Pago</b> descuenta</span>
+                        <span><b>A favor</b> queda crédito</span>
+                    </div>
+                </form>
+                </details>
+            </div>
+
+            <div class="cuentas-filtros" role="search" aria-label="Buscar cuentas corrientes">
+                <label class="cuentas-filtros__buscador" for="cuentas-buscar">
+                    <span aria-hidden="true">⌕</span>
+                    <input id="cuentas-buscar" type="search" placeholder="Buscar por nombre, teléfono o nota..." autocomplete="off" aria-label="Buscar cuentas">
+                </label>
+                <label class="cuentas-filtros__estado">
+                    <span class="sr-only">Filtrar por saldo</span>
+                    <select id="cuentas-filtro-estado" aria-label="Filtrar por estado">
+                        <option value="todos">Todas las cuentas</option>
+                        <option value="debe">Deben</option>
+                        <option value="favor">A favor</option>
+                        <option value="aldia">Al día</option>
+                    </select>
+                </label>
+                <span class="cuentas-filtros__contador" id="cuentas-resultados" aria-live="polite"></span>
+                <button id="cuentas-limpiar" class="cuentas-filtros__limpiar" type="button">Limpiar</button>
+            </div>
+
+            <div class="cuentas-lista">
+                {% for cuenta in cuentas_corrientes %}
+                    <details id="cuenta-{{ cuenta.id }}" class="cuenta-card cuenta-card--{{ cuenta.estado_clase }}" data-cuenta-estado="{{ cuenta.estado_clase }}" data-cuenta-nombre="{{ cuenta.nombre }}" data-cuenta-telefono="{{ cuenta.telefono|default:'' }}" data-cuenta-nota="{{ cuenta.nota|default:'' }}">
+                        <summary class="cuenta-card__summary">
+                            <div class="cuenta-card__top">
+                                <div class="cuenta-card__persona">
+                                    <span class="cuenta-card__estado">{{ cuenta.estado_panel }}</span>
+                                    <h3>{{ cuenta.nombre }}</h3>
+                                    <p>
+                                        {% if cuenta.telefono %}📞 {{ cuenta.telefono }}{% else %}Sin teléfono{% endif %}
+                                        {% if cuenta.nota %} · {{ cuenta.nota }}{% endif %}
+                                    </p>
+                                </div>
+                                <div class="cuenta-card__saldo">
+                                    <small>Saldo</small>
+                                    {% if cuenta.saldo_panel < 0 %}
+                                        <strong class="is-deuda">Debe ${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                    {% elif cuenta.saldo_panel > 0 %}
+                                        <strong class="is-favor">A favor ${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                    {% else %}
+                                        <strong>Al día</strong>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <span class="cuenta-card__toggle" aria-hidden="true"></span>
+                        </summary>
+
+                        <div class="cuenta-card__body">
+                            <div class="cuenta-ticket-acciones">
+                                <button type="button" class="cuenta-ticket-btn"
+                                    data-cuenta-imprimir-url="{% url 'pedidos:imprimir_estado_cuenta' cuenta.id %}">
+                                    🖨 Imprimir estado de cuenta
+                                </button>
+                            </div>
+                            <form class="cuenta-mov-form" action="{% url 'pedidos:agregar_movimiento_cuenta' cuenta.id %}" method="post">
+                            {% csrf_token %}
+                            <select name="tipo">
+                                <option value="consumo">Consumo / suma deuda</option>
+                                <option value="pago">Pago recibido</option>
+                                <option value="favor">Cargar dinero a favor</option>
+                                <option value="ajuste_debe">Ajuste: debe</option>
+                                <option value="ajuste_favor">Ajuste: a favor</option>
+                            </select>
+                            <input type="text" name="monto" placeholder="Monto" required>
+                            <input type="text" name="descripcion" placeholder="Detalle opcional">
+                            <button type="submit">Agregar</button>
+                        </form>
+
+                        <div class="cuenta-historial">
+                            <strong>Historial</strong>
+                            {% for movimiento in cuenta.movimientos.all|slice:":6" %}
+                                <div class="cuenta-movimiento {% if movimiento.monto < 0 %}is-deuda{% else %}is-favor{% endif %}">
+                                    <div>
+                                        <span>{{ movimiento.fecha|date:"d/m H:i" }}</span>
+                                        <p>{{ movimiento.descripcion|default:movimiento.get_tipo_display }}</p>
+                                    </div>
+                                    <div class="cuenta-movimiento__monto">
+                                        {% if movimiento.monto < 0 %}
+                                            -${{ movimiento.monto|floatformat:0|slice:"1:" }}
+                                        {% else %}
+                                            +${{ movimiento.monto|floatformat:0 }}
+                                        {% endif %}
+                                    </div>
+                                    {% if movimiento.comprobante_pos %}
+                                        <button type="button" class="cuenta-ticket-reimprimir"
+                                            title="Reimprimir comprobante de este consumo"
+                                            aria-label="Reimprimir comprobante de este consumo"
+                                            data-cuenta-imprimir-url="{% url 'pedidos:imprimir_comprobante_cuenta' movimiento.comprobante_pos.id %}">🖨</button>
+                                    {% endif %}
+                                    <form action="{% url 'pedidos:eliminar_movimiento_cuenta' movimiento.id %}" method="post" onsubmit="return confirm('¿Eliminar este movimiento?');">
+                                        {% csrf_token %}
+                                        <button type="submit" title="Eliminar movimiento">×</button>
+                                    </form>
+                                </div>
+                            {% empty %}
+                                <p class="cuenta-historial__vacio">Todavía no hay movimientos.</p>
+                            {% endfor %}
+                        </div>
+
+                            <form class="cuenta-eliminar-form" action="{% url 'pedidos:eliminar_cuenta_corriente' cuenta.id %}" method="post" onsubmit="return confirm('¿Eliminar la cuenta completa de {{ cuenta.nombre }}?');">
+                                {% csrf_token %}
+                                <button type="submit">🗑 Eliminar cuenta</button>
+                            </form>
+                        </div>
+                    </details>
+                {% empty %}
+                    <div class="cuentas-vacio">
+                        <span>💳</span>
+                        <strong>Todavía no cargaste cuentas.</strong>
+                        <p>Creá una cuenta arriba para empezar a registrar consumos, pagos o dinero a favor.</p>
+                    </div>
+                {% endfor %}
+                <div class="cuentas-sin-resultados" id="cuentas-sin-resultados" hidden>
+                    No encontramos cuentas con esa búsqueda.
+                </div>
+            </div>
+        </section>
+    </div>
 
     <!-- # TAB CONFIGURACIÓN -->
     <div id="tab-config" class="tab-content">

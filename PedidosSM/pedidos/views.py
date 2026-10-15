@@ -1,3 +1,5 @@
+import secrets
+import unicodedata
 # SISTEMA SM: vistas, carrito, dashboard, impresión y APIs
 from decimal import Decimal, InvalidOperation
 from datetime import datetime
@@ -13,6 +15,7 @@ from django.db.models import Q, Sum
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
@@ -21,7 +24,7 @@ from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
 from .forms import ProductoForm
-from .models import Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo
+from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
 from django.core.exceptions import PermissionDenied
 from django.contrib.staticfiles import finders
 
@@ -579,6 +582,65 @@ def login_dashboard(request):
             return redirect('pedidos:panel_control')
         else: messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html')
+def _redirect_tab_cuentas(cuenta_id=None):
+    url = reverse('pedidos:panel_control') + '?tab=cuentas'
+    if cuenta_id:
+        url += f'#cuenta-{cuenta_id}'
+    else:
+        url += '#tab-cuentas'
+    return redirect(url)
+
+
+def _decimal_desde_form(valor):
+    valor = str(valor or '').strip().replace('$', '').replace(' ', '')
+    if not valor:
+        return Decimal('0.00')
+    if ',' in valor and '.' in valor:
+        valor = valor.replace('.', '').replace(',', '.')
+    else:
+        valor = valor.replace(',', '.')
+    return Decimal(valor)
+
+
+def _preparar_cuentas_corrientes():
+    cuentas = list(
+        CuentaCorriente.objects
+        .prefetch_related('movimientos__comprobante_pos')
+        .all()
+    )
+    # Orden A-Z independientemente de tildes y mayúsculas.
+    cuentas.sort(
+        key=lambda c: (
+            ''.join(
+                letra for letra in unicodedata.normalize('NFD', c.nombre.casefold())
+                if not unicodedata.combining(letra)
+            ),
+            c.pk,
+        )
+    )
+
+    total_deuda = Decimal('0.00')
+    total_favor = Decimal('0.00')
+
+    for cuenta in cuentas:
+        saldo = sum((movimiento.monto for movimiento in cuenta.movimientos.all()), Decimal('0.00'))
+        cuenta.saldo_panel = saldo
+        cuenta.saldo_abs = abs(saldo)
+
+        if saldo < 0:
+            cuenta.estado_panel = 'Debe'
+            cuenta.estado_clase = 'debe'
+            total_deuda += abs(saldo)
+        elif saldo > 0:
+            cuenta.estado_panel = 'A favor'
+            cuenta.estado_clase = 'favor'
+            total_favor += saldo
+        else:
+            cuenta.estado_panel = 'Al día'
+            cuenta.estado_clase = 'aldia'
+
+    return cuentas, total_deuda, total_favor
+
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -605,6 +667,7 @@ def panel_control(request):
 
     opiniones = OpinionCliente.objects.all().order_by('-fecha_creacion')
     opiniones_no_leidas = opiniones.filter(leida=False).count()
+    cuentas_corrientes, cuentas_total_deuda, cuentas_total_favor = _preparar_cuentas_corrientes()
 
     hoy = timezone.localdate()
     pedidos_hoy = (
@@ -637,6 +700,9 @@ def panel_control(request):
         'buffet_habilitado': config.buffet_habilitado,
         'opiniones': opiniones,
         'opiniones_no_leidas': opiniones_no_leidas,
+        'cuentas_corrientes': cuentas_corrientes,
+        'cuentas_total_deuda': cuentas_total_deuda,
+        'cuentas_total_favor': cuentas_total_favor,
         'mozos': Mozo.objects.all().order_by('nombre'),
         'configuracion': config,
         'salon_habilitado': getattr(config, 'salon_habilitado', True),
@@ -650,6 +716,132 @@ def panel_control(request):
         'productos_activos_count': productos_activos_count,
         'productos_pausados_count': productos_pausados_count,
     })
+def crear_cuenta_corriente(request):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+    if request.method != 'POST':
+        return _redirect_tab_cuentas()
+
+    nombre = request.POST.get('nombre', '').strip()
+    telefono = request.POST.get('telefono', '').strip()
+    nota = request.POST.get('nota', '').strip()
+    saldo_inicial = request.POST.get('saldo_inicial', '').strip()
+    estado_inicial = request.POST.get('estado_inicial', 'debe')
+
+    if not nombre:
+        messages.error(request, 'Ingresá el nombre de la persona.')
+        return _redirect_tab_cuentas()
+
+    cuenta = CuentaCorriente.objects.create(
+        nombre=nombre,
+        telefono=telefono,
+        nota=nota,
+    )
+
+    try:
+        monto = abs(_decimal_desde_form(saldo_inicial))
+    except (InvalidOperation, ValueError):
+        monto = Decimal('0.00')
+
+    if monto > 0:
+        if estado_inicial == 'favor':
+            monto_final = monto
+            tipo = 'favor'
+            descripcion = 'Saldo inicial a favor'
+        else:
+            monto_final = monto * Decimal('-1')
+            tipo = 'consumo'
+            descripcion = 'Deuda inicial'
+
+        MovimientoCuentaCorriente.objects.create(
+            cuenta=cuenta,
+            tipo=tipo,
+            descripcion=descripcion,
+            monto=monto_final,
+        )
+
+    messages.success(request, f'Cuenta creada para {cuenta.nombre}.')
+    return _redirect_tab_cuentas(cuenta.id)
+
+
+def agregar_movimiento_cuenta(request, cuenta_id):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+    if request.method != 'POST':
+        return _redirect_tab_cuentas()
+
+    cuenta = get_object_or_404(CuentaCorriente, id=cuenta_id)
+    tipo_form = request.POST.get('tipo', 'consumo')
+    descripcion = request.POST.get('descripcion', '').strip()
+
+    try:
+        monto = abs(_decimal_desde_form(request.POST.get('monto', '0')))
+    except (InvalidOperation, ValueError):
+        messages.error(request, 'Ingresá un monto válido.')
+        return _redirect_tab_cuentas(cuenta.id)
+
+    if monto <= 0:
+        messages.error(request, 'El monto tiene que ser mayor a cero.')
+        return _redirect_tab_cuentas(cuenta.id)
+
+    if tipo_form == 'consumo':
+        monto_final = monto * Decimal('-1')
+        tipo = 'consumo'
+        descripcion = descripcion or 'Consumo manual'
+    elif tipo_form == 'pago':
+        monto_final = monto
+        tipo = 'pago'
+        descripcion = descripcion or 'Pago recibido'
+    elif tipo_form == 'favor':
+        monto_final = monto
+        tipo = 'favor'
+        descripcion = descripcion or 'Dinero a favor'
+    elif tipo_form == 'ajuste_debe':
+        monto_final = monto * Decimal('-1')
+        tipo = 'ajuste'
+        descripcion = descripcion or 'Ajuste: debe'
+    elif tipo_form == 'ajuste_favor':
+        monto_final = monto
+        tipo = 'ajuste'
+        descripcion = descripcion or 'Ajuste: a favor'
+    else:
+        messages.error(request, 'Tipo de movimiento inválido.')
+        return _redirect_tab_cuentas(cuenta.id)
+
+    MovimientoCuentaCorriente.objects.create(
+        cuenta=cuenta,
+        tipo=tipo,
+        descripcion=descripcion,
+        monto=monto_final,
+    )
+
+    messages.success(request, f'Movimiento agregado a {cuenta.nombre}.')
+    return _redirect_tab_cuentas(cuenta.id)
+
+
+def eliminar_movimiento_cuenta(request, movimiento_id):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+    movimiento = get_object_or_404(MovimientoCuentaCorriente, id=movimiento_id)
+    if request.method == 'POST':
+        nombre = movimiento.cuenta.nombre
+        cuenta_id = movimiento.cuenta_id
+        movimiento.delete()
+        messages.success(request, f'Movimiento eliminado de {nombre}.')
+        return _redirect_tab_cuentas(cuenta_id)
+    return _redirect_tab_cuentas()
+
+
+def eliminar_cuenta_corriente(request, cuenta_id):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+    cuenta = get_object_or_404(CuentaCorriente, id=cuenta_id)
+    if request.method == 'POST':
+        nombre = cuenta.nombre
+        cuenta.delete()
+        messages.success(request, f'Cuenta eliminada: {nombre}.')
+    return _redirect_tab_cuentas()
+
 def agregar_producto(request):
     # La categoría Salon siempre debe existir para los productos internos del POS.
     Categoria.objects.get_or_create(nombre='Salon')
@@ -1295,91 +1487,13 @@ def api_resumen_ventas(request):
 # MÓDULO 8: POS DE SALÓN
 # ===========================================================================
 
-def salon(request):
-    if not request.session.get('dashboard_auth'):
-        return redirect('pedidos:login_dashboard')
-    if not getattr(obtener_configuracion(), 'salon_habilitado', True):
-        messages.error(request, 'El módulo Salón / Mesas está desactivado.')
-        return redirect('pedidos:panel_control')
-
-    productos_bd = (
-        Producto.objects
-        .filter(disponible=True)
-        .select_related('categoria')
-        .order_by('categoria__nombre', 'orden', 'nombre')
-    )
-
-    productos_js = [
-        {
-            'id': producto.id,
-            'codigo': producto.codigo_rapido if producto.codigo_rapido else str(producto.id),
-            'nombre': producto.nombre,
-            'precio': float(producto.precio),
-        }
-        for producto in productos_bd
-    ]
-
-    mozos_js = [
-        {
-            'id': mozo.id,
-            'nombre': mozo.nombre,
-        }
-        for mozo in Mozo.objects.all().order_by('nombre')
-    ]
-
-
-    pedidos_web_qs = (
-        Pedido.objects
-        .filter(
-            tipo_entrega='mesa',
-            tipo_pago='efectivo',
-        )
-        .exclude(numero_mesa__isnull=True)
-        .exclude(numero_mesa__exact='')
-        .exclude(estado__in=['cancelado', 'entregado'])
-        .exclude(tipo_pago='ticket_salon_temporal')
-        .exclude(nombre_cliente__istartswith='POS SALON')
-        .prefetch_related('items__producto')
-        .order_by('numero_mesa', 'fecha_creacion', 'id')
-    )
-
-    pedidos_web_salon_js = []
-
-    for pedido in pedidos_web_qs:
-        for detalle in pedido.items.all():
-            producto = detalle.producto
-            codigo = ''
-            nombre = 'Producto eliminado'
-            producto_id = 0
-
-            if producto:
-                producto_id = producto.id
-                codigo = producto.codigo_rapido if producto.codigo_rapido else str(producto.id)
-                nombre = producto.nombre
-
-            pedidos_web_salon_js.append({
-                'mesa': str(pedido.numero_mesa or '').strip(),
-                'pedido_id': pedido.id,
-                'detalle_id': detalle.id,
-                'producto_id': producto_id,
-                'codigo': codigo,
-                'nombre': nombre,
-                'precio': float(detalle.precio_unitario or 0),
-                'cantidad': int(detalle.cantidad or 1),
-                'origen': 'web',
-            })
-
-    return render(request, 'pedidos/salon.html', {
-        'mesas': range(1, 101),
-        'productos': productos_js,
-        'mozos': mozos_js,
-        'pedidos_web_salon': pedidos_web_salon_js,
-    })
-
+# SAN MARTIN - SALON POS UNIFICADO + COBRO A CUENTA + IMPRESION
 
 def imprimir_ticket_salon(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if not obtener_configuracion().salon_habilitado:
+        return JsonResponse({'status': 'error', 'mensaje': 'El módulo Salón / Mesas está desactivado.'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
     try:
@@ -1393,16 +1507,7 @@ def imprimir_ticket_salon(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
     if not isinstance(items, list) or not items:
         return JsonResponse({'status': 'error', 'mensaje': 'No hay productos para imprimir'}, status=400)
-    pedido = Pedido.objects.create(
-        estado='preparacion',
-        total=Decimal('0.00'),
-        nombre_cliente='POS SALON',
-        tipo_entrega='mesa',
-        numero_mesa=mesa,
-        mozo=mozo[:100],
-        tipo_pago='ticket_salon_temporal',
-        impreso_caja=False,
-    )
+    pedido = Pedido.objects.create(estado='preparacion', total=Decimal('0.00'), nombre_cliente='POS SALON', tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo[:100], tipo_pago='ticket_salon_temporal', impreso_caja=False)
     total_calculado = Decimal('0.00')
     detalles_creados = 0
     try:
@@ -1435,241 +1540,448 @@ def imprimir_ticket_salon(request):
                 precio = Decimal(str(producto.precio))
             if precio < 0:
                 precio = Decimal('0.00')
-            DetallePedido.objects.create(
-                pedido=pedido,
-                producto=producto,
-                cantidad=cantidad,
-                precio_unitario=precio,
-            )
+            DetallePedido.objects.create(pedido=pedido, producto=producto, cantidad=cantidad, precio_unitario=precio)
             total_calculado += precio * cantidad
             detalles_creados += 1
         if detalles_creados == 0:
             pedido.delete()
-            return JsonResponse({
-                'status': 'error',
-                'mensaje': 'No se pudo relacionar ningún producto con la base de datos.',
-            }, status=400)
+            return JsonResponse({'status': 'error', 'mensaje': 'No se pudo relacionar ningún producto con la base de datos.'}, status=400)
         pedido.total = total_calculado
         pedido.save(update_fields=['total'])
-        return JsonResponse({
-            'status': 'ok',
-            'ticket_id': pedido.id,
-            'mensaje': 'Ticket enviado a la cola de la caja.',
-        })
+        return JsonResponse({'status': 'ok', 'ticket_id': pedido.id, 'mensaje': 'Ticket enviado a la cola de la caja.'})
     except Exception as error:
         pedido.delete()
-        return JsonResponse({
-            'status': 'error',
-            'mensaje': 'Error preparando el ticket: ' + str(error),
-        }, status=500)
+        return JsonResponse({'status': 'error', 'mensaje': 'Error preparando el ticket: ' + str(error)}, status=500)
+
+
+def _salon_items_pedidos_web():
+    """Pending cash orders at a numbered table, excluding POS-origin transactions."""
+    pedidos = (Pedido.objects.filter(tipo_entrega='mesa', tipo_pago='efectivo')
+        .exclude(numero_mesa__isnull=True).exclude(numero_mesa__exact='')
+        .exclude(estado__in=['cancelado', 'entregado'])
+        .exclude(nombre_cliente__istartswith='POS SALON')
+        .prefetch_related('items__producto')
+        .order_by('fecha_creacion','id'))
+    salida = []
+    for pedido in pedidos:
+        mesa = str(pedido.numero_mesa or '').strip()
+        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+            continue
+        for detalle in pedido.items.all():
+            if detalle.cantidad <= 0:
+                continue
+            producto = detalle.producto
+            salida.append({
+                'mesa': str(int(mesa)), 'pedido_id': pedido.id,
+                'detalle_id': detalle.id, 'producto_id': producto.id if producto else 0,
+                'codigo': (producto.codigo_rapido or str(producto.pk)) if producto else '',
+                'nombre': producto.nombre if producto else 'Producto eliminado',
+                'precio': float(detalle.precio_unitario), 'cantidad': detalle.cantidad,
+                'origen': 'web',
+            })
+    return salida
+
+
+def salon_pedidos_web_api(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error', 'mensaje':'No autorizado'}, status=403)
+    if not obtener_configuracion().salon_habilitado:
+        return JsonResponse({'status':'error','mensaje':'Salón desactivado'}, status=403)
+    if request.method != 'GET':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    respuesta = JsonResponse({'status':'ok','items':_salon_items_pedidos_web()})
+    respuesta['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return respuesta
+
+
+def salon(request):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+    if not obtener_configuracion().salon_habilitado:
+        messages.warning(request, 'El módulo Salón / Mesas está desactivado desde Configuración.')
+        return redirect('pedidos:panel_control')
+    productos_bd = Producto.objects.filter(disponible=True).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
+    productos_js = [{'id': producto.id, 'codigo': producto.codigo_rapido if producto.codigo_rapido else str(producto.id), 'nombre': producto.nombre, 'precio': float(producto.precio)} for producto in productos_bd]
+    mozos_js = [{'id': mozo.id, 'nombre': mozo.nombre} for mozo in Mozo.objects.all().order_by('nombre')]
+    cuentas_credito_js = [
+        {
+            'id': cuenta.id,
+            'nombre': cuenta.nombre,
+            'telefono': cuenta.telefono,
+            'saldo': float(cuenta.saldo_pos or Decimal('0.00')),
+        }
+        for cuenta in CuentaCorriente.objects.filter(activa=True)
+            .annotate(saldo_pos=Sum('movimientos__monto'))
+            .order_by('nombre', 'id')
+    ]
+    return render(request, 'pedidos/salon.html', {
+        'mesas': range(1,101), 'productos': productos_js,
+        'mozos': mozos_js, 'pedidos_web_salon': _salon_items_pedidos_web(),
+        'cuentas_corrientes_pos': cuentas_credito_js,
+    })
+
 
 # ===========================================================================
 # COBRO REAL DE MESAS - ENTRA AL CIERRE DE CAJA
 # ===========================================================================
 
+
 def cobrar_mesa_salon(request):
     if not request.session.get('dashboard_auth'):
-        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if not obtener_configuracion().salon_habilitado:
+        return JsonResponse({'status':'error','mensaje':'Salón desactivado'}, status=403)
     if request.method != 'POST':
-        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
-
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     try:
-        payload = json.loads(request.body.decode('utf-8') or '{}')
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return JsonResponse({'status': 'error', 'mensaje': 'JSON inválido'}, status=400)
-
-    mesa = str(payload.get('mesa', '')).strip()
-    mozo = str(payload.get('mozo', '')).strip()
-    tipo_pago = str(payload.get('tipo_pago', '')).strip().lower()
-    modo_fiscal = bool(payload.get('modo_fiscal'))
-    items = payload.get('items', [])
-    medios_validos = {'efectivo', 'mercadopago', 'debito'}
-
-    if not mesa:
-        return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
-    if tipo_pago not in medios_validos:
-        return JsonResponse({'status': 'error', 'mensaje': 'Elegí un medio de pago válido.'}, status=400)
-    if not isinstance(items, list) or not items:
-        return JsonResponse({'status': 'error', 'mensaje': 'No hay productos para cobrar'}, status=400)
+        data = json.loads(request.body.decode('utf-8') or '{}')
+        mesa = str(data.get('mesa','')).strip()
+        medio = str(data.get('tipo_pago','')).lower().strip()
+        mozo = str(data.get('mozo','')).strip()[:100]
+        fiscal = bool(data.get('modo_fiscal'))
+        items = data.get('items', [])
+        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+            raise ValueError('Mesa inválida.')
+        mesa = str(int(mesa))
+        if medio not in ('efectivo', 'mercadopago', 'debito', 'cuenta_corriente'):
+            raise ValueError('Elegí un medio de pago válido.')
+        if not isinstance(items, list) or not items:
+            raise ValueError('No hay productos para cobrar.')
+        es_cuenta_corriente = medio == 'cuenta_corriente'
+        cuenta_credito_id = None
+        operacion_id = ''
+        if es_cuenta_corriente:
+            if fiscal:
+                raise ValueError('El cierre fiscal no puede registrarse como cuenta corriente.')
+            try:
+                cuenta_credito_id = int(data.get('cuenta_corriente_id') or 0)
+            except (TypeError, ValueError):
+                raise ValueError('Elegí una persona para cargar la cuenta corriente.')
+            operacion_id = str(data.get('operacion_id') or '').strip()
+            if cuenta_credito_id <= 0 or not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
+                raise ValueError('Falta cliente o identificador de cobro válido.')
+    except (ValueError, UnicodeDecodeError, TypeError) as exc:
+        return JsonResponse({'status':'error','mensaje':str(exc)}, status=400)
 
     try:
         with transaction.atomic():
-            items_pos = []
-            web_pedido_ids = set()
-            web_detalles_por_id = {}
+            cuenta_credito = None
+            saldo_credito = None
+            if es_cuenta_corriente:
+                # En un reintento de red no volvemos a cobrar una deuda ya registrada.
+                movimiento_previo = MovimientoCuentaCorriente.objects.filter(
+                    operacion_id=operacion_id,
+                ).select_related('cuenta').first()
+                if movimiento_previo:
+                    if movimiento_previo.cuenta_id != cuenta_credito_id:
+                        raise ValueError('El identificador de cobro corresponde a otra cuenta.')
+                    return JsonResponse({
+                        'status': 'ok', 'reintento': True,
+                        'tipo_pago': 'cuenta_corriente',
+                        'cuenta_corriente_id': movimiento_previo.cuenta_id,
+                        'cuenta_corriente_nombre': movimiento_previo.cuenta.nombre,
+                        'cuenta_saldo': float(movimiento_previo.cuenta.saldo_actual),
+                        'total': float(-movimiento_previo.monto),
+                        'mensaje': 'El consumo ya estaba cargado en la cuenta corriente.',
+                        'comprobante_id': (movimiento_previo.comprobante_pos.pk if hasattr(movimiento_previo, 'comprobante_pos') else None),
+                    })
+                cuenta_credito = CuentaCorriente.objects.select_for_update().filter(
+                    pk=cuenta_credito_id, activa=True,
+                ).first()
+                if not cuenta_credito:
+                    raise ValueError('La cuenta corriente no existe o está desactivada.')
+            filas_pos = []
+            snapshot_items = []
+            web_solicitados = {}
+            for fila in items:
+                if not isinstance(fila,dict):
+                    raise ValueError('Hay productos inválidos.')
+                detalle_id = fila.get('detalle_id')
+                if detalle_id:
+                    try:
+                        did = int(detalle_id)
+                        pedido_id = int(fila.get('pedido_id') or 0)
+                        cantidad = int(fila.get('cantidad') or 0)
+                    except (TypeError, ValueError):
+                        raise ValueError('Datos de pedido web inválidos.')
+                    if did <= 0 or pedido_id <= 0 or cantidad <= 0 or did in web_solicitados:
+                        raise ValueError('Pedido web repetido o cantidad inválida.')
+                    web_solicitados[did] = (pedido_id, cantidad)
+                else:
+                    filas_pos.append(fila)
 
-            for item in items:
-                if not isinstance(item, dict):
-                    continue
+            web_por_pedido = {}
+            pedidos_web_bloqueados = {}
+            if web_solicitados:
+                # Bloquea primero la orden completa para evitar dobles cobros concurrentes.
+                ids_pedidos = {pid for pid, cant in web_solicitados.values()}
+                pedidos_web_bloqueados = {
+                    p.pk: p for p in Pedido.objects.select_for_update()
+                    .filter(pk__in=ids_pedidos).order_by('pk')
+                }
+                detalles = (DetallePedido.objects.select_for_update()
+                    .select_related('producto')
+                    .filter(pk__in=web_solicitados.keys())
+                    .order_by('pedido_id','pk'))
+                if detalles.count() != len(web_solicitados):
+                    raise ValueError('Un producto web ya no está disponible. Actualizá el salón.')
+                for d in detalles:
+                    pid, cant = web_solicitados[d.pk]
+                    pedido = pedidos_web_bloqueados.get(d.pedido_id)
+                    if pedido is None:
+                        raise ValueError('El pedido web ya no está disponible.')
+                    numero = str(pedido.numero_mesa or '').strip()
+                    if (pid != pedido.pk or not numero.isdigit() or str(int(numero)) != mesa
+                        or pedido.tipo_entrega != 'mesa' or pedido.tipo_pago != 'efectivo'
+                        or pedido.estado in ('cancelado','entregado')
+                        or (pedido.nombre_cliente or '').upper().startswith('POS SALON')
+                        or cant > d.cantidad):
+                        raise ValueError('El pedido web fue modificado o ya se cobró. Actualizá el salón.')
+                    web_por_pedido.setdefault(pid,[]).append((d,cant))
 
-                pedido_id = item.get('pedido_id')
-                detalle_id = item.get('detalle_id')
-
-                try:
-                    pedido_id_int = int(pedido_id) if pedido_id else 0
-                except (TypeError, ValueError):
-                    pedido_id_int = 0
-
-                try:
-                    detalle_id_int = int(detalle_id) if detalle_id else 0
-                except (TypeError, ValueError):
-                    detalle_id_int = 0
-
-                if pedido_id_int > 0:
-                    web_pedido_ids.add(pedido_id_int)
-                    if detalle_id_int > 0:
-                        web_detalles_por_id[detalle_id_int] = item
-                    continue
-
-                items_pos.append(item)
-
+            total_cobrado = Decimal('0.00')
+            cerrados = []
             pedido_pos = None
-            total_pos = Decimal('0.00')
-            detalles_creados = 0
-
-            if items_pos:
+            if filas_pos:
                 pedido_pos = Pedido.objects.create(
-                    estado='listo',
-                    total=Decimal('0.00'),
-                    nombre_cliente='POS SALON FISCAL' if modo_fiscal else 'POS SALON',
-                    tipo_entrega='mesa',
-                    numero_mesa=mesa[:10],
-                    mozo=mozo[:100],
-                    tipo_pago=tipo_pago,
-                    punto_venta=None,
-                    impreso_caja=False,
+                    estado='listo', total=Decimal('0.00'),
+                    nombre_cliente='POS SALON FISCAL' if fiscal else 'POS SALON',
+                    tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo,
+                    tipo_pago=medio, punto_venta=None, impreso_caja=es_cuenta_corriente,
                 )
-
-                for item in items_pos:
-                    if not isinstance(item, dict):
-                        continue
-
-                    producto = None
-                    producto_id = item.get('producto_id')
-                    codigo = str(item.get('codigo', '')).strip()
-
-                    if producto_id:
-                        try:
-                            producto = Producto.objects.filter(id=int(producto_id)).first()
-                        except (TypeError, ValueError):
-                            producto = None
+                subtotal=Decimal('0.00')
+                for item in filas_pos:
+                    try:
+                        producto_id = int(item.get('producto_id') or 0)
+                        codigo = str(item.get('codigo') or '').strip()
+                        cantidad = int(item.get('cantidad') or 0)
+                        precio = Decimal(str(item.get('precio')))
+                    except (TypeError, ValueError, InvalidOperation):
+                        raise ValueError('Precio o cantidad inválida.')
+                    producto = Producto.objects.filter(pk=producto_id).first() if producto_id else None
                     if producto is None and codigo:
                         producto = Producto.objects.filter(codigo_rapido=codigo).first()
                     if producto is None and codigo.isdigit():
-                        producto = Producto.objects.filter(id=int(codigo)).first()
-                    if producto is None:
-                        continue
+                        producto = Producto.objects.filter(pk=int(codigo)).first()
+                    if not producto or cantidad <= 0 or precio < 0:
+                        raise ValueError('Un producto del POS ya no es válido.')
+                    DetallePedido.objects.create(pedido=pedido_pos, producto=producto,
+                        cantidad=cantidad, precio_unitario=precio)
+                    snapshot_items.append({
+                        'cantidad': cantidad, 'nombre': producto.nombre,
+                        'unitario': str(precio), 'subtotal': str(precio*cantidad),
+                    })
+                    subtotal += precio*cantidad
+                pedido_pos.total=subtotal
+                pedido_pos.save(update_fields=['total'])
+                total_cobrado += subtotal
+                if not es_cuenta_corriente:
+                    cache.set(f'solo_cuenta_{pedido_pos.pk}',True,timeout=300)
+                if fiscal:
+                    cache.set(f'fiscal_{pedido_pos.pk}',True,timeout=300)
 
-                    try:
-                        cantidad = int(item.get('cantidad', 1))
-                    except (TypeError, ValueError):
-                        cantidad = 1
-                    if cantidad < 1:
-                        cantidad = 1
-
-                    try:
-                        precio = Decimal(str(item.get('precio', producto.precio)))
-                    except (InvalidOperation, TypeError, ValueError):
-                        precio = Decimal(str(producto.precio))
-                    if precio < 0:
-                        precio = Decimal('0.00')
-
-                    DetallePedido.objects.create(
-                        pedido=pedido_pos,
-                        producto=producto,
-                        cantidad=cantidad,
-                        precio_unitario=precio,
-                    )
-                    total_pos += precio * cantidad
-                    detalles_creados += 1
-
-                if detalles_creados == 0:
-                    pedido_pos.delete()
-                    pedido_pos = None
+            for pid, tomados in web_por_pedido.items():
+                pedido_web = pedidos_web_bloqueados[pid]
+                all_details = list(DetallePedido.objects.filter(pedido_id=pid).order_by('pk'))
+                cantidades = {d.pk: cant for d,cant in tomados}
+                es_total = all(d.pk in cantidades and cantidades[d.pk]==d.cantidad for d in all_details)
+                subtotal_web = sum((d.precio_unitario*cant for d,cant in tomados),Decimal('0.00'))
+                for d, cant in tomados:
+                    nombre_detalle = d.producto.nombre if d.producto else 'Producto eliminado'
+                    opciones = [str(getattr(d, campo, '') or '') for campo in (
+                        'variante_elegida', 'guarnicion_elegida', 'punto_coccion_elegido',
+                        'relleno_elegido', 'salsa_elegida', 'adicional_elegido', 'hielo_elegido',
+                    )]
+                    detalle_extra = ', '.join(opcion for opcion in opciones if opcion)
+                    snapshot_items.append({
+                        'cantidad': cant,
+                        'nombre': nombre_detalle + (f' ({detalle_extra})' if detalle_extra else ''),
+                        'unitario': str(d.precio_unitario),
+                        'subtotal': str(d.precio_unitario * cant),
+                    })
+                if es_total:
+                    pedido_web.estado='entregado'
+                    pedido_web.tipo_pago=medio
+                    pedido_web.mozo=mozo
+                    if es_cuenta_corriente:
+                        pedido_web.impreso_caja = True
+                    pedido_web.save(update_fields=['estado','tipo_pago','mozo','impreso_caja'] if es_cuenta_corriente else ['estado','tipo_pago','mozo'])
+                    cerrados.append(pid)
+                    if fiscal:
+                        cache.set(f'fiscal_{pid}',True,timeout=300)
                 else:
-                    pedido_pos.total = total_pos
-                    pedido_pos.save(update_fields=['total'])
-                    cache.set(f'solo_cuenta_{pedido_pos.id}', True, timeout=300)
-
-            total_web = Decimal('0.00')
-            pedidos_web_cerrados = []
-
-            if web_pedido_ids:
-                detalles_web = (
-                    DetallePedido.objects
-                    .select_for_update()
-                    .select_related('pedido', 'producto')
-                    .filter(
-                        pedido_id__in=web_pedido_ids,
-                        pedido__tipo_entrega='mesa',
+                    # Mantener la parte aún no cobrada en el pedido original.
+                    pagado=Pedido.objects.create(
+                        estado='entregado', total=subtotal_web, nombre_cliente='POS SALON PARCIAL',
+                        tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo,
+                        tipo_pago=medio, punto_venta=pedido_web.punto_venta,
+                        impreso_caja=es_cuenta_corriente,
                     )
+                    for detalle,cant in tomados:
+                        DetallePedido.objects.create(
+                            pedido=pagado,producto=detalle.producto,
+                            cantidad=cant,precio_unitario=detalle.precio_unitario,
+                            variante_elegida=detalle.variante_elegida,
+                            guarnicion_elegida=detalle.guarnicion_elegida,
+                            punto_coccion_elegido=detalle.punto_coccion_elegido,
+                            relleno_elegido=detalle.relleno_elegido,
+                            salsa_elegida=detalle.salsa_elegida,
+                            adicional_elegido=detalle.adicional_elegido,
+                            hielo_elegido=detalle.hielo_elegido,
+                        )
+                        if cant == detalle.cantidad:
+                            detalle.delete()
+                        else:
+                            detalle.cantidad -= cant
+                            detalle.save(update_fields=['cantidad'])
+                    pedido_web.total = sum((d.precio_unitario*d.cantidad for d in pedido_web.items.all()),Decimal('0.00'))
+                    pedido_web.save(update_fields=['total'])
+                    cerrados.append(pagado.pk)
+                    if fiscal:
+                        cache.set(f'fiscal_{pagado.pk}',True,timeout=300)
+                total_cobrado += subtotal_web
+
+            if not filas_pos and not web_por_pedido:
+                raise ValueError('No hay productos para cobrar.')
+
+            if es_cuenta_corriente:
+                if total_cobrado <= 0:
+                    raise ValueError('El consumo debe tener un importe mayor a cero.')
+                saldo_anterior = CuentaCorriente.objects.filter(pk=cuenta_credito.pk).aggregate(
+                    saldo=Sum('movimientos__monto'),
+                )['saldo'] or Decimal('0.00')
+                movimiento_credito = MovimientoCuentaCorriente.objects.create(
+                    cuenta=cuenta_credito,
+                    tipo='consumo',
+                    descripcion=f'Consumo Salón POS · Mesa {mesa}',
+                    monto=-total_cobrado,
+                    operacion_id=operacion_id,
+                )
+                saldo_credito = saldo_anterior - total_cobrado
+                comprobante_credito = ComprobanteCuentaCorriente.objects.create(
+                    cuenta=cuenta_credito, movimiento=movimiento_credito,
+                    tipo='consumo', cliente_nombre=cuenta_credito.nombre,
+                    mesa=mesa, mozo=mozo, items=snapshot_items,
+                    total=total_cobrado, saldo_anterior=saldo_anterior,
+                    saldo_posterior=saldo_credito,
                 )
 
-                for detalle in detalles_web:
-                    datos_item = web_detalles_por_id.get(detalle.id)
-
-                    if datos_item:
-                        try:
-                            cantidad = int(datos_item.get('cantidad', detalle.cantidad))
-                        except (TypeError, ValueError):
-                            cantidad = detalle.cantidad or 1
-                        if cantidad < 1:
-                            cantidad = 1
-
-                        try:
-                            precio = Decimal(str(datos_item.get('precio', detalle.precio_unitario)))
-                        except (InvalidOperation, TypeError, ValueError):
-                            precio = detalle.precio_unitario or Decimal('0.00')
-                        if precio < 0:
-                            precio = Decimal('0.00')
-
-                        detalle.cantidad = cantidad
-                        detalle.precio_unitario = precio
-                        detalle.save(update_fields=['cantidad', 'precio_unitario'])
-
-                pedidos_web = (
-                    Pedido.objects
-                    .select_for_update()
-                    .filter(
-                        id__in=web_pedido_ids,
-                        tipo_entrega='mesa',
-                    )
-                    .exclude(estado__in=['cancelado', 'entregado'])
-                )
-
-                for pedido_web in pedidos_web:
-                    total_pedido = Decimal('0.00')
-
-                    for detalle in pedido_web.items.all():
-                        total_pedido += Decimal(str(detalle.precio_unitario or 0)) * int(detalle.cantidad or 1)
-
-                    pedido_web.total = total_pedido
-                    pedido_web.estado = 'entregado'
-                    pedido_web.tipo_pago = tipo_pago
-                    pedido_web.mozo = mozo[:100]
-                    pedido_web.save(update_fields=['total', 'estado', 'tipo_pago', 'mozo'])
-
-                    total_web += total_pedido
-                    pedidos_web_cerrados.append(pedido_web.id)
-
-            if not pedido_pos and not pedidos_web_cerrados:
-                return JsonResponse({'status': 'error', 'mensaje': 'No se pudo registrar ningún producto.'}, status=400)
-
-            total_general = total_pos + total_web
-
-    except ValueError as error:
-        return JsonResponse({'status': 'error', 'mensaje': str(error)}, status=400)
-    except Exception as error:
-        return JsonResponse({
-            'status': 'error',
-            'mensaje': 'Error registrando el cobro: ' + str(error),
-        }, status=500)
-
-    return JsonResponse({
+    except ValueError as exc:
+        return JsonResponse({'status':'error','mensaje':str(exc)},status=400)
+    except Exception as exc:
+        return JsonResponse({'status':'error','mensaje':'No se pudo cerrar la mesa. Revisá los pedidos y probá otra vez.'},status=500)
+    respuesta = {
         'status': 'ok',
-        'pedido_id': pedido_pos.id if pedido_pos else (pedidos_web_cerrados[0] if pedidos_web_cerrados else None),
-        'pedidos_web_cerrados': pedidos_web_cerrados,
-        'total': float(total_general),
-        'tipo_pago': tipo_pago,
-        'mensaje': 'Mesa cerrada desde Salón POS.',
+        'pedido_id': pedido_pos.pk if pedido_pos else (cerrados[0] if cerrados else None),
+        'pedidos_web_cerrados': cerrados,
+        'total': float(total_cobrado),
+        'tipo_pago': medio,
+        'modo_fiscal': fiscal,
+        'mensaje': 'Consumo cargado en cuenta corriente.' if es_cuenta_corriente else 'Cobro registrado y mesa actualizada.',
+    }
+    if es_cuenta_corriente:
+        respuesta.update({
+            'cuenta_corriente_id': cuenta_credito.pk,
+            'cuenta_corriente_nombre': cuenta_credito.nombre,
+            'cuenta_saldo': float(saldo_credito),
+            'comprobante_id': comprobante_credito.pk,
+        })
+    return JsonResponse(respuesta)
+
+
+
+
+# ===========================================================================
+# STERAKFOOD V105 - COMPROBANTES DE DEUDA NO FISCALES
+# ===========================================================================
+
+def _token_ticketera_valido(request):
+    # Si se configura en Render y en la PC, protege datos personales del ticket.
+    token = os.environ.get('TICKETERA_PRINT_TOKEN', '').strip()
+    if not token:
+        return False  # el token es obligatorio para leer datos personales de la cola
+    recibido = request.headers.get('X-Ticketera-Token', '')
+    return secrets.compare_digest(token, recibido)
+
+
+def _resumen_ticket_comprobante(comprobante, id_cola):
+    return {
+        'id': id_cola,
+        'comprobante_id': comprobante.pk,
+        'tipo': comprobante.tipo,
+        'cliente': comprobante.cliente_nombre,
+        'mesa': comprobante.mesa,
+        'mozo': comprobante.mozo,
+        'fecha': localtime(comprobante.fecha).strftime('%d/%m/%Y %H:%M'),
+        'items': comprobante.items,
+        'total': str(comprobante.total),
+        'saldo_anterior': str(comprobante.saldo_anterior),
+        'saldo_posterior': str(comprobante.saldo_posterior),
+    }
+
+
+def imprimir_comprobante_cuenta(request, comprobante_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sesión vencida.'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido.'}, status=405)
+    comprobante = get_object_or_404(ComprobanteCuentaCorriente, pk=comprobante_id)
+    trabajo = ImpresionComprobanteCuenta.objects.create(comprobante=comprobante)
+    return JsonResponse({
+        'status': 'ok', 'cola_id': trabajo.pk,
+        'mensaje': 'Comprobante enviado a la cola de la ticketera de caja.',
     })
+
+
+def imprimir_estado_cuenta(request, cuenta_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sesión vencida.'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido.'}, status=405)
+    cuenta = get_object_or_404(CuentaCorriente, pk=cuenta_id)
+    with transaction.atomic():
+        saldo = CuentaCorriente.objects.filter(pk=cuenta_id).aggregate(
+            saldo=Sum('movimientos__monto')
+        )['saldo'] or Decimal('0.00')
+        ultimos = list(cuenta.movimientos.order_by('-fecha', '-pk')[:8])
+        items = [{
+            'cantidad': 1,
+            'nombre': m.descripcion or m.get_tipo_display(),
+            'unitario': str(m.monto), 'subtotal': str(m.monto),
+        } for m in reversed(ultimos)]
+        comprobante = ComprobanteCuentaCorriente.objects.create(
+            cuenta=cuenta, tipo='estado', cliente_nombre=cuenta.nombre,
+            items=items, total=Decimal('0.00'),
+            saldo_anterior=saldo, saldo_posterior=saldo,
+        )
+        trabajo = ImpresionComprobanteCuenta.objects.create(comprobante=comprobante)
+    return JsonResponse({
+        'status': 'ok', 'cola_id': trabajo.pk,
+        'mensaje': 'Estado de cuenta enviado a la ticketera.',
+    })
+
+
+def api_tickets_cuenta_pendientes(request):
+    if not _token_ticketera_valido(request):
+        return JsonResponse({'status': 'error', 'mensaje': 'Token de ticketera inválido'}, status=403)
+    pendientes = (ImpresionComprobanteCuenta.objects
+        .filter(impreso=False)
+        .select_related('comprobante')
+        .order_by('pk')[:30])
+    return JsonResponse({'status': 'ok', 'tickets': [
+        _resumen_ticket_comprobante(job.comprobante, job.pk)
+        for job in pendientes
+    ]})
+
+
+@csrf_exempt
+def api_ticket_cuenta_impreso(request, trabajo_id):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    if not _token_ticketera_valido(request):
+        return JsonResponse({'status': 'error', 'mensaje': 'Token de ticketera inválido'}, status=403)
+    actualizado = (ImpresionComprobanteCuenta.objects
+        .filter(pk=trabajo_id, impreso=False)
+        .update(impreso=True, fecha_impreso=timezone.now()))
+    return JsonResponse({'status': 'ok' if actualizado else 'error'})
+

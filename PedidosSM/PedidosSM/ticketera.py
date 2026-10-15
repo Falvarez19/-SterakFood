@@ -1,35 +1,47 @@
-# SISTEMA SM: servicio local de impresión de tickets
+import os
 import time
 import requests
 import winsound
-import textwrap
-import threading
+import textwrap 
+import threading 
 from datetime import datetime
-from escpos.printer import Win32Raw, Network
-from PIL import Image, ImageDraw
-import pystray
-URL_PENDIENTES = "https://buffetclubsm.com.ar/api/pedidos-pendientes/"
-URL_MARCAR = "https://buffetclubsm.com.ar/api/marcar-impreso/"
-IMPRESORA_CAJA = "FACTURA_PYTHON"
-IP_COCINA      = "192.168.200.250" # IP de la cocina
-IP_BARRA       = "192.168.200.198" # IP de la barra
-ANCHO_TICKET = 32
+from escpos.printer import Win32Raw, Network 
+from PIL import Image, ImageDraw 
+import pystray 
+
+BASE_URL = os.environ.get("TICKETERA_BASE_URL", "https://buffetclubsm.com.ar").rstrip("/")
+URL_PENDIENTES = f"{BASE_URL}/api/pedidos-pendientes/"
+URL_MARCAR = f"{BASE_URL}/api/marcar-impreso/"
+URL_TICKETS_CUENTA = f"{BASE_URL}/api/tickets-cuenta-pendientes/"
+URL_MARCAR_CUENTA = f"{BASE_URL}/api/marcar-ticket-cuenta-impreso/"
+TICKETERA_PRINT_TOKEN = os.environ.get('TICKETERA_PRINT_TOKEN', '').strip()
+
+NOMBRE_RESTAURANTE = os.environ.get("RESTAURANT_NAME", "BUFFET SAN MARTÍN").strip() or "BUFFET SAN MARTÍN"
+IMPRESORA_CAJA = os.environ.get("IMPRESORA_CAJA", "FACTURA_PYTHON")
+IP_COCINA = os.environ.get("IP_COCINA", "192.168.200.250")
+IP_BARRA = os.environ.get("IP_BARRA", "192.168.200.198")
+ANCHO_TICKET = int(os.environ.get("ANCHO_TICKET", "32")) 
+
 # Variable global para prender/apagar
 sistema_activo = True
+
 def hacer_ruido():
     for _ in range(3):
         winsound.Beep(2500, 300)
         time.sleep(0.1)
+
 def imprimir_ticket(impresora, pedido, tipo_ticket, items):
-    impresora.text('\x1b\x40')
+    impresora.text('\x1b\x40') 
     impresora.set(align='center', font='a', bold=True, double_height=True, double_width=False)
     impresora.text(f"--- {tipo_ticket} ---\n")
     impresora.set(align='center', font='a', bold=True, double_height=False, double_width=False)
     impresora.text(f"Hora: {pedido.get('hora', '')} hs\n")
     impresora.set(bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n")
+    
     entrega = str(pedido.get('entrega', '')).lower()
     cliente = str(pedido.get('cliente', '')).upper()
+    
     impresora.set(align='center', font='a', bold=True)
     if entrega == 'mesa':
         impresora.text("LLEVAR A:\n")
@@ -37,53 +49,66 @@ def imprimir_ticket(impresora, pedido, tipo_ticket, items):
         impresora.text(f"MESA {pedido.get('mesa', '?')}\n")
     else:
         impresora.text("RETIRO POR MOSTRADOR\n")
+        
     impresora.set(align='center', bold=True, double_height=False, double_width=False)
     for linea in textwrap.wrap(cliente, width=ANCHO_TICKET):
         impresora.text(f"{linea}\n")
+    
     impresora.set(align='left', font='a', bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n")
+    
     for item in items:
         nombre_crudo = item['nombre']
         if "(" in nombre_crudo and ")" in nombre_crudo:
             partes = nombre_crudo.split("(")
             plato_principal = partes[0].strip()
             opciones_texto = partes[1].replace(")", "").strip()
+            
             impresora.set(align='left', font='a', bold=True)
             for linea in textwrap.wrap(f"{item['cantidad']}x {plato_principal}", width=ANCHO_TICKET):
                 impresora.text(f"{linea}\n")
+            
             impresora.set(align='left', font='b', bold=False)
             lista_opciones = opciones_texto.split(" | ")
             for opcion in lista_opciones:
-                for op_linea in textwrap.wrap(f"   -> {opcion}", width=42):
+                for op_linea in textwrap.wrap(f"   -> {opcion}", width=42): 
                     impresora.text(f"{op_linea}\n")
         else:
             impresora.set(align='left', font='a', bold=True)
             for linea in textwrap.wrap(f"{item['cantidad']}x {nombre_crudo}", width=ANCHO_TICKET):
                 impresora.text(f"{linea}\n")
+    
     if "FALTA PAGAR" in pedido.get('pago', '') or "NO PAGADO" in pedido.get('pago', ''):
         impresora.text("-" * ANCHO_TICKET + "\n")
         impresora.set(align='center', font='a', bold=True)
         impresora.text("EFECTIVO - FALTA PAGAR\n")
+
     impresora.set(align='left', font='a', bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n\n\n\n")
     impresora.cut()
+
 def imprimir_ticket_cobro(impresora, pedido):
-    impresora.text('\x1b\x40')
+    impresora.text('\x1b\x40') 
     impresora.set(align='center', font='a', bold=False, double_height=False, double_width=False)
+    
     impresora.set(bold=True)
-    impresora.text("BUFFET SAN MARTIN\n")
+    impresora.text(NOMBRE_RESTAURANTE.upper() + "\n")
     impresora.set(bold=False)
+    
     fecha_str = datetime.now().strftime("%d/%m/%y %H:%M")
     impresora.text(f"{fecha_str} | Pedido #{pedido.get('id', '')}\n")
-    impresora.text(f"MESA: {pedido.get('mesa', '?')} | MOZO: CAJA\n")
+    mozo = pedido.get('mozo') or 'CAJA'
+    impresora.text(f"MESA: {pedido.get('mesa', '?')} | MOZO: {mozo}\n")
     impresora.text("-" * ANCHO_TICKET + "\n")
+    
     impresora.set(align='left', bold=True)
     impresora.text("Cant Detalle             Importe\n")
     impresora.set(bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n")
+    
     items = pedido.get('items_caja', [])
     for item in items:
-        desc = item['descripcion']
+        desc = item['descripcion'] 
         if "x " in desc:
             partes = desc.split("x ", 1)
             cant_str = partes[0].strip()
@@ -91,35 +116,44 @@ def imprimir_ticket_cobro(impresora, pedido):
         else:
             cant_str = "1"
             detalle_str = desc.upper()
+            
         try:
             cant_float = float(cant_str)
             cant_format = f"{cant_float:.0f}" if cant_float.is_integer() else f"{cant_float:.1f}"
         except:
             cant_format = cant_str[:3]
+            
         importe_num = item['subtotal'].replace('$', '').replace(',', '').strip()
         try: importe_str = f"{float(importe_num):.2f}"
         except: importe_str = importe_num
+            
         len_importe = len(importe_str)
         espacio_detalle = ANCHO_TICKET - 4 - 1 - len_importe - 1
+        
         if len(detalle_str) > espacio_detalle:
             lineas_detalle = textwrap.wrap(detalle_str, width=espacio_detalle)
             impresora.text(f"{cant_format:<4} {lineas_detalle[0].ljust(espacio_detalle)} {importe_str:>{len_importe}}\n")
             for l in lineas_detalle[1:]:
-                impresora.text(f"     {l}\n")
+                impresora.text(f"     {l}\n") 
         else:
             impresora.text(f"{cant_format:<4} {detalle_str.ljust(espacio_detalle)} {importe_str:>{len_importe}}\n")
+            
     impresora.text("-" * ANCHO_TICKET + "\n")
+    
     total_str = str(pedido.get('total', '0')).replace('$', '').replace(',', '.')
     try: total_float = float(total_str)
     except: total_float = 0.0
+        
     # 🔥 LÓGICA DE DESCUENTO 10% EFECTIVO (Sábado/Domingo 12-15hs) 🔥
     es_efectivo = "EFECTIVO" in str(pedido.get('pago', '')).upper()
     ahora = datetime.now()
     es_finde = ahora.weekday() in [5, 6]
     es_horario = 12 <= ahora.hour < 15
+    
     if es_efectivo and es_finde and es_horario:
         descuento = total_float * 0.10
         total_final = total_float - descuento
+        
         impresora.set(align='right', bold=False)
         impresora.text(f"SUBTOTAL: $ {total_float:.2f}\n")
         impresora.text(f"DESC. 10% EFECTIVO: -$ {descuento:.2f}\n")
@@ -128,11 +162,97 @@ def imprimir_ticket_cobro(impresora, pedido):
     else:
         impresora.set(align='right', bold=True)
         impresora.text(f"TOTAL: $ {total_float:.2f}\n")
+    
     impresora.set(align='center', bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n")
     impresora.text("NO VALIDO COMO FACTURA\n")
     impresora.text("\n\n\n\n")
     impresora.cut()
+
+
+
+# Comprobante no fiscal. Este camino no toca ventas, caja ni saldo contable.
+def imprimir_ticket_deuda(impresora, comprobante):
+    def moneda(numero):
+        try: return '$ ' + f'{float(numero):.2f}'
+        except (TypeError, ValueError): return '$ 0.00'
+
+    def linea_etiqueta(etiqueta, numero):
+        valor = moneda(numero)
+        espacio = max(1, ANCHO_TICKET - len(etiqueta) - len(valor))
+        impresora.text(etiqueta + ' ' * espacio + valor + '\n')
+
+    impresora.text('\x1b\x40')
+    impresora.set(align='center', font='a', bold=True, double_height=False, double_width=False)
+    impresora.text(NOMBRE_RESTAURANTE.upper() + '\n')
+    estado = comprobante.get('tipo') == 'estado'
+    impresora.text(('ESTADO DE CUENTA' if estado else 'COMPROBANTE CUENTA CORRIENTE') + '\n')
+    impresora.set(bold=False)
+    impresora.text(str(comprobante.get('fecha', '')) + '\n')
+    impresora.text('COMPROBANTE NO FISCAL\n')
+    impresora.text('-' * ANCHO_TICKET + '\n')
+    for linea in textwrap.wrap('CLIENTE: ' + str(comprobante.get('cliente', '')), width=ANCHO_TICKET):
+        impresora.text(linea + '\n')
+    if comprobante.get('mesa'):
+        impresora.text('MESA: ' + str(comprobante['mesa'])[:12] + '\n')
+    if comprobante.get('mozo'):
+        for linea in textwrap.wrap('MOZO: ' + str(comprobante['mozo']), width=ANCHO_TICKET):
+            impresora.text(linea + '\n')
+    impresora.text('-' * ANCHO_TICKET + '\n')
+    if estado: impresora.text('ULTIMOS MOVIMIENTOS\n')
+    else: impresora.text('DETALLE DEL CONSUMO\n')
+    for item in comprobante.get('items', []):
+        cant = str(item.get('cantidad', 1))
+        nombre = str(item.get('nombre', ''))
+        importe = moneda(item.get('subtotal', 0))
+        for linea in textwrap.wrap(cant + 'x ' + nombre, width=ANCHO_TICKET) or ['']:
+            impresora.text(linea + '\n')
+        impresora.set(align='right',bold=False)
+        impresora.text(importe + '\n')
+        impresora.set(align='left', bold=False)
+    impresora.text('-' * ANCHO_TICKET + '\n')
+    if not estado:
+        impresora.set(bold=True)
+        linea_etiqueta('CONSUMO A CUENTA:', comprobante.get('total', 0))
+        impresora.set(bold=False)
+        anterior = float(comprobante.get('saldo_anterior') or 0)
+        if anterior >= 0:
+            linea_etiqueta('A FAVOR ANTES:', anterior)
+        else:
+            linea_etiqueta('DEUDA ANTERIOR:', -anterior)
+    saldo = float(comprobante.get('saldo_posterior') or 0)
+    impresora.set(bold=True)
+    if saldo > 0: linea_etiqueta('SALDO A FAVOR:', saldo)
+    elif saldo < 0: linea_etiqueta('DEUDA TOTAL:', -saldo)
+    else: impresora.text('SALDO AL DIA: $ 0.00\n')
+    impresora.set(align='center', bold=False)
+    impresora.text('-' * ANCHO_TICKET + '\n')
+    impresora.text('NO VALIDO COMO FACTURA\n')
+    impresora.text('Documento informativo\n\n\n')
+    impresora.cut()
+
+
+def imprimir_pendientes_cuenta():
+    cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
+    respuesta = requests.get(URL_TICKETS_CUENTA, headers=cabeceras, timeout=10)
+    respuesta.raise_for_status()
+    datos = respuesta.json()
+    for comprobante in datos.get('tickets', []):
+        try:
+            imp_caja = Win32Raw(IMPRESORA_CAJA)
+            try:
+                imprimir_ticket_deuda(imp_caja, comprobante)
+            finally:
+                imp_caja.close()
+            confirmado = requests.post(
+                f"{URL_MARCAR_CUENTA}{comprobante['id']}/",
+                headers=cabeceras, timeout=10,
+            )
+            confirmado.raise_for_status()
+        except Exception as error:
+            # Si falla la impresora, NO marcar impreso: queda en cola.
+            print(f'Error imprimiendo ticket de deuda: {error}')
+
 # ====================================================================
 # 🔥 BUCLE QUE CORRE EN SEGUNDO PLANO 🔥
 # ====================================================================
@@ -146,34 +266,43 @@ def bucle_impresion():
                 if datos.get('status') == 'ok' and datos.get('pedidos'):
                     for pedido in datos['pedidos']:
                         hacer_ruido()
+                        
                         # 🔥 IMPRIME EN COCINA (AHORA SÍ VA POR RED A LA IP) 🔥
                         if len(pedido.get('items_cocina', [])) > 0:
                             try:
                                 imp_cocina = Network(IP_COCINA) # Acá estaba el error, ya está arreglado
                                 imprimir_ticket(imp_cocina, pedido, "COCINA", pedido['items_cocina'])
                                 imp_cocina.close()
-                            except Exception as e:
+                            except Exception as e: 
                                 print(f"Error en cocina: {e}")
+                                
                         # 🔥 IMPRIME EN BARRA (Va por RED a la IP de la barra) 🔥
                         if len(pedido.get('items_barra', [])) > 0:
                             try:
                                 imp_barra = Network(IP_BARRA)
                                 imprimir_ticket(imp_barra, pedido, "BARRA / CAFE", pedido['items_barra'])
                                 imp_barra.close()
-                            except Exception as e:
+                            except Exception as e: 
                                 print(f"Error en barra: {e}")
+                                
                         # IMPRIME LA CUENTA EN LA CAJA (Sigue en USB)
                         if pedido.get('imprimir_ticket_cobro'):
                             try:
                                 imp_caja = Win32Raw(IMPRESORA_CAJA)
                                 imprimir_ticket_cobro(imp_caja, pedido)
                                 imp_caja.close()
-                            except Exception as e:
+                            except Exception as e: 
                                 print(f"Error en caja: {e}")
+
                         requests.post(f"{URL_MARCAR}{pedido['id']}/", timeout=10)
-        except Exception:
+        except Exception: 
             pass
+        try:
+            imprimir_pendientes_cuenta()
+        except Exception as error:
+            print(f'No se pudo consultar cola de comprobantes: {error}')
         time.sleep(5)
+
 # ====================================================================
 # 🔥 DIBUJO Y MENÚ DEL RELOJ 🔥
 # ====================================================================
@@ -182,18 +311,24 @@ def crear_imagen_icono():
     dc = ImageDraw.Draw(image)
     dc.ellipse([(16, 16), (48, 48)], fill='#d4a373')
     return image
+
 def apagar_sistema(icon, item):
     global sistema_activo
     sistema_activo = False
     icon.stop()
+
 def iniciar_tray():
     menu = pystray.Menu(
         pystray.MenuItem('✅ Ticketera Activa', lambda: None, enabled=False),
         pystray.MenuItem('❌ Apagar Ticketera', apagar_sistema)
     )
+    
     icono = pystray.Icon("ticketera", crear_imagen_icono(), "Ticketera Buffet SM", menu)
+    
     hilo = threading.Thread(target=bucle_impresion, daemon=True)
     hilo.start()
+    
     icono.run()
+
 if __name__ == "__main__":
     iniciar_tray()
