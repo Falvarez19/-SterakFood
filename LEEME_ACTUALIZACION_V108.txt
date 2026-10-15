@@ -1,0 +1,24 @@
+SAN MARTIN v108 - CUENTAS CORRIENTES + SALON POS + TICKETS NO FISCALES
+
+Base: SisteMaSM(6).zip subido por el usuario.
+Se modifican ambas copias del proyecto incluidas en ese ZIP (PedidosSM/ y PedidosSM/PedidosSM/).
+
+Incluye:
+- Cuentas manuales, buscador, filtro, orden A-Z, plegables, pago/saldo a favor.
+- Salón POS unido con pedidos web, y asignación de consumos a deuda (total/parcial).
+- Comprobantes no fiscales de deuda: imprimir desde POS y reimprimir/estado desde Cuentas.
+- Protección contra doble cargo por operacion_id.
+- Impresión por la cola de caja de ticketera.py.
+- Conserva el contenido y diseño de San Martín, popups y menú público.
+
+INSTALACION:
+1) Hacer backup de base de datos y medios antes de aplicar cambios.
+2) Desde la carpeta que contiene manage.py: python manage.py migrate
+3) Reiniciar proceso Django/Render; ejecutar collectstatic donde corresponda.
+4) Reemplazar ticketera.py en PC de caja y reiniciar su proceso.
+5) OBLIGATORIO: configurar TICKETERA_PRINT_TOKEN idéntico en servidor y ticketera; si falta, no se descargarán comprobantes de deuda.
+6) Probar con clientes de prueba: consumo POS, pago parcial, deuda, reintento e impresión real.
+
+NOTA DE SEGURIDAD: La impresión y la cuenta corriente no equivalen a un comprobante fiscal.
+NOTA: Las mesas manuales siguen guardadas en el navegador; la sincronización web es solo para pedidos recibidos del menú.
+NOTA: No se modifican db.sqlite3, media, .env ni los archivos binarios/imagenes originales.

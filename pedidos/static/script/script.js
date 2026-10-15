@@ -1601,14 +1601,16 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
     if (deferredPrompt) {
         deferredPrompt.prompt();
         deferredPrompt = null;
-        document.getElementById('btn-instalar-nav').style.display = 'none';
+        document.getElementById('btn-instalar-nav').style.display = 'inline-flex';
     } else if (isIOS) {
-        clicsIOS++;
-        localStorage.setItem('clicsIOS', clicsIOS);
-        if (clicsIOS >= 1) { alert("Para tener el Buffet en tu inicio: Tocá el botón 'Compartir' (el cuadrado con la flecha) y elegí 'Agregar al inicio'."); }
+        // Safari/iOS no ofrece beforeinstallprompt.
+        alert("Para instalar Buffet San Martín: tocá Compartir y elegí 'Agregar a pantalla de inicio'.");
+    } else {
+        // En algunos navegadores el evento de instalación no está disponible.
+        alert("Si tu navegador permite instalar esta web, abrí su menú (⋮ o ⋯) y elegí 'Instalar app' o 'Agregar a pantalla de inicio'.");
     }
 });
-window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').style.display = 'none'; });
+window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').textContent = 'App instalada'; });
 // ==========================================================================
 // # SELECTOR DE CATEGORÍAS BUSCABLE
 // ========================================================================== 
@@ -2446,9 +2448,31 @@ function eliminarOpinion(opinionId, url) {
             id: Number(producto.id || 0),
             codigo: String(producto.codigo || producto.codigo_rapido || producto.id || ""),
             nombre: String(producto.nombre || "Producto"),
-            precio: Number(producto.precio || 0)
+            precio: Number(producto.precio || 0),
+            es_salon: Boolean(producto.es_salon)
         };
     });
+
+    // SM v111: cambios de precio/código del editor disponibles al instante
+    // para consumos NUEVOS. Las líneas ya agregadas mantienen el importe original.
+    window.addEventListener('salon-catalogo-actualizado', function (event) {
+        var item = event.detail || {};
+        var id = Number(item.id);
+        if (!id) return;
+        productos = productos.filter(function (p) {
+            return p.id !== id;
+        });
+        if (item.disponible) {
+            productos.push({
+                id: id,
+                codigo: String(item.codigo || id),
+                nombre: String(item.nombre || 'Producto'),
+                precio: Number(item.precio || 0),
+                es_salon: true
+            });
+        }
+    });
+
     var mozosData = document.getElementById("salon-mozos-data");
     var mozos = [];
     try {
@@ -2465,6 +2489,14 @@ function eliminarOpinion(opinionId, url) {
         };
     }).filter(function (mozo) {
         return (mozo.id && mozo.nombre);
+    });
+    var mozosNumerados = mozos.map(function (mozo, indice) {
+        return {
+            id: mozo.id,
+            nombre: mozo.nombre,
+            numero: indice + 1,
+            etiqueta: (indice + 1) + '. ' + mozo.nombre
+        };
     });
     // Clientes activos para el cobro a cuenta corriente.
     var cuentasCorrientesPOS = [];
@@ -2520,6 +2552,7 @@ function eliminarOpinion(opinionId, url) {
     var modalOverlay = document.getElementById("salon-modal-overlay");
     var btnCerrarComanda = document.getElementById("btn-cerrar-comanda");
     var btnCerrarComandaInferior = document.getElementById("btn-cerrar-comanda-inferior");
+    reconstruirSelectorMozos();
     function cargarCuentas() {
         var claves = [
             storageKey
@@ -2720,6 +2753,118 @@ function eliminarOpinion(opinionId, url) {
             }
         }, 70);
     }
+    function obtenerMozoPorId(mozoId) {
+        var id = Number(mozoId || 0);
+        return mozosNumerados.find(function (item) {
+            return Number(item.id) === id;
+        }) || null;
+    }
+    function obtenerMozoPorNumero(numeroMozo) {
+        var numero = Number(numeroMozo || 0);
+        return mozosNumerados.find(function (item) {
+            return Number(item.numero) === numero;
+        }) || null;
+    }
+    function reconstruirSelectorMozos() {
+        if (!selectorMozoMesa) return;
+        var actual = selectorMozoMesa.value || '';
+        var html = ['<option value="">Sin asignar</option>'];
+        mozosNumerados.forEach(function (mozo) {
+            html.push('<option value="' + mozo.id + '" data-numero="' + mozo.numero + '">' + escapar(mozo.etiqueta) + '</option>');
+        });
+        selectorMozoMesa.innerHTML = html.join('');
+        if (actual && selectorMozoMesa.querySelector('option[value="' + actual + '"]')) {
+            selectorMozoMesa.value = actual;
+        }
+    }
+    function abrirSelectorMozoMesa(numeroMesa, cuenta) {
+        if (!mozosNumerados.length) {
+            finalizarAperturaMesa(cuenta);
+            return;
+        }
+        var opcionesSelect = ['<option value="">Elegí un mozo...</option>'];
+        mozosNumerados.forEach(function (mozo) {
+            opcionesSelect.push('<option value="' + mozo.id + '" data-numero="' + mozo.numero + '">' + escapar(mozo.etiqueta) + '</option>');
+        });
+        Swal.fire({
+            title: 'Mesa ' + numeroMesa,
+            html:
+                '<div class="salon-mozo-popup">' +
+                    '<p class="salon-mozo-popup__texto">¿Qué mozo atiende esta mesa?</p>' +
+                    '<div class="salon-mozo-popup__grid">' +
+                        '<div class="salon-mozo-popup__campo">' +
+                            '<label for="swal-mozo-numero">Número de mozo</label>' +
+                            '<input id="swal-mozo-numero" class="swal2-input salon-mozo-popup__input" inputmode="numeric" autocomplete="off" placeholder="Ej: 1">' +
+                        '</div>' +
+                        '<div class="salon-mozo-popup__campo">' +
+                            '<label for="swal-mozo-select">O elegir de la lista</label>' +
+                            '<select id="swal-mozo-select" class="swal2-select salon-mozo-popup__select">' + opcionesSelect.join('') + '</select>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="salon-mozo-popup__ayuda">Podés escribir el número del mozo o elegirlo de la lista.</div>' +
+                '</div>',
+            showCancelButton: true,
+            confirmButtonText: 'Abrir mesa',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: 'var(--verde-sanmartin)',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)',
+            customClass: {
+                popup: 'salon-mozo-popup__swal'
+            },
+            didOpen: function () {
+                var popup = Swal.getPopup();
+                if (!popup) return;
+                var inputNumero = popup.querySelector('#swal-mozo-numero');
+                var selectMozo = popup.querySelector('#swal-mozo-select');
+                if (inputNumero) {
+                    inputNumero.focus();
+                    inputNumero.select();
+                    inputNumero.addEventListener('input', function () {
+                        this.value = this.value.replace(/\D+/g, '');
+                        var encontrado = obtenerMozoPorNumero(this.value);
+                        selectMozo.value = encontrado ? String(encontrado.id) : '';
+                    });
+                    inputNumero.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            Swal.clickConfirm();
+                        }
+                    });
+                }
+                if (selectMozo) {
+                    selectMozo.addEventListener('change', function () {
+                        var elegido = obtenerMozoPorId(this.value);
+                        if (elegido && inputNumero) {
+                            inputNumero.value = String(elegido.numero);
+                        }
+                    });
+                }
+            },
+            preConfirm: function () {
+                var popup = Swal.getPopup();
+                var inputNumero = popup.querySelector('#swal-mozo-numero');
+                var selectMozo = popup.querySelector('#swal-mozo-select');
+                var numero = (inputNumero && inputNumero.value || '').trim();
+                var idElegido = (selectMozo && selectMozo.value || '').trim();
+                var mozo = numero ? obtenerMozoPorNumero(numero) : obtenerMozoPorId(idElegido);
+                if (!mozo) {
+                    Swal.showValidationMessage('Ingresá un número válido o elegí un mozo de la lista.');
+                    return false;
+                }
+                return mozo.id;
+            }
+        }).then(function (resultado) {
+            if (!resultado.isConfirmed) {
+                mesaActual = null;
+                borrarMesaActualGuardada();
+                enfocarMesaRapida();
+                return;
+            }
+            asignarMozoCuenta(cuenta, resultado.value);
+            finalizarAperturaMesa(cuenta);
+        });
+    }
     function enfocarCantidad() {
         window.setTimeout(function () {
             if (inputCant) {
@@ -2778,10 +2923,7 @@ function eliminarOpinion(opinionId, url) {
         abrirComanda();
     }
     function asignarMozoCuenta(cuenta, mozoId) {
-        var id = Number(mozoId || 0);
-        var mozo = mozos.find(function (item) {
-            return Number(item.id) === id;
-        });
+        var mozo = obtenerMozoPorId(mozoId);
         if (!mozo) {
             cuenta.mozo_id = null;
             cuenta.mozo_nombre = "";
@@ -2812,41 +2954,12 @@ function eliminarOpinion(opinionId, url) {
         }
         mesaActual = String(numeroInt);
         var cuenta = normalizarCuenta(mesaActual);
-        if (cuenta.mozo_nombre || !mozos.length) {
+        // v121: usar la ventana de mozos numerados (1, 2, 3...) en vez del selector antiguo.
+        if (cuenta.mozo_nombre || !mozosNumerados.length) {
             finalizarAperturaMesa(cuenta);
             return;
         }
-        var opciones = {};
-        mozos.forEach(function (mozo) {
-            opciones[String(mozo.id)] = mozo.nombre;
-        });
-        Swal.fire({
-            title: "Mesa " + mesaActual,
-            text: "\u00BFQu\u00E9 mozo atiende esta mesa?",
-            input: "select",
-            inputOptions: opciones,
-            inputPlaceholder: "Seleccion\u00E1 un mozo",
-            showCancelButton: true,
-            confirmButtonText: "Abrir mesa",
-            cancelButtonText: "Cancelar",
-            confirmButtonColor: "var(--verde-sanmartin)",
-            background: "var(--card-bg)",
-            color: "var(--text-color)",
-            inputValidator: function (valor) {
-                if (!valor)
-                    return "Seleccion\u00E1 el mozo de la mesa.";
-                return null;
-            }
-        }).then(function (resultado) {
-            if (!resultado.isConfirmed) {
-                mesaActual = null;
-                borrarMesaActualGuardada();
-                enfocarMesaRapida();
-                return;
-            }
-            asignarMozoCuenta(cuenta, resultado.value);
-            finalizarAperturaMesa(cuenta);
-        });
+        abrirSelectorMozoMesa(mesaActual, cuenta);
     }
     function liberarMesaActual() {
         var numeroMesa = mesaActual;
@@ -2954,7 +3067,9 @@ function eliminarOpinion(opinionId, url) {
             var codigo = String(producto.codigo).toLowerCase();
             var nombre = String(producto.nombre).toLowerCase();
             if (codigo === texto) {
-                exactos.unshift(producto);
+                // Ante el mismo codigo en web y Salon, elegir el articulo del Salon.
+                if (producto.es_salon) exactos.unshift(producto);
+                else exactos.push(producto);
                 return;
             }
             if (codigo.indexOf(texto) === 0) {
@@ -3332,11 +3447,14 @@ function eliminarOpinion(opinionId, url) {
             title: titulo || 'Registrar cobro',
             html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
                   '<div style="font-size:1.55rem;font-weight:900;margin-bottom:14px;">' + dinero(total) + '</div>',
+            // Mantener el radio de SweetAlert para conservar los cobros actuales.
+            // CSS aislado evita la franja blanca y dispone opciones en tarjetas 2 x 2.
             input: 'radio', inputOptions: opciones,
+            customClass: { popup: 'salon-cobro-alert' },
             inputValidator: function (valor) { return !valor ? 'Elegí el medio de cobro.' : null; },
             showCancelButton: true,
             confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar',
-            confirmButtonColor: 'var(--naranja-sterak)',
+            confirmButtonColor: 'var(--verde-sanmartin, #188659)',
             background: 'var(--card-bg)', color: 'var(--text-color)'
         }).then(function (res) {
             if (!res.isConfirmed || res.value !== 'cuenta_corriente') return res;
@@ -4507,19 +4625,21 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 
 
+
 // ==========================================================================
-// SISTEMA SM - POPUP MULTI IMAGEN (solo agregado)
+// SISTEMA SM V107 - POPUP SECUENCIAL CON X
+// X = siguiente imagen. En la última X, cierra el popup.
 // ==========================================================================
 
 (function () {
-    function iniciarPopupCarouselSM() {
+    function iniciarPopupSecuencialSM() {
         var modal = document.getElementById('modal-bienvenida-menu');
 
-        if (!modal || modal.dataset.carouselSm === '1') {
+        if (!modal || modal.dataset.popupSecuencialV107 === '1') {
             return;
         }
 
-        modal.dataset.carouselSm = '1';
+        modal.dataset.popupSecuencialV107 = '1';
 
         var slides = Array.prototype.slice.call(
             modal.querySelectorAll('.bienvenida-popup-slide')
@@ -4529,6 +4649,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
         var btnPrev = modal.querySelector('[data-popup-prev]');
         var btnNext = modal.querySelector('[data-popup-next]');
+        var botonCerrar = document.getElementById('btn-cerrar-bienvenida-menu');
         var index = 0;
 
         function mostrar(n) {
@@ -4536,7 +4657,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            index = (n + slides.length) % slides.length;
+            index = Math.max(0, Math.min(n, slides.length - 1));
 
             slides.forEach(function (slide, i) {
                 slide.classList.toggle('is-active', i === index);
@@ -4547,48 +4668,79 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
+        function cerrarModal() {
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('bienvenida-menu-abierta');
+        }
+
         if (btnPrev) {
-            btnPrev.addEventListener('click', function () {
+            btnPrev.addEventListener('click', function (event) {
+                event.preventDefault();
                 mostrar(index - 1);
             });
         }
 
         if (btnNext) {
-            btnNext.addEventListener('click', function () {
-                mostrar(index + 1);
+            btnNext.addEventListener('click', function (event) {
+                event.preventDefault();
+
+                if (index < slides.length - 1) {
+                    mostrar(index + 1);
+                } else {
+                    mostrar(0);
+                }
             });
         }
 
         dots.forEach(function (dot, i) {
-            dot.addEventListener('click', function () {
+            dot.addEventListener('click', function (event) {
+                event.preventDefault();
                 mostrar(i);
             });
         });
 
-        if (slides.length > 1) {
-            window.setInterval(function () {
-                if (
-                    modal.classList.contains('is-open')
-                    ||
-                    modal.getAttribute('aria-hidden') === 'false'
-                ) {
-                    mostrar(index + 1);
+        if (botonCerrar) {
+            botonCerrar.addEventListener('click', function (event) {
+                // Frenamos el cierre viejo para que la X primero pase al siguiente popup.
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.stopImmediatePropagation) {
+                    event.stopImmediatePropagation();
                 }
-            }, 4200);
+
+                if (slides.length > 1 && index < slides.length - 1) {
+                    mostrar(index + 1);
+                    return;
+                }
+
+                cerrarModal();
+            }, true);
         }
+
+        // Siempre arranca en la primera imagen cuando se abre.
+        var observer = new MutationObserver(function () {
+            if (modal.classList.contains('is-open')) {
+                mostrar(0);
+            }
+        });
+
+        observer.observe(modal, {
+            attributes: true,
+            attributeFilter: ['class']
+        });
 
         mostrar(0);
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', iniciarPopupCarouselSM);
+        document.addEventListener('DOMContentLoaded', iniciarPopupSecuencialSM);
     } else {
-        iniciarPopupCarouselSM();
+        iniciarPopupSecuencialSM();
     }
 
-    window.addEventListener('load', iniciarPopupCarouselSM);
+    window.addEventListener('load', iniciarPopupSecuencialSM);
 })();
-
 
 // ==========================================================================
 // SISTEMA SM V97 - PRECIO RÁPIDO ROBUSTO
@@ -4885,3 +5037,361 @@ document.addEventListener('DOMContentLoaded', function () {
             }).finally(function () {boton.disabled=false;});
     });
 })();
+
+
+// ==========================================================================
+// SAN MARTÍN V111 - EDITOR RÁPIDO DEL CATÁLOGO PRIVADO DE SALÓN
+// ==========================================================================
+(function () {
+    'use strict';
+
+    function iniciarEditorSalonV111() {
+        var panel = document.getElementById('salon-editor-codigos');
+        if (!panel || panel.dataset.editorSalonV111 === '1') return;
+        panel.dataset.editorSalonV111 = '1';
+
+        var inputBuscar = document.getElementById('salon-catalogo-buscar');
+        var lista = document.getElementById('salon-catalogo-lista');
+        var contador = document.getElementById('salon-catalogo-contador');
+        var mensaje = document.getElementById('salon-catalogo-mensaje');
+        var recargar = document.getElementById('salon-catalogo-recargar');
+        var productos = [];
+        var cargando = false;
+        var cargado = false;
+        var maxVisibles = 40;
+
+        function normalizar(valor) {
+            return String(valor || '').normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLocaleLowerCase('es').trim();
+        }
+        function escapar(valor) {
+            return String(valor === undefined || valor === null ? '' : valor)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function avisar(texto, error) {
+            mensaje.textContent = texto || '';
+            mensaje.classList.toggle('is-error', Boolean(error));
+        }
+        function tokenCsrf() {
+            var campo = document.querySelector('#salon-csrf-form input[name="csrfmiddlewaretoken"]');
+            if (campo && campo.value) return campo.value;
+            var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+            return match ? decodeURIComponent(match[1]) : '';
+        }
+        function precioVisible(valor) {
+            // Base de datos usa punto decimal. Se permite editar el importe.
+            return String(valor === undefined || valor === null ? '0' : valor);
+        }
+        function renderizar() {
+            lista.textContent = '';
+            if (!cargado) return;
+
+            var busqueda = normalizar(inputBuscar.value);
+            var palabras = busqueda.split(/\s+/).filter(Boolean);
+            var encontrados = productos.filter(function (producto) {
+                var campo = normalizar(producto.codigo + ' ' + producto.nombre);
+                return palabras.every(function (p) { return campo.indexOf(p) !== -1; });
+            });
+            contador.textContent = encontrados.length + ' de ' + productos.length + ' productos';
+            if (!encontrados.length) {
+                var p = document.createElement('p');
+                p.className = 'salon-catalogo__vacio';
+                p.textContent = 'No encontramos productos con ese código o nombre.';
+                lista.appendChild(p);
+                return;
+            }
+            encontrados.slice(0, maxVisibles).forEach(function (producto) {
+                var fila = document.createElement('article');
+                fila.className = 'salon-catalogo__fila';
+                fila.dataset.id = producto.id;
+                fila.innerHTML =
+                    '<div class="salon-catalogo__identidad">' +
+                      '<span class="salon-catalogo__codigo">#' + escapar(producto.codigo) + '</span>' +
+                      '<div class="salon-catalogo__nombre">' + escapar(producto.nombre) +
+                      (!producto.disponible ? ' <small class="salon-catalogo__inactivo">Inactivo</small>' : '') +
+                      '</div>' +
+                    '</div>' +
+                    '<label class="salon-catalogo__precio-label">Precio $' +
+                      '<input class="salon-catalogo__precio" type="text" inputmode="decimal" aria-label="Precio de ' +
+                      escapar(producto.nombre) + '" value="' + escapar(precioVisible(producto.precio)) + '">' +
+                    '</label>' +
+                    '<div class="salon-catalogo__acciones">' +
+                      '<button type="button" class="salon-catalogo__guardar">Guardar</button>' +
+                      '<button type="button" class="salon-catalogo__editar" aria-expanded="false">Editar</button>' +
+                    '</div>' +
+                    '<div class="salon-catalogo__extras" hidden>' +
+                      '<label>Código<input type="text" class="salon-catalogo__codigo-input" inputmode="numeric" maxlength="20" value="' + escapar(producto.codigo) + '"></label>' +
+                      '<label>Nombre<input type="text" class="salon-catalogo__nombre-input" maxlength="200" value="' + escapar(producto.nombre) + '"></label>' +
+                      '<label class="salon-catalogo__disponibilidad"><input class="salon-catalogo__activo" type="checkbox"' +
+                        (producto.disponible ? ' checked' : '') + '> Disponible en Salón POS</label>' +
+                    '</div>';
+                var inputPrecio = fila.querySelector('.salon-catalogo__precio');
+                var botonGuardar = fila.querySelector('.salon-catalogo__guardar');
+                var botonEditar = fila.querySelector('.salon-catalogo__editar');
+                var extras = fila.querySelector('.salon-catalogo__extras');
+                var inputCodigo = fila.querySelector('.salon-catalogo__codigo-input');
+                var inputNombre = fila.querySelector('.salon-catalogo__nombre-input');
+                var inputActivo = fila.querySelector('.salon-catalogo__activo');
+
+                function guardar() {
+                    if (botonGuardar.disabled) return;
+                    var datos = {
+                        codigo: inputCodigo.value.trim(),
+                        nombre: inputNombre.value.trim(),
+                        precio: inputPrecio.value.trim(),
+                        disponible: inputActivo.checked
+                    };
+                    if (!datos.nombre || !datos.codigo || !datos.precio) {
+                        avisar('Completá el código, el nombre y el precio.', true);
+                        return;
+                    }
+                    botonGuardar.disabled = true;
+                    botonEditar.disabled = true;
+                    botonGuardar.textContent = 'Guardando...';
+                    avisar('');
+                    fetch(panel.dataset.editUrlTemplate.replace('999999', String(producto.id)), {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-CSRFToken': tokenCsrf(),
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(datos)
+                    }).then(function (res) {
+                        return res.json().then(function (data) {
+                            if (!res.ok || data.status !== 'ok') {
+                                throw Error(data.mensaje || 'No se pudo guardar.');
+                            }
+                            return data;
+                        });
+                    }).then(function (data) {
+                        var actualizado = data.producto;
+                        producto.codigo = actualizado.codigo;
+                        producto.nombre = actualizado.nombre;
+                        producto.precio = actualizado.precio;
+                        producto.disponible = actualizado.disponible;
+                        fila.querySelector('.salon-catalogo__codigo').textContent = '#' + producto.codigo;
+                        fila.querySelector('.salon-catalogo__nombre').textContent = producto.nombre;
+                        inputPrecio.value = precioVisible(producto.precio);
+                        extras.hidden = true;
+                        botonEditar.setAttribute('aria-expanded', 'false');
+                        botonEditar.textContent = 'Editar';
+                        fila.classList.add('is-guardado');
+                        setTimeout(function () { fila.classList.remove('is-guardado'); }, 1700);
+                        avisar(data.mensaje || 'Cambios guardados.');
+
+                        // Hace que el buscador del POS utilice el nuevo precio sin recargar.
+                        window.dispatchEvent(new CustomEvent('salon-catalogo-actualizado', {
+                            detail: actualizado
+                        }));
+                    }).catch(function (error) {
+                        avisar(error.message || 'Error de conexión. Intentá otra vez.', true);
+                    }).finally(function () {
+                        botonGuardar.disabled = false;
+                        botonEditar.disabled = false;
+                        botonGuardar.textContent = 'Guardar';
+                    });
+                }
+
+                botonGuardar.addEventListener('click', guardar);
+                botonEditar.addEventListener('click', function () {
+                    extras.hidden = !extras.hidden;
+                    botonEditar.setAttribute('aria-expanded', String(!extras.hidden));
+                    botonEditar.textContent = extras.hidden ? 'Editar' : 'Cerrar';
+                    if (!extras.hidden) inputCodigo.focus();
+                });
+                [inputPrecio, inputCodigo, inputNombre].forEach(function (input) {
+                    input.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            guardar();
+                        }
+                    });
+                });
+                lista.appendChild(fila);
+            });
+            if (encontrados.length > maxVisibles) {
+                var aviso = document.createElement('p');
+                aviso.className = 'salon-catalogo__vacio';
+                aviso.textContent = 'Mostrando los primeros ' + maxVisibles + ' resultados. Escribí más para encontrar otro artículo.';
+                lista.appendChild(aviso);
+            }
+        }
+        function cargar() {
+            if (cargando) return;
+            cargando = true;
+            avisar('Cargando productos...');
+            fetch(panel.dataset.listUrl, {credentials: 'same-origin', cache: 'no-store'})
+                .then(function (res) {
+                    return res.json().then(function (data) {
+                        if (!res.ok || data.status !== 'ok') throw Error(data.mensaje || 'No se pudo cargar el catálogo.');
+                        return data;
+                    });
+                })
+                .then(function (data) {
+                    productos = data.productos || [];
+                    cargado = true;
+                    avisar('');
+                    renderizar();
+                })
+                .catch(function (error) { avisar(error.message, true); })
+                .finally(function () { cargando = false; });
+        }
+
+        panel.addEventListener('toggle', function () {
+            if (panel.open && !cargado) cargar();
+        });
+        inputBuscar.addEventListener('input', renderizar);
+        recargar.addEventListener('click', cargar);
+        if (panel.open) cargar();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarEditorSalonV111);
+    } else {
+        iniciarEditorSalonV111();
+    }
+})();
+
+
+/* ==========================================================================
+   SAN MARTIN V118 — WHEEL SCROLL EN COMANDA DEL SALON
+   ========================================================================== */
+(function () {
+    function iniciarWheelComandaSalon() {
+        var modal = document.getElementById('salon-comanda-modal');
+        var lista = document.getElementById('lista-comanda');
+        if (!modal || !lista || modal.dataset.wheelScrollInit === '1') return;
+        modal.dataset.wheelScrollInit = '1';
+
+        modal.addEventListener('wheel', function (event) {
+            if (!lista || lista.hidden) return;
+            if (lista.scrollHeight <= lista.clientHeight) return;
+
+            var editable = event.target.closest('input, textarea, select');
+            var estaEnLista = !!event.target.closest('#lista-comanda');
+            if (estaEnLista) return;
+            if (editable && !event.target.closest('.salon-pos__actionbar--pos')) return;
+
+            lista.scrollTop += event.deltaY;
+            event.preventDefault();
+        }, { passive: false });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarWheelComandaSalon);
+    } else {
+        iniciarWheelComandaSalon();
+    }
+})();
+
+// SAN MARTIN V120 — Ventanas independientes para Mozos, Importar y Editar catálogo.
+(function () {
+    function iniciarModalesSalonV120() {
+        var salon = document.getElementById('salon-pos');
+        if (!salon || salon.dataset.herramientasV120 === '1') return;
+        salon.dataset.herramientasV120 = '1';
+        var modalActual = null;
+        var botonAnterior = null;
+        function cerrar() {
+            if (!modalActual) return;
+            var bloque = modalActual.querySelector('details.salon-pos__tool');
+            if (bloque) bloque.open = false;
+            modalActual.hidden = true;
+            modalActual.setAttribute('aria-hidden', 'true');
+            modalActual = null;
+            document.body.classList.remove('salon-tools-modal-open');
+            if (botonAnterior && document.contains(botonAnterior)) botonAnterior.focus();
+            botonAnterior = null;
+        }
+        function abrir(tipo, boton) {
+            var modal = document.getElementById('salon-tool-dialog-' + tipo);
+            if (!modal) return;
+            cerrar();
+            modalActual = modal;
+            botonAnterior = boton;
+            modal.hidden = false;
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('salon-tools-modal-open');
+            var bloque = modal.querySelector('details.salon-pos__tool');
+            if (bloque) bloque.open = true; // El editor AJAX escucha este 'toggle'.
+            var foco = modal.querySelector('input[type="text"],input[type="search"],input[type="file"],.salon-pos__tool-cerrar');
+            if (foco) foco.focus({preventScroll: true});
+        }
+        salon.addEventListener('click', function (event) {
+            var abrirBoton = event.target.closest('[data-salon-tool-open]');
+            if (abrirBoton) {
+                event.preventDefault();
+                abrir(abrirBoton.getAttribute('data-salon-tool-open'), abrirBoton);
+                return;
+            }
+            if (event.target.closest('[data-salon-tool-close]')) {
+                event.preventDefault();
+                cerrar();
+            }
+        });
+        document.addEventListener('keydown', function (event) {
+            if (!modalActual) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                cerrar();
+                return;
+            }
+            if (event.key !== 'Tab') return;
+            var selectores = 'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]';
+            var posibles = Array.prototype.slice.call(modalActual.querySelectorAll(selectores));
+            var visibles = posibles.filter(function (el) { return el.getClientRects().length > 0; });
+            if (!visibles.length) return;
+            var primero = visibles[0], ultimo = visibles[visibles.length - 1];
+            if (event.shiftKey && document.activeElement === primero) { event.preventDefault(); ultimo.focus(); }
+            else if (!event.shiftKey && document.activeElement === ultimo) { event.preventDefault(); primero.focus(); }
+        }, true);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarModalesSalonV120);
+    else iniciarModalesSalonV120();
+})();
+
+/* SM v124 - Teclado de la comanda */
+document.addEventListener('keydown', function(e) {
+    const modal = document.getElementById('salon-comanda-modal');
+    const input = document.getElementById('buscador');
+    const lista = document.getElementById('lista-sugerencias');
+
+    if (!modal?.classList.contains('is-open') ||
+        document.activeElement !== input) return;
+
+    if (e.key === 'Enter') {
+        if (['..', '//', '*'].includes(input.value.trim())) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        let opcion = lista?.querySelector(
+            '.salon-pos__sugerencia.is-activa, .salon-pos__sugerencia'
+        );
+
+        if (!opcion) {
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            opcion = lista?.querySelector('.salon-pos__sugerencia');
+        }
+
+        opcion?.click();
+    }
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        if (lista?.classList.contains('is-visible')) {
+            input.value = '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        } else {
+            document.getElementById('btn-cerrar-comanda')?.click();
+        }
+    }
+}, true);
