@@ -7685,3 +7685,145 @@ body:has(.panel-titulo-principal) .navbar {
         height: 24px !important;
     }
 }
+
+
+/* ==========================================================================
+   SAN MARTIN V117 — ACCESOS RAPIDOS SALON / CUENTAS
+   ========================================================================== */
+.salon-pos__atajos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 14px;
+}
+.salon-pos__atajo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--borde, #34383f);
+    background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01));
+    color: var(--text-color, #fff);
+    font-weight: 800;
+    text-decoration: none;
+    transition: transform .18s ease, border-color .18s ease, background .18s ease;
+}
+.salon-pos__atajo:hover {
+    transform: translateY(-1px);
+    border-color: var(--dorado-sanmartin, #f6c055);
+    background: rgba(246,192,85,.08);
+}
+.salon-pos__atajo--cuentas { border-color: rgba(34,197,94,.35); }
+.salon-pos__atajo--mesas { border-color: rgba(246,192,85,.35); }
+.salon-pos__atajo--panel { border-color: rgba(59,130,246,.28); }
+
+.salon-pos__herramientas-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 0 18px;
+}
+.salon-pos__tool {
+    margin: 0;
+    border-radius: 16px;
+    border: 1px solid var(--borde, #363b43);
+    background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01));
+    overflow: hidden;
+    box-shadow: 0 10px 26px rgba(0,0,0,.14);
+}
+.salon-pos__tool > summary {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 15px 16px !important;
+}
+.salon-pos__tool-main {
+    display: grid;
+    gap: 4px;
+}
+.salon-pos__tool-main strong {
+    font-size: 1rem;
+    color: var(--text-color, #fff);
+    line-height: 1.15;
+}
+.salon-pos__tool-main small {
+    color: var(--texto-mutado, #aab1bc);
+    font-size: .82rem;
+    line-height: 1.35;
+}
+.salon-pos__tool-action {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(246,192,85,.28);
+    background: rgba(246,192,85,.08);
+    color: var(--dorado-sanmartin, #f6c055) !important;
+    font-size: .78rem !important;
+    font-weight: 800 !important;
+}
+.salon-pos__tool[open] {
+    border-color: rgba(246,192,85,.35);
+    background: linear-gradient(180deg, rgba(246,192,85,.08), rgba(255,255,255,.01));
+}
+.salon-pos__tool form,
+.salon-pos__tool .salon-catalogo__contenido,
+.salon-pos__tool .salon-pos__personal-contenido {
+    border-top: 1px solid rgba(255,255,255,.06);
+}
+
+.cuentas-panel__atajos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 14px;
+}
+.cuentas-panel__atajo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(246,192,85,.28);
+    background: rgba(246,192,85,.07);
+    color: var(--text-color, #fff);
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+}
+.cuentas-panel__atajo:hover {
+    border-color: var(--dorado-sanmartin, #f6c055);
+    background: rgba(246,192,85,.13);
+}
+.cuentas-panel__atajo--secundario {
+    background: rgba(255,255,255,.03);
+    border-color: var(--borde, #34383f);
+}
+
+@media (max-width: 980px) {
+    .salon-pos__herramientas-grid {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 720px) {
+    .salon-pos__atajos,
+    .cuentas-panel__atajos {
+        flex-direction: column;
+    }
+    .salon-pos__atajo,
+    .cuentas-panel__atajo {
+        width: 100%;
+    }
+    .salon-pos__tool > summary {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

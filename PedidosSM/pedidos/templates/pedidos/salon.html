@@ -67,9 +67,32 @@
 
     </div>
 
+    <div class="salon-pos__atajos">
+        <a href="{% url 'pedidos:panel_control' %}?tab=cuentas#tab-cuentas"
+           class="salon-pos__atajo salon-pos__atajo--cuentas"
+           onclick="localStorage.setItem('tabDashboardActiva','cuentas')">
+            💳 Ir a Cuentas
+        </a>
+        <a href="#grilla-mesas" class="salon-pos__atajo salon-pos__atajo--mesas">
+            🍽 Ver Mesas
+        </a>
+        <a href="{% url 'pedidos:panel_control' %}" class="salon-pos__atajo salon-pos__atajo--panel"
+           onclick="localStorage.setItem('tabDashboardActiva','inicio')">
+            ← Volver al Panel
+        </a>
+    </div>
+
+    <div class="salon-pos__herramientas-grid">
+
     <!-- Gestor de mozos dentro del mismo Salón POS, sin pestaña Mesas duplicada -->
-    <details class="salon-pos__personal" id="salon-gestion-mozos">
-        <summary>👤 Mozos del turno <span>Gestionar personal ▾</span></summary>
+    <details class="salon-pos__personal salon-pos__tool" id="salon-gestion-mozos">
+        <summary>
+            <div class="salon-pos__tool-main">
+                <strong>👤 Mozos del turno</strong>
+                <small>Alta rápida y administración del personal del salón.</small>
+            </div>
+            <span class="salon-pos__tool-action">Gestionar ▾</span>
+        </summary>
         <div class="salon-pos__personal-contenido">
             <form action="{% url 'pedidos:agregar_mozo' %}" id="salon-form-agregar-mozo" method="post">
                 {% csrf_token %}
@@ -87,8 +110,14 @@
     </details>
 
     <!-- Importar los codigos viejos DTMax SOLO al Salon. No publica en el menu web. -->
-    <details class="salon-pos__importacion" id="salon-importador-codigos">
-        <summary>📋 Códigos antiguos del Salón <span>Importar CSV ▾</span></summary>
+    <details class="salon-pos__importacion salon-pos__tool" id="salon-importador-codigos">
+        <summary>
+            <div class="salon-pos__tool-main">
+                <strong>📋 Códigos antiguos del Salón</strong>
+                <small>Importá el CSV del sistema viejo solo para el POS del salón.</small>
+            </div>
+            <span class="salon-pos__tool-action">Importar CSV ▾</span>
+        </summary>
         <form action="{% url 'pedidos:importar_codigos_salon' %}" method="post" enctype="multipart/form-data"
               onsubmit="return confirm('¿Importar códigos al Salón POS? Los productos actuales y los del menú público no se modificarán.');">
             {% csrf_token %}
@@ -101,10 +130,16 @@
 
 
     <!-- SM v111: los productos con códigos DTMax se editan sin afectar el menú web. -->
-    <details class="salon-pos__catalogo" id="salon-editor-codigos"
+    <details class="salon-pos__catalogo salon-pos__tool" id="salon-editor-codigos"
              data-list-url="{% url 'pedidos:catalogo_salon_api' %}"
              data-edit-url-template="{% url 'pedidos:editar_producto_salon' 999999 %}">
-        <summary>✏️ Editar precios y productos <span>Buscar por código o nombre ▾</span></summary>
+        <summary>
+            <div class="salon-pos__tool-main">
+                <strong>✏️ Editar precios y productos</strong>
+                <small>Buscá por código o nombre y actualizá el salón sin tocar el menú público.</small>
+            </div>
+            <span class="salon-pos__tool-action">Editar catálogo ▾</span>
+        </summary>
         <div class="salon-catalogo__contenido">
             <div class="salon-catalogo__barra">
                 <label for="salon-catalogo-buscar">Buscar producto
@@ -121,6 +156,8 @@
             <div id="salon-catalogo-lista" class="salon-catalogo__lista" aria-label="Productos internos del salón"></div>
         </div>
     </details>
+
+    </div>
 
     <section class="salon-pos__card salon-pos__mesas-panel">
 
