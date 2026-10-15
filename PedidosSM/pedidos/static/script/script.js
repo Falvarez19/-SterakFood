@@ -5167,3 +5167,35 @@ document.addEventListener('DOMContentLoaded', function () {
         iniciarEditorSalonV111();
     }
 })();
+
+
+/* ==========================================================================
+   SAN MARTIN V118 — WHEEL SCROLL EN COMANDA DEL SALON
+   ========================================================================== */
+(function () {
+    function iniciarWheelComandaSalon() {
+        var modal = document.getElementById('salon-comanda-modal');
+        var lista = document.getElementById('lista-comanda');
+        if (!modal || !lista || modal.dataset.wheelScrollInit === '1') return;
+        modal.dataset.wheelScrollInit = '1';
+
+        modal.addEventListener('wheel', function (event) {
+            if (!lista || lista.hidden) return;
+            if (lista.scrollHeight <= lista.clientHeight) return;
+
+            var editable = event.target.closest('input, textarea, select');
+            var estaEnLista = !!event.target.closest('#lista-comanda');
+            if (estaEnLista) return;
+            if (editable && !event.target.closest('.salon-pos__actionbar--pos')) return;
+
+            lista.scrollTop += event.deltaY;
+            event.preventDefault();
+        }, { passive: false });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarWheelComandaSalon);
+    } else {
+        iniciarWheelComandaSalon();
+    }
+})();
