@@ -23,7 +23,9 @@
     data-print-url="{% url 'pedidos:imprimir_ticket_salon' %}"
 
     data-charge-url="{% url 'pedidos:cobrar_mesa_salon' %}"
+    data-fiscal-draft-url="{% url 'pedidos:fiscal_guardar_borrador' %}"
     data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"
+    {% if sm_local_mode %}data-backup-url="{% url 'pedidos:respaldo_mesas_local_api' %}"{% endif %}
 
 >
 
@@ -34,6 +36,7 @@
             <h1>Control de Salón 🍽️</h1>
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
+            {% if sm_local_mode %}<span id="sm-local-save-state" class="sm-local-save">Cargando respaldo de mesas...</span>{% endif %}
 
         </div>
 
@@ -83,6 +86,11 @@
     </div>
 
     <div class="salon-pos__herramientas-grid" aria-label="Herramientas del Salón">
+      <a href="{% url 'pedidos:fiscal_preparacion' %}" class="salon-pos__herramienta-boton" style="text-decoration:none" title="Preparación fiscal - no emite comprobantes">
+        <span class="salon-pos__herramienta-icono" aria-hidden="true">🧾</span>
+        <span class="salon-pos__herramienta-textos"><strong>Preparación fiscal</strong><small>Datos del emisor y borradores. Sin emisión ARCA.</small></span>
+        <span class="salon-pos__herramienta-flecha" aria-hidden="true">↗</span>
+      </a>
       <button type="button" class="salon-pos__herramienta-boton" data-salon-tool-open="mozos" aria-haspopup="dialog" aria-controls="salon-tool-dialog-mozos">
         <span class="salon-pos__herramienta-icono" aria-hidden="true">👥</span>
         <span class="salon-pos__herramienta-textos"><strong>Gestionar mozos</strong><small>Asigná y administrá a los mozos.</small></span>
@@ -538,7 +546,7 @@
             <div class="salon-pos__atajos-v115" aria-label="Atajos de caja">
                 <span><b>..</b> imprimir ticket</span>
                 <span><b>//</b> cobrar</span>
-                <span><b>*</b> cierre fiscal</span>
+                <span><b>* / **</b> borrador fiscal (NO emite)</span>
                 <span><b>F2</b> dividir cuenta</span>
             </div>
 

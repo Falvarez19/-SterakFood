@@ -8206,3 +8206,40 @@ body.salon-tools-modal-open {overflow:hidden !important;}
     .navbar .btn-nav-ghost { padding-inline: 7px; }
     .navbar .icono-clima { font-size: .85rem; }
 }
+
+/* San Martín v130 — pantalla de preparación fiscal. CSS separado del HTML. */
+.fiscal-prep{max-width:980px;margin:32px auto;padding:0 18px;color:var(--text-color)}
+.fiscal-prep__cabecera{margin-bottom:20px}
+.fiscal-prep h1{font-size:clamp(1.5rem,3vw,2rem);margin:0 0 14px}
+.fiscal-prep h2{font-size:1.2rem;margin:0 0 12px}
+.fiscal-prep__cabecera p,.fiscal-prep__tarjeta p{line-height:1.5}
+.fiscal-prep__alerta{padding:14px 16px;border:1px solid #cc9f36;border-radius:12px;background:rgba(204,159,54,.10)}
+.fiscal-prep__mensaje{padding:10px 13px;border:1px solid currentColor;border-radius:9px}
+.fiscal-prep__tarjeta{padding:22px;margin:0 0 22px;border:1px solid var(--borde,#afb7ae);border-radius:14px;background:var(--card-bg)}
+.fiscal-prep__form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:18px}
+.fiscal-prep__form label{display:block;font-weight:600;min-width:0}
+.fiscal-prep__form input,.fiscal-prep__form select{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border-radius:8px;border:1px solid #a7aaa7;background:var(--card-bg);color:var(--text-color)}
+.fiscal-prep__guardar{border:0;border-radius:9px;padding:13px 16px;background:#167c56;color:white;cursor:pointer;font-weight:700;grid-column:1/-1}
+.fiscal-prep__tabla-wrap{width:100%;overflow-x:auto}
+.fiscal-prep__tabla{width:100%;border-collapse:collapse;min-width:550px}
+.fiscal-prep__tabla th,.fiscal-prep__tabla td{padding:10px 12px;text-align:left;border-bottom:1px solid #a5ada580}
+.fiscal-prep__nota{font-size:.88rem;opacity:.85;margin-top:20px}
+@media(max-width:650px){.fiscal-prep__form{grid-template-columns:1fr}.fiscal-prep__tarjeta{padding:15px}}
+
+/* San Martín v131: estado de diagnóstico ARCA (sin estilos embebidos). */
+.fiscal-prep__estado{margin-top:12px;line-height:1.5;overflow-wrap:anywhere}
+.fiscal-prep__estado--ok{color:#19b887;font-weight:650}
+.fiscal-prep__estado--aviso{color:#b78a17;font-weight:650}
+.fiscal-prep__estado--error{color:#db5757;font-weight:650}
+.fiscal-prep__guardar:disabled{opacity:.6;cursor:wait}
+
+/* Caja v135: recordatorio de fuente de datos. No depender de Internet. */
+.sm-offline-banner { background:#153928; color:#f4fce9; text-align:center;
+  font-family:system-ui,sans-serif; font-weight:750; padding:9px 12px;
+  position:relative; z-index:10010; border-bottom:2px solid #52b788; }
+.sm-local-save { display:inline-block; font-size:12px; padding:4px 8px;
+  border:1px solid #52746d; border-radius:7px; color:inherit; }
+.sm-local-save.is-error { color:#f36b6b; font-weight:bold; }
+
+/* v136: respetar el boton manual del panel, ahora en un form POST seguro. */
+.panel-inicio-v4__herramientas-botones .panel-accion-pedidos-manuales { margin: 0; display: inline-flex; }

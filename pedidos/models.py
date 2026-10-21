@@ -257,3 +257,87 @@ class ImpresionComprobanteCuenta(models.Model):
         ordering = ['fecha_creacion', 'id']
         verbose_name = 'Impresión pendiente de cuenta'
         verbose_name_plural = 'Impresiones pendientes de cuenta'
+
+
+# SAN MARTÍN v130: primera etapa de migración fiscal desde DTMaxNet.
+# IMPORTANTE: estos modelos NO emiten facturas ni representan comprobantes autorizados.
+class ConfiguracionFiscal(models.Model):
+    """Datos públicos del emisor para preparar la futura integración con ARCA."""
+    CONDICIONES_IVA = [
+        ('ri', 'Responsable inscripto'),
+        ('monotributo', 'Monotributista'),
+        ('exento', 'Exento'),
+        ('otro', 'Otra condición'),
+    ]
+    razon_social = models.CharField(max_length=180, blank=True, default='')
+    cuit = models.CharField(max_length=11, blank=True, default='')
+    condicion_iva = models.CharField(max_length=20, choices=CONDICIONES_IVA, default='ri')
+    punto_venta_referencia = models.PositiveIntegerField(null=True, blank=True,
+        help_text='Solo referencia del sistema anterior. No asigna ni habilita un punto de venta en ARCA.')
+    domicilio_fiscal = models.CharField(max_length=220, blank=True, default='')
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Configuración fiscal (preparación)'
+        verbose_name_plural = 'Configuración fiscal (preparación)'
+
+    def __str__(self):
+        return self.razon_social or 'Datos fiscales pendientes de confirmar'
+
+
+class BorradorFiscal(models.Model):
+    """Copia preliminar para auditoría; nunca una factura válida."""
+    operacion_id = models.UUIDField(unique=True, editable=False)
+    mesa = models.CharField(max_length=10)
+    mozo = models.CharField(max_length=100, blank=True, default='')
+    items = models.JSONField(default=list)
+    total_estimado = models.DecimalField(max_digits=12, decimal_places=2)
+    estado = models.CharField(max_length=20, default='borrador', editable=False)
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Borrador fiscal NO EMITIDO'
+        verbose_name_plural = 'Borradores fiscales NO EMITIDOS'
+        ordering = ['-fecha_creacion']
+
+    def __str__(self):
+        return f'Mesa {self.mesa} · BORRADOR SIN CAE #{self.pk}'
+
+
+class RespaldoMesasLocal(models.Model):
+    """Copia de emergencia de comandas abiertas de una unica terminal.
+
+    Exclusivo del modo local. No reemplaza un futuro modelo multi-caja.
+    """
+    version = models.PositiveBigIntegerField(default=0)
+    datos = models.JSONField(default=dict)
+    modificado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Respaldo de mesas local'
+
+
+# Replica de lectura de los pedidos QR recibidos en Render.
+# NO crear Pedido ni DetallePedido locales: no contabilizar ventas dos veces.
+class PedidoQRRemoto(models.Model):
+    origen_id = models.PositiveBigIntegerField(unique=True)
+    estado = models.CharField(max_length=20, blank=True)
+    cliente = models.CharField(max_length=100, blank=True)
+    telefono = models.CharField(max_length=20, blank=True)
+    tipo_pago = models.CharField(max_length=50, blank=True)
+    entrega = models.CharField(max_length=50, blank=True)
+    mesa = models.CharField(max_length=10, blank=True)
+    mostrador = models.CharField(max_length=80, blank=True)
+    total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    fecha_remota = models.DateTimeField()
+    productos = models.JSONField(default=list)
+    ultima_consulta = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-fecha_remota', '-origen_id']
+
+
+class EstadoSyncQR(models.Model):
+    ultima_conexion = models.DateTimeField(null=True, blank=True)
+    ultimo_error = models.CharField(max_length=250, blank=True)
+    ultima_cantidad = models.PositiveIntegerField(default=0)

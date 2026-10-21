@@ -36,6 +36,9 @@
         >
             🧾 Salón POS
         </a>
+        {% if sm_local_mode %}
+        <button class="panel-tab-btn" onclick="abrirTab('qr', this)" id="btn-tab-qr">📲 Pedidos QR</button>
+        {% endif %}
         <button class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">🍔 Menú</button>
         <button class="panel-tab-btn" onclick="abrirTab('mostradores', this)" id="btn-tab-mostradores">🏪 Mostradores</button>
         <button class="panel-tab-btn" onclick="abrirTab('opiniones', this)" id="btn-tab-opiniones">
@@ -48,6 +51,8 @@
         <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">⚙️ Configuración</button>
     </div>
 
+    {% include 'pedidos/qr_local_panel.html' %}
+
     <!-- # TAB INICIO -->
     <div id="tab-inicio" class="tab-content">
         <section class="panel-inicio-v4 panel-inicio-v4--sm">
@@ -58,6 +63,9 @@
                     <p>Resumen general. Para navegar usá solo las pestañas de abajo.</p>
                 </div>
 
+                {% if sm_local_mode %}
+                <div class="panel-inicio-v4__estado">🖥️ POS local · <span id="smqr-home-sync">Pedidos QR: esperando sincronización</span></div>
+                {% else %}
                 <div class="panel-inicio-v4__estado {% if buffet_habilitado %}is-online{% else %}is-offline{% endif %}">
                     {% if buffet_habilitado %}
                         🟢 Pedidos online activos
@@ -65,6 +73,7 @@
                         🔴 Pedidos online pausados
                     {% endif %}
                 </div>
+                {% endif %}
             </div>
 
             <div class="panel-inicio-v4__cards">
@@ -100,9 +109,16 @@
                 </div>
 
                 <div class="panel-inicio-v4__herramientas-botones">
-                    <a href="{% url 'pedidos:cambiar_estado_global' %}" id="btn-estado-global" class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}">
-                        {{ buffet_habilitado|yesno:"🔴 Pausar pedidos,🟢 Activar pedidos" }}
-                    </a>
+                    {% if not sm_local_mode %}
+                    <form method="post" action="{% url 'pedidos:cambiar_estado_global' %}" class="panel-accion-pedidos-manuales">
+                        {% csrf_token %}
+                        <button type="submit" id="btn-estado-global" class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}">
+                            {{ buffet_habilitado|yesno:"🔴 Pausar pedidos,🟢 Activar pedidos" }}
+                        </button>
+                    </form>
+                    {% else %}
+                    <small>Pedidos web: usar el panel público en Render (cuando tengas internet).</small>
+                    {% endif %}
 
                     <a href="{% url 'pedidos:descargar_backup' %}">📦 Backup</a>
 
@@ -124,7 +140,7 @@
                     font-size: 1.3rem;
                 "
             >
-                Historial del día
+                Pedidos web / mostradores
             </h3>
             <a
                 href="{% url 'pedidos:eliminar_todo_historial' %}"
@@ -1031,18 +1047,22 @@
                     <span>Solo se aplica al pago en efectivo.</span>
                 </div>
                 <div>
-                    <strong>🕐 Cierre automático</strong>
-                    <span>Al llegar la hora, pausa los pedidos.</span>
+                    <strong>🔒 Solo control manual</strong>
+                    <span>Cerrar la pestaña o quedarse sin internet no pausa ni cancela pedidos.</span>
                 </div>
             </div>
 
             <div class="config-grupo">
                 <h3>🛒 Ventas</h3>
+                {% if sm_local_mode %}
+                <p>🖥️ Este panel es LOCAL. Para pausar o activar pedidos por celular, ingresá al panel público de Render con internet o datos móviles. El estado local no controla la web.</p>
+                {% else %}
                 <label class="config-fila">
-                    <span><strong>Aceptar pedidos online</strong><small>Pausa o habilita los pedidos desde el menú público.</small></span>
+                    <span><strong>Aceptar pedidos online</strong><small>Lo decidís vos desde el panel. El estado se guarda en la nube aunque cierres la web.</small></span>
                     <input type="checkbox" data-config-campo="buffet_habilitado" {% if configuracion.buffet_habilitado %}checked{% endif %}>
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
+                {% endif %}
 
                 <div class="config-fila config-fila--con-campo">
                     <span><strong>Descuento en efectivo</strong><small>Se aplica cuando el switch está activo.</small></span>
@@ -1058,17 +1078,8 @@
             </div>
 
             <div class="config-grupo">
-                <h3>🕐 Horarios</h3>
-                <div class="config-fila config-fila--con-campo">
-                    <span><strong>Cierre automático</strong><small>Desactiva los pedidos a esa hora y quedan pausados hasta que los vuelvas a activar.</small></span>
-                    <div class="config-control-doble">
-                        <input class="config-input" type="time" value="{{ configuracion.hora_cierre|time:'H:i' }}" data-config-campo="hora_cierre">
-                        <label class="config-switch-label" title="Activar cierre automático">
-                            <input type="checkbox" data-config-campo="cierre_automatico_activo" {% if configuracion.cierre_automatico_activo %}checked{% endif %}>
-                            <i class="config-switch" aria-hidden="true"></i>
-                        </label>
-                    </div>
-                </div>
+                <h3>🛡️ Pedidos sin cierre automático</h3>
+                <p>La web pública mantiene el estado de pedidos que elegiste manualmente. Si no hay internet en el buffet, los pedidos web pueden seguir entrando a Render y no serán visibles localmente hasta volver la conexión. Los pedidos ya creados no se cancelan al pausar.</p>
             </div>
 
             <div class="config-grupo">

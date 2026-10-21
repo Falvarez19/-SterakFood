@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=127">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=135">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -32,10 +32,17 @@
         }
     </script>
 
+    {% if sm_local_mode %}
+    <script src="{% static 'vendor/sweetalert2.all.min.js' %}"></script>
+    {% else %}
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    {% endif %}
 </head>
 
 <body class="bloquear-scroll">
+    {% if sm_local_mode %}
+    <div class="sm-offline-banner" role="status">🟢 CAJA LOCAL · Funciona sin internet · Las ventas de esta PC no se sincronizan con Render</div>
+    {% endif %}
     <!-- PANTALLA DE CARGA MODERNA - mantiene GIF y colores San Martín -->
     <div id="pantalla-carga">
         <div class="loader-container-sm">
@@ -215,7 +222,7 @@
     </div>
 
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
-    <script src="{% static 'script/script.js' %}?v=126"></script>
+    <script src="{% static 'script/script.js' %}?v=135"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

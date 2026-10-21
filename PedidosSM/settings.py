@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-8rap(l^@enrgtv&^(7^bn(3ro7d3unq=k&zu)3rr%gm3&+)+mi'
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 ALLOWED_HOSTS = [
     'buffetclubsm.onrender.com',
     'buffetclubsm.com.ar',
@@ -53,6 +53,7 @@ TEMPLATES = [
             'context_processors': [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
+                'pedidos.context_processors.modo_local',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -100,3 +101,35 @@ MEDIA_ROOT = os.environ.get(
 )
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# -----------------------------------------------------------------------
+# SAN MARTIN v135 — SERVIDOR AUTONOMO EN EL LOCAL
+# Solo se activa desde el iniciador local: NO cambia los datos de Render.
+# -----------------------------------------------------------------------
+SM_LOCAL_MODE = os.getenv('SM_LOCAL_MODE') == '1'
+if SM_LOCAL_MODE:
+    LOCAL_DATA = BASE_DIR / 'datos_locales'
+    LOCAL_DATA.mkdir(exist_ok=True)
+    secret_path = LOCAL_DATA / 'django_secret.txt'
+    if not secret_path.is_file():
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('Falta la clave local. Ejecuta PREPARAR_LOCAL.bat primero.')
+    SECRET_KEY = secret_path.read_text(encoding='utf-8').strip()
+    DEBUG = False
+    # Agrega la IP privada de ESTA PC, nunca '*'.
+    local_ip = os.getenv('SM_LOCAL_IP', '').strip()
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+    if local_ip:
+        ALLOWED_HOSTS.append(local_ip)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': LOCAL_DATA / 'sanmartin_local.sqlite3',
+            'OPTIONS': {'timeout': 25},
+        }
+    }
+    MEDIA_ROOT = str(LOCAL_DATA / 'media')
+    # En un servidor de caja sin internet no debe depender de CDN ni Render.
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False

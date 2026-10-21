@@ -26,6 +26,9 @@ from django.core.cache import cache
 from .forms import ProductoForm
 from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
 from django.core.exceptions import PermissionDenied
+from .models import BorradorFiscal, ConfiguracionFiscal
+from uuid import UUID
+from django.db import IntegrityError
 from django.contrib.staticfiles import finders
 
 # ==========================================================================
@@ -42,18 +45,17 @@ def descuento_efectivo_vigente(config):
 
 
 def cierre_automatico_en_curso(config):
-    if not getattr(config, 'cierre_automatico_activo', False) or not getattr(config, 'hora_cierre', None):
-        return False
-    return timezone.localtime(timezone.now()).time().replace(tzinfo=None) >= config.hora_cierre
+    """Compatibilidad con plantillas anteriores. v136 opera SOLO manualmente.
+
+    Incluso si la base antigua tiene 'cierre_automatico_activo=True',
+    nunca se cambian pedidos por reloj, navegador cerrado ni desconexion.
+    """
+    return False
 
 
 def pedidos_online_habilitados(config):
-    if cierre_automatico_en_curso(config):
-        if config.buffet_habilitado:
-            config.buffet_habilitado = False
-            config.save(update_fields=['buffet_habilitado'])
-        return False
-    return config.buffet_habilitado
+    """Leer unicamente el interruptor explicitamente configurado en Render."""
+    return bool(config.buffet_habilitado)
 
 
 POPUP_BIENVENIDA_MAX = 3
@@ -641,16 +643,29 @@ def _preparar_cuentas_corrientes():
 
     return cuentas, total_deuda, total_favor
 
+def pedidos_del_panel():
+    """Pedidos web/mostrador. Las operaciones del POS no son pedidos online.
+
+    El POS registra sus cobros en Pedido para conservar las ventas y el cierre de
+    caja. Ocultarlos del panel NO debe borrarlos ni excluirlos de esos reportes.
+    Se usan las marcas ya existentes, sin migrar ni modificar datos historicos.
+    """
+    return (
+        Pedido.objects
+        .exclude(tipo_pago='ticket_salon_temporal')
+        .exclude(tipo_entrega='mesa', nombre_cliente__istartswith='POS SALON')
+    )
+
+
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     Categoria.objects.get_or_create(nombre='Salon')
     config = obtener_configuracion()
-    # Mantiene el filtro original de pagos online pendientes y además oculta
-    # los trabajos temporales usados únicamente para imprimir desde Salón.
+    # En Pedidos solo se muestran pedidos de la web y mostradores;
+    # las mesas cobradas en POS siguen guardadas para ventas y cierre de caja.
     pedidos = (
-        Pedido.objects
-        .exclude(tipo_pago='ticket_salon_temporal')
+        pedidos_del_panel()
         .exclude(
             Q(tipo_pago__in=['mercadopago', 'nave'])
             & Q(estado='pendiente')
@@ -917,10 +932,11 @@ def cambiar_disponibilidad(request, producto_id):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'disponible': prod.disponible})
     return redirect('pedidos:panel_control')
 def eliminar_pedido(request, pedido_id):
-    get_object_or_404(Pedido, id=pedido_id).delete()
+    # Nunca borrar un cobro POS mediante las acciones de Pedidos web.
+    get_object_or_404(pedidos_del_panel(), id=pedido_id).delete()
     return redirect('pedidos:panel_control')
 def eliminar_item_pedido(request, item_id):
-    item = get_object_or_404(DetallePedido, id=item_id)
+    item = get_object_or_404(DetallePedido.objects.filter(pedido__in=pedidos_del_panel()), id=item_id)
     pedido = item.pedido
     item.delete()
     nuevo_total = sum((i.cantidad * i.precio_unitario) for i in pedido.items.all())
@@ -933,7 +949,7 @@ def actualizar_producto_puestos(request, producto_id):
     if request.method == 'POST': get_object_or_404(Producto, id=producto_id).puntos_venta.set(request.POST.getlist('puestos'))
     return redirect('pedidos:panel_control')
 def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    pedido = get_object_or_404(pedidos_del_panel(), id=pedido_id)
     pedido.estado = nuevo_estado
     if nuevo_estado == 'preparacion':
         pedido.impreso_caja = False
@@ -942,17 +958,10 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
 def eliminar_todo_historial(request):
-    Pedido.objects.all().delete()
-    try:
-        with connection.cursor() as cursor:
-            if connection.vendor == 'sqlite':
-                cursor.execute("DELETE FROM sqlite_sequence WHERE name='pedidos_pedido';")
-            elif connection.vendor == 'postgresql':
-                cursor.execute("ALTER SEQUENCE pedidos_pedido_id_seq RESTART WITH 1;")
-            elif connection.vendor == 'mysql':
-                cursor.execute("ALTER TABLE pedidos_pedido AUTO_INCREMENT = 1;")
-    except Exception as e:
-        print("Aviso: No se pudo reiniciar el contador de IDs:", e)
+    # La opción "Limpiar historial" pertenece a Pedidos web: NO borra
+    # cobros de mesas ni tickets temporales del Salón POS.
+    # No reiniciamos la secuencia de IDs: todavía existen ventas del POS.
+    pedidos_del_panel().delete()
     return redirect('pedidos:panel_control')
 
 # ==========================================================================
@@ -1154,7 +1163,6 @@ def seguimiento_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
-@csrf_exempt
 def actualizar_configuracion(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado. Volvé a iniciar sesión en el panel.'}, status=403)
@@ -1174,12 +1182,18 @@ def actualizar_configuracion(request):
         campo = str(payload.get('campo', '')).strip()
         valor = str(payload.get('valor', '')).strip()
 
+    # El estado online se cambia SOLO desde el panel por decision manual.
+    # No permitir reactivar el cierre programado mediante llamadas antiguas.
+    if campo in {'cierre_automatico_activo', 'hora_cierre'}:
+        return JsonResponse({'status': 'error', 'mensaje': 'El cierre automatico esta deshabilitado: los pedidos se pausan solo manualmente.'}, status=400)
+    if campo == 'buffet_habilitado' and getattr(settings, 'SM_LOCAL_MODE', False):
+        return JsonResponse({'status': 'error', 'mensaje': 'El estado de pedidos web se cambia solamente desde el panel de Render, no en la caja local.'}, status=409)
+
     config = obtener_configuracion()
 
     campos_booleanos = {
         'buffet_habilitado',
         'descuento_efectivo_activo',
-        'cierre_automatico_activo',
         'mostrar_promociones',
         'mostrar_opiniones',
         'mostrar_google_reviews',
@@ -1200,22 +1214,10 @@ def actualizar_configuracion(request):
             return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un porcentaje válido.'}, status=400)
         campos_actualizados.append(campo)
 
-    elif campo == 'hora_cierre':
-        try:
-            config.hora_cierre = datetime.strptime(valor, '%H:%M').time()
-        except (TypeError, ValueError):
-            return JsonResponse({'status': 'error', 'mensaje': 'Ingresá una hora válida.'}, status=400)
-        campos_actualizados.append(campo)
-
     else:
         return JsonResponse({'status': 'error', 'mensaje': 'Configuración no permitida.'}, status=400)
 
-    # Si el cierre automático está prendido y ya pasó la hora, pausa pedidos.
-    if cierre_automatico_en_curso(config) and config.buffet_habilitado:
-        config.buffet_habilitado = False
-        if 'buffet_habilitado' not in campos_actualizados:
-            campos_actualizados.append('buffet_habilitado')
-
+    # Ningun proceso automatico altera buffet_habilitado.
     config.save(update_fields=campos_actualizados)
     config.refresh_from_db()
 
@@ -1232,7 +1234,7 @@ def actualizar_configuracion(request):
         'buffet_habilitado': config.buffet_habilitado,
         'descuento_efectivo_activo': config.descuento_efectivo_activo,
         'descuento_efectivo_porcentaje': config.descuento_efectivo_porcentaje,
-        'cierre_automatico_activo': config.cierre_automatico_activo,
+        'cierre_automatico_activo': False,
         'hora_cierre': config.hora_cierre.strftime('%H:%M') if config.hora_cierre else '',
         'mostrar_promociones': config.mostrar_promociones,
         'mostrar_opiniones': config.mostrar_opiniones,
@@ -1359,11 +1361,19 @@ def eliminar_popup_bienvenida(request):
 
 
 def cambiar_estado_global(request):
+    # Antes se alternaba con GET, lo que podia ser activado accidentalmente
+    # por vistas previas, precargas o enlaces. Solo POST autenticado con CSRF.
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
-    config = obtener_configuracion()
-    config.buffet_habilitado = not config.buffet_habilitado
-    config.save()
+    if request.method != 'POST':
+        return HttpResponse('Metodo no permitido: usa el panel.', status=405)
+    if getattr(settings, 'SM_LOCAL_MODE', False):
+        return HttpResponse('Los pedidos online se gestionan desde Render, no en la caja local.', status=409)
+    with transaction.atomic():
+        config = obtener_configuracion()
+        config = Configuracion.objects.select_for_update().get(pk=config.pk)
+        config.buffet_habilitado = not config.buffet_habilitado
+        config.save(update_fields=['buffet_habilitado'])
     return redirect('pedidos:panel_control')
 def ticket_mesa(request, pedido_id):
     if not request.session.get('dashboard_auth'):
@@ -1787,6 +1797,10 @@ def cobrar_mesa_salon(request):
         medio = str(data.get('tipo_pago','')).lower().strip()
         mozo = str(data.get('mozo','')).strip()[:100]
         fiscal = bool(data.get('modo_fiscal'))
+        if fiscal:
+            # No aceptamos falsas facturas fiscales en el cobro normal.
+            return JsonResponse({'status':'error', 'mensaje':
+                'La emisión fiscal todavía está en preparación. La mesa sigue abierta. '                 'Usá * o ** para guardar un borrador NO fiscal.'}, status=409)
         items = data.get('items', [])
         if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
             raise ValueError('Mesa inválida.')
@@ -2133,3 +2147,174 @@ def api_ticket_cuenta_impreso(request, trabajo_id):
         .update(impreso=True, fecha_impreso=timezone.now()))
     return JsonResponse({'status': 'ok' if actualizado else 'error'})
 
+
+
+# ===========================================================================
+# SAN MARTÍN v130 — PREPARACIÓN FISCAL (NO LLAMA A ARCA, NO CIERRA MESAS)
+# ===========================================================================
+
+def _cuit_valido(cuit):
+    if not re.fullmatch(r'\d{11}', cuit):
+        return False
+    pesos = (5,4,3,2,7,6,5,4,3,2)
+    resto = 11 - (sum(int(n) * peso for n, peso in zip(cuit[:10], pesos)) % 11)
+    return (0 if resto == 11 else 9 if resto == 10 else resto) == int(cuit[10])
+
+
+def fiscal_preparacion(request):
+    if not request.session.get('dashboard_auth'):
+        return redirect('pedidos:login_dashboard')
+    config, _ = ConfiguracionFiscal.objects.get_or_create(pk=1)
+    if request.method == 'POST':
+        razon = (request.POST.get('razon_social') or '').strip()[:180]
+        cuit = (request.POST.get('cuit') or '').replace('-', '').replace(' ', '')
+        condicion = (request.POST.get('condicion_iva') or '').strip()
+        domicilio = (request.POST.get('domicilio_fiscal') or '').strip()[:220]
+        pv = (request.POST.get('punto_venta_referencia') or '').strip()
+        if cuit and not _cuit_valido(cuit):
+            messages.error(request, 'El CUIT ingresado no pasa la validación de dígito verificador.')
+        elif condicion not in dict(ConfiguracionFiscal.CONDICIONES_IVA):
+            messages.error(request, 'Condición de IVA inválida.')
+        elif pv and (not pv.isdigit() or not (1 <= int(pv) <= 99999)):
+            messages.error(request, 'El punto de venta de referencia debe ser un número entre 1 y 99999.')
+        else:
+            config.razon_social = razon
+            config.cuit = cuit
+            config.condicion_iva = condicion
+            config.domicilio_fiscal = domicilio
+            config.punto_venta_referencia = int(pv) if pv else None
+            config.save()
+            messages.success(request, 'Datos guardados. NO habilitan la facturación electrónica.')
+            return redirect('pedidos:fiscal_preparacion')
+    borradores = BorradorFiscal.objects.order_by('-fecha_creacion')[:30]
+    return render(request, 'pedidos/fiscal_preparacion.html', {
+        'config_fiscal': config,
+        'condiciones_iva': ConfiguracionFiscal.CONDICIONES_IVA,
+        'borradores_fiscales': borradores,
+    })
+
+
+def fiscal_guardar_borrador(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado.'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido.'}, status=405)
+    if not obtener_configuracion().salon_habilitado:
+        return JsonResponse({'status':'error','mensaje':'El Salón está desactivado.'}, status=403)
+    try:
+        if len(request.body) > 100_000:
+            raise ValueError('El borrador es demasiado grande.')
+        data = json.loads(request.body.decode('utf-8'))
+        identificador = UUID(str(data.get('operacion_id') or ''))
+        mesa = str(data.get('mesa') or '').strip()
+        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+            raise ValueError('Mesa inválida.')
+        mesa = str(int(mesa))
+        items = data.get('items')
+        if not isinstance(items, list) or not 1 <= len(items) <= 150:
+            raise ValueError('Ingresá entre 1 y 150 renglones de productos.')
+        guardados = []
+        total = Decimal('0.00')
+        for item in items:
+            if not isinstance(item, dict):
+                raise ValueError('Renglón inválido.')
+            cantidad = int(item.get('cantidad'))
+            precio = Decimal(str(item.get('precio')))
+            if (not 1 <= cantidad <= 1000 or not precio.is_finite()
+                    or precio < 0 or precio > Decimal('9999999.99')
+                    or precio != precio.quantize(Decimal('0.01'))):
+                raise ValueError('Importe o cantidad fuera de rango.')
+            codigo = str(item.get('codigo') or '')[:30]
+            nombre = str(item.get('nombre') or '').strip()[:200]
+            if not nombre or not (str(item.get('producto_id') or '').isdigit() or codigo):
+                raise ValueError('Producto incompleto.')
+            subtotal = precio * cantidad
+            total += subtotal
+            guardados.append({'producto_id': str(item.get('producto_id') or '')[:20],
+                'codigo': codigo, 'nombre': nombre, 'cantidad': cantidad,
+                'precio': str(precio), 'subtotal': str(subtotal),
+                'pedido_id': str(item.get('pedido_id') or '')[:20],
+                'detalle_id': str(item.get('detalle_id') or '')[:20]})
+        if not Decimal('0.00') < total < Decimal('1000000000.00'):
+            raise ValueError('Total estimado inválido.')
+        mozo = str(data.get('mozo') or '')[:100]
+        # La operación se identifica por UUID: reintentos no crean nuevos borradores.
+        borrador, creado = BorradorFiscal.objects.get_or_create(
+            operacion_id=identificador,
+            defaults={'mesa': mesa,'mozo': mozo,'items': guardados,'total_estimado': total})
+        if not creado and (borrador.mesa != mesa or borrador.items != guardados):
+            raise ValueError('El identificador ya corresponde a otro borrador. Refrescá la mesa.')
+    except (ValueError, TypeError, ArithmeticError, OverflowError, InvalidOperation, UnicodeDecodeError, json.JSONDecodeError) as error:
+        return JsonResponse({'status':'error','mensaje':str(error)}, status=400)
+    return JsonResponse({'status':'ok', 'borrador_id':borrador.pk,
+        'mensaje':'Borrador guardado. NO es factura, NO tiene CAE y NO cerró la mesa.',
+        'reintento':not creado})
+
+
+# San Martín v131: prueba pública de conectividad con ARCA HOMOLOGACIÓN.
+# No utiliza certificado, no obtiene CAE, no modifica mesas ni la BD.
+def fiscal_probar_conexion_arca(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado.'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido.'}, status=405)
+    from .arca_homologacion import ArcaDiagnosticoError, fedummy_homologacion
+    try:
+        resultado = fedummy_homologacion()
+    except ArcaDiagnosticoError as exc:
+        return JsonResponse({'status': 'error', 'mensaje': str(exc), 'entorno': 'HOMOLOGACION'}, status=502)
+    return JsonResponse({'status': 'ok' if resultado['disponible'] else 'aviso',
+                         'entorno': 'HOMOLOGACION',
+                         'estados': resultado['estados'],
+                         'mensaje': 'Prueba de conectividad completada. Sin autenticación y SIN facturas.',
+                         'autenticado': False, 'comprobante_emitido': False})
+
+
+# -------------------------------------------------------------------------
+# SM v135 - respaldo de comandas abiertas para UNA caja local
+# -------------------------------------------------------------------------
+from django.db.models import F
+from .models import RespaldoMesasLocal
+
+@never_cache
+def respaldo_mesas_local_api(request):
+    if not getattr(settings, 'SM_LOCAL_MODE', False):
+        raise Http404
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method not in ('GET', 'POST'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    if request.method == 'GET':
+        registro = RespaldoMesasLocal.objects.filter(pk=1).first()
+        return JsonResponse({'status': 'ok', 'version': registro.version if registro else 0,
+                             'cuentas': registro.datos if registro else {}})
+    if len(request.body) > 800_000:
+        return JsonResponse({'status': 'error', 'mensaje': 'Respaldo excesivo'}, status=413)
+    try:
+        payload = json.loads(request.body)
+        cuentas = payload['cuentas']
+        version = payload['version']
+        if not isinstance(cuentas, dict) or not isinstance(version, int) or isinstance(version,bool) or version < 0:
+            raise ValueError()
+        if len(cuentas) > 110 or any(
+            not str(m).isdigit() or not 1 <= int(m) <= 100 or
+            not isinstance(c, dict) or not isinstance(c.get('items', []), list) or
+            len(c.get('items', [])) > 250
+            for m, c in cuentas.items()
+        ):
+            raise ValueError()
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return JsonResponse({'status': 'error', 'mensaje': 'Estado de mesas inválido'}, status=400)
+    # CAS: evita que otra pestaña sobrescriba silenciosamente consumos.
+    # La fila se crea solo una vez; en SQLite las escrituras son transaccionales.
+    try:
+        with transaction.atomic():
+            RespaldoMesasLocal.objects.get_or_create(pk=1)
+            actualizados = RespaldoMesasLocal.objects.filter(pk=1, version=version).update(
+                datos=cuentas, version=F('version') + 1, modificado=timezone.now()
+            )
+    except Exception:
+        return JsonResponse({'status': 'error', 'mensaje': 'Base local ocupada, reintentá'}, status=503)
+    if actualizados != 1:
+        return JsonResponse({'status': 'conflicto', 'mensaje': 'Otra ventana actualizó las mesas. Recargá para evitar sobrescribir.',}, status=409)
+    return JsonResponse({'status': 'ok', 'version': version+1})

@@ -1,0 +1,25 @@
+{% load static %}
+{% if sm_local_mode %}
+<section id="tab-qr" class="tab-content" style="display:none">
+    <div class="smqr-box">
+        <div class="smqr-heading">
+            <div>
+                <span class="smqr-eyebrow">PEDIDOS DESDE LOS QR</span>
+                <h2>Pedidos de la web</h2>
+                <p>Recibidos en Render y copiados a esta PC cuando hay internet.</p>
+            </div>
+            <div id="smqr-badge" class="smqr-pill">Esperando sincronización</div>
+        </div>
+        <div class="smqr-notice">Esta sección es <b>solo de consulta</b>: no cobra, no imprime y no cambia estados en Render. No suma importes al cierre de caja local.</div>
+        <div class="smqr-stats">
+            <div><span>Pedidos copiados</span><strong id="smqr-total">—</strong></div>
+            <div><span>Última conexión con Render</span><strong id="smqr-last">Sin conexión registrada</strong></div>
+        </div>
+        <div id="smqr-items" data-url="{% url 'pedidos:pedidos_qr_local' %}" class="smqr-orders" aria-live="polite"><p>Consultando pedidos guardados...</p></div>
+    </div>
+</section>
+
+
+<link rel="stylesheet" href="{% static 'css/qr_local.css' %}">
+<script src="{% static 'script/qr_local.js' %}" defer></script>
+{% endif %>

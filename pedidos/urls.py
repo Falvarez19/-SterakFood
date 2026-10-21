@@ -2,9 +2,11 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views
+from . import views, qr_sync_views
 app_name = 'pedidos'
 urlpatterns = [
+    path('api/sync/pedidos-qr/', qr_sync_views.exportar_pedidos_qr, name='exportar_pedidos_qr'),
+    path('dashboard/api/pedidos-qr/', qr_sync_views.pedidos_qr_local, name='pedidos_qr_local'),
     # ==========================================
     # 1. RUTAS PÚBLICAS (CLIENTES)
     # ==========================================
@@ -60,11 +62,15 @@ urlpatterns = [
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
     path('salon/', views.salon, name='salon'),
+    path('salon/api/respaldo-local/', views.respaldo_mesas_local_api, name='respaldo_mesas_local_api'),
     path('salon/importar-codigos/', views.importar_codigos_salon, name='importar_codigos_salon'),
     path('salon/catalogo/', views.catalogo_salon_api, name='catalogo_salon_api'),
     path('salon/catalogo/<int:producto_id>/editar/', views.editar_producto_salon, name='editar_producto_salon'),
     path('salon/imprimir-ticket/', views.imprimir_ticket_salon, name='imprimir_ticket_salon'),
     path('salon/cobrar-mesa/', views.cobrar_mesa_salon, name='cobrar_mesa_salon'),
+    path('salon/fiscal/', views.fiscal_preparacion, name='fiscal_preparacion'),
+    path('salon/fiscal/borrador/', views.fiscal_guardar_borrador, name='fiscal_guardar_borrador'),
+    path('salon/fiscal/probar-conexion/', views.fiscal_probar_conexion_arca, name='fiscal_probar_conexion_arca'),
     # 🔥 NUEVA RUTA PARA DESCARGAR EL BACKUP 🔥
     path('dashboard/backup/', views.descargar_backup_secreto, name='descargar_backup'),
     # ==========================================

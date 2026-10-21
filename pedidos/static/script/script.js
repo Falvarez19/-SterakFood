@@ -2510,6 +2510,79 @@ function eliminarOpinion(opinionId, url) {
     var pedidosWebIniciales = [];
     try { pedidosWebIniciales = JSON.parse(pedidosWebData ? pedidosWebData.textContent : '[]'); }
     catch (error) { console.warn('No se pudo leer pedidos web de mesa',error); }
+    // El servidor local guarda otra copia de las mesas para recuperarlas incluso
+    // si se borra el almacenamiento del navegador. Una sola terminal de edición.
+    var respaldoUrl = root.getAttribute('data-backup-url') || '';
+    var respaldoPreparado = !respaldoUrl;
+    var respaldoBloqueado = false;
+    var respaldoVersion = 0;
+    var respaldoPendiente = false;
+    var respaldoGuardando = false;
+    var respaldoTimer = null;
+    var estadoGuardado = document.getElementById('sm-local-save-state');
+    if (respaldoUrl) root.style.pointerEvents = 'none';
+    function indicarRespaldo(mensaje, fallo) {
+        if (estadoGuardado) {
+            estadoGuardado.textContent = mensaje;
+            estadoGuardado.classList.toggle('is-error', !!fallo);
+        }
+    }
+    function bloquearRespaldo(texto) {
+        if (respaldoBloqueado) return;
+        respaldoBloqueado = true;
+        root.style.pointerEvents = 'none';
+        indicarRespaldo('ATENCIÓN: guardado de mesas detenido', true);
+        // No se puede seguir cobrando sin un respaldo consistente.
+        Swal.fire({icon:'error',title:'Protección de las mesas',
+            text:texto + ' No continúes operando desde esta ventana. Recargá y revisá las mesas.',
+            confirmButtonText:'Entendido',allowOutsideClick:false,
+            background:'var(--card-bg)',color:'var(--text-color)'});
+    }
+    function enviarRespaldo() {
+        if (!respaldoUrl || !respaldoPreparado || respaldoBloqueado ||
+            respaldoGuardando || !respaldoPendiente) return;
+        if (respaldoTimer) { clearTimeout(respaldoTimer); respaldoTimer=null; }
+        respaldoPendiente = false;
+        respaldoGuardando = true;
+        var copia = JSON.parse(JSON.stringify(cuentas));
+        indicarRespaldo('Guardando mesas en esta PC...');
+        fetch(respaldoUrl,{method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+            body:JSON.stringify({version:respaldoVersion,cuentas:copia})})
+        .then(function(res){
+            return res.json().catch(function(){return {};}).then(function(d){
+                if (!res.ok || d.status !== 'ok') {
+                    throw new Error(d.mensaje || 'No se pudo guardar en esta PC.');
+                }
+                respaldoVersion = Number(d.version);
+                indicarRespaldo('Mesas respaldadas en esta PC · versión '+respaldoVersion);
+            });
+        }).catch(function(err){ bloquearRespaldo(err.message); })
+        .finally(function(){
+            respaldoGuardando = false;
+            if (respaldoPendiente && !respaldoBloqueado) enviarRespaldo();
+        });
+    }
+    function programarRespaldo() {
+        if (!respaldoUrl || !respaldoPreparado || respaldoBloqueado) return;
+        respaldoPendiente = true;
+        if (respaldoTimer) clearTimeout(respaldoTimer);
+        respaldoTimer = setTimeout(enviarRespaldo,250);
+    }
+    function esperarRespaldoAntesDeCobrar() {
+        if (!respaldoUrl) return Promise.resolve();
+        if (!respaldoPreparado || respaldoBloqueado)
+            return Promise.reject(new Error('El respaldo de mesas no está disponible.'));
+        enviarRespaldo();
+        return new Promise(function(resolve,reject){
+            function comprobar(){
+                if (respaldoBloqueado) return reject(new Error('Fallo al guardar las mesas en esta PC.'));
+                if (!respaldoGuardando && !respaldoPendiente) return resolve();
+                setTimeout(comprobar,70);
+            }
+            comprobar();
+        });
+    }
     var storageKey = "sistemasm_salon_cuentas_v2";
     var storageAnteriores = [
         "sistemasm_salon_cuentas_v1",
@@ -2596,6 +2669,8 @@ function eliminarOpinion(opinionId, url) {
         return null;
     }
     function guardar() {
+        // El respaldo al servidor se agenda INDEPENDIENTEMENTE de localStorage.
+        programarRespaldo();
         try {
             localStorage.setItem(storageKey, JSON.stringify(cuentas));
             if (mesaActual) {
@@ -3330,7 +3405,7 @@ function eliminarOpinion(opinionId, url) {
         }
         enviando = true;
         render();
-        return fetch(url, {
+        return esperarRespaldoAntesDeCobrar().then(function(){return fetch(url, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -3351,7 +3426,7 @@ function eliminarOpinion(opinionId, url) {
                 }
                 return data;
             });
-        }).finally(function () {
+        });}).finally(function () {
             enviando = false;
             if (mesaActual) {
                 render();
@@ -3677,24 +3752,58 @@ function eliminarOpinion(opinionId, url) {
         });
     }
 
+    // Primera etapa de integración: guarda un borrador, nunca una factura real.
     function cobrarMesaFiscal() {
         var cuenta = cuentaActual();
-        if (!cuenta || !cuenta.items.length)
-            return;
+        if (!cuenta || !cuenta.items.length || enviando) return;
+        var items = obtenerItemsTicket(cuenta, false);
+        var firma = JSON.stringify({mesa: mesaActual, items: items});
         Swal.fire({
-            icon: "warning",
-            title: "Cierre fiscal",
-            text: "Se va a cerrar la mesa como factura/ticket fiscal real.",
+            icon: 'info',
+            title: 'Preparación fiscal · Sin CAE',
+            html: '<p>Se guardará una copia de la mesa para preparar la integración con ARCA.</p>' +
+                  '<p><b>No se factura, no se imprime y no se cierra la mesa.</b></p>',
             showCancelButton: true,
-            confirmButtonText: "Continuar",
-            cancelButtonText: "Cancelar",
-            confirmButtonColor: "var(--naranja-sterak)",
-            background: "var(--card-bg)",
-            color: "var(--text-color)"
+            confirmButtonText: 'Guardar borrador',
+            cancelButtonText: 'Cancelar',
+            background: 'var(--card-bg)', color: 'var(--text-color)'
         }).then(function (resultado) {
-            if (resultado.isConfirmed) {
-                cobrarMesa(true);
+            if (!resultado.isConfirmed) return;
+            var clave = 'sanmartin_borrador_fiscal_mesa_' + mesaActual;
+            var op = null;
+            try {
+                var previo = JSON.parse(localStorage.getItem(clave) || 'null');
+                if (previo && previo.firma === firma) op = previo.id;
+            } catch (e) { /* almacenamiento deshabilitado */ }
+            if (!op) {
+                if (window.crypto && window.crypto.randomUUID) op = window.crypto.randomUUID();
+                else op = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                    var n = Math.floor(Math.random() * 16);
+                    return (c === 'x' ? n : (n & 3 | 8)).toString(16);
+                });
+                try { localStorage.setItem(clave, JSON.stringify({firma: firma, id: op})); }
+                catch (e) { /* almacenamiento deshabilitado */ }
             }
+            var url = root.getAttribute('data-fiscal-draft-url');
+            if (!url) { mostrarError(new Error('Falta la URL de borradores fiscales.')); return; }
+            enviando = true;
+            render();
+            fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+                body: JSON.stringify({operacion_id:op, mesa:mesaActual,
+                    mozo:cuenta.mozo_nombre || '', items:items})
+            }).then(function(resp) {
+                return resp.json().then(function(data) {
+                    if (!resp.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se guardó el borrador.');
+                    return data;
+                });
+            }).then(function(data) {
+                return Swal.fire({icon:'success',title:'Borrador #' + data.borrador_id,
+                    text:'NO es factura: no tiene CAE. La mesa permanece abierta.',
+                    confirmButtonText:'Entendido',
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }).catch(mostrarError).finally(function() {enviando = false; render();});
         });
     }
     botonesMesa.forEach(function (boton) {
@@ -3793,7 +3902,7 @@ function eliminarOpinion(opinionId, url) {
                 enfocarCantidad();
                 return;
             }
-            if (valor === "*") {
+            if (valor === "*" || valor === "**") {
                 buscador.value = "";
                 cerrarSugerencias();
                 cobrarMesaFiscal();
@@ -3986,6 +4095,28 @@ function eliminarOpinion(opinionId, url) {
         mesaActual = null;
         borrarMesaActualGuardada();
         actualizarMesas();
+    }
+    // Abrimos la caja solamente después de recuperar el respaldo del servidor.
+    // El almacenamiento del navegador sirve como copia en caso de migración.
+    if (respaldoUrl) {
+        indicarRespaldo('Recuperando comandas de esta PC...');
+        fetch(respaldoUrl,{credentials:'same-origin',cache:'no-store'})
+        .then(function(res){if (!res.ok) throw new Error('No se pudo leer la base local');return res.json();})
+        .then(function(d){
+            if (d.status !== 'ok' || !d.cuentas || typeof d.cuentas !== 'object')
+                throw new Error('La copia de mesas no es válida');
+            respaldoVersion = Number(d.version || 0);
+            if (respaldoVersion > 0) {
+                cuentas = d.cuentas;
+                try { localStorage.setItem(storageKey,JSON.stringify(cuentas)); }catch(e){}
+            }
+            respaldoPreparado = true;
+            root.style.pointerEvents = '';
+            indicarRespaldo(respaldoVersion ? 'Mesas recuperadas de esta PC' : 'Caja local lista');
+            sincronizarPedidosWebSalon(pedidosWebIniciales);
+            if (mesaActual) render();
+            else actualizarMesas();
+        }).catch(function(err){ bloquearRespaldo(err.message); });
     }
     enfocarMesaRapida();
 })();
@@ -5374,4 +5505,46 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarModalesSalonV120);
     else iniciarModalesSalonV120();
+})();
+
+
+// San Martín v131: sondeo FEDummy, SOLO homologación; sin factura ni credenciales.
+(function () {
+    function iniciarPruebaArca() {
+        var formulario = document.getElementById('fiscal-probar-arca-form');
+        var resultado = document.getElementById('fiscal-probar-arca-resultado');
+        if (!formulario || !resultado) return;
+        formulario.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            var boton = formulario.querySelector('button[type="submit"]');
+            boton.disabled = true;
+            resultado.textContent = 'Consultando ARCA (homologación)...';
+            resultado.className = 'fiscal-prep__estado';
+            try {
+                var datos = new FormData(formulario);
+                var respuesta = await fetch(formulario.action, {
+                    method: 'POST', body: datos, credentials: 'same-origin',
+                    headers: {'Accept':'application/json'},
+                });
+                var cuerpo = await respuesta.json();
+                if (!respuesta.ok || cuerpo.status === 'error') {
+                    throw new Error(cuerpo.mensaje || 'La conexión falló.');
+                }
+                var estados = cuerpo.estados || {};
+                resultado.classList.add(cuerpo.status === 'ok' ? 'fiscal-prep__estado--ok' : 'fiscal-prep__estado--aviso');
+                resultado.textContent = (cuerpo.mensaje || 'Respuesta de homologación.') +
+                    ' AppServer: ' + (estados.AppServer || '-') +
+                    ' · DbServer: ' + (estados.DbServer || '-') +
+                    ' · AuthServer: ' + (estados.AuthServer || '-') +
+                    '. Esto NO confirma permisos para facturar.';
+            } catch (error) {
+                resultado.classList.add('fiscal-prep__estado--error');
+                resultado.textContent = 'Prueba fallida: ' + (error.message || 'Error desconocido.');
+            } finally {
+                boton.disabled = false;
+            }
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarPruebaArca);
+    else iniciarPruebaArca();
 })();
