@@ -25,6 +25,8 @@
     data-print-status-url="{% url 'pedidos:estado_ticket_salon' %}"
 
     data-charge-url="{% url 'pedidos:cobrar_mesa_salon' %}"
+    data-sales-url="{% url 'pedidos:salon_resumen_ventas_api' %}"
+    data-reset-sales-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
     data-fiscal-draft-url="{% url 'pedidos:fiscal_guardar_borrador' %}"
     data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"
     {% if sm_local_mode %}data-backup-url="{% url 'pedidos:respaldo_mesas_local_api' %}"{% endif %}
@@ -83,6 +85,7 @@
                 title="Modificar precios de los productos del Salón POS">
             💲 Cambiar precios
         </button>
+        <button type="button" id="salon-ver-ventas" class="salon-pos__atajo salon-pos__atajo--ventas" title="Consultar ventas y mesas pendientes">📊 Ventas</button>
         <a href="{% url 'pedidos:panel_control' %}?tab=cuentas#tab-cuentas"
            class="salon-pos__atajo salon-pos__atajo--cuentas"
            onclick="localStorage.setItem('tabDashboardActiva','cuentas')">
@@ -238,7 +241,7 @@
 
                 <h2>Mesas</h2>
 
-                <p>Escribí el número y Enter, o tocá una mesa.</p>
+                <p>Presioná Enter para ir a Mesa rápida, escribí el número y Enter para abrir.</p>
 
             </div>
 
@@ -514,7 +517,7 @@
 
                     <input
 
-                        type="number"
+                        type="text"
 
                         id="input-cant"
 
@@ -522,11 +525,15 @@
 
                         value="1"
 
-                        min="1"
+                        inputmode="text"
 
-                        step="1"
+                        maxlength="8"
 
-                        inputmode="numeric"
+                        autocomplete="off"
+
+                        spellcheck="false"
+
+                        aria-describedby="salon-ayuda-teclado"
 
                     >
 
@@ -548,7 +555,7 @@
 
                         class="salon-pos__input"
 
-                        placeholder="Codigo o atajo: .. / // * **"
+                        placeholder="Código o nombre del producto"
 
                         autocomplete="off"
 
@@ -568,7 +575,7 @@
 
             </div>
 
-            <div class="salon-pos__atajos-v115" aria-label="Atajos en el campo Código del producto"><small>Escribilos en CÓDIGO DEL PRODUCTO y presioná Enter: </small>
+            <div class="salon-pos__atajos-v115" id="salon-ayuda-teclado" aria-label="Atajos en el campo Cantidad"><small>Escribilos en <strong>CANTIDAD</strong> y presioná Enter: </small>
                 <span><b>..</b> imprimir ticket</span>
                 <span><b>//</b> cobrar</span>
                 <span><b>* / **</b> borrador fiscal (NO emite)</span>

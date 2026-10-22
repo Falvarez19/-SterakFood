@@ -24,7 +24,7 @@ from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
 from .forms import ProductoForm
-from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
+from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta, CorteHistorialVentas)
 from django.core.exceptions import PermissionDenied
 from .models import BorradorFiscal, ConfiguracionFiscal
 from uuid import UUID
@@ -576,14 +576,20 @@ def pago_exitoso_nave(request, pedido_id):
 # ==========================================================================
 
 def login_dashboard(request):
-    if request.session.get('dashboard_auth'): return redirect('pedidos:panel_control')
+    # La entrada desde el icono del escritorio debe seguir al Salon despues del PIN.
+    # Solo aceptar una ruta interna fija, sin redirecciones abiertas.
+    destino = request.GET.get('next') or request.POST.get('next')
+    destino_salon = destino == reverse('pedidos:salon')
+    if request.session.get('dashboard_auth'):
+        return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
     if request.method == 'POST':
         if request.POST.get('pin') == '5968':
             request.session['dashboard_auth'] = True
             request.session.set_expiry(0)
-            return redirect('pedidos:panel_control')
-        else: messages.error(request, "PIN incorrecto. Acceso denegado.")
-    return render(request, 'pedidos/login_dashboard.html')
+            return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
+        else:
+            messages.error(request, "PIN incorrecto. Acceso denegado.")
+    return render(request, 'pedidos/login_dashboard.html', {'destino_salon': destino_salon})
 def _redirect_tab_cuentas(cuenta_id=None):
     url = reverse('pedidos:panel_control') + '?tab=cuentas'
     if cuenta_id:
@@ -652,6 +658,7 @@ def pedidos_del_panel():
     """
     return (
         Pedido.objects
+        .filter(archivado_ventas=False)
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_entrega='mesa', nombre_cliente__istartswith='POS SALON')
     )
@@ -687,13 +694,13 @@ def panel_control(request):
     hoy = timezone.localdate()
     pedidos_hoy = (
         Pedido.objects
-        .filter(fecha_creacion__date=hoy)
+        .filter(fecha_creacion__date=hoy, archivado_ventas=False)
         .exclude(tipo_pago='ticket_salon_temporal')
     )
 
     ventas_hoy_total = (
         pedidos_hoy
-        .exclude(estado='cancelado')
+        .filter(estado__in=['listo', 'entregado'])
         .aggregate(total=Sum('total'))
         .get('total')
         or 0
@@ -958,11 +965,56 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
 def eliminar_todo_historial(request):
-    # La opción "Limpiar historial" pertenece a Pedidos web: NO borra
-    # cobros de mesas ni tickets temporales del Salón POS.
-    # No reiniciamos la secuencia de IDs: todavía existen ventas del POS.
-    pedidos_del_panel().delete()
-    return redirect('pedidos:panel_control')
+    # Compatibility for old bookmarked route: NEVER delete order history on GET.
+    # Reset uses a POST+CSRF+explicit confirmation, keeping originals for audit.
+    return reiniciar_historial_ventas(request)
+
+
+def reiniciar_historial_ventas(request):
+    """Archive completed sales in reports, without deleting any financial records.
+
+    NEVER touches CuentaCorriente, MovimientoCuentaCorriente, their comprobantes,
+    active web orders or print statuses. Does not erase fiscal documents or CAE.
+    """
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Se requiere POST'}, status=405)
+    try:
+        data = json.loads(request.body.decode('utf-8') or '{}')
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'mensaje': 'Datos inválidos'}, status=400)
+    if data.get('confirmacion') != 'REINICIAR':
+        return JsonResponse({'status': 'error', 'mensaje': 'Escribí REINICIAR para confirmar'}, status=400)
+
+    # Only completed and cancelled orders get hidden from current history.
+    # Pending/in-preparation web orders remain available to kitchen and staff.
+    with transaction.atomic():
+        candidatos = (Pedido.objects.select_for_update()
+                      .filter(archivado_ventas=False,
+                              estado__in=['listo', 'entregado', 'cancelado'])
+                      .exclude(tipo_pago='ticket_salon_temporal'))
+        # Lock and enumerate completed records to keep amount/count consistent.
+        # No aggregate over SELECT FOR UPDATE (PostgreSQL disallows that combination).
+        cantidad = 0
+        total = Decimal('0.00')
+        for estado, monto in candidatos.values_list('estado', 'total').iterator(chunk_size=500):
+            cantidad += 1
+            if estado != 'cancelado':
+                total += monto or Decimal('0.00')
+        # Keep even empty reset events to provide a reliable audit trail.
+        corte = CorteHistorialVentas.objects.create(
+            cantidad_pedidos=cantidad, total_archivado=total,
+            origen='salon_o_panel')
+        candidatos.update(archivado_ventas=True, corte_ventas=corte)
+
+    return JsonResponse({
+        'status': 'ok',
+        'mensaje': 'Se reinició el historial visible de ventas. Los originales y cuentas corrientes siguen guardados.',
+        'corte_id': corte.pk,
+        'cantidad_archivada': cantidad,
+        'total_archivado': str(total),
+    })
 
 # ==========================================================================
 # MOZOS / PERSONAL DE SALÓN
@@ -1425,7 +1477,7 @@ def api_resumen_ventas(request):
     # una cuenta del salón siguen quedando afuera del cierre.
     pedidos_validos = (
         Pedido.objects
-        .exclude(estado='cancelado')
+        .filter(archivado_ventas=False, estado__in=['listo', 'entregado'])
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(
             Q(tipo_pago__in=['mercadopago', 'nave'])
@@ -1497,6 +1549,31 @@ def api_resumen_ventas(request):
         'mostradores': datos_mostradores
     })
 
+# Resumen de ventas de Salón POS (lectura; no modifica caja ni facturación).
+def salon_resumen_ventas_api(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'GET':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    hoy = timezone.localdate()
+    # Los tickets de control no son ventas. Solo pedidos finalizados del día.
+    # Un pedido de cliente aún en preparación no se toma como cobrado.
+    pedidos = (Pedido.objects.filter(fecha_creacion__date=hoy, archivado_ventas=False,
+                                     estado__in=['listo', 'entregado'])
+               .exclude(tipo_pago='ticket_salon_temporal'))
+    total = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
+    salon = (pedidos.filter(tipo_entrega='mesa')
+             .aggregate(importe=Sum('total'))['importe'] or Decimal('0.00'))
+    return JsonResponse({
+        'status': 'ok',
+        'fecha': hoy.isoformat(),
+        'total_registrado': float(total),
+        'total_salon': float(salon),
+        'facturacion_fiscal_disponible': False,
+        'nota_fiscal': 'Este sistema no registra emisión fiscal ARCA ni CAE.',
+    })
+
+
 # ===========================================================================
 # MÓDULO 8: POS DE SALÓN
 # ===========================================================================
@@ -1524,7 +1601,7 @@ def imprimir_ticket_salon(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
     if not isinstance(items, list) or not items:
         return JsonResponse({'status': 'error', 'mensaje': 'No hay productos para imprimir'}, status=400)
-    pedido = Pedido.objects.create(estado='preparacion', total=Decimal('0.00'), nombre_cliente='POS SALON', tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo[:100], tipo_pago='ticket_salon_temporal', impreso_caja=False)
+    pedido = Pedido.objects.create(estado='preparacion', total=Decimal('0.00'), nombre_cliente=('POS SALON PARCIAL' if payload.get('tipo') == 'cuenta_parcial' else 'POS SALON'), tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo[:100], tipo_pago='ticket_salon_temporal', impreso_caja=False)
     total_calculado = Decimal('0.00')
     detalles_creados = 0
     try:
@@ -1758,7 +1835,7 @@ def editar_producto_salon(request, producto_id):
 
 def salon(request):
     if not request.session.get('dashboard_auth'):
-        return redirect('pedidos:login_dashboard')
+        return redirect(reverse('pedidos:login_dashboard') + '?next=' + reverse('pedidos:salon'))
     if not obtener_configuracion().salon_habilitado:
         messages.warning(request, 'El módulo Salón / Mesas está desactivado desde Configuración.')
         return redirect('pedidos:panel_control')

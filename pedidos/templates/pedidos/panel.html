@@ -142,13 +142,15 @@
             >
                 Pedidos web / mostradores
             </h3>
-            <a
-                href="{% url 'pedidos:eliminar_todo_historial' %}"
+            <button
+                type="button"
+                id="sm-reiniciar-ventas-panel"
+                data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
                 class="btn-panel btn-rojo"
-                onclick="eliminarTodoAjax(event, this)"
+                title="Oculta las ventas finalizadas del historial y reportes actuales, sin borrar registros ni cuentas corrientes"
             >
-                🗑️ Limpiar Historial
-            </a>
+                🧹 Reiniciar historial de ventas
+            </button>
         </div>
 
         <!-- # FILTROS -->

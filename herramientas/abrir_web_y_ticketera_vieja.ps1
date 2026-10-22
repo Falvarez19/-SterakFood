@@ -13,7 +13,7 @@ function Alert([string]$message) {
     } catch {}
 }
 # Abrir el mismo panel online de San Martin, sin iniciar una caja local.
-$url = 'https://buffetclubsm.com.ar/dashboard/'
+$url = 'https://buffetclubsm.com.ar/salon/'
 try {
     $browsers = @()
     if (${env:ProgramFiles(x86)}) {

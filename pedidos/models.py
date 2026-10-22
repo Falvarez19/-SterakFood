@@ -84,6 +84,12 @@ class Pedido(models.Model):
     punto_venta = models.ForeignKey(PuntoVenta, on_delete=models.PROTECT, related_name='pedidos', null=True)
     # Flag para sistema de impresión local (Tickera)
     impreso_caja = models.BooleanField(default=False)
+    # v155: sale retained in DB, but excluded from current POS reports after a manual cut.
+    archivado_ventas = models.BooleanField(default=False, db_index=True)
+    corte_ventas = models.ForeignKey(
+        'CorteHistorialVentas', on_delete=models.PROTECT,
+        related_name='pedidos_archivados', null=True, blank=True,
+    )
     def __str__(self):
         puesto = self.punto_venta.nombre if self.punto_venta else "General"
         return f"Pedido #{self.id} [{puesto}] - {self.get_estado_display()}"
@@ -341,3 +347,19 @@ class EstadoSyncQR(models.Model):
     ultima_conexion = models.DateTimeField(null=True, blank=True)
     ultimo_error = models.CharField(max_length=250, blank=True)
     ultima_cantidad = models.PositiveIntegerField(default=0)
+
+
+# v155 - Each manual sales reset is recorded; NO sales or debtor data is deleted.
+class CorteHistorialVentas(models.Model):
+    fecha = models.DateTimeField(auto_now_add=True)
+    cantidad_pedidos = models.PositiveIntegerField(default=0)
+    total_archivado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    origen = models.CharField(max_length=40, default='panel')
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+        verbose_name = 'Reinicio de historial de ventas'
+        verbose_name_plural = 'Reinicios de historial de ventas'
+
+    def __str__(self):
+        return f'Corte #{self.id} · {self.fecha:%d/%m/%Y %H:%M}'

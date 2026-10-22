@@ -8471,3 +8471,27 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-nav-ghost {
 .smqr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0 16px}.smqr-stats>div{background:rgba(150,150,150,.08);border-radius:12px;padding:15px}.smqr-stats span{display:block;opacity:.75;font-size:.82rem}.smqr-stats strong{display:block;font-size:1.12rem;margin-top:7px}
 .smqr-orders{display:grid;gap:12px;max-height:65vh;overflow:auto}.smqr-order{padding:16px;border-radius:13px;border:1px solid rgba(140,140,140,.22)}
 .smqr-order-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px}.smqr-order-meta{opacity:.8;font-size:.88rem;margin:3px 0}.smqr-items-list{list-style:none;padding:6px 0 0;margin:0}.smqr-items-list li{border-top:1px solid rgba(140,140,140,.16);padding:7px 0;font-size:.92rem}.smqr-items-list small{opacity:.75}
+
+/* Salón POS v154: resumen de ventas integrado, sin hojas CSS adicionales. */
+.salon-pos--clasico .salon-pos__atajo--ventas {
+  border-color: rgba(59, 130, 246, .38);
+  background: rgba(59, 130, 246, .08);
+}
+.salon-ventas-resumen {text-align:left; display:grid; gap:12px;}
+.salon-ventas-cifras {display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;}
+.salon-ventas-cifras > div {padding:13px; border:1px solid var(--borde, #555); border-radius:12px; background:var(--card-bg); min-width:0;}
+.salon-ventas-cifras small {display:block; font-size:.76rem; opacity:.8;}
+.salon-ventas-cifras strong {display:block; font-size:1.18rem; margin-top:4px; overflow-wrap:anywhere;}
+.salon-ventas-nota {font-size:.8rem; line-height:1.55; opacity:.88;}
+.salon-ventas-resumen > button {justify-self:start; cursor:pointer;}
+@media (max-width:520px) { .salon-ventas-cifras {grid-template-columns:1fr;} }
+
+.salon-ventas-subtitulo{margin:2px 0 0;font-size:.87rem;}
+.salon-ventas-mesas{display:flex;flex-wrap:wrap;gap:7px;}
+.salon-ventas-mesas span{border:1px solid var(--borde, #666);border-radius:8px;padding:6px 9px;font-size:.79rem;}
+
+/* v155 - acciones de ventas / reinicio de historial visible */
+.salon-ventas-acciones{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin-top:14px}
+.salon-pos__atajo--peligro{background:transparent!important;color:#d78282!important;border:1px solid #995151!important}
+.salon-pos__atajo--peligro:hover{background:rgba(153,81,81,.16)!important}
+.salon-ventas-advertencia{display:block;margin-top:12px;line-height:1.45;color:var(--texto-mutado,var(--text-color));opacity:.85}

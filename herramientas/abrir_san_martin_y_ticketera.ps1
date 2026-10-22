@@ -1,6 +1,6 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $base = Split-Path -Parent $PSScriptRoot
-$web = 'https://buffetclubsm.com.ar/dashboard/'
+$web = 'https://buffetclubsm.com.ar/salon/'
 $cfg = Join-Path $env:LOCALAPPDATA 'SanMartinPOS'
 $logdir = Join-Path $base 'datos_locales\logs'
 try { New-Item -ItemType Directory -Path $logdir -Force | Out-Null }

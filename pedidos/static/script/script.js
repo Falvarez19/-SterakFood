@@ -2710,7 +2710,7 @@ function eliminarOpinion(opinionId, url) {
             return (item && Number(item.cantidad || 0) > 0);
         }).map(function (item) {
             var cantidad = Number(item.cantidad || 1);
-            var cantPagar = Number(item.cant_pagar || cantidad);
+            var cantPagar = Number(item.cant_pagar || 1);
             if (cantidad < 1) {
                 cantidad = 1;
             }
@@ -2761,14 +2761,14 @@ function eliminarOpinion(opinionId, url) {
             var cantidad = Math.max(1, Number(web.cantidad || 1));
             if (existente) {
                 existente.cantidad = cantidad;
-                existente.cant_pagar = Math.max(1,Math.min(Number(existente.cant_pagar || cantidad),cantidad));
+                existente.cant_pagar = Math.max(1, Math.min(Number(existente.cant_pagar || 1), cantidad));
                 existente.precio = Number(web.precio || 0);
                 existente.nombre = String(web.nombre || 'Producto');
             } else {
                 cuenta.items.push({
                     producto_id: Number(web.producto_id || 0),codigo: String(web.codigo || ''),
                     nombre: String(web.nombre || 'Producto'),precio: Number(web.precio || 0),
-                    cantidad: cantidad,seleccionado: false,cant_pagar: cantidad,
+                    cantidad: cantidad,seleccionado: false,cant_pagar: 1,
                     origen: 'web',pedido_id: Number(web.pedido_id || 0),detalle_id: detalleId
                 });
             }
@@ -2804,7 +2804,7 @@ function eliminarOpinion(opinionId, url) {
         }
         cuenta.items.forEach(function (item) {
             item.seleccionado = false;
-            item.cant_pagar = Number(item.cantidad || 1);
+            item.cant_pagar = 1;
         });
     }
     function dinero(valor) {
@@ -3155,7 +3155,7 @@ function eliminarOpinion(opinionId, url) {
         if (existente) {
             existente.cantidad += cantidad;
             if (existente.seleccionado) {
-                existente.cant_pagar = existente.cantidad;
+                existente.cant_pagar = 1;
             }
         }
         else {
@@ -3166,7 +3166,7 @@ function eliminarOpinion(opinionId, url) {
                 precio: producto.precio,
                 cantidad: cantidad,
                 seleccionado: false,
-                cant_pagar: cantidad
+                cant_pagar: 1
             });
         }
         recalcular(cuenta);
@@ -3180,7 +3180,7 @@ function eliminarOpinion(opinionId, url) {
     }
     function buscarProductos(texto) {
         texto = String(texto || "").trim().toLowerCase();
-        if (!texto || ["..", "/", "//", "*", "**"].indexOf(texto) !== -1) {
+        if (!texto) {
             return [];
         }
         var exactos = [];
@@ -3238,7 +3238,7 @@ function eliminarOpinion(opinionId, url) {
             if (!item.seleccionado) {
                 return;
             }
-            var cant = Number(item.cant_pagar || item.cantidad);
+            var cant = Number(item.cant_pagar || 1);
             if (cant < 1) {
                 cant = 1;
             }
@@ -3260,7 +3260,7 @@ function eliminarOpinion(opinionId, url) {
         }
         var item = cuenta.items[index];
         item.seleccionado = !item.seleccionado;
-        item.cant_pagar = item.cantidad;
+        item.cant_pagar = 1;
         guardar();
         render();
     }
@@ -3273,7 +3273,7 @@ function eliminarOpinion(opinionId, url) {
         if (!item.seleccionado) {
             return;
         }
-        var cantidad = Number(item.cant_pagar || item.cantidad) + diferencia;
+        var cantidad = Number(item.cant_pagar || 1) + diferencia;
         if (cantidad < 1) {
             cantidad = 1;
         }
@@ -3417,7 +3417,8 @@ function eliminarOpinion(opinionId, url) {
             btnParcial.disabled = !cuenta.items.length || enviando;
         }
         btnAccion.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
-        btnTicket.disabled = !cuenta.items.length || enviando;
+        btnTicket.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
+        btnTicket.textContent = modoParcial ? '🖨 Ticket selección' : '🖨 Ticket mesa';
         guardar();
         actualizarMesas();
     }
@@ -3431,7 +3432,7 @@ function eliminarOpinion(opinionId, url) {
             if (soloSeleccionados && !item.seleccionado) {
                 return;
             }
-            var cantidad = soloSeleccionados ? Number(item.cant_pagar || item.cantidad) : Number(item.cantidad);
+            var cantidad = soloSeleccionados ? Number(item.cant_pagar || 1) : Number(item.cantidad);
             items.push({
                 producto_id: item.producto_id,
                 codigo: item.codigo,
@@ -3695,6 +3696,39 @@ function eliminarOpinion(opinionId, url) {
     function imprimirMesa() {
         var cuenta = cuentaActual();
         if (!cuenta || !cuenta.items.length || enviando) return Promise.resolve();
+        // En división, un control de caja con SOLAMENTE los renglones y cantidades elegidos.
+        // Nunca marcar el control de la mesa completa como impreso por un ticket parcial.
+        if (modoParcial) {
+            var elegidos = obtenerItemsTicket(cuenta, true);
+            if (!elegidos.length) {
+                return Swal.fire({icon:'info',title:'Elegí productos',
+                    text:'Seleccioná una línea y ajustá la cantidad a cobrar. Luego presioná Ticket.',
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }
+            var firmaParcial = JSON.stringify(elegidos.map(function(it) {
+                return [it.detalle_id, it.producto_id, it.codigo, it.precio, it.cantidad];
+            }));
+            function mandarParcial() {
+                return enviarTicket(elegidos, 'cuenta_parcial').then(function(data) {
+                    if (!data.ticket_id) throw new Error('No se recibió el identificador del ticket. Revisá la cola antes de reenviar.');
+                    cuenta.ultimo_ticket_parcial_firma = firmaParcial;
+                    cuenta.ultimo_ticket_parcial_id = Number(data.ticket_id);
+                    guardar();
+                    return Swal.fire({icon:'success', title:'Control parcial enviado',
+                        text:'Solo se enviaron los productos seleccionados. La mesa sigue abierta y no se cobró nada.',
+                        timer:1900,showConfirmButton:false,
+                        background:'var(--card-bg)',color:'var(--text-color)'});
+                }).catch(mostrarError);
+            }
+            if (cuenta.ultimo_ticket_parcial_firma === firmaParcial) {
+                return Swal.fire({icon:'question',title:'Ya enviaste esta selección',
+                    text:'¿Querés enviar una segunda copia del mismo control parcial?',
+                    showCancelButton:true,confirmButtonText:'Reimprimir',cancelButtonText:'Cancelar',
+                    background:'var(--card-bg)',color:'var(--text-color)'})
+                    .then(function(r){ if (r.isConfirmed) return mandarParcial(); });
+            }
+            return mandarParcial();
+        }
         var firma = firmaTicket(cuenta);
         var estado = estadoVisibleTicket(cuenta);
         if (estado === 'pendiente') {
@@ -3744,15 +3778,17 @@ function eliminarOpinion(opinionId, url) {
                 cuenta.items.forEach(function (item) {
                     if (!item.seleccionado)
                         return;
-                    var cantidad = Number(item.cant_pagar || item.cantidad);
+                    var cantidad = Number(item.cant_pagar || 1);
                     item.cantidad -= cantidad;
                     item.seleccionado = false;
-                    item.cant_pagar = item.cantidad > 0 ? item.cantidad : 0;
+                    item.cant_pagar = item.cantidad > 0 ? 1 : 0;
                 });
                 cuenta.items = cuenta.items.filter(function (item) {
                     return item.cantidad > 0;
                 });
                 recalcular(cuenta);
+                delete cuenta.ultimo_ticket_parcial_firma;
+                delete cuenta.ultimo_ticket_parcial_id;
                 guardar();
                 if (!cuenta.items.length) {
                     if (resultado.value !== 'cuenta_corriente') Swal.fire({
@@ -3877,6 +3913,22 @@ function eliminarOpinion(opinionId, url) {
             seleccionarMesa(boton.getAttribute("data-mesa"));
         });
     });
+    // v156: estando en la grilla del POS, Enter ubica el cursor en Mesa rápida.
+    // No secuestrar Enter dentro de botones, enlaces, campos o diálogos.
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" || event.repeat || event.altKey || event.ctrlKey ||
+            event.metaKey || event.shiftKey || modalEstaAbierto() || enviando ||
+            (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible())) return;
+        var objetivo = event.target;
+        if (objetivo === inputMesaRapida) return; // Enter acá abre la mesa elegida.
+        if (objetivo && objetivo.closest && objetivo.closest(
+                'input,textarea,select,button,a,summary,[contenteditable="true"],[role="dialog"]')) return;
+        // Otras ventanas internas también tienen sus propios controles.
+        if (document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        enfocarMesaRapida();
+    });
     if (inputMesaRapida) {
         inputMesaRapida.addEventListener("keydown", function (event) {
             if (event.key !== "Enter") {
@@ -3884,32 +3936,51 @@ function eliminarOpinion(opinionId, url) {
             }
             event.preventDefault();
             event.stopPropagation();
+            // Enter sin número solo deja Mesa rápida preparada para escribir.
+            if (!String(inputMesaRapida.value || "").trim()) {
+                inputMesaRapida.focus();
+                return;
+            }
             seleccionarMesa(inputMesaRapida.value);
         });
     }
     if (inputCant) {
+        // v156: los comandos se introducen en CANTIDAD, nunca en Código.
         inputCant.addEventListener("keydown", function (event) {
-            if (event.key !== "Enter") {
-                return;
-            }
+            if (event.key !== "Enter") return;
             event.preventDefault();
             event.stopPropagation();
-            var cantidad = parseInt(inputCant.value, 10);
-            if (!cantidad || cantidad < 1) {
-                inputCant.value = 1;
+            var valor = String(inputCant.value || "").trim();
+            if (valor === ".." || valor === "/" || valor === "//" ||
+                valor === "*" || valor === "**") {
+                inputCant.value = "1";
+                cerrarSugerencias();
+                if (valor === "..") imprimirMesa();
+                else if (valor === "/" || valor === "//") cobrarMesa(false);
+                else cobrarMesaFiscal(); // Solo borrador fiscal, sin CAE.
+                return;
             }
+            // Para cantidades válidas: Enter pasa al campo Código.
+            var cantidad = Number(valor);
+            inputCant.value = /^\d+$/.test(valor) && Number.isSafeInteger(cantidad) &&
+                cantidad > 0 ? String(cantidad) : "1";
             if (buscador) {
                 buscador.focus();
                 buscador.select();
             }
         });
+        // Si se pegó un atajo y luego se abandona el campo, no debe convertirse
+        // silenciosamente en una cantidad al agregar un producto.
+        inputCant.addEventListener("blur", function () {
+            var valor = String(inputCant.value || "").trim();
+            var numero = Number(valor);
+            if (!/^\d+$/.test(valor) || !Number.isSafeInteger(numero) || numero < 1) {
+                inputCant.value = "1";
+            }
+        });
     }
     if (buscador) {
         buscador.addEventListener("input", function () {
-            if (["..", "/", "//", "*", "**"].indexOf(String(buscador.value || "").trim()) !== -1) {
-                cerrarSugerencias();
-                return;
-            }
             sugerencias = buscarProductos(buscador.value);
             sugerenciaActiva = sugerencias.length ? 0 : -1;
             pintarSugerencias();
@@ -3954,27 +4025,7 @@ function eliminarOpinion(opinionId, url) {
             event.preventDefault();
             event.stopPropagation();
             var valor = String(buscador.value || "").trim();
-            if (valor === "..") {
-                buscador.value = "";
-                cerrarSugerencias();
-                imprimirMesa();
-                enfocarCantidad();
-                return;
-            }
-            if (valor === "/" || valor === "//") {
-                buscador.value = "";
-                cerrarSugerencias();
-                cobrarMesa(false);
-                enfocarCantidad();
-                return;
-            }
-            if (valor === "*" || valor === "**") {
-                buscador.value = "";
-                cerrarSugerencias();
-                cobrarMesaFiscal();
-                enfocarCantidad();
-                return;
-            }
+            // Código del producto queda dedicado exclusivamente al catálogo.
             // Resolver la busqueda usando el texto ACTUAL, no una lista vieja
             // o una segunda capa de listeners (v124).
             var resultados = buscarProductos(valor);
@@ -4040,6 +4091,75 @@ function eliminarOpinion(opinionId, url) {
             asignarMozoCuenta(cuenta, selectorMozoMesa.value);
         });
     }
+    function resumenPendienteMesasLocal() {
+        var abiertas = 0, importe = 0, detalle = [];
+        Object.keys(cuentas).forEach(function(mesa) {
+            var c = normalizarCuenta(mesa);
+            var valor = c.items.reduce(function(acc, it) {
+                return acc + Number(it.cantidad || 0) * Number(it.precio || 0);
+            }, 0);
+            if (c.items.length && valor > 0) {
+                abiertas++; importe += valor;
+                detalle.push({mesa:mesa, total:valor});
+            }
+        });
+        detalle.sort(function(a,b){return Number(a.mesa)-Number(b.mesa);});
+        return {mesas:abiertas, importe:importe, detalle:detalle};
+    }
+    function verResumenVentas() {
+        var local = resumenPendienteMesasLocal();
+        var html = '<div class="salon-ventas-resumen">' +
+            '<div class="salon-ventas-cifras">' +
+            '<div><small>Total registrado hoy · Render</small><strong id="sm-venta-total">Cargando...</strong></div>' +
+            '<div><small>Ventas de salón · hoy</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
+            '<div><small>Facturado fiscal (CAE)</small><strong>Sin seguimiento</strong></div>' +
+            '<div><small>Sin factura fiscal acreditada</small><strong id="sm-venta-sinfactura">Sin verificar</strong></div>' +
+            '<div><small>Mesas abiertas · este navegador</small><strong>' + local.mesas + ' · ' + dinero(local.importe) + '</strong></div>' +
+            '</div><h4 class="salon-ventas-subtitulo">Mesas por cerrar (esta PC)</h4>' +
+            '<div class="salon-ventas-mesas">' + (local.detalle.length ? local.detalle.map(function(it){
+                return '<span>Mesa ' + escapar(it.mesa) + ' · <b>' + dinero(it.total) + '</b></span>';
+            }).join('') : '<span>No hay mesas pendientes guardadas aquí.</span>') + '</div>' +
+            '<p id="sm-venta-nota" class="salon-ventas-nota">Los datos de las ventas se consultan a Render. Las mesas abiertas se leen de este navegador; todavía no están centralizadas.</p>' +
+            '<div class="salon-ventas-acciones">' +
+            '<button type="button" id="sm-refrescar-ventas" class="salon-pos__atajo">↻ Actualizar</button>' +
+            '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro" title="Apartar ventas finalizadas del historial visible; NO elimina documentos ni cuentas de deudores">🧹 Reiniciar historial</button></div>' +
+            '<small class="salon-ventas-advertencia">Se reinician los totales visibles y se ocultan ventas finalizadas anteriores. Los comprobantes y las cuentas de deudores quedan intactos. Esta opción no borra facturas fiscales.</small></div>';
+        Swal.fire({title:'📊 Ventas y mesas',html:html,width:'660px',
+            confirmButtonText:'Volver al salón',
+            background:'var(--card-bg)', color:'var(--text-color)',
+            didOpen:function(){
+                function cargar(){
+                    var url = root.getAttribute('data-sales-url');
+                    fetch(url, {credentials:'same-origin',cache:'no-store'})
+                    .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'No se pudieron leer las ventas');return d;});})
+                    .then(function(d){
+                        var t=document.getElementById('sm-venta-total');
+                        var s=document.getElementById('sm-venta-salon');
+                        var n=document.getElementById('sm-venta-sinfactura');
+                        if(t)t.textContent=dinero(d.total_registrado);
+                        if(s)s.textContent=dinero(d.total_salon);
+                        if(n)n.textContent='Sin datos fiscales';
+                        var note=document.getElementById('sm-venta-nota');
+                        if(note)note.textContent='Solo pedidos finalizados hoy ('+d.fecha+'), sin tickets temporales. No equivalen necesariamente a cobros conciliados. No se almacena CAE: no es posible separar facturado/no facturado con certeza. Mesas abiertas: únicamente este navegador.';
+                    }).catch(function(err){
+                        var note=document.getElementById('sm-venta-nota');
+                        if(note)note.textContent='No se pudieron leer las ventas de Render: '+err.message+' · Mesas abiertas: solo este navegador.';
+                    });
+                }
+                var btn=document.getElementById('sm-refrescar-ventas');
+                if(btn)btn.addEventListener('click',cargar);
+                var limpiar=document.getElementById('sm-reiniciar-ventas');
+                if(limpiar)limpiar.addEventListener('click', function(){
+                    window.smReiniciarHistorialVentas(root.getAttribute('data-reset-sales-url'),function(){
+                        verResumenVentas();
+                    });
+                });
+                cargar();
+            }
+        });
+    }
+    var btnVentas=document.getElementById('salon-ver-ventas');
+    if(btnVentas)btnVentas.addEventListener('click',verResumenVentas);
     if (btnParcial) {
         btnParcial.addEventListener("click", toggleModoParcial);
     }
@@ -5615,4 +5735,52 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarPruebaArca);
     else iniciarPruebaArca();
+})();
+
+
+// SAN MARTIN v155: non-destructive, authenticated/manual sales-history reset.
+// Keeps Pedido rows, all debtor balances/movements, and fiscal data.
+(function(){
+    'use strict';
+    function csrfToken() {
+        var el=document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if(el && el.value)return el.value;
+        var found=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return found?decodeURIComponent(found[1]):'';
+    }
+    window.smReiniciarHistorialVentas=function(url,alTerminar){
+        if(!url)return;
+        Swal.fire({
+            title:'Reiniciar historial de ventas',
+            html:'Se apartarán del historial visible los pedidos ya finalizados y se reiniciarán los totales. <b>No se borran ventas originales, facturas fiscales, cuentas corrientes, saldos ni pagos de deudores.</b> Los pedidos activos y las mesas abiertas continúan.',
+            input:'text',inputPlaceholder:'Escribí REINICIAR',
+            inputValidator:function(v){if(v!=='REINICIAR')return 'Escribí REINICIAR en mayúsculas';},
+            showCancelButton:true,confirmButtonText:'Reiniciar historial visible',cancelButtonText:'Cancelar',
+            confirmButtonColor:'#aa3333',showLoaderOnConfirm:true,
+            preConfirm:function(){
+                return fetch(url,{
+                    method:'POST',credentials:'same-origin',
+                    headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
+                    body:JSON.stringify({confirmacion:'REINICIAR'})
+                }).then(function(r){return r.json().then(function(d){
+                    if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'No se pudo reiniciar');
+                    return d;
+                });}).catch(function(e){Swal.showValidationMessage(e.message);});
+            },allowOutsideClick:function(){return !Swal.isLoading();}
+        }).then(function(result){
+            if(!result.isConfirmed||!result.value)return;
+            Swal.fire({icon:'success',title:'Historial reiniciado',
+                text:'Se archivaron '+result.value.cantidad_archivada+' pedidos finalizados. Se conservaron los registros y todos los estados de cuenta de deudores.',
+                confirmButtonText:'Continuar'}).then(function(){
+                    if(typeof alTerminar==='function')alTerminar();
+                    else window.location.reload();
+                });
+        });
+    };
+    document.addEventListener('DOMContentLoaded',function(){
+        var b=document.getElementById('sm-reiniciar-ventas-panel');
+        if(b)b.addEventListener('click',function(){
+            window.smReiniciarHistorialVentas(b.getAttribute('data-reset-url'));
+        });
+    });
 })();
