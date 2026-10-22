@@ -8243,3 +8243,231 @@ body.salon-tools-modal-open {overflow:hidden !important;}
 
 /* v136: respetar el boton manual del panel, ahora en un form POST seguro. */
 .panel-inicio-v4__herramientas-botones .panel-accion-pedidos-manuales { margin: 0; display: inline-flex; }
+
+/* SAN MARTIN v150 - mesa con ticket confirmado por ticketera */
+.salon-pos--clasico .salon-pos__estado--impresa { background: #19a37d; }
+.salon-pos--clasico .salon-pos__mesa.ticket-en-cola {
+    border-color: #6a85c4;
+    background: rgba(95, 130, 200, 0.11);
+}
+.salon-pos--clasico .salon-pos__mesa.ticket-impreso {
+    border-color: #19a37d !important;
+    background: rgba(25, 163, 125, 0.19) !important;
+    box-shadow: 0 0 0 1px rgba(25,163,125,.25) !important;
+}
+.salon-pos--clasico .salon-pos__mesa.ticket-impreso::after {
+    background: #19a37d !important;
+    box-shadow: 0 0 8px rgba(25,163,125,.55) !important;
+}
+.salon-pos--clasico .salon-pos__mesa .salon-pos__mesa-ticket {
+    color: #07855e; font-size: .62rem; font-weight: 900; line-height: 1.2;
+}
+[data-theme='dark'] .salon-pos--clasico .salon-pos__mesa.ticket-impreso .salon-pos__mesa-ticket { color: #75e6c2; }
+
+/* ========================================================================
+   SALON POS: DISENO COMPACTO (estilos v151 consolidados, sin CSS extra)
+   ======================================================================== */
+/* SAN MARTIN v151 — VISTA COMPACTA DEL SALON
+   Cargada EXCLUSIVAMENTE desde salon.html. No altera el menu publico.
+   Mantiene clases de estado de mesa (incluidas v150), datos y eventos JS. */
+
+/* Encabezado menos protagonista: el logo y los controles siguen disponibles. */
+body:has(#salon-pos.salon-pos--clasico) .navbar {
+  padding: 5px 0 !important;
+  border-bottom-width: 2px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.08);
+}
+body:has(#salon-pos.salon-pos--clasico) .navbar .nav-container {
+  max-width: none;
+  width: 100%;
+  padding: 0 22px;
+  min-height: 46px;
+  gap: 12px;
+  flex-direction: row;
+  justify-content: space-between;
+}
+body:has(#salon-pos.salon-pos--clasico) .navbar .marca {gap: 9px; min-width: 0;}
+body:has(#salon-pos.salon-pos--clasico) .navbar .nav-logo {height: 35px; max-width: 36px; object-fit: contain;}
+body:has(#salon-pos.salon-pos--clasico) .navbar .logo-texto {
+  font-size: clamp(.95rem, 1.4vw, 1.19rem);
+  line-height: 1.15; margin: 0; white-space: nowrap;
+}
+body:has(#salon-pos.salon-pos--clasico) .navbar .nav-acciones {
+  flex-direction: row; width: auto; flex-wrap: nowrap; gap: 12px; margin: 0;
+}
+body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app {
+  font-size: .70rem; padding: 5px 9px; border-width: 1px;
+  border-color: var(--borde); color: var(--texto-mutado);
+  background: transparent; box-shadow: none; margin: 0;
+}
+body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {color: var(--text-color); background: var(--bg-color); transform: none;}
+body:has(#salon-pos.salon-pos--clasico) .navbar .theme-switch-wrapper {margin: 0; gap: 5px; font-size: .78rem;}
+body:has(#salon-pos.salon-pos--clasico) .navbar .theme-switch-wrapper .switch {margin: 0;}
+body:has(#salon-pos.salon-pos--clasico) .navbar .btn-nav-ghost {
+  font-size: .76rem; padding: 6px 8px; border: 1px solid var(--borde);
+  border-radius: 8px; font-weight: 700; white-space: nowrap;
+}
+
+/* Aprovechar el espacio vertical y dejar las mesas como centro del trabajo. */
+.salon-pos--clasico {padding: 9px 12px 24px !important;}
+.salon-pos--clasico .salon-pos__header {margin: 0 0 6px; align-items: center;}
+.salon-pos--clasico .salon-pos__header h1 {font-size: 1rem; font-weight: 800;}
+.salon-pos--clasico .salon-pos__header p {display:none;}
+.salon-pos--clasico .salon-pos__leyenda {gap: 9px; font-size: .66rem;}
+.salon-pos--clasico .salon-pos__mesas-panel {
+  padding: 12px 14px !important; border-radius: 12px !important;
+  box-shadow: 0 4px 15px rgba(0,0,0,.045);
+}
+.salon-pos--clasico .salon-pos__section-header {align-items: center; gap:12px; margin-bottom: 10px;}
+.salon-pos--clasico .salon-pos__section-header h2 {font-size: .96rem;}
+.salon-pos--clasico .salon-pos__section-header p {font-size:.68rem;}
+.salon-pos--clasico .salon-pos__mesa-rapida {width: 138px;}
+.salon-pos--clasico .salon-pos__mesa-rapida > label {font-size:.58rem;}
+.salon-pos--clasico .salon-pos__mesa-rapida-linea {grid-template-columns:minmax(0,1fr) 39px; gap:5px;}
+.salon-pos--clasico .salon-pos__mesa-rapida-linea .salon-pos__input {height:32px; font-size: .92rem;}
+.salon-pos--clasico .salon-pos__mesa-rapida-linea > span {font-size: .58rem;}
+.salon-pos--clasico .salon-pos__grilla-mesas {
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+}
+.salon-pos--clasico .salon-pos__mesa {
+  height: 65px !important; min-height: 65px; padding: 4px 3px !important;
+  border-radius: 9px !important; gap: 3px !important;
+  transition: border-color .12s ease, background .12s ease, box-shadow .12s ease;
+}
+.salon-pos--clasico .salon-pos__mesa:hover {transform:none; box-shadow:0 0 0 1px var(--dorado-sanmartin);}
+.salon-pos--clasico .salon-pos__mesa:focus-visible {outline:2px solid var(--dorado-sanmartin); outline-offset:2px;}
+.salon-pos--clasico .salon-pos__mesa-numero {font-size: 1.11rem !important; line-height:1;}
+.salon-pos--clasico .salon-pos__mesa-libre,
+.salon-pos--clasico .salon-pos__mesa-items,
+.salon-pos--clasico .salon-pos__mesa-mozo,
+.salon-pos--clasico .salon-pos__mesa-ticket {font-size: .55rem !important; line-height:1.08;}
+.salon-pos--clasico .salon-pos__mesa-total {font-size:.64rem !important; line-height:1.1;}
+.salon-pos--clasico .salon-pos__mesa.is-ocupada::after,
+.salon-pos--clasico .salon-pos__mesa.mesa-ocupada::after {top:5px;right:5px;width:6px;height:6px;}
+
+/* Accesos secundarios discretos en una barra. Herramientas se despliega. */
+.salon-pos--clasico .salon-pos__barra-discreta {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:8px; margin:0 0 9px; position:relative; z-index:1001;
+}
+.salon-pos--clasico .salon-pos__atajos {margin:0; display:flex; flex-wrap:wrap; flex:1 1 auto; gap:6px;}
+.salon-pos--clasico .salon-pos__atajo {
+  min-height:30px !important; padding:5px 10px !important;
+  gap:5px; border-radius:8px !important; font-size:.72rem;
+  font-weight:650; border-color:var(--borde); background:transparent;
+}
+.salon-pos--clasico .salon-pos__atajo:hover {transform:none; background:rgba(246,192,85,.07);}
+.salon-pos--clasico .salon-pos__menu-herramientas {position:relative; flex:0 0 auto;}
+.salon-pos--clasico .salon-pos__menu-herramientas > summary {
+  display:flex; align-items:center; gap:8px; list-style:none;
+  padding:5px 11px; min-height:32px; border:1px solid var(--borde);
+  border-radius:9px; cursor:pointer; font-size:.75rem; font-weight:750;
+  color:var(--text-color); background:var(--card-bg);
+}
+.salon-pos--clasico .salon-pos__menu-herramientas > summary::-webkit-details-marker {display:none;}
+.salon-pos--clasico .salon-pos__menu-herramientas > summary:hover,
+.salon-pos--clasico .salon-pos__menu-herramientas > summary:focus-visible {
+  outline-color:var(--dorado-sanmartin); border-color:var(--dorado-sanmartin);
+}
+.salon-pos--clasico .salon-pos__menu-herramientas[open] > summary {border-color:var(--dorado-sanmartin);}
+.salon-pos--clasico .salon-pos__menu-herramientas .salon-pos__herramientas-grid {
+  position:absolute; right:0; top:calc(100% + 6px); z-index:1040;
+  width:min(870px, calc(100vw - 24px)); max-height:min(460px,70vh);
+  overflow-y:auto; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:8px !important; margin:0 !important; padding:10px !important;
+  border:1px solid var(--borde); border-radius:12px;
+  background:var(--card-bg); box-shadow:0 14px 40px rgba(0,0,0,.25);
+}
+.salon-pos--clasico .salon-pos__menu-herramientas .salon-pos__herramienta-boton {
+  padding:9px 11px !important; border-radius:9px; gap:9px;
+}
+.salon-pos--clasico .salon-pos__menu-herramientas .salon-pos__herramienta-icono {
+  width:31px;height:31px;flex:0 0 31px;font-size:.93rem;
+}
+.salon-pos--clasico .salon-pos__menu-herramientas .salon-pos__herramienta-textos strong {font-size:.82rem;}
+.salon-pos--clasico .salon-pos__menu-herramientas .salon-pos__herramienta-textos small {font-size:.68rem;}
+
+@media (max-width: 1479px) {
+  .salon-pos--clasico .salon-pos__grilla-mesas {grid-template-columns:repeat(10,minmax(0,1fr)) !important;}
+}
+@media (max-width: 1080px) {
+  .salon-pos--clasico .salon-pos__grilla-mesas {grid-template-columns:repeat(8,minmax(0,1fr)) !important;}
+}
+@media (max-width: 760px) {
+  .salon-pos--clasico {padding:8px 8px 20px !important;}
+  .salon-pos--clasico .salon-pos__grilla-mesas {grid-template-columns:repeat(6,minmax(0,1fr)) !important;gap:5px !important;}
+  .salon-pos--clasico .salon-pos__mesa {height:60px !important; min-height:60px;}
+  .salon-pos--clasico .salon-pos__mesas-panel {padding:9px !important;}
+  .salon-pos--clasico .salon-pos__header {gap:6px; flex-direction:row; flex-wrap:wrap;}
+  .salon-pos--clasico .salon-pos__section-header {gap:7px;flex-direction:row;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .nav-container {padding:0 11px;gap:6px;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .nav-logo {height:29px;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .logo-texto {font-size:.89rem;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .nav-acciones {gap:4px;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app {padding:4px 6px;font-size:.62rem;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .btn-nav-ghost {font-size:.67rem; padding:5px 6px;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .theme-switch-wrapper {gap:1px;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .icono-clima {display:none;}
+  .salon-pos--clasico .salon-pos__menu-herramientas .salon-pos__herramientas-grid {grid-template-columns:1fr !important;}
+}
+@media (max-width: 520px) {
+  .salon-pos--clasico .salon-pos__grilla-mesas {grid-template-columns:repeat(4,minmax(0,1fr)) !important;}
+  .salon-pos--clasico .salon-pos__mesa {height:63px !important;min-height:63px;}
+  .salon-pos--clasico .salon-pos__section-header p {display:none;}
+  .salon-pos--clasico .salon-pos__section-header h2 {font-size:.88rem;}
+  .salon-pos--clasico .salon-pos__mesa-rapida {width:112px;}
+  .salon-pos--clasico .salon-pos__mesa-rapida-linea {grid-template-columns:minmax(0,1fr) 32px;}
+  .salon-pos--clasico .salon-pos__mesa-rapida-linea > span {font-size:.54rem;}
+  .salon-pos--clasico .salon-pos__atajos {flex:1 1 100%; order:1;}
+  .salon-pos--clasico .salon-pos__menu-herramientas {order:0; margin-left:auto;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .nav-container {flex-wrap:wrap;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .nav-acciones {justify-content:flex-end;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app {font-size:.59rem; padding:4px 5px;}
+}
+
+/* ========================================================================
+   SALON POS: ACCESO A PRECIOS (estilos v152 consolidados)
+   ======================================================================== */
+/* San Martin v152. Acceso rapido a los editores ya existentes; solo en Salon POS. */
+.salon-pos--clasico .salon-pos__atajo--precios {
+  display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+  border:1px solid var(--dorado-sanmartin, #d9a73b);
+  color:var(--text-color, inherit); background:rgba(224,168,58,.11);
+  white-space:nowrap; font-family:inherit;
+}
+.salon-pos--clasico .salon-pos__atajo--precios:hover,
+.salon-pos--clasico .salon-pos__atajo--precios:focus-visible {
+  background:rgba(224,168,58,.21); outline-color:var(--dorado-sanmartin,#d9a73b);
+}
+.salon-pos--clasico .salon-precios__destinos {
+  display:flex; gap:10px; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; padding:9px 12px; margin:0 0 12px;
+  border:1px solid var(--borde,#444); border-radius:10px;
+  font-size:.78rem; color:var(--text-color,inherit);
+}
+.salon-pos--clasico .salon-precios__destinos a {
+  display:inline-flex; align-items:center; border:1px solid var(--borde,#444);
+  border-radius:8px; padding:7px 10px; color:var(--text-color,inherit);
+  text-decoration:none; background:var(--card-bg,transparent);font-weight:700;
+}
+.salon-pos--clasico .salon-precios__destinos a:hover,
+.salon-pos--clasico .salon-precios__destinos a:focus-visible {
+  border-color:var(--dorado-sanmartin,#d9a73b); text-decoration:underline;
+}
+@media (max-width:600px){
+  .salon-pos--clasico .salon-precios__destinos {align-items:stretch;flex-direction:column;}
+  .salon-pos--clasico .salon-precios__destinos a {justify-content:center;}
+}
+
+/* ========================================================================
+   PEDIDOS QR: PANEL LOCAL DE CONSULTA (estilos existentes consolidados)
+   ======================================================================== */
+.smqr-box{padding:24px;border-radius:20px;background:var(--card-bg,#222);border:1px solid rgba(200,170,85,.25);color:var(--text-color,#f5f5f5)}
+.smqr-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.smqr-heading h2{font-size:1.6rem;margin:4px 0}.smqr-heading p{opacity:.8}.smqr-eyebrow{font-size:.8rem;font-weight:800;color:#c7a65b;letter-spacing:.08em}
+.smqr-pill{padding:8px 12px;border-radius:999px;font-size:.85rem;background:#314039;color:#c9f4d5}.smqr-pill.smqr-error{background:#4c2a28;color:#ffbbb4}
+.smqr-notice{padding:13px 15px;margin:16px 0;border:1px solid #6b5730;border-radius:12px;font-size:.91rem;background:rgba(160,125,47,.08)}
+.smqr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0 16px}.smqr-stats>div{background:rgba(150,150,150,.08);border-radius:12px;padding:15px}.smqr-stats span{display:block;opacity:.75;font-size:.82rem}.smqr-stats strong{display:block;font-size:1.12rem;margin-top:7px}
+.smqr-orders{display:grid;gap:12px;max-height:65vh;overflow:auto}.smqr-order{padding:16px;border-radius:13px;border:1px solid rgba(140,140,140,.22)}
+.smqr-order-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px}.smqr-order-meta{opacity:.8;font-size:.88rem;margin:3px 0}.smqr-items-list{list-style:none;padding:6px 0 0;margin:0}.smqr-items-list li{border-top:1px solid rgba(140,140,140,.16);padding:7px 0;font-size:.92rem}.smqr-items-list small{opacity:.75}

@@ -3062,6 +3062,50 @@ function eliminarOpinion(opinionId, url) {
         document.body.style.overflow = "";
         enfocarMesaRapida();
     }
+    // Estado asociado a la lista exacta de productos, no a la mesa vacia.
+    function firmaTicket(cuenta) {
+        return JSON.stringify((cuenta && cuenta.items || []).filter(function (i) {
+            return Number(i.cantidad || 0) > 0;
+        }).map(function (i) {
+            return [Number(i.producto_id || 0), String(i.codigo || ''),
+                Number(i.cantidad || 0), Number(i.precio || 0),
+                String(i.origen || ''), Number(i.detalle_id || 0)];
+        }));
+    }
+    function estadoVisibleTicket(cuenta) {
+        if (!cuenta || !cuenta.items || !cuenta.items.length) return '';
+        if (cuenta.ticket_firma !== firmaTicket(cuenta)) return '';
+        return cuenta.ticket_estado === 'impreso' || cuenta.ticket_estado === 'pendiente'
+            ? cuenta.ticket_estado : '';
+    }
+    function consultarEstadoTickets() {
+        var url = root.getAttribute('data-print-status-url');
+        if (!url || document.hidden) return;
+        var ids = [];
+        Object.keys(cuentas).forEach(function (mesa) {
+            var c = cuentas[mesa];
+            if (c && c.ticket_estado === 'pendiente' && Number(c.ticket_id) > 0)
+                ids.push(Number(c.ticket_id));
+        });
+        if (!ids.length) return;
+        fetch(url + '?ids=' + ids.slice(0, 100).join(','),
+            {credentials:'same-origin',cache:'no-store'})
+        .then(function (r) { if (!r.ok) throw new Error('Estado no disponible'); return r.json(); })
+        .then(function (data) {
+            if (data.status !== 'ok' || !data.estados) return;
+            var cambiado = false;
+            Object.keys(cuentas).forEach(function (mesa) {
+                var c = cuentas[mesa];
+                // No confirmar una impresión anterior si otro ticket ya fue enviado.
+                if (c && c.ticket_estado === 'pendiente' &&
+                    data.estados[String(c.ticket_id)] === 'impreso') {
+                    c.ticket_estado = 'impreso';
+                    cambiado = true;
+                }
+            });
+            if (cambiado) { guardar(); actualizarMesas(); if (mesaActual) render(); }
+        }).catch(function (e) { console.warn('Consulta ticket:', e.message); });
+    }
     function actualizarMesas() {
         botonesMesa.forEach(function (boton) {
             var numero = String(boton.getAttribute("data-mesa"));
@@ -3082,8 +3126,11 @@ function eliminarOpinion(opinionId, url) {
             boton.classList.toggle("is-ocupada", ocupada);
             boton.classList.toggle("mesa-seleccionada", seleccionada);
             boton.classList.toggle("is-actual", seleccionada);
+            var estadoTicket = ocupada ? estadoVisibleTicket(cuenta) : '';
+            boton.classList.toggle('ticket-en-cola', estadoTicket === 'pendiente');
+            boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
             if (ocupada) {
-                boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>";
+                boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
             }
             else {
                 boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
@@ -3133,7 +3180,7 @@ function eliminarOpinion(opinionId, url) {
     }
     function buscarProductos(texto) {
         texto = String(texto || "").trim().toLowerCase();
-        if (!texto || texto === ".." || texto === "//" || texto === "*") {
+        if (!texto || ["..", "/", "//", "*", "**"].indexOf(texto) !== -1) {
             return [];
         }
         var exactos = [];
@@ -3647,21 +3694,40 @@ function eliminarOpinion(opinionId, url) {
     }
     function imprimirMesa() {
         var cuenta = cuentaActual();
-        if (!cuenta || !cuenta.items.length || enviando) {
-            return Promise.resolve();
+        if (!cuenta || !cuenta.items.length || enviando) return Promise.resolve();
+        var firma = firmaTicket(cuenta);
+        var estado = estadoVisibleTicket(cuenta);
+        if (estado === 'pendiente') {
+            return Swal.fire({icon:'info',title:'Ticket en cola',
+                text:'Ya se envió esta versión de la mesa. No se mandará otra copia.',
+                background:'var(--card-bg)',color:'var(--text-color)'});
         }
-        return enviarTicket(obtenerItemsTicket(cuenta, false), "cuenta_mesa").then(function () {
-            return Swal.fire({
-                icon: "success",
-                title: "Ticket enviado",
-                timer: 900,
-                showConfirmButton: false,
-                background: "var(--card-bg)",
-                color: "var(--text-color)"
-            });
-        }).catch(function (error) {
-            mostrarError(error);
-        });
+        function enviar() {
+            return enviarTicket(obtenerItemsTicket(cuenta, false), 'cuenta_mesa')
+            .then(function (data) {
+                if (!data.ticket_id) throw new Error('El servidor no devolvió el número del ticket. Consultá la cola antes de reintentar.');
+                // Si la cuenta cambió durante la petición, no marcar los productos nuevos.
+                if (firmaTicket(cuenta) === firma) {
+                    cuenta.ticket_id = Number(data.ticket_id);
+                    cuenta.ticket_firma = firma;
+                    cuenta.ticket_estado = 'pendiente';
+                    guardar(); actualizarMesas(); render();
+                    consultarEstadoTickets();
+                }
+                return Swal.fire({icon:'success',title:'Ticket en cola',
+                    text:'La mesa cambiará a verde cuando la ticketera confirme la impresión.',
+                    timer:1700,showConfirmButton:false,
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }).catch(mostrarError);
+        }
+        if (estado === 'impreso') {
+            return Swal.fire({icon:'question',title:'Este control ya se imprimió',
+                text:'¿Querés enviar otra copia a la impresora de caja?',
+                showCancelButton:true,confirmButtonText:'Sí, reimprimir',cancelButtonText:'Cancelar',
+                background:'var(--card-bg)',color:'var(--text-color)'})
+            .then(function (r) { if (r.isConfirmed) return enviar(); });
+        }
+        return enviar();
     }
     function cobrarParcial() {
         var cuenta = cuentaActual();
@@ -3840,7 +3906,7 @@ function eliminarOpinion(opinionId, url) {
     }
     if (buscador) {
         buscador.addEventListener("input", function () {
-            if (String(buscador.value || "").trim() === "..") {
+            if (["..", "/", "//", "*", "**"].indexOf(String(buscador.value || "").trim()) !== -1) {
                 cerrarSugerencias();
                 return;
             }
@@ -3895,7 +3961,7 @@ function eliminarOpinion(opinionId, url) {
                 enfocarCantidad();
                 return;
             }
-            if (valor === "//") {
+            if (valor === "/" || valor === "//") {
                 buscador.value = "";
                 cerrarSugerencias();
                 cobrarMesa(false);
@@ -4079,6 +4145,8 @@ function eliminarOpinion(opinionId, url) {
     });
     sincronizarPedidosWebSalon(pedidosWebIniciales);
     window.setInterval(refrescarPedidosWebSalon, 15000);
+    window.setInterval(consultarEstadoTickets, 4500);
+    window.setTimeout(consultarEstadoTickets, 900);
     document.addEventListener('visibilitychange',function () { if (!document.hidden) refrescarPedidosWebSalon(); });
     window.addEventListener("pagehide", guardar);
     window.addEventListener("beforeunload", guardar);

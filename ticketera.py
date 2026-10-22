@@ -1,4 +1,8 @@
 import os
+import json
+import hashlib
+import sys
+import ctypes
 import time
 import requests
 import winsound
@@ -232,76 +236,162 @@ def imprimir_ticket_deuda(impresora, comprobante):
     impresora.cut()
 
 
-def imprimir_pendientes_cuenta():
+# Seguridad de impresion: conservar confirmaciones por destino en un archivo local.
+# Asi, si la impresora de barra esta apagada, no se reimprime cocina cada 5 segundos.
+# Estado "enviando": hubo un intento cuyo resultado puede ser ambiguo; requiere
+# revision manual antes de reintentarlo. No se confirma el pedido en Render.
+ESTADO_IMPRESION = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "datos_locales", "ticketera_estado_impresion.json")
+
+
+def _estado_leer():
+    if not os.path.isfile(ESTADO_IMPRESION):
+        return {}
+    with open(ESTADO_IMPRESION, "r", encoding="utf-8") as archivo:
+        datos = json.load(archivo)
+    if not isinstance(datos, dict):
+        raise ValueError("Estado de impresion corrupto: se detuvo para evitar duplicados")
+    return datos
+
+
+def _estado_guardar(datos):
+    carpeta = os.path.dirname(ESTADO_IMPRESION)
+    os.makedirs(carpeta, exist_ok=True)
+    temporal = ESTADO_IMPRESION + ".tmp"
+    with open(temporal, "w", encoding="utf-8") as archivo:
+        json.dump(datos, archivo, ensure_ascii=False, indent=1)
+        archivo.flush()
+        os.fsync(archivo.fileno())
+    os.replace(temporal, ESTADO_IMPRESION)
+
+
+def _clave(trabajo, tipo):
+    # Incluir informacion del pedido para no confundir ids reutilizados.
+    texto = json.dumps([tipo, trabajo], sort_keys=True, ensure_ascii=False, default=str)
+    return tipo + ":" + hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+def _imprimir_solo_una_vez(estado, clave, destino, abrir, imprimir):
+    paso = estado.get(clave, {}).get(destino)
+    if paso == "ok":
+        return True
+    if paso == "enviando":
+        print("REVISION NECESARIA: el trabajo " + clave[:22] +
+              " tiene una impresion de " + destino + " con resultado incierto. "
+              "Revisar el papel antes de reintentar. No se marca impreso.", flush=True)
+        return False
+    impresora = None
+    try:
+        impresora = abrir()  # Si no conecta, aun se puede reintentar con seguridad.
+    except Exception as e:
+        print("No se pudo conectar a " + destino + ": " + str(e), flush=True)
+        return False
+    # Desde que empezamos a enviar bytes, el resultado podria ser ambiguo.
+    # Si se corta energia en medio, no duplicar automaticamente.
+    try:
+        estado.setdefault(clave, {})[destino] = "enviando"
+        _estado_guardar(estado)
+    except Exception as e:
+        try:
+            impresora.close()
+        except Exception:
+            pass
+        print("No se guardo el estado de impresion: " + str(e), flush=True)
+        return False
+    try:
+        imprimir(impresora)
+        impresora.close()
+        estado[clave][destino] = "ok"
+        _estado_guardar(estado)
+        print("Enviado a " + destino + " (" + clave[:22] + ")", flush=True)
+        return True
+    except Exception as e:
+        try:
+            impresora.close()
+        except Exception:
+            pass
+        print("ERROR al imprimir en " + destino + ": " + str(e) +
+              " (resultado incierto; revisar papel)", flush=True)
+        return False
+
+
+def _confirmar(url, cabeceras=None):
+    res = requests.post(url, headers=cabeceras or {}, timeout=10)
+    res.raise_for_status()
+    try:
+        datos = res.json()
+        if datos.get("status") != "ok":
+            raise RuntimeError("El servidor no confirmo el ticket")
+    except ValueError:
+        raise RuntimeError("El servidor no devolvio confirmacion JSON")
+
+
+def imprimir_pendientes_cuenta(estado):
     cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
     respuesta = requests.get(URL_TICKETS_CUENTA, headers=cabeceras, timeout=10)
     respuesta.raise_for_status()
     datos = respuesta.json()
     for comprobante in datos.get('tickets', []):
+        clave = _clave(comprobante, 'cuenta')
         try:
-            imp_caja = Win32Raw(IMPRESORA_CAJA)
-            try:
-                imprimir_ticket_deuda(imp_caja, comprobante)
-            finally:
-                imp_caja.close()
-            confirmado = requests.post(
-                f"{URL_MARCAR_CUENTA}{comprobante['id']}/",
-                headers=cabeceras, timeout=10,
-            )
-            confirmado.raise_for_status()
+            bien = _imprimir_solo_una_vez(
+                estado, clave, "caja", lambda: Win32Raw(IMPRESORA_CAJA),
+                lambda imp: imprimir_ticket_deuda(imp, comprobante))
+            if bien:
+                _confirmar(f"{URL_MARCAR_CUENTA}{comprobante['id']}/", cabeceras)
         except Exception as error:
-            # Si falla la impresora, NO marcar impreso: queda en cola.
-            print(f'Error imprimiendo ticket de deuda: {error}')
+            print("Error en comprobante cuenta: " + str(error), flush=True)
 
-# ====================================================================
-# 🔥 BUCLE QUE CORRE EN SEGUNDO PLANO 🔥
-# ====================================================================
+
 def bucle_impresion():
     global sistema_activo
+    try:
+        estado = _estado_leer()
+    except Exception as e:
+        print("ERROR CRITICO: " + str(e) + ". Ticketera detenida para proteger comandas.", flush=True)
+        sistema_activo = False
+        return
+    notificados = set()
+    cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
     while sistema_activo:
         try:
-            res = requests.get(URL_PENDIENTES, timeout=10)
-            if res.status_code == 200:
-                datos = res.json()
-                if datos.get('status') == 'ok' and datos.get('pedidos'):
-                    for pedido in datos['pedidos']:
+            res = requests.get(URL_PENDIENTES, headers=cabeceras, timeout=10)
+            res.raise_for_status()
+            datos = res.json()
+            if datos.get('status') == 'ok':
+                for pedido in datos.get('pedidos', []):
+                    clave = _clave(pedido, 'pedido')
+                    if clave not in notificados:
                         hacer_ruido()
-                        
-                        # 🔥 IMPRIME EN COCINA (AHORA SÍ VA POR RED A LA IP) 🔥
-                        if len(pedido.get('items_cocina', [])) > 0:
-                            try:
-                                imp_cocina = Network(IP_COCINA) # Acá estaba el error, ya está arreglado
-                                imprimir_ticket(imp_cocina, pedido, "COCINA", pedido['items_cocina'])
-                                imp_cocina.close()
-                            except Exception as e: 
-                                print(f"Error en cocina: {e}")
-                                
-                        # 🔥 IMPRIME EN BARRA (Va por RED a la IP de la barra) 🔥
-                        if len(pedido.get('items_barra', [])) > 0:
-                            try:
-                                imp_barra = Network(IP_BARRA)
-                                imprimir_ticket(imp_barra, pedido, "BARRA / CAFE", pedido['items_barra'])
-                                imp_barra.close()
-                            except Exception as e: 
-                                print(f"Error en barra: {e}")
-                                
-                        # IMPRIME LA CUENTA EN LA CAJA (Sigue en USB)
-                        if pedido.get('imprimir_ticket_cobro'):
-                            try:
-                                imp_caja = Win32Raw(IMPRESORA_CAJA)
-                                imprimir_ticket_cobro(imp_caja, pedido)
-                                imp_caja.close()
-                            except Exception as e: 
-                                print(f"Error en caja: {e}")
-
-                        requests.post(f"{URL_MARCAR}{pedido['id']}/", timeout=10)
-        except Exception: 
-            pass
-        try:
-            imprimir_pendientes_cuenta()
+                        notificados.add(clave)
+                    salidas = []
+                    if pedido.get('items_cocina'):
+                        salidas.append(("cocina", lambda: Network(IP_COCINA),
+                                        lambda imp, p=pedido: imprimir_ticket(imp, p, 'COCINA', p['items_cocina'])))
+                    if pedido.get('items_barra'):
+                        salidas.append(("barra", lambda: Network(IP_BARRA),
+                                        lambda imp, p=pedido: imprimir_ticket(imp, p, 'BARRA / CAFE', p['items_barra'])))
+                    if pedido.get('imprimir_ticket_cobro'):
+                        salidas.append(("caja", lambda: Win32Raw(IMPRESORA_CAJA),
+                                        lambda imp, p=pedido: imprimir_ticket_cobro(imp, p)))
+                    if not salidas:
+                        print("Pedido sin destinatario de impresion: " + str(pedido.get('id')), flush=True)
+                        continue
+                    resultados = [_imprimir_solo_una_vez(estado, clave, nombre, abrir, imprimir)
+                                  for nombre, abrir, imprimir in salidas]
+                    if all(resultados):
+                        try:
+                            _confirmar(f"{URL_MARCAR}{pedido['id']}/", cabeceras)
+                        except Exception as error:
+                            print("El ticket se envio pero no se pudo confirmar en la web: " + str(error), flush=True)
         except Exception as error:
-            print(f'No se pudo consultar cola de comprobantes: {error}')
+            print("No se pudo consultar la cola de pedidos: " + str(error), flush=True)
+        try:
+            imprimir_pendientes_cuenta(estado)
+        except Exception as error:
+            print("No se pudo consultar cola de comprobantes: " + str(error), flush=True)
         time.sleep(5)
+
 
 # ====================================================================
 # 🔥 DIBUJO Y MENÚ DEL RELOJ 🔥
@@ -331,4 +421,9 @@ def iniciar_tray():
     icono.run()
 
 if __name__ == "__main__":
+    # Solo una instancia de la version nueva por equipo.
+    mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\SanMartinTicketeraUnica")
+    if ctypes.windll.kernel32.GetLastError() == 183:
+        print("La ticketera ya se esta ejecutando. No se abre otra.", flush=True)
+        sys.exit(0)
     iniciar_tray()

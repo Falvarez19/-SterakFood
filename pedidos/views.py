@@ -1139,8 +1139,12 @@ def api_marcar_impreso(request, pedido_id):
         # Los pedidos creados por el POS de Salón se usan únicamente como
         # cola de impresión y no deben aparecer en historial/cierre de caja.
         if pedido.tipo_pago == 'ticket_salon_temporal':
+            # SANMARTIN_V150_ESTADO_TICKET: estado persistente en PostgreSQL.
+            # El ticket temporal NO es una venta; los reportes ya lo excluyen.
+            # No se borra para permitir verificar cuándo la ticketera confirmó.
+            pedido.impreso_caja = True
+            pedido.save(update_fields=['impreso_caja'])
             cache.delete(f'solo_cuenta_{pedido_id}')
-            pedido.delete()
             return JsonResponse({'status': 'ok'})
         pedido.impreso_caja = True
         pedido.save()
@@ -1909,7 +1913,7 @@ def cobrar_mesa_salon(request):
                     estado='listo', total=Decimal('0.00'),
                     nombre_cliente='POS SALON FISCAL' if fiscal else 'POS SALON',
                     tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo,
-                    tipo_pago=medio, punto_venta=None, impreso_caja=es_cuenta_corriente,
+                    tipo_pago=medio, punto_venta=None, impreso_caja=True,  # v150: Pagar no reimprime el control
                 )
                 subtotal=Decimal('0.00')
                 for item in filas_pos:
@@ -1937,8 +1941,6 @@ def cobrar_mesa_salon(request):
                 pedido_pos.total=subtotal
                 pedido_pos.save(update_fields=['total'])
                 total_cobrado += subtotal
-                if not es_cuenta_corriente:
-                    cache.set(f'solo_cuenta_{pedido_pos.pk}',True,timeout=300)
                 if fiscal:
                     cache.set(f'fiscal_{pedido_pos.pk}',True,timeout=300)
 
@@ -1977,7 +1979,7 @@ def cobrar_mesa_salon(request):
                         estado='entregado', total=subtotal_web, nombre_cliente='POS SALON PARCIAL',
                         tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo,
                         tipo_pago=medio, punto_venta=pedido_web.punto_venta,
-                        impreso_caja=es_cuenta_corriente,
+                        impreso_caja=True,  # v150: un cobro parcial no vuelve a imprimir
                     )
                     for detalle,cant in tomados:
                         DetallePedido.objects.create(
@@ -2318,3 +2320,24 @@ def respaldo_mesas_local_api(request):
     if actualizados != 1:
         return JsonResponse({'status': 'conflicto', 'mensaje': 'Otra ventana actualizó las mesas. Recargá para evitar sobrescribir.',}, status=409)
     return JsonResponse({'status': 'ok', 'version': version+1})
+
+
+@never_cache
+def estado_ticket_salon(request):
+    """Estado de tickets temporales confirmados por la ticketera de Windows.
+
+    Solo muestra tickets del salón; no devuelve datos de clientes ni ventas.
+    """
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if request.method != 'GET':
+        return JsonResponse({'status': 'error', 'mensaje': 'Metodo no permitido'}, status=405)
+    raw = str(request.GET.get('ids', ''))
+    partes = raw.split(',')
+    if len(partes) > 100 or any(not p.isdigit() for p in partes if p):
+        return JsonResponse({'status': 'error', 'mensaje': 'IDs invalidos'}, status=400)
+    ids = [int(p) for p in partes if p.isdigit() and 0 < int(p) < 2**63]
+    filas = Pedido.objects.filter(pk__in=ids, tipo_pago='ticket_salon_temporal').values('id', 'impreso_caja')
+    return JsonResponse({'status': 'ok', 'estados': {
+        str(fila['id']): 'impreso' if fila['impreso_caja'] else 'pendiente' for fila in filas
+    }})

@@ -67,6 +67,7 @@ urlpatterns = [
     path('salon/catalogo/', views.catalogo_salon_api, name='catalogo_salon_api'),
     path('salon/catalogo/<int:producto_id>/editar/', views.editar_producto_salon, name='editar_producto_salon'),
     path('salon/imprimir-ticket/', views.imprimir_ticket_salon, name='imprimir_ticket_salon'),
+    path('salon/estado-ticket/', views.estado_ticket_salon, name='estado_ticket_salon'),
     path('salon/cobrar-mesa/', views.cobrar_mesa_salon, name='cobrar_mesa_salon'),
     path('salon/fiscal/', views.fiscal_preparacion, name='fiscal_preparacion'),
     path('salon/fiscal/borrador/', views.fiscal_guardar_borrador, name='fiscal_guardar_borrador'),
