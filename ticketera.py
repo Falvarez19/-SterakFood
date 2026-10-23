@@ -19,6 +19,11 @@ URL_MARCAR = f"{BASE_URL}/api/marcar-impreso/"
 URL_TICKETS_CUENTA = f"{BASE_URL}/api/tickets-cuenta-pendientes/"
 URL_MARCAR_CUENTA = f"{BASE_URL}/api/marcar-ticket-cuenta-impreso/"
 TICKETERA_PRINT_TOKEN = os.environ.get('TICKETERA_PRINT_TOKEN', '').strip()
+# Prueba v164: opcionalmente leer ambos orígenes desde UNA SOLA ticketera.
+# Desactivado por defecto para conservar el comportamiento actualmente funcional.
+SM_TICKETERA_DUAL_PRUEBA = os.environ.get('SM_TICKETERA_DUAL_PRUEBA') == '1'
+SM_TICKETERA_LOCAL_URL = os.environ.get('SM_TICKETERA_LOCAL_URL', 'http://127.0.0.1:8080').rstrip('/')
+
 
 NOMBRE_RESTAURANTE = os.environ.get("RESTAURANT_NAME", "BUFFET SAN MARTÍN").strip() or "BUFFET SAN MARTÍN"
 IMPRESORA_CAJA = os.environ.get("IMPRESORA_CAJA", "FACTURA_PYTHON")
@@ -428,38 +433,48 @@ def bucle_impresion():
     cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
     while sistema_activo:
         _actualizar_impresoras_desde_panel()
-        try:
-            res = requests.get(URL_PENDIENTES, headers=cabeceras, timeout=10)
-            res.raise_for_status()
-            datos = res.json()
-            if datos.get('status') == 'ok':
+        # Una única instancia administra ambas colas, usando IDs identificados
+        # por ORIGEN. En modo estándar solamente consulta Render, como siempre.
+        fuentes = [('render', BASE_URL)]
+        if SM_TICKETERA_DUAL_PRUEBA:
+            fuentes.insert(0, ('local', SM_TICKETERA_LOCAL_URL))
+        for nombre_fuente, servidor in fuentes:
+            try:
+                url_pendientes = servidor + '/api/pedidos-pendientes/'
+                url_marcar = servidor + '/api/marcar-impreso/'
+                res = requests.get(url_pendientes, headers=cabeceras,
+                                   timeout=(2, 5) if nombre_fuente == 'local' else (4,10))
+                res.raise_for_status()
+                datos = res.json()
+                if datos.get('status') != 'ok':
+                    raise RuntimeError('Respuesta inesperada del servidor de impresión')
                 for pedido in datos.get('pedidos', []):
-                    clave = _clave(pedido, 'pedido')
+                    clave = _clave(pedido, 'pedido' if nombre_fuente == 'render' else 'pedido_local')
                     if clave not in notificados:
                         hacer_ruido()
                         notificados.add(clave)
                     salidas = []
                     if pedido.get('items_cocina'):
-                        salidas.append(("cocina", lambda: Network(IP_COCINA),
-                                        lambda imp, p=pedido: imprimir_ticket(imp, p, 'COCINA', p['items_cocina'])))
+                        salidas.append(('cocina', lambda: Network(IP_COCINA),
+                                        lambda imp, p=pedido: imprimir_ticket(imp,p,'COCINA',p['items_cocina'])))
                     if pedido.get('items_barra'):
-                        salidas.append(("barra", lambda: Network(IP_BARRA),
-                                        lambda imp, p=pedido: imprimir_ticket(imp, p, 'BARRA / CAFE', p['items_barra'])))
+                        salidas.append(('barra', lambda: Network(IP_BARRA),
+                                        lambda imp, p=pedido: imprimir_ticket(imp,p,'BARRA / CAFE',p['items_barra'])))
                     if pedido.get('imprimir_ticket_cobro'):
-                        salidas.append(("caja", lambda: Win32Raw(IMPRESORA_CAJA),
-                                        lambda imp, p=pedido: imprimir_ticket_cobro(imp, p)))
+                        salidas.append(('caja', lambda: Win32Raw(IMPRESORA_CAJA),
+                                        lambda imp, p=pedido: imprimir_ticket_cobro(imp,p)))
                     if not salidas:
-                        print("Pedido sin destinatario de impresion: " + str(pedido.get('id')), flush=True)
+                        print('Pedido sin destino de impresión: '+str(pedido.get('id')),flush=True)
                         continue
-                    resultados = [_imprimir_solo_una_vez(estado, clave, nombre, abrir, imprimir)
-                                  for nombre, abrir, imprimir in salidas]
+                    resultados = [_imprimir_solo_una_vez(estado,clave,destino,abrir,imprimir)
+                                  for destino,abrir,imprimir in salidas]
                     if all(resultados):
                         try:
-                            _confirmar(f"{URL_MARCAR}{pedido['id']}/", cabeceras)
+                            _confirmar(url_marcar + str(pedido['id']) + '/', cabeceras)
                         except Exception as error:
-                            print("El ticket se envio pero no se pudo confirmar en la web: " + str(error), flush=True)
-        except Exception as error:
-            print("No se pudo consultar la cola de pedidos: " + str(error), flush=True)
+                            print('Impreso en '+nombre_fuente+' pero no se pudo confirmar: '+str(error),flush=True)
+            except Exception as error:
+                print('No se pudo consultar cola '+nombre_fuente+': '+str(error),flush=True)
         try:
             imprimir_pendientes_cuenta(estado)
         except Exception as error:

@@ -382,3 +382,20 @@ class ConfiguracionImpresorasPOS(models.Model):
     class Meta:
         verbose_name = 'Configuración impresora POS'
         verbose_name_plural = 'Configuración impresoras POS'
+
+
+# SAN MARTIN v145: libro de operaciones POS. En modo local es cola pendiente;
+# en Render es constancia idempotente de operaciones ya aceptadas.
+import uuid as _uuid_pos
+class EventoSyncPOS(models.Model):
+    id = models.UUIDField(primary_key=True, default=_uuid_pos.uuid4, editable=False)
+    tipo = models.CharField(max_length=16)  # venta o producto
+    payload = models.JSONField(default=dict)
+    creado = models.DateTimeField(auto_now_add=True)
+    enviado = models.BooleanField(default=False)
+    enviado_en = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=240, blank=True, default='')
+
+    class Meta:
+        ordering = ['creado', 'id']
+        verbose_name = 'Evento POS para sincronizar'

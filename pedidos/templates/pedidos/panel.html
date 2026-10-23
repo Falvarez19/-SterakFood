@@ -55,6 +55,14 @@
 
     <!-- # TAB INICIO -->
     <div id="tab-inicio" class="tab-content">
+        {% if not sm_local_mode %}
+        <section class="sm-mesas-espejo" id="sm-mesas-espejo">
+            <div class="sm-mesas-espejo__title"><strong>Mesas en el buffet</strong> <small>Solo lectura · último respaldo de la PC</small></div>
+            <p id="sm-mesas-espejo-estado">Consultando mesas sincronizadas…</p>
+            <div id="sm-mesas-espejo-listado" class="sm-mesas-espejo__list"></div>
+        </section>
+        {% endif %}
+
         <section class="panel-inicio-v4 panel-inicio-v4--sm">
             <div class="panel-inicio-v4__header">
                 <div>

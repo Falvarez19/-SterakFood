@@ -2,9 +2,11 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views, qr_sync_views, impresoras_views
+from . import views, qr_sync_views, impresoras_views, pos_sync_views
 app_name = 'pedidos'
 urlpatterns = [
+    path('api/sync/pos/', pos_sync_views.recibir_evento_pos, name='recibir_evento_pos'),
+    path('api/sync/pos/catalogo/', pos_sync_views.catalogo_pos_render, name='catalogo_pos_render'),
     path('api/sync/pedidos-qr/', qr_sync_views.exportar_pedidos_qr, name='exportar_pedidos_qr'),
     path('dashboard/api/pedidos-qr/', qr_sync_views.pedidos_qr_local, name='pedidos_qr_local'),
     # ==========================================
@@ -66,6 +68,8 @@ urlpatterns = [
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
     path('salon/', views.salon, name='salon'),
+    path('salon/api/estado-sync-pos/', views.estado_sync_pos_local, name='estado_sync_pos_local'),
+    path('salon/api/mesas-central/', pos_sync_views.mesas_pos_en_render, name='mesas_pos_en_render'),
     path('salon/api/resumen-ventas/', views.salon_resumen_ventas_api, name='salon_resumen_ventas_api'),
     path('salon/api/reiniciar-historial-ventas/', views.reiniciar_historial_ventas, name='reiniciar_historial_ventas'),
     path('salon/api/respaldo-local/', views.respaldo_mesas_local_api, name='respaldo_mesas_local_api'),

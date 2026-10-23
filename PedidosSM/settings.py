@@ -133,3 +133,7 @@ if SM_LOCAL_MODE:
     # En un servidor de caja sin internet no debe depender de CDN ni Render.
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
+
+# Activar SOLO EN RENDER cuando el POS único LOCAL está instalado y probado.
+# Impide registrar ventas desde dos cajas con estados de mesas independientes.
+SM_POS_LOCAL_PRIMARY = os.getenv('SM_POS_LOCAL_PRIMARY') == '1'

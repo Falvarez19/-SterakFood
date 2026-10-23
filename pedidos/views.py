@@ -28,6 +28,8 @@ from .forms import ProductoForm
 from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta, CorteHistorialVentas)
 from django.core.exceptions import PermissionDenied
 from .models import BorradorFiscal, ConfiguracionFiscal
+from .models import EventoSyncPOS
+from uuid import UUID
 from uuid import UUID
 from django.db import IntegrityError
 from django.contrib.staticfiles import finders
@@ -910,6 +912,10 @@ def eliminar_cuenta_corriente(request, cuenta_id):
 
 
 def agregar_producto(request):
+    if getattr(settings,'SM_LOCAL_MODE',False) and request.method=='POST':
+        return JsonResponse({'status':'error','mensaje':
+           'Para agregar productos nuevos usá Herramientas del panel web de Render cuando haya internet. '
+           'La caja offline puede cambiar precios de productos existentes.'},status=409)
     # La categoría Salon siempre debe existir para los productos internos del POS.
     Categoria.objects.get_or_create(nombre='Salon')
 
@@ -1649,6 +1655,9 @@ from .salon_csv import leer_catalogo_salon, importar_catalogo_salon, ErrorCatalo
 # SAN MARTIN - SALON POS UNIFICADO + COBRO A CUENTA + IMPRESION
 
 def imprimir_ticket_salon(request):
+    if (getattr(settings,'SM_POS_LOCAL_PRIMARY',False)
+            and not getattr(settings,'SM_LOCAL_MODE',False)):
+        return JsonResponse({'status':'error','mensaje':'Imprimí desde la caja local de San Martín.'},status=409)
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
     if not obtener_configuracion().salon_habilitado:
@@ -1714,6 +1723,10 @@ def imprimir_ticket_salon(request):
 
 
 def _salon_items_pedidos_web():
+    # La cola QR vive exclusivamente en Render: en la caja offline no tratar
+    # un pedido viejo del backup como pedido actual cobrable.
+    if getattr(settings,'SM_LOCAL_MODE',False):
+        return []
     """Pending cash orders at a numbered table, excluding POS-origin transactions."""
     pedidos = (Pedido.objects.filter(tipo_entrega='mesa', tipo_pago='efectivo')
         .exclude(numero_mesa__isnull=True).exclude(numero_mesa__exact='')
@@ -1898,7 +1911,24 @@ def editar_producto_salon(request, producto_id):
 
 
 
+
+@never_cache
+def estado_sync_pos_local(request):
+    if not getattr(settings, 'SM_LOCAL_MODE', False):
+        raise Http404
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'Acceso no autorizado'},status=403)
+    pendientes = EventoSyncPOS.objects.filter(enviado=False)
+    errores = list(pendientes.exclude(error='').values_list('error', flat=True)[:1])
+    return JsonResponse({'status':'ok','pendientes':pendientes.count(),
+                         'error':errores[0] if errores else '',
+                         'modo':'CAJA LOCAL CON RESPALDO', 'sincronizacion':'pendiente' if pendientes.exists() else 'sin pendientes'})
+
 def salon(request):
+    if (getattr(settings, 'SM_POS_LOCAL_PRIMARY', False)
+            and not getattr(settings, 'SM_LOCAL_MODE', False)):
+        messages.info(request, 'Las mesas se operan desde el POS de la PC del buffet. Este panel de Render permite consultar ventas y mesas sincronizadas.')
+        return redirect('pedidos:panel_control')
     if not request.session.get('dashboard_auth'):
         return redirect(reverse('pedidos:login_dashboard') + '?next=' + reverse('pedidos:salon'))
     if not obtener_configuracion().salon_habilitado:
@@ -1931,6 +1961,10 @@ def salon(request):
 
 
 def cobrar_mesa_salon(request):
+    if (getattr(settings, 'SM_POS_LOCAL_PRIMARY', False)
+            and not getattr(settings, 'SM_LOCAL_MODE', False)):
+        return JsonResponse({'status':'error','mensaje':
+           'La caja principal está en la PC del buffet. Abrí el Salón desde el ícono de Windows; este panel remoto es solo para consultar.'},status=409)
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if not obtener_configuracion().salon_habilitado:
@@ -1955,6 +1989,12 @@ def cobrar_mesa_salon(request):
             raise ValueError('Elegí un medio de pago válido.')
         if not isinstance(items, list) or not items:
             raise ValueError('No hay productos para cobrar.')
+        if getattr(settings, 'SM_LOCAL_MODE', False):
+            # Fase offline: cuentas corrientes y medios digitales requieren conciliación online.
+            if medio not in ('efectivo',):
+                raise ValueError('Prueba offline: solo se permiten cobros en efectivo. Otros medios y cuentas requieren conexión central.')
+            if any(isinstance(fila, dict) and fila.get('detalle_id') for fila in items):
+                raise ValueError('No se pueden cobrar pedidos del menú QR desde el respaldo offline.')
         es_cuenta_corriente = medio == 'cuenta_corriente'
         cuenta_credito_id = None
         operacion_id = ''
@@ -1966,13 +2006,28 @@ def cobrar_mesa_salon(request):
             except (TypeError, ValueError):
                 raise ValueError('Elegí una persona para cargar la cuenta corriente.')
             operacion_id = str(data.get('operacion_id') or '').strip()
-            if cuenta_credito_id <= 0 or not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
+        if getattr(settings, 'SM_LOCAL_MODE', False):
+            # Caja local: identificador persistente y único. No hay cuenta corriente
+            # para efectivo; comprobar cuenta_credito_id aquí rompía todos los cobros.
+            if not re.fullmatch(r'[a-fA-F0-9]{32}', operacion_id):
+                raise ValueError('Falta el identificador único del cobro. No se registró ninguna venta.')
+        elif es_cuenta_corriente:
+            if cuenta_credito_id is None or cuenta_credito_id <= 0 or not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
                 raise ValueError('Falta cliente o identificador de cobro válido.')
     except (ValueError, UnicodeDecodeError, TypeError) as exc:
         return JsonResponse({'status':'error','mensaje':str(exc)}, status=400)
 
     try:
         with transaction.atomic():
+            if getattr(settings, 'SM_LOCAL_MODE', False):
+                evento_previo = EventoSyncPOS.objects.select_for_update().filter(pk=UUID(operacion_id)).first()
+                if evento_previo:
+                    firma_actual = json.dumps({'mesa':mesa, 'medio':medio, 'mozo':mozo, 'items':items}, sort_keys=True, default=str)
+                    if evento_previo.tipo != 'venta' or evento_previo.payload.get('firma') != firma_actual:
+                        raise ValueError('El identificador del cobro ya se usó con otros datos.')
+                    return JsonResponse({'status':'ok','reintento':True,
+                       'total':float(Decimal(evento_previo.payload['total'])),
+                       'tipo_pago':medio,'mensaje':'Cobro ya registrado: no se duplicó.'})
             cuenta_credito = None
             saldo_credito = None
             if es_cuenta_corriente:
@@ -2171,6 +2226,20 @@ def cobrar_mesa_salon(request):
                     total=total_cobrado, saldo_anterior=saldo_anterior,
                     saldo_posterior=saldo_credito,
                 )
+
+            # En el mismo COMMIT: no existe cobro sin su evento de sincronización.
+            if getattr(settings, 'SM_LOCAL_MODE', False) and pedido_pos is not None:
+                venta_detalles = list(pedido_pos.items.select_related('producto').all())
+                EventoSyncPOS.objects.create(id=UUID(operacion_id), tipo='venta', payload={
+                    'firma':json.dumps({'mesa':mesa, 'medio':medio, 'mozo':mozo, 'items':items},sort_keys=True,default=str),
+                    'mesa':mesa, 'mozo':mozo, 'tipo_pago':medio,
+                    'total':str(pedido_pos.total), 'fecha':timezone.now().isoformat(),
+                    'items':[{
+                        'producto_id':d.producto_id,
+                        'nombre':d.producto.nombre if d.producto else '',
+                        'cantidad':d.cantidad, 'precio':str(d.precio_unitario),
+                    } for d in venta_detalles],
+                })
 
     except ValueError as exc:
         return JsonResponse({'status':'error','mensaje':str(exc)},status=400)
@@ -2457,6 +2526,14 @@ def respaldo_mesas_local_api(request):
             actualizados = RespaldoMesasLocal.objects.filter(pk=1, version=version).update(
                 datos=cuentas, version=F('version') + 1, modificado=timezone.now()
             )
+            if actualizados == 1:
+                # Cada versión del respaldo origina un evento INMUTABLE. Se envía
+                # como vista de consulta, no como orden para sobrescribir una mesa.
+                EventoSyncPOS.objects.create(tipo='mesas', payload={
+                    'version': version + 1,
+                    'cuentas': cuentas,
+                    'fecha': timezone.now().isoformat(),
+                })
     except Exception:
         return JsonResponse({'status': 'error', 'mensaje': 'Base local ocupada, reintentá'}, status=503)
     if actualizados != 1:

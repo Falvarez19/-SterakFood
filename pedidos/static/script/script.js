@@ -3711,6 +3711,23 @@ function eliminarOpinion(opinionId, url) {
             return Promise.reject(new Error("Falta configurar la URL de cobro del sal\u00F3n."));
         }
         var opPendiente = null;
+        if (tipoPago !== 'cuenta_corriente') {
+            // Reintentos seguros: ante timeout se usa exactamente el mismo UUID.
+            var firmaVenta = JSON.stringify({mesa: mesaActual, medio:tipoPago,
+                mozo:cuenta.mozo_nombre || '', items:items});
+            try {
+                var ultimo = JSON.parse(localStorage.getItem('sanmartin_pos_cobro_pendiente') || 'null');
+                if (ultimo && ultimo.firma === firmaVenta) opPendiente = ultimo;
+            } catch (_) {}
+            if (!opPendiente) {
+                if (!window.crypto || !window.crypto.randomUUID) {
+                    return Promise.reject(new Error('Este navegador no permite generar identificadores seguros para cobros.'));
+                }
+                opPendiente={firma:firmaVenta,creado:Date.now(), id:window.crypto.randomUUID().replace(/-/g,'')};
+                try { localStorage.setItem('sanmartin_pos_cobro_pendiente',JSON.stringify(opPendiente)); }
+                catch (_) { return Promise.reject(new Error('No se pudo guardar el identificador del cobro.')); }
+            }
+        }
         if (tipoPago === 'cuenta_corriente') {
             // Se conserva la misma operación al reintentar un envío fallido.
             var firma = JSON.stringify({mesa: mesaActual, cliente: cuentaCorrienteId, items: items});
@@ -3753,6 +3770,9 @@ function eliminarOpinion(opinionId, url) {
             return response.json().catch(function () { return {}; }).then(function (data) {
                 if (!response.ok || data.status !== "ok") {
                     throw new Error(data.mensaje || "No se pudo registrar el cobro.");
+                }
+                if (tipoPago !== 'cuenta_corriente') {
+                    try { localStorage.removeItem('sanmartin_pos_cobro_pendiente'); } catch (_) {}
                 }
                 if (tipoPago === 'cuenta_corriente') {
                     try { localStorage.removeItem('sterak_pos_credito_pendiente'); }
@@ -6192,3 +6212,49 @@ window.addEventListener('message', function(event){
     var actualizar=document.getElementById('salon-catalogo-recargar');
     if (actualizar) actualizar.click();
 });
+
+// v164: indicador de operaciones POS locales pendientes. No envía cobros desde el navegador.
+(function(){
+    if (!document.getElementById('sm-sync-pos-status')) return;
+    var etiqueta=document.getElementById('sm-sync-pos-status');
+    function estado(){
+        fetch('/salon/api/estado-sync-pos/',{credentials:'same-origin',cache:'no-store'})
+        .then(function(r){if(!r.ok)throw Error('Sin acceso al estado de sincronización');return r.json();})
+        .then(function(d){etiqueta.textContent=' · Ventas por sincronizar: '+d.pendientes+(d.error?' · ERROR: '+d.error:'');})
+        .catch(function(){etiqueta.textContent=' · No se puede comprobar la cola local';});
+    }
+    estado(); setInterval(estado,15000);
+})();
+
+
+// POS unificado: espejo de mesas del local (solo lectura en Render).
+(function () {
+    var cont=document.getElementById('sm-mesas-espejo-listado');
+    var estado=document.getElementById('sm-mesas-espejo-estado');
+    if (!cont || !estado) return;
+    function dibujar(data) {
+        cont.replaceChildren();
+        if (data.status !== 'ok') throw new Error(data.mensaje || 'No disponible');
+        var fecha = data.actualizado ? new Date(data.actualizado) : null;
+        var anticuado = fecha && Date.now()-fecha.getTime()>120000;
+        estado.textContent = !fecha ? 'Todavía no hay mesas sincronizadas desde la PC.'
+          : 'Última sincronización: '+fecha.toLocaleString('es-AR')+
+            (anticuado ? ' · SIN CONEXIÓN RECIENTE: podrían existir cambios pendientes' : '');
+        (data.mesas || []).sort(function(a,b){return Number(a.mesa)-Number(b.mesa);}).forEach(function(m){
+            var p=document.createElement('div');p.className='sm-mesas-espejo__mesa';
+            var nombre=document.createElement('strong');nombre.textContent='Mesa '+m.mesa;
+            var detalle=document.createElement('span');
+            detalle.textContent=(m.mozo ? m.mozo+' · ' : '')+
+                Number(m.productos||0)+' líneas · $'+Number(m.total||0).toLocaleString('es-AR');
+            p.append(nombre,detalle); cont.appendChild(p);
+        });
+        if (!cont.children.length && fecha) estado.textContent+=' · No hay mesas abiertas.';
+    }
+    function refrescar() {
+        if (document.hidden) return;
+        fetch('/salon/api/mesas-central/',{credentials:'same-origin',cache:'no-store'})
+          .then(function(r){if(!r.ok) throw Error('No se pudo consultar');return r.json();})
+          .then(dibujar).catch(function(){estado.textContent='No se pudo consultar el estado de mesas de la PC.';});
+    }
+    refrescar();setInterval(refrescar,30000);
+})();

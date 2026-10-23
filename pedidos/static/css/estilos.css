@@ -8591,3 +8591,11 @@ body.producto-embebido {overflow:auto!important}
 }
 #tab-cuentas .cuentas-ajax-mensaje.is-error { border-color: #fa7676; color: #ff8585; }
 #tab-cuentas .cuentas-ajax-mensaje[hidden] { display:none; }
+
+/* POS v165 · espejo de mesas; se mantiene un único CSS */
+.sm-mesas-espejo{margin:14px 0 22px;padding:16px;border:1px solid var(--border-color,#404040);border-radius:13px;background:var(--card-bg,#1c1c1c)}
+.sm-mesas-espejo__title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.sm-mesas-espejo__title small,.sm-mesas-espejo p{opacity:.8;font-size:.82rem}
+.sm-mesas-espejo__list{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:9px}
+.sm-mesas-espejo__mesa{padding:10px;border:1px solid var(--border-color,#454545);border-radius:9px;display:grid;gap:3px}
+.sm-mesas-espejo__mesa span{font-size:.8rem;opacity:.85}

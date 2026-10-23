@@ -7,6 +7,7 @@ __pycache__/
 # Entornos virtuales y secretos
 /.venv_local/
 /.venv_pos_esta_pc/
+/.venv_pos_unificado/
 /.venv_pos_copia_anterior_*/
 /venv/
 /env/
