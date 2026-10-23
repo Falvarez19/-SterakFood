@@ -1010,7 +1010,7 @@
                 <div>
                     <span class="categoria-kicker">ADMINISTRACIÓN CENTRALIZADA</span>
                     <h2 id="sm-herramientas-title">⚙ Herramientas</h2>
-                    <p>Todo en un lugar, sin salir del panel. Desde Mesas se abre este apartado en otra pestaña.</p>
+                    <p>Todo en un lugar, sin salir del panel. También disponible desde el desplegable de Mesas, sin abrir pestañas nuevas.</p>
                 </div>
                 <a class="sm-herramientas-central__volver" href="{% url 'pedidos:salon' %}">← Volver a Mesas</a>
             </div>
@@ -1139,10 +1139,9 @@
           <div class="salon-precios__destinos">
             <span><strong>Salón POS:</strong> estos precios se aplican al catálogo interno de las mesas.</span>
             <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
-               target="_blank" rel="noopener noreferrer"
                onclick="localStorage.setItem('tabDashboardActiva','menu')"
                title="Abrir el administrador de precios del menú QR en otra pestaña">
-              ↗ Cambiar precios del menú web
+              Cambiar precios del menú web
             </a>
           </div>
 <details class="salon-pos__catalogo salon-pos__tool" id="salon-editor-codigos"

@@ -5652,6 +5652,9 @@ document.addEventListener('DOMContentLoaded', function () {
             var modal = document.getElementById('salon-tool-dialog-' + tipo);
             if (!modal) return;
             cerrar();
+            // Cerrar el desplegable al mostrar el editor; el usuario permanece en Mesas.
+            var desplegable = document.getElementById('salon-menu-herramientas');
+            if (desplegable) desplegable.open = false;
             modalActual = modal;
             botonAnterior = boton;
             modal.hidden = false;

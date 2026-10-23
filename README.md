@@ -1,3 +1,6 @@
+## Actualización visual y navegación v159
+Restaurados el menú desplegable en Salón y navegación en una sola pestaña. Ver LEEME_ACTUALIZACION.md.
+
 🍔 Buffet Club San Martín - Sistema de Pedidos y Gestión
 Sistema integral de gestión gastronómica desarrollado para optimizar la toma de pedidos, el procesamiento de pagos y la comunicación directa con cocina y barra mediante hardware dedicado.
 
