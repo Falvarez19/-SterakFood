@@ -1,59 +1,27 @@
-# San Martín v156 — Enter y atajos en Cantidad (sobre v155)
+# San Martín v158 — Herramientas centralizadas y acceso directo a Mesas
 
-## Cambios de teclado
-- Al estar en la grilla del Salón POS, pulsar **Enter** enfoca **Mesa rápida**. Allí ingresar el número y Enter abre la mesa (y solicita mozo si corresponde).
-- Con una mesa abierta, **Cantidad** acepta un número natural: al pulsar Enter pasa a **Código del producto**.
-- Escribiendo en **Cantidad** y pulsando Enter: `..` imprime control; `/` o `//` abre cobro; `*` o `**` abre **borrador fiscal** (no emite factura ni CAE).
-- Código del producto solo busca códigos/nombres. Después de agregar, vuelve a Cantidad = 1.
-- El Enter global no se interpone en botones, formularios ni ventanas emergentes.
-- Solo se editaron `pedidos/templates/pedidos/salon.html`, `pedidos/static/script/script.js` y estas instrucciones. **No se agrega ningún CSS**, no se toca ticketera, rutas ni modelos.
+## Cambios de esta versión
+
+- Salón POS: deja únicamente **Mesas**, **Ventas**, **Cuentas** y un botón **⚙ Herramientas** (en otra pestaña, sin perder la mesa actual).
+- Panel: una única pestaña **⚙ Herramientas** reúne edición de precios del Salón, mozos, importación de códigos, impresoras, menú web, preparación fiscal, configuración y operaciones administrativas.
+- Las ventanas originales de mozos, precios e importar fueron trasladadas al panel **sin duplicar su código ni inventar un segundo editor**. Se reutilizan las rutas y funciones AJAX ya existentes.
+- Para conservar vínculos previos, el identificador interno `tab-config` se mantiene, pero ahora se llama Herramientas.
+- Ícono Windows: abre `https://buffetclubsm.com.ar/salon/#grilla-mesas`, mostrando directamente las mesas. Se mantiene la ticketera original del usuario.
+- Continúa habiendo un solo CSS principal: `pedidos/static/css/estilos.css`.
 
 ## Instalación segura
-1. Respaldá el proyecto actual. Descomprimí este ZIP en una carpeta nueva y compará con tu copia si la cambiaste después de la v155.
-2. Si ya tenés la v155 preparada, basta con copiar los dos archivos de Salón arriba. Si no, este ZIP es la **v155 completa + teclado v156**.
-3. No sustituyas `.env`, `db.sqlite3`, `datos_locales`, `.venv*` ni la ticketera vieja funcional.
-4. El ícono de Windows **abre Render**, así que no mostrará el nuevo teclado hasta publicar el JavaScript y la plantilla. No hacer push durante el servicio.
-5. Si todavía no publicaste v155, sus cambios de historial **requieren migración**. Comprobar compatibilidad de migraciones en staging antes de publicar.
-6. Tras publicar, recargá con `Ctrl+F5` para evitar JavaScript anterior en caché.
 
-## Comprobación de uso (sin operaciones reales)
-- En la grilla: Enter → foco a Mesa rápida. Número 3 + Enter → abre la mesa.
-- En Cantidad: `2` + Enter → Código; ingresar producto → vuelve Cantidad a 1.
-- En Cantidad: `..` + Enter → impresión, `//` + Enter → pantalla de cobro, `*` + Enter → borrador fiscal (no emite).
-- No repetir tickets reales de prueba ni cobrar una mesa abierta del servicio.
+1. Conservá una copia de la carpeta actual y de las bases de datos. Abrí este ZIP **en una carpeta diferente**.
+2. Compará e integrá los archivos del ZIP. **No reemplaces** `.env`, `datos_locales`, archivos SQLite, claves de impresora ni los datos de la ticketera funcional. Este ZIP no los incluye.
+3. **No uses el proyecto de prueba sobre la caja de producción durante atención**. Los cambios visuales se verán en `buffetclubsm.com.ar` solamente luego de publicar el código en Render.
+4. Para actualizar el acceso directo de la PC, desde la carpeta principal con `iniciar_ticketera.bat` y `ticketera.py` originales, ejecutá `INSTALAR_ACCESO_AUTOMATICO.bat` una sola vez. El ícono ya abría `/salon/` en v157; ahora apunta además a `#grilla-mesas`.
+5. Antes de subir a Render, comprobá que todas las migraciones de la v157 (incluidas 0022 y 0023) coincidan con tu despliegue actual. No creamos migraciones nuevas en esta versión.
 
----
+## Pruebas pendientes antes de publicar
 
-# San Martín v155 — Reinicio SEGURO de historial de ventas
+- Panel → Herramientas → Mozos, Importar y Precios (guardar y validar con datos de prueba).
+- Configurar impresoras (comprobar qué versión de ticketera Windows está corriendo antes de activar sincronización).
+- Ingreso por PIN → Mesas; Salón → Herramientas abre otra pestaña; volver a Mesas sin perder trabajo.
+- Cobros y ticketera sobre entorno de pruebas; no imprimir comandas reales ni reiniciar historia durante el servicio.
 
-## Qué cambia
-- En **Salón → Ventas** aparece **🧹 Reiniciar historial**.
-- En **Panel → Pedidos web/mostradores** se sustituye el antiguo enlace que borraba pedidos por el mismo reinicio seguro.
-- Solo con sesión de dashboard, petición POST/CSRF y escribiendo **REINICIAR**.
-- Los pedidos ya finalizados/cancelados pasan a estar **ocultos de los reportes actuales** mediante la marca `Pedido.archivado_ventas`.
-- Los totales del panel, resumen del salón y cierre por mostrador muestran el nuevo período (registros sin archivar).
-- El pedido completo y sus detalles permanecen en la BD. Los cortes quedan registrados en `CorteHistorialVentas`; cada pedido archivado conserva la referencia a su corte (`Pedido.corte_ventas`) para auditoría desde Django admin.
-- **NO toca** `CuentaCorriente`, `MovimientoCuentaCorriente`, `ComprobanteCuentaCorriente`, `ImpresionComprobanteCuenta`, `BorradorFiscal` ni configuraciones fiscales.
-- No modifica estados de impresión ni mesas abiertas guardadas en el navegador.
-- No borra facturas fiscales ni CAE; hoy este proyecto NO emite facturación fiscal real.
-- Nuevos pedidos de ventas se acumulan luego del reinicio. Pedidos web pendientes o en preparación quedan visibles.
-
-## Instalación (en una copia y fuera del servicio)
-1. Guardar copia de la carpeta actual, de la BD/volumen y comprobar respaldo restaurable antes de publicar.
-2. Este ZIP es el proyecto completo basado en tu **v154**, sin segundo CSS. Revisá diferencias si modificaste tu carpeta luego.
-3. Aplicar archivos del proyecto, NO sustituir `.env`, `datos_locales`, `db.sqlite3`, `.venv*`, impresoras o ticketera original.
-4. Nueva migración de base de datos: `python manage.py migrate` en un entorno de prueba primero; al publicar en Render, la migración debe ejecutarse en PostgreSQL **antes de abrir el nuevo código**.
-5. Requiere push/deploy para que el nuevo botón funcione en el sistema online. **Este ZIP no hace push.**
-6. No pulsar Reiniciar durante atención o mientras se procesan pedidos: cambios de estado concurrentes pueden dar cortes confusos.
-
-## Precauciones
-- Es un **corte de reporte**, no la eliminación legal/contable de ventas. Guardar comprobantes y registros completos es indispensable para auditoría.
-- Los antiguos tickets ya imprimidos no se vuelven a imprimir, porque no se tocan los estados de impresión.
-- Las deudas y movimientos de clientes no se alteran aunque se limpie el panel de ventas.
-- Si hay otra rama de migraciones `0022` en Render, resolver la dependencia de migraciones antes del despliegue.
-
-## Pruebas a realizar antes de usar
-- Cobrar mesa, observar resumen. Reiniciar historial, ver cero reportes actuales.
-- Consultar cuenta deudor y constatar mismo saldo, movimientos y comprobantes.
-- Crear pedido web en preparación y corroborar que sigue en el panel.
-- Comprobar que no hubo nuevas impresiones ni pedidos borrados.
+No se modificaron las reglas de venta, deudores, modelos, migraciones, APIs, la lógica de impresión ni el menú QR. El sistema **todavía no ofrece modo offline automático** y la emisión ARCA sigue en preparación.

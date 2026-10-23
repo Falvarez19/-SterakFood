@@ -1353,7 +1353,8 @@ function abrirTab(tabId, btnElement) {
 }
 document.addEventListener("DOMContentLoaded", function() {
     if(document.querySelector('.dash-tabs') || document.querySelector('.panel-tabs')) {
-        let tabGuardada = localStorage.getItem('tabDashboardActiva') || 'inicio';
+        let tabURL = new URLSearchParams(window.location.search).get('tab');
+        let tabGuardada = tabURL && document.getElementById('tab-' + tabURL) ? tabURL : (localStorage.getItem('tabDashboardActiva') || 'inicio');
         abrirTab(tabGuardada, document.getElementById('btn-tab-' + tabGuardada));
     }
 });
@@ -4152,7 +4153,7 @@ function eliminarOpinion(opinionId, url) {
                 if(limpiar)limpiar.addEventListener('click', function(){
                     window.smReiniciarHistorialVentas(root.getAttribute('data-reset-sales-url'),function(){
                         verResumenVentas();
-                    });
+                    },limpiar);
                 });
                 cargar();
             }
@@ -5631,7 +5632,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // SAN MARTIN V120 — Ventanas independientes para Mozos, Importar y Editar catálogo.
 (function () {
     function iniciarModalesSalonV120() {
-        var salon = document.getElementById('salon-pos');
+        var salon = document.getElementById('salon-pos') || document.getElementById('tab-config');
         if (!salon || salon.dataset.herramientasV120 === '1') return;
         salon.dataset.herramientasV120 = '1';
         var modalActual = null;
@@ -5738,49 +5739,102 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 
 
-// SAN MARTIN v155: non-destructive, authenticated/manual sales-history reset.
-// Keeps Pedido rows, all debtor balances/movements, and fiscal data.
+// v157: un solo botón de reinicio con doble clic de confirmación, sin cuadro modal.
 (function(){
     'use strict';
-    function csrfToken() {
-        var el=document.querySelector('input[name="csrfmiddlewaretoken"]');
-        if(el && el.value)return el.value;
-        var found=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-        return found?decodeURIComponent(found[1]):'';
+    function csrfToken(){
+        var input=document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if(input&&input.value)return input.value;
+        var m=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m?decodeURIComponent(m[1]):'';
     }
-    window.smReiniciarHistorialVentas=function(url,alTerminar){
-        if(!url)return;
-        Swal.fire({
-            title:'Reiniciar historial de ventas',
-            html:'Se apartarán del historial visible los pedidos ya finalizados y se reiniciarán los totales. <b>No se borran ventas originales, facturas fiscales, cuentas corrientes, saldos ni pagos de deudores.</b> Los pedidos activos y las mesas abiertas continúan.',
-            input:'text',inputPlaceholder:'Escribí REINICIAR',
-            inputValidator:function(v){if(v!=='REINICIAR')return 'Escribí REINICIAR en mayúsculas';},
-            showCancelButton:true,confirmButtonText:'Reiniciar historial visible',cancelButtonText:'Cancelar',
-            confirmButtonColor:'#aa3333',showLoaderOnConfirm:true,
-            preConfirm:function(){
-                return fetch(url,{
-                    method:'POST',credentials:'same-origin',
-                    headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
-                    body:JSON.stringify({confirmacion:'REINICIAR'})
-                }).then(function(r){return r.json().then(function(d){
-                    if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'No se pudo reiniciar');
-                    return d;
-                });}).catch(function(e){Swal.showValidationMessage(e.message);});
-            },allowOutsideClick:function(){return !Swal.isLoading();}
-        }).then(function(result){
-            if(!result.isConfirmed||!result.value)return;
-            Swal.fire({icon:'success',title:'Historial reiniciado',
-                text:'Se archivaron '+result.value.cantidad_archivada+' pedidos finalizados. Se conservaron los registros y todos los estados de cuenta de deudores.',
-                confirmButtonText:'Continuar'}).then(function(){
-                    if(typeof alTerminar==='function')alTerminar();
-                    else window.location.reload();
-                });
-        });
+    window.smReiniciarHistorialVentas=function(url,alTerminar,boton){
+        if(!url||!boton)return;
+        if(boton.dataset.cargando==='1')return;
+        if(boton.dataset.confirmar!=='1'){
+            boton.dataset.confirmar='1';
+            boton.dataset.etiquetaOriginal=boton.textContent;
+            boton.textContent='¿Confirmar reinicio? Volvé a pulsar';
+            boton.title='Segundo clic: reinicia el historial visible; no elimina deudores ni ventas originales';
+            setTimeout(function(){
+                if(boton.isConnected&&boton.dataset.confirmar==='1'){
+                    boton.dataset.confirmar='0';boton.textContent=boton.dataset.etiquetaOriginal;
+                }
+            },8000);
+            return;
+        }
+        boton.dataset.confirmar='0';boton.dataset.cargando='1';boton.disabled=true;
+        boton.textContent='Reiniciando...';
+        fetch(url,{method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
+            body:JSON.stringify({confirmacion:'REINICIAR'})
+        }).then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');return d;});})
+          .then(function(d){
+              boton.dataset.cargando='0';
+              boton.textContent='✓ Historial reiniciado ('+d.cantidad_archivada+')';
+              if(typeof alTerminar==='function')alTerminar();
+              else window.location.reload();
+          }).catch(function(e){
+              boton.dataset.cargando='0';boton.disabled=false;
+              boton.textContent='Error: '+(e.message||'No se pudo reiniciar');
+              setTimeout(function(){if(boton.isConnected){boton.textContent=boton.dataset.etiquetaOriginal||'Reiniciar historial';}},5000);
+          });
     };
     document.addEventListener('DOMContentLoaded',function(){
         var b=document.getElementById('sm-reiniciar-ventas-panel');
         if(b)b.addEventListener('click',function(){
-            window.smReiniciarHistorialVentas(b.getAttribute('data-reset-url'));
+            window.smReiniciarHistorialVentas(b.getAttribute('data-reset-url'),null,b);
         });
     });
+})();
+
+// v157: impresión. Render guarda opciones, el agente Windows las consulta por clave.
+(function(){
+    'use strict';
+    function iniciar(){
+        var root=document.getElementById('sm-impresoras-panel');
+        if(!root)return;
+        var form=document.getElementById('sm-impresoras-form');
+        var msg=document.getElementById('sm-impresoras-mensaje');
+        var estado=document.getElementById('sm-impresoras-estado');
+        var vincular=document.getElementById('sm-impresoras-vincular');
+        function csrf(){
+            var input=document.querySelector('input[name="csrfmiddlewaretoken"]');
+            if(input&&input.value)return input.value;
+            var m=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+            return m?decodeURIComponent(m[1]):'';
+        }
+        function fill(d){
+            ['caja_windows','ip_cocina','ip_barra','ancho_ticket'].forEach(function(k){if(form.elements[k]&&d[k]!=null)form.elements[k].value=d[k];});
+            estado.textContent=!d.vinculada?'Sin PC vinculada':d.ultima_conexion?'Última conexión: '+new Date(d.ultima_conexion).toLocaleString('es-AR'):'Clave generada · Aún no conectada';
+        }
+        function send(url,payload){
+            return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload||{})})
+              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo guardar');return d;});});
+        }
+        fetch(root.dataset.leer,{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+            if(d.status!=='ok')throw Error(d.mensaje||'Sin permiso');
+            fill(d.configuracion);
+        }).catch(function(e){estado.textContent='No se pudo leer: '+e.message;});
+        form.addEventListener('submit',function(ev){
+            ev.preventDefault();
+            var data={};['caja_windows','ip_cocina','ip_barra','ancho_ticket'].forEach(function(k){data[k]=form.elements[k].value;});
+            msg.textContent='Guardando...';
+            send(root.dataset.guardar,data).then(function(d){fill(d.configuracion);msg.textContent='✓ Guardado. La ticketera vinculada tomará el cambio al consultar Render.';})
+              .catch(function(e){msg.textContent='Error: '+e.message;});
+        });
+        vincular.addEventListener('click',function(){
+            if(!window.confirm('¿Generar una nueva clave? Si la PC ya estaba vinculada, la clave anterior dejará de servir.'))return;
+            vincular.disabled=true;msg.textContent='Preparando vinculación...';
+            send(root.dataset.vincular,{}).then(function(d){
+                var blob=new Blob([JSON.stringify(d.archivo,null,2)],{type:'application/json'});
+                var url=URL.createObjectURL(blob);var a=document.createElement('a');
+                a.href=url;a.download=d.nombre_archivo||'VINCULAR_IMPRESORA_SAN_MARTIN.json';
+                document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+                msg.textContent='Clave descargada. Copiala en datos_locales como impresoras_config.json. No la compartas.';
+                estado.textContent='Esperando conexión desde la PC';
+            }).catch(function(e){msg.textContent='Error: '+e.message;}).finally(function(){vincular.disabled=false;});
+        });
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
 })();

@@ -2,7 +2,7 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views, qr_sync_views
+from . import views, qr_sync_views, impresoras_views
 app_name = 'pedidos'
 urlpatterns = [
     path('api/sync/pedidos-qr/', qr_sync_views.exportar_pedidos_qr, name='exportar_pedidos_qr'),
@@ -40,6 +40,10 @@ urlpatterns = [
     # ==========================================
     path('dashboard/', views.panel_control, name='panel_control'),
     path('dashboard/configuracion/actualizar/', views.actualizar_configuracion, name='actualizar_configuracion'),
+    path('dashboard/impresoras/configuracion/', impresoras_views.impresoras_obtener, name='impresoras_obtener'),
+    path('dashboard/impresoras/guardar/', impresoras_views.impresoras_guardar, name='impresoras_guardar'),
+    path('dashboard/impresoras/vincular/', impresoras_views.impresoras_vincular, name='impresoras_vincular'),
+    path('api/ticketera/configuracion/', impresoras_views.ticketera_configuracion_api, name='ticketera_configuracion_api'),
     path('dashboard/popup-bienvenida/subir/', views.subir_popup_bienvenida, name='subir_popup_bienvenida'),
     path('dashboard/popup-bienvenida/eliminar/', views.eliminar_popup_bienvenida, name='eliminar_popup_bienvenida'),
     path('dashboard/opinion/<int:opinion_id>/leida/', views.marcar_opinion_leida, name='marcar_opinion_leida'),

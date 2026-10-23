@@ -48,7 +48,7 @@
             {% endif %}
         </button>
         <button class="panel-tab-btn" onclick="abrirTab('cuentas', this)" id="btn-tab-cuentas">💳 Cuentas</button>
-        <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">⚙️ Configuración</button>
+        <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">⚙️ Herramientas</button>
     </div>
 
     {% include 'pedidos/qr_local_panel.html' %}
@@ -102,29 +102,6 @@
                 </article>
             </div>
 
-            <div class="panel-inicio-v4__herramientas">
-                <div>
-                    <strong>Herramientas rápidas</strong>
-                    <span>Acciones del sistema. No repiten la navegación principal.</span>
-                </div>
-
-                <div class="panel-inicio-v4__herramientas-botones">
-                    {% if not sm_local_mode %}
-                    <form method="post" action="{% url 'pedidos:cambiar_estado_global' %}" class="panel-accion-pedidos-manuales">
-                        {% csrf_token %}
-                        <button type="submit" id="btn-estado-global" class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}">
-                            {{ buffet_habilitado|yesno:"🔴 Pausar pedidos,🟢 Activar pedidos" }}
-                        </button>
-                    </form>
-                    {% else %}
-                    <small>Pedidos web: usar el panel público en Render (cuando tengas internet).</small>
-                    {% endif %}
-
-                    <a href="{% url 'pedidos:descargar_backup' %}">📦 Backup</a>
-
-                    <button type="button" onclick="abrirCierreCaja()">📊 Cierre de caja</button>
-                </div>
-            </div>
         </section>
     </div>
 
@@ -1026,17 +1003,214 @@
         </section>
     </div>
 
-    <!-- # TAB CONFIGURACIÓN -->
+    <!-- # TAB HERRAMIENTAS: mantiene ID tab-config por compatibilidad -->
     <div id="tab-config" class="tab-content">
-        <section class="config-sistema" data-config-url="{% url 'pedidos:actualizar_configuracion' %}">
+        <section id="sm-herramientas-central" class="sm-herramientas-central" aria-labelledby="sm-herramientas-title">
+            <div class="sm-herramientas-central__titulo">
+                <div>
+                    <span class="categoria-kicker">ADMINISTRACIÓN CENTRALIZADA</span>
+                    <h2 id="sm-herramientas-title">⚙ Herramientas</h2>
+                    <p>Todo en un lugar, sin salir del panel. Desde Mesas se abre este apartado en otra pestaña.</p>
+                </div>
+                <a class="sm-herramientas-central__volver" href="{% url 'pedidos:salon' %}">← Volver a Mesas</a>
+            </div>
+            <div class="sm-herramientas-central__grid">
+                <button type="button" data-salon-tool-open="catalogo" aria-controls="salon-tool-dialog-catalogo" aria-haspopup="dialog">
+                    <b>💲 Precios del salón</b><small>Buscar códigos, actualizar precios y productos</small>
+                </button>
+                <button type="button" data-salon-tool-open="mozos" aria-controls="salon-tool-dialog-mozos" aria-haspopup="dialog">
+                    <b>👥 Mozos</b><small>Agregar y administrar personal del turno</small>
+                </button>
+                <button type="button" data-salon-tool-open="importar" aria-controls="salon-tool-dialog-importar" aria-haspopup="dialog">
+                    <b>📋 Importar códigos</b><small>Importar catálogo CSV del POS anterior</small>
+                </button>
+                <a href="#sm-impresoras-panel">
+                    <b>🖨 Impresoras</b><small>Caja, cocina, barra y vinculación de esta PC</small>
+                </a>
+                <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu">
+                    <b>🍔 Menú web</b><small>Precios y productos del menú QR</small>
+                </a>
+                <a href="{% url 'pedidos:fiscal_preparacion' %}">
+                    <b>🧾 Preparación fiscal</b><small>Solo borradores, sin emitir comprobantes</small>
+                </a>
+                <a href="#sm-ajustes-sistema">
+                    <b>⚙ Ajustes del sistema</b><small>Pedidos online, descuentos y funciones activas</small>
+                </a>
+            </div>
+            <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
+        </section>
+        <section class="sm-herramientas-operaciones" aria-label="Operaciones administrativas">
+            <h3>Operaciones del negocio</h3>
+            <div class="panel-inicio-v4__herramientas">
+                <div>
+                    <strong>Acciones administrativas</strong>
+                    <span>Control de pedidos online, backup y cierre de caja desde este mismo apartado.</span>
+                </div>
+
+                <div class="panel-inicio-v4__herramientas-botones">
+                    {% if not sm_local_mode %}
+                    <form method="post" action="{% url 'pedidos:cambiar_estado_global' %}" class="panel-accion-pedidos-manuales">
+                        {% csrf_token %}
+                        <button type="submit" id="btn-estado-global" class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}">
+                            {{ buffet_habilitado|yesno:"🔴 Pausar pedidos,🟢 Activar pedidos" }}
+                        </button>
+                    </form>
+                    {% else %}
+                    <small>Pedidos web: usar el panel público en Render (cuando tengas internet).</small>
+                    {% endif %}
+
+                    <a href="{% url 'pedidos:descargar_backup' %}">📦 Backup</a>
+
+                    <button type="button" onclick="abrirCierreCaja()">📊 Cierre de caja</button>
+                </div>
+            </div>
+        </section>
+
+    <div id="salon-tool-dialog-mozos" class="salon-pos__tool-overlay" data-salon-tool-dialog="mozos" aria-hidden="true" hidden>
+      <button type="button" class="salon-pos__tool-fondo" data-salon-tool-close="mozos" tabindex="-1" aria-label="Cerrar"></button>
+      <section class="salon-pos__tool-ventana salon-pos__tool-ventana--mozos" role="dialog" aria-modal="true" aria-labelledby="salon-tool-title-mozos" tabindex="-1">
+        <header class="salon-pos__tool-ventana-header">
+          <div><small>HERRAMIENTAS DEL SALÓN</small><h2 id="salon-tool-title-mozos">👥 Personal del turno</h2><p>Asigná y administrá a los mozos.</p></div>
+          <button type="button" class="salon-pos__tool-cerrar" data-salon-tool-close="mozos" aria-label="Cerrar ventana">✕</button>
+        </header>
+        <div class="salon-pos__tool-ventana-cuerpo">
+<details class="salon-pos__personal salon-pos__tool" id="salon-gestion-mozos">
+        <summary>
+            <div class="salon-pos__tool-main">
+                <strong>👤 Mozos del turno</strong>
+                <small>Alta rápida y administración del personal del salón.</small>
+            </div>
+            <span class="salon-pos__tool-action">Gestionar ▾</span>
+        </summary>
+        <div class="salon-pos__personal-contenido">
+            <form action="{% url 'pedidos:agregar_mozo' %}" id="salon-form-agregar-mozo" method="post">
+                {% csrf_token %}
+                <input type="text" name="nombre" maxlength="100" placeholder="Nombre del mozo" required autocomplete="off" aria-label="Nombre del mozo">
+                <button type="submit">+ Agregar</button>
+            </form>
+            <div class="salon-pos__personal-lista">
+                {% for mozo in mozos %}
+                    <span class="salon-pos__personal-chip"><b class="salon-pos__personal-numero">{{ forloop.counter }}</b> {{ mozo.nombre }}
+                        <button type="button" title="Eliminar mozo" data-salon-borrar-mozo="{% url 'pedidos:eliminar_mozo' mozo.id %}" data-nombre="{{ mozo.nombre }}">×</button>
+                    </span>
+                {% empty %}<small>Todavía no cargaste mozos.</small>{% endfor %}
+            </div>
+        </div>
+    </details>
+        </div>
+      </section>
+    </div>
+    <div id="salon-tool-dialog-importar" class="salon-pos__tool-overlay" data-salon-tool-dialog="importar" aria-hidden="true" hidden>
+      <button type="button" class="salon-pos__tool-fondo" data-salon-tool-close="importar" tabindex="-1" aria-label="Cerrar"></button>
+      <section class="salon-pos__tool-ventana salon-pos__tool-ventana--importar" role="dialog" aria-modal="true" aria-labelledby="salon-tool-title-importar" tabindex="-1">
+        <header class="salon-pos__tool-ventana-header">
+          <div><small>HERRAMIENTAS DEL SALÓN</small><h2 id="salon-tool-title-importar">📋 Códigos del Salón</h2><p>Importá el CSV sin tocar el menú público.</p></div>
+          <button type="button" class="salon-pos__tool-cerrar" data-salon-tool-close="importar" aria-label="Cerrar ventana">✕</button>
+        </header>
+        <div class="salon-pos__tool-ventana-cuerpo">
+<details class="salon-pos__importacion salon-pos__tool" id="salon-importador-codigos">
+        <summary>
+            <div class="salon-pos__tool-main">
+                <strong>📋 Códigos antiguos del Salón</strong>
+                <small>Importá el CSV del sistema viejo solo para el POS del salón.</small>
+            </div>
+            <span class="salon-pos__tool-action">Importar CSV ▾</span>
+        </summary>
+        <form action="{% url 'pedidos:importar_codigos_salon' %}" method="post" enctype="multipart/form-data"
+              onsubmit="return confirm('¿Importar códigos al Salón POS? Los productos actuales y los del menú público no se modificarán.');">
+            {% csrf_token %}
+            <label for="catalogo-salon-csv">Archivo CSV DTMax (Código, Producto, Precio, Activo)</label>
+            <input type="file" name="catalogo_salon_csv" id="catalogo-salon-csv" accept=".csv,text/csv" required>
+            <button type="submit">Importar al Salón</button>
+            <small>Solo aparecen en Salón POS. Si el código ya existe en Salón, no se duplica ni cambia el precio. No afecta el menú público.</small>
+        </form>
+    </details>
+        </div>
+      </section>
+    </div>
+    <div id="salon-tool-dialog-catalogo" class="salon-pos__tool-overlay" data-salon-tool-dialog="catalogo" aria-hidden="true" hidden>
+      <button type="button" class="salon-pos__tool-fondo" data-salon-tool-close="catalogo" tabindex="-1" aria-label="Cerrar"></button>
+      <section class="salon-pos__tool-ventana salon-pos__tool-ventana--catalogo" role="dialog" aria-modal="true" aria-labelledby="salon-tool-title-catalogo" tabindex="-1">
+        <header class="salon-pos__tool-ventana-header">
+          <div><small>HERRAMIENTAS DEL SALÓN</small><h2 id="salon-tool-title-catalogo">💲 Precios del Salón POS</h2><p>Buscá, editá y guardá precios sin salir de las mesas.</p></div>
+          <button type="button" class="salon-pos__tool-cerrar" data-salon-tool-close="catalogo" aria-label="Cerrar ventana">✕</button>
+        </header>
+        <div class="salon-pos__tool-ventana-cuerpo">
+          <div class="salon-precios__destinos">
+            <span><strong>Salón POS:</strong> estos precios se aplican al catálogo interno de las mesas.</span>
+            <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
+               target="_blank" rel="noopener noreferrer"
+               onclick="localStorage.setItem('tabDashboardActiva','menu')"
+               title="Abrir el administrador de precios del menú QR en otra pestaña">
+              ↗ Cambiar precios del menú web
+            </a>
+          </div>
+<details class="salon-pos__catalogo salon-pos__tool" id="salon-editor-codigos"
+             data-list-url="{% url 'pedidos:catalogo_salon_api' %}"
+             data-edit-url-template="{% url 'pedidos:editar_producto_salon' 999999 %}">
+        <summary>
+            <div class="salon-pos__tool-main">
+                <strong>✏️ Editar precios y productos</strong>
+                <small>Buscá por código o nombre y actualizá el salón sin tocar el menú público.</small>
+            </div>
+            <span class="salon-pos__tool-action">Editar catálogo ▾</span>
+        </summary>
+        <div class="salon-catalogo__contenido">
+            <div class="salon-catalogo__barra">
+                <label for="salon-catalogo-buscar">Buscar producto
+                    <input id="salon-catalogo-buscar" type="search" autocomplete="off"
+                           placeholder="Ej: 1, café, milanesa..." aria-label="Buscar producto del salón">
+                </label>
+                <small id="salon-catalogo-contador" aria-live="polite"></small>
+                <button type="button" id="salon-catalogo-recargar">Actualizar</button>
+            </div>
+            <p class="salon-catalogo__ayuda">Cambiá el precio y presioná <strong>Enter</strong>. Para modificar nombre, código o disponibilidad, usá <strong>Editar</strong>. Los cambios no afectan mesas ya cargadas.</p>
+            <div id="salon-catalogo-mensaje" class="salon-catalogo__mensaje" role="status" aria-live="polite"></div>
+            <div id="salon-catalogo-lista" class="salon-catalogo__lista" aria-label="Productos internos del salón"></div>
+        </div>
+    </details>
+        </div>
+      </section>
+    </div>
+
+
+        <section id="sm-ajustes-sistema" class="config-sistema" data-config-url="{% url 'pedidos:actualizar_configuracion' %}">
             <form id="config-csrf-form" hidden>{% csrf_token %}</form>
             <div class="config-sistema__header">
                 <div>
-                    <span class="categoria-kicker">CONFIGURACIÓN RÁPIDA</span>
-                    <h2>⚙️ Funciones del sistema</h2>
+                    <span class="categoria-kicker">AJUSTES GENERALES</span>
+                    <h2>Funciones del sistema</h2>
                     <p>Activá o desactivá las funciones más usadas sin tocar código.</p>
                 </div>
                 <span id="config-estado-guardado" class="config-guardado" aria-live="polite"></span>
+            </div>
+
+            <!-- Configuración cloud + agente Windows (v157). -->
+            <div id="sm-impresoras-panel" class="sm-impresoras"
+                 data-leer="{% url 'pedidos:impresoras_obtener' %}"
+                 data-guardar="{% url 'pedidos:impresoras_guardar' %}"
+                 data-vincular="{% url 'pedidos:impresoras_vincular' %}">
+                <div class="sm-impresoras__titulo">
+                    <div><strong>🖨️ Impresoras del POS</strong>
+                        <p>Cambiá destinos de impresión sin editar Python. Se aplican a la ticketera de esta PC cuando esté vinculada.</p></div>
+                    <span id="sm-impresoras-estado">Consultando...</span>
+                </div>
+                <form id="sm-impresoras-form" class="sm-impresoras__form">
+                    <label>Impresora caja (nombre exacto de Windows)
+                        <input name="caja_windows" maxlength="120" placeholder="FACTURA_PYTHON" autocomplete="off" required></label>
+                    <label>IP cocina
+                        <input name="ip_cocina" placeholder="192.168.200.250" required inputmode="decimal"></label>
+                    <label>IP barra
+                        <input name="ip_barra" placeholder="192.168.200.198" required inputmode="decimal"></label>
+                    <label>Ancho del papel (caracteres)
+                        <select name="ancho_ticket"><option value="32">32</option><option value="42">42</option><option value="48">48</option></select></label>
+                    <div class="sm-impresoras__acciones">
+                        <button type="submit" class="btn-panel">Guardar impresoras</button>
+                        <button type="button" id="sm-impresoras-vincular" class="btn-panel">Vincular PC / descargar clave</button>
+                    </div>
+                </form>
+                <small>Primera vez: descargá la clave y copiala en <code>SisteMaSM\datos_locales\impresoras_config.json</code>. Reiniciá la ticketera si fuera necesario. Guardá ese archivo fuera de GitHub. Si generás otra clave, la anterior deja de servir.</small>
+                <span id="sm-impresoras-mensaje" role="status" aria-live="polite"></span>
             </div>
 
             <div class="config-ayuda-v2">

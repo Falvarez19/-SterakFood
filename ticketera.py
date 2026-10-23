@@ -26,6 +26,79 @@ IP_COCINA = os.environ.get("IP_COCINA", "192.168.200.250")
 IP_BARRA = os.environ.get("IP_BARRA", "192.168.200.198")
 ANCHO_TICKET = int(os.environ.get("ANCHO_TICKET", "32")) 
 
+# Sin editar este archivo: configuración desde el panel con clave privada por PC.
+ARCHIVO_CONFIG_IMPRESORAS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                           'datos_locales', 'impresoras_config.json')
+_PROXIMA_CONSULTA_CONFIG = 0
+_ARCHIVO_IMPRESORAS_CACHE = os.path.join(os.path.dirname(ARCHIVO_CONFIG_IMPRESORAS), 'impresoras_ultima_config.json')
+
+def _validar_destinos_remotos(c):
+    import ipaddress
+    caja = str(c['caja_windows']).strip()
+    ips = [str(c['ip_cocina']).strip(), str(c['ip_barra']).strip()]
+    ancho = int(c['ancho_ticket'])
+    if not caja or len(caja) > 120 or any(ord(ch) < 32 for ch in caja):
+        raise ValueError('Nombre de caja inválido')
+    for ip in ips:
+        d = ipaddress.ip_address(ip)
+        if d.version != 4 or not (d.is_private or d.is_link_local):
+            raise ValueError('IP de impresora no permitida')
+    if ancho not in (32, 42, 48):
+        raise ValueError('Ancho no permitido')
+    return caja, ips[0], ips[1], ancho
+
+def _cargar_ultima_config_impresoras():
+    global IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET
+    try:
+        with open(_ARCHIVO_IMPRESORAS_CACHE, 'r', encoding='utf-8') as f:
+            c = json.load(f)
+        IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET = _validar_destinos_remotos(c)
+    except (FileNotFoundError, ValueError, KeyError, TypeError, OSError):
+        pass
+
+_cargar_ultima_config_impresoras()
+
+def _actualizar_impresoras_desde_panel():
+    global _PROXIMA_CONSULTA_CONFIG, IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET
+    if time.monotonic() < _PROXIMA_CONSULTA_CONFIG:
+        return
+    _PROXIMA_CONSULTA_CONFIG = time.monotonic() + 30
+    if not os.path.exists(ARCHIVO_CONFIG_IMPRESORAS):
+        return  # Sin vinculación: usar la configuración original funcional.
+    try:
+        with open(ARCHIVO_CONFIG_IMPRESORAS,'r',encoding='utf-8-sig') as f:
+            credenciales=json.load(f)
+        token=credenciales.get('token','')
+        servidor=str(credenciales.get('servidor',BASE_URL)).rstrip('/')
+        if len(token)<32 or not servidor.startswith('https://'):
+            raise ValueError('Clave o servidor inválido; usá el archivo descargado desde Render')
+        respuesta=requests.get(servidor+'/api/ticketera/configuracion/',
+                   headers={'X-Config-Impresora-Token': token},timeout=7)
+        respuesta.raise_for_status()
+        datos=respuesta.json()
+        if datos.get('status')!='ok':
+            raise ValueError('El servidor no confirmó la configuración')
+        c=datos['configuracion']
+        cambios=_validar_destinos_remotos(c)
+        anteriores=(IMPRESORA_CAJA,IP_COCINA,IP_BARRA,ANCHO_TICKET)
+        IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET=cambios
+        # Reutilizar ajustes cuando se reinicie sin internet. No almacenar tokens en caché.
+        try:
+            os.makedirs(os.path.dirname(_ARCHIVO_IMPRESORAS_CACHE), exist_ok=True)
+            cache_tmp = _ARCHIVO_IMPRESORAS_CACHE + '.tmp'
+            with open(cache_tmp, 'w', encoding='utf-8') as f:
+                json.dump({'caja_windows':cambios[0],'ip_cocina':cambios[1],
+                           'ip_barra':cambios[2],'ancho_ticket':cambios[3]},f)
+            os.replace(cache_tmp,_ARCHIVO_IMPRESORAS_CACHE)
+        except OSError as e:
+            print('Aviso: no se pudo guardar último ajuste de impresoras: '+str(e), flush=True)
+        if cambios!=anteriores:
+            print('Impresoras actualizadas desde el Panel San Martín: caja='+IMPRESORA_CAJA+
+                  ', cocina='+IP_COCINA+', barra='+IP_BARRA,flush=True)
+    except Exception as e:
+        # Nunca bloquear impresión por no poder leer Render: conservar ajustes previos.
+        print('Aviso configuración impresoras: '+str(e)+'; se mantiene última configuración.',flush=True)
+
 # Variable global para prender/apagar
 sistema_activo = True
 
@@ -354,6 +427,7 @@ def bucle_impresion():
     notificados = set()
     cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
     while sistema_activo:
+        _actualizar_impresoras_desde_panel()
         try:
             res = requests.get(URL_PENDIENTES, headers=cabeceras, timeout=10)
             res.raise_for_status()

@@ -363,3 +363,22 @@ class CorteHistorialVentas(models.Model):
 
     def __str__(self):
         return f'Corte #{self.id} · {self.fecha:%d/%m/%Y %H:%M}'
+
+
+# v157 - Configuración de la impresora del local. No se comparte con clientes.
+class ConfiguracionImpresorasPOS(models.Model):
+    nombre = models.CharField(max_length=80, default='Terminal principal')
+    caja_windows = models.CharField(max_length=120, default='FACTURA_PYTHON')
+    ip_cocina = models.GenericIPAddressField(protocol='IPv4', default='192.168.200.250')
+    ip_barra = models.GenericIPAddressField(protocol='IPv4', default='192.168.200.198')
+    ancho_ticket = models.PositiveSmallIntegerField(default=32)
+    token_hash = models.CharField(max_length=64, blank=True, default='')
+    actualizado = models.DateTimeField(auto_now=True)
+    ultima_conexion = models.DateTimeField(blank=True, null=True)
+
+    def __str__(self):
+        return self.nombre
+
+    class Meta:
+        verbose_name = 'Configuración impresora POS'
+        verbose_name_plural = 'Configuración impresoras POS'

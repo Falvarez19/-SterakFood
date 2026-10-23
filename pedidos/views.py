@@ -1694,11 +1694,11 @@ def importar_codigos_salon(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     if request.method != 'POST':
-        return redirect('pedidos:salon')
+        return redirect(reverse('pedidos:panel_control') + '?tab=config#sm-herramientas-central')
     archivo = request.FILES.get('catalogo_salon_csv')
     if not archivo:
         messages.error(request, 'Seleccioná el CSV de los códigos del salón.')
-        return redirect('pedidos:salon')
+        return redirect(reverse('pedidos:panel_control') + '?tab=config#sm-herramientas-central')
     try:
         filas = leer_catalogo_salon(archivo.read())
         resultado = importar_catalogo_salon(filas)
@@ -1709,7 +1709,7 @@ def importar_codigos_salon(request):
         )
     except (ErrorCatalogoSalon, ValueError) as exc:
         messages.error(request, f'No se importó el CSV: {exc}')
-    return redirect('pedidos:salon')
+    return redirect(reverse('pedidos:panel_control') + '?tab=config#sm-herramientas-central')
 
 
 

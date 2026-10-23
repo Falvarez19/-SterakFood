@@ -8495,3 +8495,38 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-nav-ghost {
 .salon-pos__atajo--peligro{background:transparent!important;color:#d78282!important;border:1px solid #995151!important}
 .salon-pos__atajo--peligro:hover{background:rgba(153,81,81,.16)!important}
 .salon-ventas-advertencia{display:block;margin-top:12px;line-height:1.45;color:var(--texto-mutado,var(--text-color));opacity:.85}
+
+/* v157 - Editor compacto de impresoras: un solo CSS consolidado. */
+.sm-impresoras{margin:22px 0;padding:18px;border:1px solid var(--border-color,#4a4a4a);border-radius:12px;background:var(--card-bg,#252525);color:var(--text-color,#fff)}
+.sm-impresoras__titulo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.sm-impresoras__titulo strong{font-size:1.12rem}
+.sm-impresoras__titulo p,.sm-impresoras small{font-size:.83rem;opacity:.8;margin:5px 0}
+.sm-impresoras__form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sm-impresoras__form label{display:flex;flex-direction:column;gap:5px;font-size:.86rem;font-weight:650}
+.sm-impresoras__form input,.sm-impresoras__form select{width:100%;padding:10px;border-radius:7px;border:1px solid #777;background:var(--input-bg,#181818);color:var(--text-color,#fff)}
+.sm-impresoras__acciones{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:9px}
+#sm-impresoras-estado{font-size:.82rem;opacity:.8}
+#sm-impresoras-mensaje{display:block;margin-top:10px;font-size:.86rem;min-height:1em}
+@media(max-width:600px){.sm-impresoras__form{grid-template-columns:1fr}.sm-impresoras__titulo{flex-direction:column}}
+
+/* San Martín v158 — Administracion centralizada (UNICO archivo CSS) */
+.sm-herramientas-central {margin:0 0 22px;padding:20px;border:1px solid var(--borde,#555);border-radius:14px;background:var(--card-bg,#222);color:var(--text-color,#fafafa);scroll-margin-top:20px}
+.sm-herramientas-central__titulo {display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.sm-herramientas-central__titulo h2 {margin:3px 0 5px;font-size:1.45rem;color:inherit}
+.sm-herramientas-central__titulo p {margin:0;opacity:.8;font-size:.87rem}
+.sm-herramientas-central__volver {font-size:.85rem;color:var(--dorado-sanmartin,#e8bc63);text-decoration:none;font-weight:650}
+.sm-herramientas-central__grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sm-herramientas-central__grid > button,.sm-herramientas-central__grid > a {display:flex;flex-direction:column;text-align:left;gap:6px;min-width:0;padding:14px 15px;border:1px solid var(--borde,#555);border-radius:10px;background:var(--input-bg,#191919);color:var(--text-color,#fafafa);cursor:pointer;text-decoration:none;font:inherit;transition:border-color .15s,background .15s}
+.sm-herramientas-central__grid > button:hover,.sm-herramientas-central__grid > a:hover {border-color:var(--dorado-sanmartin,#e8bc63);background:var(--card-bg,#242424)}
+.sm-herramientas-central__grid b {font-size:.96rem}
+.sm-herramientas-central__grid small {font-size:.79rem;line-height:1.4;opacity:.8}
+.sm-herramientas-central__grid > :focus-visible,.salon-pos__atajo--herramientas:focus-visible {outline:2px solid #e7b64e;outline-offset:3px}
+#tab-config .salon-pos__tool-overlay {z-index:10020}
+#tab-config .salon-pos__tool-ventana {color:var(--text-color,#fff)}
+.salon-pos__barra-discreta--operativa .salon-pos__atajos {justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.salon-pos__atajo--herramientas {text-decoration:none;font-weight:750}
+@media(max-width:890px){.sm-herramientas-central__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.sm-herramientas-central{padding:13px}.sm-herramientas-central__grid{grid-template-columns:1fr}.sm-herramientas-central__grid > button,.sm-herramientas-central__grid > a{padding:12px}.sm-herramientas-central__titulo h2{font-size:1.25rem}}
+
+.sm-herramientas-operaciones{margin:14px 0 24px}
+#sm-impresoras-panel,#sm-ajustes-sistema{scroll-margin-top:28px}
