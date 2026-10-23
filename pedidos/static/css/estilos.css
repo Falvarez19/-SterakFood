@@ -8573,3 +8573,21 @@ body.producto-embebido .producto-form-page {margin:0 auto!important;padding:12px
 body.producto-embebido .producto-form-card {margin:0!important;box-shadow:none!important;border:0!important}
 body.producto-embebido .producto-form-header {padding-top:0!important}
 body.producto-embebido {overflow:auto!important}
+
+/* San Martín v163 — Cuentas rápidas: Saldar deuda y avisos sin recargar. */
+#tab-cuentas .cuenta-ticket-acciones { align-items: center; }
+#tab-cuentas .cuenta-saldar-form { margin: 0; }
+#tab-cuentas .cuenta-saldar-form button {
+    border: 1px solid rgba(26,166,106,.45); background: rgba(26,166,106,.14);
+    color: #74e7ae; border-radius: 9px; padding: 8px 12px;
+    font-size: .8rem; font-weight: 800; cursor: pointer; min-height: 35px;
+}
+#tab-cuentas .cuenta-saldar-form button:hover { background: rgba(26,166,106,.23); }
+#tab-cuentas .cuenta-saldar-form button:disabled,
+#tab-cuentas form[data-enviando="1"] button[type="submit"] { opacity: .5; cursor: wait; }
+#tab-cuentas .cuentas-ajax-mensaje {
+    margin: 8px 0; padding: 8px 12px; border-radius: 9px;
+    border: 1px solid rgba(26,166,106,.4); color: #74e7ae; font-size: .83rem;
+}
+#tab-cuentas .cuentas-ajax-mensaje.is-error { border-color: #fa7676; color: #ff8585; }
+#tab-cuentas .cuentas-ajax-mensaje[hidden] { display:none; }

@@ -5402,8 +5402,6 @@ document.addEventListener('DOMContentLoaded', function () {
         var borrar = panel.querySelector('#cuentas-limpiar');
         var contador = panel.querySelector('#cuentas-resultados');
         var vacio = panel.querySelector('#cuentas-sin-resultados');
-        var cuentas = Array.prototype.slice.call(panel.querySelectorAll('.cuentas-lista .cuenta-card'));
-
         if (!entrada || !estado) return;
 
         function normalizar(valor) {
@@ -5413,36 +5411,35 @@ document.addEventListener('DOMContentLoaded', function () {
                 .trim();
         }
 
-        // Solo se busca en datos de la persona, no en sus movimientos.
-        var catalogo = cuentas.map(function (card) {
-            return {
-                card: card,
-                texto: normalizar([
-                    card.dataset.cuentaNombre,
-                    card.dataset.cuentaTelefono,
-                    card.dataset.cuentaNota
-                ].join(' ')),
-                estado: card.dataset.cuentaEstado || ''
-            };
-        });
-
+        // Leer el DOM cada vez: las tarjetas cambian por AJAX y no se recarga el panel.
         function filtrar() {
+            var tarjetas = Array.prototype.slice.call(panel.querySelectorAll('.cuentas-lista .cuenta-card'));
+            var catalogo = tarjetas.map(function (card) {
+                return {
+                    card: card,
+                    texto: normalizar([
+                        card.dataset.cuentaNombre,
+                        card.dataset.cuentaTelefono,
+                        card.dataset.cuentaNota
+                    ].join(' ')),
+                    estado: card.dataset.cuentaEstado || ''
+                };
+            });
             var palabras = normalizar(entrada.value).split(/\s+/).filter(Boolean);
             var tipo = estado.value;
             var visibles = 0;
-
             catalogo.forEach(function (item) {
-                var coincideTexto = palabras.every(function (p) { return item.texto.includes(p); });
+                var coincideTexto = palabras.every(function (palabra) { return item.texto.includes(palabra); });
                 var coincideEstado = tipo === 'todos' || item.estado === tipo;
                 var mostrar = coincideTexto && coincideEstado;
                 item.card.hidden = !mostrar;
-                if (mostrar) visibles += 1;
+                if (mostrar) visibles++;
             });
-
             if (contador) contador.textContent = visibles + ' de ' + catalogo.length;
             if (vacio) vacio.hidden = visibles !== 0 || catalogo.length === 0;
         }
 
+        panel.addEventListener('sm-cuentas-actualizadas', filtrar);
         entrada.addEventListener('input', filtrar);
         estado.addEventListener('change', filtrar);
         if (borrar) borrar.addEventListener('click', function () {
@@ -5523,6 +5520,138 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+
+// SAN MARTIN v163 - Cuentas sin recargas y saldar deuda en una sola accion.
+(function () {
+    'use strict';
+    function iniciar() {
+        var panel = document.getElementById('tab-cuentas');
+        if (!panel || panel.dataset.ajaxCuentasV163 === '1') return;
+        panel.dataset.ajaxCuentasV163 = '1';
+        var lista = panel.querySelector('.cuentas-lista');
+        var aviso = panel.querySelector('#cuentas-ajax-mensaje');
+        if (!lista) return;
+
+        function informar(mensaje, error) {
+            if (aviso) {
+                aviso.hidden = false;
+                aviso.textContent = mensaje;
+                aviso.classList.toggle('is-error', Boolean(error));
+            }
+            if (window.Swal) {
+                window.Swal.fire({
+                    toast: true, position: 'top-end',
+                    icon: error ? 'error' : 'success',
+                    title: mensaje, timer: error ? 4300 : 2600,
+                    showConfirmButton: false,
+                    background: 'var(--card-bg)', color: 'var(--text-color)'
+                });
+            }
+        }
+
+        function moneda(valor) {
+            var numero = Number(valor);
+            return '$' + (Number.isFinite(numero) ? numero.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2}) : '0');
+        }
+
+        function actualizarDatos(data, form, eraNueva) {
+            var totalDeuda = panel.querySelector('[data-cuentas-total-deuda]');
+            var totalFavor = panel.querySelector('[data-cuentas-total-favor]');
+            if (totalDeuda) totalDeuda.textContent = moneda(data.total_deuda);
+            if (totalFavor) totalFavor.textContent = moneda(data.total_favor);
+            var id = 'cuenta-' + String(data.cuenta_id);
+            var vieja = document.getElementById(id);
+
+            if (data.eliminada) {
+                if (vieja) vieja.remove();
+            } else if (data.html) {
+                var contenedor = document.createElement('template');
+                contenedor.innerHTML = data.html.trim();
+                var tarjeta = contenedor.content.firstElementChild;
+                if (!tarjeta || !tarjeta.matches('.cuenta-card')) {
+                    throw new Error('El servidor devolvio una ficha incompleta.');
+                }
+                if (vieja) {
+                    tarjeta.open = vieja.open;
+                    vieja.replaceWith(tarjeta);
+                } else {
+                    // Crear una cuenta nueva sin mover ni cerrar las otras fichas.
+                    var tarjetas = Array.from(lista.querySelectorAll('.cuenta-card'));
+                    var siguiente = tarjetas.find(function (c) {
+                        return c.dataset.cuentaNombre.localeCompare(tarjeta.dataset.cuentaNombre, 'es', {sensitivity:'base'}) > 0;
+                    });
+                    if (siguiente) lista.insertBefore(tarjeta, siguiente);
+                    else lista.appendChild(tarjeta);
+                }
+            }
+
+            var totalTarjetas = lista.querySelectorAll('.cuenta-card').length;
+            var vacioGeneral = lista.querySelector('.cuentas-vacio');
+            if (totalTarjetas && vacioGeneral) vacioGeneral.remove();
+            if (!totalTarjetas && !vacioGeneral) {
+                var vacio = document.createElement('div');
+                vacio.className = 'cuentas-vacio';
+                vacio.textContent = 'Todavía no hay cuentas. Creá una arriba para empezar.';
+                lista.prepend(vacio);
+            }
+            panel.dispatchEvent(new CustomEvent('sm-cuentas-actualizadas'));
+            if (eraNueva) {
+                form.reset();
+                var nombre = form.querySelector('input[name="nombre"]');
+                if (nombre) nombre.focus({preventScroll:true});
+            } else if (!data.eliminada && form.matches('.cuenta-mov-form')) {
+                var tarjetaAbierta = document.getElementById(id);
+                if (tarjetaAbierta) {
+                    var monto = tarjetaAbierta.querySelector('.cuenta-mov-form [name="monto"]');
+                    if (monto) monto.focus({preventScroll:true});
+                }
+            }
+        }
+
+        // La captura evita el onsubmit antiguo que forzaba navegar y confirmar 2 veces.
+        document.addEventListener('submit', async function (event) {
+            var form = event.target;
+            if (!panel.contains(form) || !form.matches('form[data-cuenta-ajax]')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (form.dataset.enviando === '1') return;
+
+            var pregunta = form.dataset.confirm || '';
+            if (form.matches('.cuenta-saldar-form')) {
+                // Confirmar que se cobro realmente: saldar NO significa perdonar la deuda.
+                pregunta += '\nEsto registra un PAGO en la cuenta; no elimina movimientos ni genera ingreso en caja.';
+            }
+            if (pregunta && !window.confirm(pregunta)) return;
+
+            var boton = form.querySelector('button[type="submit"]');
+            var eraNueva = form.classList.contains('cuentas-form-card');
+            form.dataset.enviando = '1';
+            if (boton) boton.disabled = true;
+            try {
+                var datosFormulario = new FormData(form);
+                var token = datosFormulario.get('csrfmiddlewaretoken');
+                if (!token) throw new Error('Falta el token de seguridad del formulario.');
+                var respuesta = await fetch(form.action, {
+                    method: 'POST', body: datosFormulario, credentials: 'same-origin',
+                    headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': token}
+                });
+                var datos = await respuesta.json().catch(function () { return {}; });
+                if (!respuesta.ok || datos.status !== 'ok') {
+                    throw new Error(datos.mensaje || 'No se pudo guardar. Comproba la conexion o volve a iniciar sesion.');
+                }
+                actualizarDatos(datos, form, eraNueva);
+                informar(datos.mensaje || 'Cuenta actualizada.', false);
+            } catch (error) {
+                informar(error.message || 'No se pudo actualizar la cuenta.', true);
+            } finally {
+                form.dataset.enviando = '';
+                if (boton && boton.isConnected) boton.disabled = false;
+            }
+        }, true);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+    else iniciar();
 })();
 
 // SterakFood v105 - Reimpresión desde Cuentas sin navegar fuera del panel

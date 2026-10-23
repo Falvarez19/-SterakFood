@@ -95,6 +95,7 @@ urlpatterns = [
     # SAN MARTIN - CUENTAS CORRIENTES Y COMPROBANTES
     path('dashboard/cuentas/crear/', views.crear_cuenta_corriente, name='crear_cuenta_corriente'),
     path('dashboard/cuentas/<int:cuenta_id>/movimiento/', views.agregar_movimiento_cuenta, name='agregar_movimiento_cuenta'),
+    path('dashboard/cuentas/<int:cuenta_id>/saldar/', views.saldar_cuenta_corriente, name='saldar_cuenta_corriente'),
     path('dashboard/cuentas/<int:cuenta_id>/eliminar/', views.eliminar_cuenta_corriente, name='eliminar_cuenta_corriente'),
     path('dashboard/cuentas/movimiento/<int:movimiento_id>/eliminar/', views.eliminar_movimiento_cuenta, name='eliminar_movimiento_cuenta'),
     path('dashboard/cuentas/comprobante/<int:comprobante_id>/imprimir/', views.imprimir_comprobante_cuenta, name='imprimir_comprobante_cuenta'),

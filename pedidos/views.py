@@ -15,6 +15,7 @@ from django.db.models import Q, Sum
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
@@ -738,9 +739,48 @@ def panel_control(request):
         'productos_activos_count': productos_activos_count,
         'productos_pausados_count': productos_pausados_count,
     })
+# CUENTAS: los formularios admiten AJAX, con HTML normal como respaldo.
+def _es_ajax_cuentas(request):
+    return request.headers.get('x-requested-with') == 'XMLHttpRequest'
+
+
+def _acceso_cuentas(request):
+    if request.session.get('dashboard_auth'):
+        return None
+    if _es_ajax_cuentas(request):
+        return JsonResponse({'status': 'error', 'mensaje': 'La sesión venció. Iniciá sesión nuevamente.'}, status=403)
+    return redirect('pedidos:login_dashboard')
+
+
+def _error_cuentas(request, mensaje, cuenta_id=None):
+    if _es_ajax_cuentas(request):
+        return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=400)
+    messages.error(request, mensaje)
+    return _redirect_tab_cuentas(cuenta_id)
+
+
+def _ok_cuentas(request, mensaje, cuenta_id=None, eliminado=False):
+    if not _es_ajax_cuentas(request):
+        messages.success(request, mensaje)
+        return _redirect_tab_cuentas(None if eliminado else cuenta_id)
+    cuentas, total_deuda, total_favor = _preparar_cuentas_corrientes()
+    cuenta = next((c for c in cuentas if c.pk == cuenta_id), None) if not eliminado else None
+    return JsonResponse({
+        'status': 'ok',
+        'mensaje': mensaje,
+        'cuenta_id': cuenta_id,
+        'eliminada': eliminado,
+        'html': render_to_string('pedidos/_cuenta_tarjeta.html', {'cuenta': cuenta}, request=request) if cuenta else '',
+        'total_deuda': str(total_deuda),
+        'total_favor': str(total_favor),
+        'total_cuentas': len(cuentas),
+    })
+
+
 def crear_cuenta_corriente(request):
-    if not request.session.get('dashboard_auth'):
-        return redirect('pedidos:login_dashboard')
+    sin_acceso = _acceso_cuentas(request)
+    if sin_acceso is not None:
+        return sin_acceso
     if request.method != 'POST':
         return _redirect_tab_cuentas()
 
@@ -751,118 +791,123 @@ def crear_cuenta_corriente(request):
     estado_inicial = request.POST.get('estado_inicial', 'debe')
 
     if not nombre:
-        messages.error(request, 'Ingresá el nombre de la persona.')
-        return _redirect_tab_cuentas()
-
-    cuenta = CuentaCorriente.objects.create(
-        nombre=nombre,
-        telefono=telefono,
-        nota=nota,
-    )
-
+        return _error_cuentas(request, 'Ingresá el nombre de la persona.')
     try:
         monto = abs(_decimal_desde_form(saldo_inicial))
+        if not monto.is_finite() or monto > Decimal('9999999999.99'):
+            raise ValueError('Monto fuera de rango')
     except (InvalidOperation, ValueError):
-        monto = Decimal('0.00')
+        return _error_cuentas(request, 'Ingresá un monto inicial válido.')
 
-    if monto > 0:
-        if estado_inicial == 'favor':
-            monto_final = monto
-            tipo = 'favor'
-            descripcion = 'Saldo inicial a favor'
-        else:
-            monto_final = monto * Decimal('-1')
-            tipo = 'consumo'
-            descripcion = 'Deuda inicial'
-
-        MovimientoCuentaCorriente.objects.create(
-            cuenta=cuenta,
-            tipo=tipo,
-            descripcion=descripcion,
-            monto=monto_final,
-        )
-
-    messages.success(request, f'Cuenta creada para {cuenta.nombre}.')
-    return _redirect_tab_cuentas(cuenta.id)
+    with transaction.atomic():
+        cuenta = CuentaCorriente.objects.create(nombre=nombre, telefono=telefono, nota=nota)
+        if monto > 0:
+            if estado_inicial == 'favor':
+                monto_final, tipo, descripcion = monto, 'favor', 'Saldo inicial a favor'
+            else:
+                monto_final, tipo, descripcion = -monto, 'consumo', 'Deuda inicial'
+            MovimientoCuentaCorriente.objects.create(
+                cuenta=cuenta, tipo=tipo, descripcion=descripcion, monto=monto_final,
+            )
+    return _ok_cuentas(request, f'Cuenta creada para {cuenta.nombre}.', cuenta.id)
 
 
 def agregar_movimiento_cuenta(request, cuenta_id):
-    if not request.session.get('dashboard_auth'):
-        return redirect('pedidos:login_dashboard')
+    sin_acceso = _acceso_cuentas(request)
+    if sin_acceso is not None:
+        return sin_acceso
     if request.method != 'POST':
         return _redirect_tab_cuentas()
 
-    cuenta = get_object_or_404(CuentaCorriente, id=cuenta_id)
     tipo_form = request.POST.get('tipo', 'consumo')
     descripcion = request.POST.get('descripcion', '').strip()
-
     try:
         monto = abs(_decimal_desde_form(request.POST.get('monto', '0')))
     except (InvalidOperation, ValueError):
-        messages.error(request, 'Ingresá un monto válido.')
-        return _redirect_tab_cuentas(cuenta.id)
-
-    if monto <= 0:
-        messages.error(request, 'El monto tiene que ser mayor a cero.')
-        return _redirect_tab_cuentas(cuenta.id)
+        return _error_cuentas(request, 'Ingresá un monto válido.', cuenta_id)
+    if not monto.is_finite() or monto <= 0 or monto > Decimal('9999999999.99'):
+        return _error_cuentas(request, 'El monto debe ser mayor a cero y válido.', cuenta_id)
 
     if tipo_form == 'consumo':
-        monto_final = monto * Decimal('-1')
-        tipo = 'consumo'
+        monto_final, tipo = -monto, 'consumo'
         descripcion = descripcion or 'Consumo manual'
     elif tipo_form == 'pago':
-        monto_final = monto
-        tipo = 'pago'
+        monto_final, tipo = monto, 'pago'
         descripcion = descripcion or 'Pago recibido'
     elif tipo_form == 'favor':
-        monto_final = monto
-        tipo = 'favor'
+        monto_final, tipo = monto, 'favor'
         descripcion = descripcion or 'Dinero a favor'
     elif tipo_form == 'ajuste_debe':
-        monto_final = monto * Decimal('-1')
-        tipo = 'ajuste'
+        monto_final, tipo = -monto, 'ajuste'
         descripcion = descripcion or 'Ajuste: debe'
     elif tipo_form == 'ajuste_favor':
-        monto_final = monto
-        tipo = 'ajuste'
+        monto_final, tipo = monto, 'ajuste'
         descripcion = descripcion or 'Ajuste: a favor'
     else:
-        messages.error(request, 'Tipo de movimiento inválido.')
-        return _redirect_tab_cuentas(cuenta.id)
+        return _error_cuentas(request, 'Tipo de movimiento inválido.', cuenta_id)
 
-    MovimientoCuentaCorriente.objects.create(
-        cuenta=cuenta,
-        tipo=tipo,
-        descripcion=descripcion,
-        monto=monto_final,
-    )
+    with transaction.atomic():
+        cuenta = get_object_or_404(CuentaCorriente.objects.select_for_update(), id=cuenta_id)
+        MovimientoCuentaCorriente.objects.create(
+            cuenta=cuenta, tipo=tipo, descripcion=descripcion, monto=monto_final,
+        )
+    return _ok_cuentas(request, f'Movimiento agregado a {cuenta.nombre}.', cuenta.id)
 
-    messages.success(request, f'Movimiento agregado a {cuenta.nombre}.')
-    return _redirect_tab_cuentas(cuenta.id)
+
+def saldar_cuenta_corriente(request, cuenta_id):
+    """Registra el pago exacto del saldo deudor; no elimina el historial.
+
+    La operación afecta solo a la cuenta corriente. No crea una venta ni un
+    movimiento de caja, porque estos cobros todavía no comparten una caja única.
+    """
+    sin_acceso = _acceso_cuentas(request)
+    if sin_acceso is not None:
+        return sin_acceso
+    if request.method != 'POST':
+        return _error_cuentas(request, 'Usá el botón Saldar deuda.', cuenta_id)
+
+    with transaction.atomic():
+        cuenta = get_object_or_404(CuentaCorriente.objects.select_for_update(), pk=cuenta_id)
+        saldo = (MovimientoCuentaCorriente.objects
+                 .filter(cuenta=cuenta).aggregate(total=Sum('monto'))['total'] or Decimal('0.00'))
+        if saldo >= 0:
+            return _error_cuentas(request, 'Esta cuenta ya está al día o tiene saldo a favor.', cuenta_id)
+        monto = -saldo
+        MovimientoCuentaCorriente.objects.create(
+            cuenta=cuenta, tipo='pago', monto=monto,
+            descripcion='Pago total de deuda registrado desde Cuentas',
+        )
+    importe = f'{monto:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+    return _ok_cuentas(request, f'Deuda de {cuenta.nombre} saldada por ${importe}.', cuenta.id)
 
 
 def eliminar_movimiento_cuenta(request, movimiento_id):
-    if not request.session.get('dashboard_auth'):
-        return redirect('pedidos:login_dashboard')
-    movimiento = get_object_or_404(MovimientoCuentaCorriente, id=movimiento_id)
-    if request.method == 'POST':
-        nombre = movimiento.cuenta.nombre
-        cuenta_id = movimiento.cuenta_id
+    sin_acceso = _acceso_cuentas(request)
+    if sin_acceso is not None:
+        return sin_acceso
+    if request.method != 'POST':
+        return _redirect_tab_cuentas()
+    with transaction.atomic():
+        # La cuenta se bloquea antes de eliminar, igual que al saldarla.
+        movimiento_original = get_object_or_404(MovimientoCuentaCorriente, id=movimiento_id)
+        cuenta = get_object_or_404(CuentaCorriente.objects.select_for_update(), pk=movimiento_original.cuenta_id)
+        movimiento = get_object_or_404(MovimientoCuentaCorriente, id=movimiento_id, cuenta=cuenta)
         movimiento.delete()
-        messages.success(request, f'Movimiento eliminado de {nombre}.')
-        return _redirect_tab_cuentas(cuenta_id)
-    return _redirect_tab_cuentas()
+    return _ok_cuentas(request, f'Movimiento eliminado de {cuenta.nombre}.', cuenta.id)
 
 
 def eliminar_cuenta_corriente(request, cuenta_id):
-    if not request.session.get('dashboard_auth'):
-        return redirect('pedidos:login_dashboard')
-    cuenta = get_object_or_404(CuentaCorriente, id=cuenta_id)
-    if request.method == 'POST':
+    sin_acceso = _acceso_cuentas(request)
+    if sin_acceso is not None:
+        return sin_acceso
+    if request.method != 'POST':
+        return _redirect_tab_cuentas()
+    with transaction.atomic():
+        cuenta = get_object_or_404(CuentaCorriente.objects.select_for_update(), id=cuenta_id)
         nombre = cuenta.nombre
         cuenta.delete()
-        messages.success(request, f'Cuenta eliminada: {nombre}.')
-    return _redirect_tab_cuentas()
+    return _ok_cuentas(request, f'Cuenta eliminada: {nombre}.', cuenta_id, eliminado=True)
+
 
 def agregar_producto(request):
     # La categoría Salon siempre debe existir para los productos internos del POS.
@@ -1190,6 +1235,10 @@ def api_pedidos_pendientes(request):
             'cliente': nombre_final,
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
             'mesa': p.numero_mesa if p.numero_mesa else '-',
+            # La ticketera imprime MOZO con pedido['mozo']. Sin este campo
+            # usaba siempre su valor de respaldo "CAJA", aunque la mesa
+            # tuviera un mozo seleccionado y guardado en la base.
+            'mozo': str(getattr(p, 'mozo', '') or '').strip(),
             'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
             'total': f"${p.total:.2f}",
             'imprimir_ticket_cobro': imprimir_cobro,

@@ -1,38 +1,40 @@
-# San Martín v161 — Guardar sin salir de la pantalla
+# San Martín v163 — Cuentas sin recargar
 
-**Partimos del proyecto consolidado v160.** Esta versión conserva todos los archivos originales de Django, Salón POS, ticketera, menú QR y cuentas corrientes. No incorpora migraciones ni nuevos CSS.
+Basado en el proyecto completo v162. **No se ha publicado en Render.**
 
 ## Cambios
 
-- **Mozos:** Agregar y eliminar usa AJAX; actualiza la lista y el selector de mozos del Salón sin `location.reload()` ni cerrar Herramientas. Confirma éxito o error con mensaje pequeño.
-- **Menú web:** Editar un producto mantiene abierta la ventana. Tras guardar, se actualiza solo la lista de productos desde el servidor, conservando la pestaña, búsqueda, filtros y posición de desplazamiento.
-- **Agregar producto desde Panel > Menú:** Reutiliza la ventana del editor, permite guardar varios productos seguidos, sin salir de Menú.
-- **Agregar producto desde Salón > Herramientas:** Abre el formulario sobre las mesas (ventana interna). Después de guardar permanece ahí para cargar otro producto; se actualiza la lista de productos para nuevos consumos. Cancelar cierra la ventana y vuelve a la mesa.
-- **Precios del Salón:** El editor rápido de precios ya guardaba sin recargar; se conserva.
-- **Un único CSS:** `pedidos/static/css/estilos.css`.
+- En Cuentas, cada cliente con deuda tiene **Limpiar deuda**. Al confirmar un cobro real, el servidor calcula el saldo exacto y crea **un solo movimiento de pago** que deja la cuenta en cero.
+- No borra historial, clientes, comprobantes de cuenta corriente ni movimientos anteriores.
+- Crear cuenta, agregar movimientos, eliminar movimientos y eliminar cuenta se procesan mediante AJAX. Se actualiza solo la ficha y los totales, sin recargar el navegador ni cerrar los demás desplegables.
+- La búsqueda y el filtro por estado se conservan durante estas operaciones. El formulario de nueva cuenta permanece abierto.
+- La impresión de estado de cuenta conserva el método anterior (ya usaba AJAX).
+- Se agregó **una sola plantilla parcial** (`pedidos/templates/pedidos/_cuenta_tarjeta.html`) para reutilizar la misma ficha en la página y en las respuestas AJAX. No hay CSS nuevos: las reglas están al final de `estilos.css`.
 
-## Archivos actualizados (comparado con v160)
+## Advertencia contable
+
+**Limpiar deuda registra un pago, no condona ni elimina deuda.** Usalo solamente si recibiste el dinero. Este movimiento actualiza el saldo de la cuenta corriente, pero **NO crea un ingreso automático en la caja POS**; conciliá el cobro con la caja hasta que la integración contable esté implementada. Si querés perdonar una deuda sin pago, usá un ajuste explícito, no este botón.
+
+## Qué archivos cambian
 
 - `pedidos/views.py`
-- `pedidos/static/script/script.js`
-- `pedidos/static/css/estilos.css`
+- `pedidos/urls.py`
 - `pedidos/templates/pedidos/panel.html`
-- `pedidos/templates/pedidos/salon.html`
-- `pedidos/templates/pedidos/formulario_producto.html`
-- `pedidos/templates/pedidos/base.html` (versión de caché de CSS/JS)
+- `pedidos/templates/pedidos/_cuenta_tarjeta.html` (nuevo)
+- `pedidos/static/script/script.js`
+- `pedidos/static/css/estilos.css` (mismo CSS)
 
-## Aplicación segura
+Los modelos, migraciones, sistema QR, ticketera y autenticación no se modificaron.
 
-1. **NO hagas push durante el servicio**. Guardá una copia del proyecto actual y respaldo de PostgreSQL antes del despliegue.
-2. Descomprimí en una carpeta separada y, si ya tenés v160, copiá los siete archivos listados encima a las mismas rutas.
-3. No reemplaces `datos_locales`, `.env`, SQLite, imágenes, configuración de impresoras ni `ticketera.py` funcional.
-4. En Render, estos cambios no se verán hasta que publiques el código actualizado. **No se necesita migración**.
-5. Una vez publicado, abrí `Menú` y probá alta/edición de **un producto de prueba**, alta/baja de **un mozo de prueba** y comprobá que continúen abiertos los cuadros. Actualizá con Ctrl+F5 si aparece JavaScript viejo.
-6. Comprobá la ticketera y el menú QR por separado antes de atender pedidos reales.
+## Actualización
 
-## Verificaciones y límites
+1. Hacé una copia de seguridad del proyecto y de PostgreSQL/SQLite fuera del horario de servicio.
+2. Descomprimí el ZIP en una carpeta diferente y copiá los seis archivos indicados a la misma ubicación del proyecto actual.
+3. **No sobrescribas** `datos_locales`, `.env`, bases de datos ni los archivos de configuración de impresoras.
+4. Comprobá el código en un entorno de prueba con `python manage.py check` y validá las migraciones anteriores antes de desplegar a Render.
+5. Para que Cuentas cambie en el ícono del escritorio (que apunta a Render), hay que publicar el código en GitHub/Render y actualizar la web con `Ctrl+F5`. Este ZIP no hace push ni modifica producción.
+6. Probá con una **cuenta de prueba** con una deuda pequeña y un movimiento, sin registrar cobros reales. Verificá que al pulsar Limpiar deuda aparezca "Al día", siga visible el historial y ninguna operación recargue la página.
 
-- Código Python compilado y JS validado con `node --check`.
-- No se ejecutaron Django, una base de datos real ni el navegador del buffet en este entorno. Falta prueba funcional en staging/Render y prueba de impresión física.
-- La UI conserva mensajes de error y el formulario si falla la conexión. Tras un POST aceptado pero un error de refresco visual, informa que el producto **sí quedó guardado**, para no duplicarlo.
-- No se tocan los registros de ventas, cuentas de deudores, impresoras o lógica del cobro.
+## Comprobaciones hechas fuera de Django
+
+Compilación de Python, sintaxis JS con Node y consistencia de rutas y plantilla. **No fue posible ejecutar el proyecto Django ni probar PostgreSQL aquí porque Django no está instalado en este entorno.** No se verificó funcionamiento en Render.
