@@ -17,8 +17,12 @@ try {
   if (!(Test-Path -LiteralPath (Join-Path $proyecto 'datos_locales\sanmartin_local.sqlite3'))) { throw 'Falta la base de datos local. No se abrirá una caja vacía.' }
   $procesos = @(Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction Stop)
   $servidorAbierto = @($procesos | Where-Object {$_.CommandLine -match 'servidor_pos_unificado[.]py'})
+  # El servidor usa python.exe oculto con logs: pythonw.exe pierde el traceback.
+  $salidaServidor = Join-Path $registro 'servidor_pos_stdout.log'
+  $errorServidor = Join-Path $registro 'servidor_pos_stderr.log'
   if ($servidorAbierto.Count -eq 0) {
-      Start-Process -FilePath $pythonw -ArgumentList ('"'+$servicio+'"') -WorkingDirectory $proyecto -WindowStyle Hidden
+      if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Falta python.exe del POS unificado.' }
+      Start-Process -FilePath $python -ArgumentList ('"'+$servicio+'"') -WorkingDirectory $proyecto -WindowStyle Hidden -RedirectStandardOutput $salidaServidor -RedirectStandardError $errorServidor | Out-Null
   }
   $listo=$false
   for($i=0;$i -lt 32;$i++) {
@@ -27,7 +31,18 @@ try {
     catch { Start-Sleep -Milliseconds 500 }
     finally { $tcp.Dispose() }
   }
-  if (!$listo) {throw 'No arrancó el servidor local de mesas. Revisá el entorno Python y los logs.'}
+  if (!$listo) {
+      $detalle = ''
+      if (Test-Path -LiteralPath $errorServidor) {
+          $lineas = @(Get-Content -LiteralPath $errorServidor -Tail 11 -ErrorAction SilentlyContinue)
+          $detalle = ($lineas -join [Environment]::NewLine).Trim()
+      }
+      if (!$detalle) {
+          $detalle = 'No se detecto un traceback. Puede haber otro proceso ocupando el puerto 8080 o un servidor anterior bloqueado.'
+      }
+      if ($detalle.Length -gt 1500) { $detalle = $detalle.Substring($detalle.Length-1500) }
+      throw ("No arranco el servidor local de mesas.`n`n" + $detalle + "`n`nLog: " + $errorServidor)
+  }
   $procesos = @(Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'")
   $workerAbierto = @($procesos | Where-Object {$_.CommandLine -match 'worker_pos_unificado[.]py'})
   if ((Test-Path $archivoClave) -and $workerAbierto.Count -eq 0) {

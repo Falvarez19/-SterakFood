@@ -1997,7 +1997,9 @@ def cobrar_mesa_salon(request):
                 raise ValueError('No se pueden cobrar pedidos del menú QR desde el respaldo offline.')
         es_cuenta_corriente = medio == 'cuenta_corriente'
         cuenta_credito_id = None
-        operacion_id = ''
+        # El identificador pertenece al cobro, sea en efectivo o a cuenta.
+        # El cliente lo persiste para reintentos: no generar uno nuevo aquí.
+        operacion_id = str(data.get('operacion_id') or '').strip()
         if es_cuenta_corriente:
             if fiscal:
                 raise ValueError('El cierre fiscal no puede registrarse como cuenta corriente.')
@@ -2005,7 +2007,6 @@ def cobrar_mesa_salon(request):
                 cuenta_credito_id = int(data.get('cuenta_corriente_id') or 0)
             except (TypeError, ValueError):
                 raise ValueError('Elegí una persona para cargar la cuenta corriente.')
-            operacion_id = str(data.get('operacion_id') or '').strip()
         if getattr(settings, 'SM_LOCAL_MODE', False):
             # Caja local: identificador persistente y único. No hay cuenta corriente
             # para efectivo; comprobar cuenta_credito_id aquí rompía todos los cobros.
