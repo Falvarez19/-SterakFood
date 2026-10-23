@@ -1,4 +1,4 @@
-﻿# SINGLE installer entry point for Windows. Does not manipulate transactions.
+# SINGLE installer entry point for Windows. Does not manipulate transactions.
 # Everything else runs from this wizard, including optional cloud and printer linking.
 $ErrorActionPreference = 'Stop'
 $base = Split-Path -Parent $PSScriptRoot
@@ -43,8 +43,30 @@ try {
     $linked = $false
     if (Test-Path -LiteralPath $syncFile -PathType Leaf) {
         & $py $verify
-        if ($LASTEXITCODE -eq 0) { $linked = $true }
-        else { Write-Host 'La conexion remota NO esta verificada. No se enviaron ventas.' -ForegroundColor Yellow }
+        $verifyCode = $LASTEXITCODE
+
+        # A stale token in datos_locales is common after updating Render.
+        # Ask once, never print it, never change it unless the operator agrees.
+        if ($verifyCode -eq 5 -or $verifyCode -eq 2) {
+            Write-Host 'La clave local no coincide con Render o no es valida.' -ForegroundColor Yellow
+            Write-Host 'Verifica que SM_POS_PUSH_TOKEN exista en Render Environment.'
+            $answerToken = Read-Host 'Queres volver a pegar la clave de Render ahora? [s/N]'
+            if ($answerToken -match '^(s|si|s[ií]|y|yes)$') {
+                & $py $syncGui
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host 'No se pudo abrir el formulario de vinculacion.' -ForegroundColor Yellow
+                }
+                if (Test-Path -LiteralPath $syncFile -PathType Leaf) {
+                    & $py $verify
+                    $verifyCode = $LASTEXITCODE
+                }
+            }
+        }
+        if ($verifyCode -eq 0) {
+            $linked = $true
+        } else {
+            Write-Host 'La conexion remota NO esta verificada. No se enviaron ventas.' -ForegroundColor Yellow
+        }
     } else {
         Write-Host 'Todavia no hay clave de sincronizacion. La caja local NO esta validada para servicio.' -ForegroundColor Yellow
     }
