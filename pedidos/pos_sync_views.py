@@ -7,12 +7,15 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.db import transaction, IntegrityError
+from django.db.models import Sum
 from django.http import Http404, JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_GET
-from .models import EventoSyncPOS, Producto, Pedido, DetallePedido, Categoria, Mozo
+from .models import (EventoSyncPOS, Producto, Pedido, DetallePedido, Categoria,
+                     Mozo, CuentaCorriente, MovimientoCuentaCorriente,
+                     ComprobanteCuentaCorriente)
 
 def _dinero(valor):
     try:
@@ -104,8 +107,14 @@ def recibir_evento_pos(request):
                 mesa=str(payload['mesa']); medio=str(payload['tipo_pago'])
                 if not mesa.isdecimal() or int(mesa) not in range(1,101):
                     raise ValueError('Mesa inválida')
-                if medio != 'efectivo':
-                    return _error('Medio de pago que requiere integración especial',409)
+                if medio not in ('efectivo','debito','mercadopago','cuenta_corriente'):
+                    raise ValueError('Medio de pago inválido')
+                cuenta_credito = None
+                if medio == 'cuenta_corriente':
+                    cuenta_id=int(payload.get('cuenta_corriente_id') or 0)
+                    cuenta_credito=CuentaCorriente.objects.select_for_update().filter(pk=cuenta_id,activa=True).first()
+                    if cuenta_credito is None:
+                        return _error('La cuenta corriente ya no existe o está desactivada en Render',409)
                 rows=payload['items']
                 if not isinstance(rows,list) or not 1<=len(rows)<=120:
                     raise ValueError('Items inválidos')
@@ -145,6 +154,26 @@ def recibir_evento_pos(request):
                 for prod,cant,unit in detalles:
                     DetallePedido.objects.create(pedido=venta,producto=prod,
                                                  cantidad=cant,precio_unitario=unit)
+                if cuenta_credito is not None:
+                    # Mismo COMMIT que la venta y el evento recibido. Reintentos
+                    # con el mismo UUID quedan deduplicados por EventoSyncPOS.
+                    saldo_anterior=CuentaCorriente.objects.filter(pk=cuenta_credito.pk).aggregate(
+                        saldo=Sum('movimientos__monto'))['saldo'] or Decimal('0.00')
+                    movimiento=MovimientoCuentaCorriente.objects.create(
+                        cuenta=cuenta_credito, tipo='consumo',
+                        descripcion=f'Consumo Salón POS · Mesa {mesa} (sincronizado)',
+                        monto=-total, operacion_id=str(op).replace('-',''))
+                    ComprobanteCuentaCorriente.objects.create(
+                        cuenta=cuenta_credito, movimiento=movimiento, tipo='consumo',
+                        cliente_nombre=cuenta_credito.nombre, mesa=mesa,
+                        mozo=str(payload.get('mozo',''))[:100],
+                        items=[{
+                            'cantidad':cant,
+                            'nombre': str(row['nombre'])[:200],
+                            'unitario':str(unit), 'subtotal':str(unit*cant),
+                        } for row, (_,cant,unit) in zip(rows,detalles)],
+                        total=total, saldo_anterior=saldo_anterior,
+                        saldo_posterior=saldo_anterior-total)
             EventoSyncPOS.objects.create(id=op,tipo=tipo,payload=payload,enviado=True,
                                          enviado_en=timezone.now())
     except IntegrityError:
@@ -209,6 +238,10 @@ def catalogo_pos_render(request):
     for fila in productos: fila['precio']=str(fila['precio'])
     categorias=list(Categoria.objects.all().values('id','nombre'))
     mozos=list(Mozo.objects.all().values('id','nombre'))
-    resp=JsonResponse({'status':'ok','productos':productos,'categorias':categorias,'mozos':mozos})
+    # Solo IDs y nombres de cuentas habilitadas: necesarios para el fiado
+    # offline. Protegidos por la misma clave privada SM_POS_PUSH_TOKEN.
+    cuentas=list(CuentaCorriente.objects.filter(activa=True).values('id','nombre'))
+    resp=JsonResponse({'status':'ok','productos':productos,'categorias':categorias,
+                       'mozos':mozos,'cuentas_corrientes':cuentas})
     resp['Cache-Control']='no-store'
     return resp

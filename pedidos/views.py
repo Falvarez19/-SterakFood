@@ -1919,9 +1919,14 @@ def estado_sync_pos_local(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'Acceso no autorizado'},status=403)
     pendientes = EventoSyncPOS.objects.filter(enviado=False)
+    pendientes_ventas = pendientes.filter(tipo='venta').count()
+    # Un 'enviado=True' implica respuesta HTTP 200 validada de Render,
+    # no solo un ciclo local sin errores.
+    ventas_enviadas = EventoSyncPOS.objects.filter(tipo='venta', enviado=True).count()
     errores = list(pendientes.exclude(error='').values_list('error', flat=True)[:1])
     return JsonResponse({'status':'ok','pendientes':pendientes.count(),
                          'error':errores[0] if errores else '',
+                         'pendientes_ventas':pendientes_ventas, 'ventas_enviadas':ventas_enviadas,
                          'modo':'CAJA LOCAL CON RESPALDO', 'sincronizacion':'pendiente' if pendientes.exists() else 'sin pendientes'})
 
 def salon(request):
@@ -1990,9 +1995,9 @@ def cobrar_mesa_salon(request):
         if not isinstance(items, list) or not items:
             raise ValueError('No hay productos para cobrar.')
         if getattr(settings, 'SM_LOCAL_MODE', False):
-            # Fase offline: cuentas corrientes y medios digitales requieren conciliación online.
-            if medio not in ('efectivo',):
-                raise ValueError('Prueba offline: solo se permiten cobros en efectivo. Otros medios y cuentas requieren conexión central.')
+            # Registro manual: el operador confirma efectivo, débito o Mercado Pago.
+            # No se inicia ni se verifica ninguna transacción externa desde el POS.
+            # Los pedidos QR solo pueden cobrarse en la nube.
             if any(isinstance(fila, dict) and fila.get('detalle_id') for fila in items):
                 raise ValueError('No se pueden cobrar pedidos del menú QR desde el respaldo offline.')
         es_cuenta_corriente = medio == 'cuenta_corriente'
@@ -2008,10 +2013,19 @@ def cobrar_mesa_salon(request):
             except (TypeError, ValueError):
                 raise ValueError('Elegí una persona para cargar la cuenta corriente.')
         if getattr(settings, 'SM_LOCAL_MODE', False):
-            # Caja local: identificador persistente y único. No hay cuenta corriente
-            # para efectivo; comprobar cuenta_credito_id aquí rompía todos los cobros.
+            # Identificador único para los CUATRO medios, incluida cuenta corriente.
             if not re.fullmatch(r'[a-fA-F0-9]{32}', operacion_id):
                 raise ValueError('Falta el identificador único del cobro. No se registró ninguna venta.')
+            if es_cuenta_corriente:
+                # Nunca aceptar IDs de cuentas creadas solo localmente. Los IDs
+                # válidos vienen del catálogo autenticado de Render.
+                registro = settings.BASE_DIR / 'datos_locales' / 'cuentas_render_ids.json'
+                try:
+                    ids_remotos = json.loads(registro.read_text(encoding='utf-8'))
+                except (OSError, ValueError, TypeError):
+                    raise ValueError('No hay clientes de cuenta corriente vinculados. Sincronizá con Render antes de fiar.')
+                if not isinstance(ids_remotos, list) or cuenta_credito_id not in ids_remotos:
+                    raise ValueError('Este cliente no está vinculado con Render. Sincronizá el catálogo antes de fiar.')
         elif es_cuenta_corriente:
             if cuenta_credito_id is None or cuenta_credito_id <= 0 or not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
                 raise ValueError('Falta cliente o identificador de cobro válido.')
@@ -2023,7 +2037,7 @@ def cobrar_mesa_salon(request):
             if getattr(settings, 'SM_LOCAL_MODE', False):
                 evento_previo = EventoSyncPOS.objects.select_for_update().filter(pk=UUID(operacion_id)).first()
                 if evento_previo:
-                    firma_actual = json.dumps({'mesa':mesa, 'medio':medio, 'mozo':mozo, 'items':items}, sort_keys=True, default=str)
+                    firma_actual = json.dumps(dict({'mesa':mesa, 'medio':medio, 'mozo':mozo, 'items':items}, **({'cuenta_corriente_id':cuenta_credito_id} if es_cuenta_corriente else {})), sort_keys=True, default=str)
                     if evento_previo.tipo != 'venta' or evento_previo.payload.get('firma') != firma_actual:
                         raise ValueError('El identificador del cobro ya se usó con otros datos.')
                     return JsonResponse({'status':'ok','reintento':True,
@@ -2232,8 +2246,9 @@ def cobrar_mesa_salon(request):
             if getattr(settings, 'SM_LOCAL_MODE', False) and pedido_pos is not None:
                 venta_detalles = list(pedido_pos.items.select_related('producto').all())
                 EventoSyncPOS.objects.create(id=UUID(operacion_id), tipo='venta', payload={
-                    'firma':json.dumps({'mesa':mesa, 'medio':medio, 'mozo':mozo, 'items':items},sort_keys=True,default=str),
+                    'firma':json.dumps(dict({'mesa':mesa, 'medio':medio, 'mozo':mozo, 'items':items}, **({'cuenta_corriente_id':cuenta_credito_id} if es_cuenta_corriente else {})),sort_keys=True,default=str),
                     'mesa':mesa, 'mozo':mozo, 'tipo_pago':medio,
+                    'cuenta_corriente_id': cuenta_credito_id if es_cuenta_corriente else None,
                     'total':str(pedido_pos.total), 'fecha':timezone.now().isoformat(),
                     'items':[{
                         'producto_id':d.producto_id,

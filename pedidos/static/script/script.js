@@ -3676,26 +3676,17 @@ function eliminarOpinion(opinionId, url) {
     }
 
     function elegirMedioPago(total, titulo, modoFiscal) {
-        // Caja local: no ofrecer medios que el servidor offline va a rechazar.
-        // El operador siempre debe confirmar el pago; no se registra solo.
-        var esCajaLocal = root.getAttribute('data-caja-local') === '1';
-        var opciones = esCajaLocal ? {
-            efectivo: '\uD83D\uDCB5 Efectivo'
-        } : {
+        var opciones = {
             efectivo: '\uD83D\uDCB5 Efectivo',
             mercadopago: '\uD83D\uDCF1 Mercado Pago',
             debito: '\uD83D\uDCB3 Débito'
         };
-        if (!modoFiscal && !esCajaLocal) opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
+        if (!modoFiscal) opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
         return Swal.fire({
             title: titulo || 'Registrar cobro',
-            html: (esCajaLocal ? '<div style="margin:0 0 10px;font-weight:600;color:var(--texto-mutado);">Caja local: solo cobros en efectivo. El resto necesita conexión central.</div>' : '') +
-                  '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
+            html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
                   '<div style="font-size:1.55rem;font-weight:900;margin-bottom:14px;">' + dinero(total) + '</div>',
-            // Mantener el radio de SweetAlert para conservar los cobros actuales.
-            // CSS aislado evita la franja blanca y dispone opciones en tarjetas 2 x 2.
             input: 'radio', inputOptions: opciones,
-            inputValue: esCajaLocal ? 'efectivo' : undefined,
             customClass: { popup: 'salon-cobro-alert' },
             inputValidator: function (valor) { return !valor ? 'Elegí el medio de cobro.' : null; },
             showCancelButton: true,
@@ -3788,6 +3779,11 @@ function eliminarOpinion(opinionId, url) {
                         return Number(c.id) === Number(data.cuenta_corriente_id);
                     });
                     if (cliente) cliente.saldo = Number(data.cuenta_saldo || 0);
+                }
+                // El cobro fue confirmado por SQLite; Render puede tardar unos segundos.
+                // Pedimos nueva lectura de la cola sin afirmar que ya está sincronizado.
+                if (root.getAttribute('data-caja-local') === '1') {
+                    window.dispatchEvent(new Event('sm-pos-cobro-local-registrado'));
                 }
                 return data;
             });
@@ -6227,10 +6223,16 @@ window.addEventListener('message', function(event){
     function estado(){
         fetch('/salon/api/estado-sync-pos/',{credentials:'same-origin',cache:'no-store'})
         .then(function(r){if(!r.ok)throw Error('Sin acceso al estado de sincronización');return r.json();})
-        .then(function(d){etiqueta.textContent=' · Ventas por sincronizar: '+d.pendientes+(d.error?' · ERROR: '+d.error:'');})
+        .then(function(d){etiqueta.textContent=' · Ventas pendientes: '+(d.pendientes_ventas || 0)+' · Ventas confirmadas por Render: '+(d.ventas_enviadas || 0)+(d.error?' · ERROR: '+d.error:'');})
         .catch(function(){etiqueta.textContent=' · No se puede comprobar la cola local';});
     }
     estado(); setInterval(estado,15000);
+    window.addEventListener('sm-pos-cobro-local-registrado', function () {
+        estado();
+        // Dar tiempo al worker a llevar la operación a Render.
+        setTimeout(estado, 5000);
+        setTimeout(estado, 20000);
+    });
 })();
 
 
