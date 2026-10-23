@@ -1834,6 +1834,10 @@ function abrirEditorProducto(boton) {
     if (!modal || !form || !boton) return;
 
     form.action = boton.dataset.url || '';
+    form.dataset.modo = 'editar';
+    document.getElementById('editor-producto-titulo').textContent = 'Editar producto';
+    const botonGuardarEditor = document.getElementById('btn-guardar-editor-producto');
+    if (botonGuardarEditor) botonGuardarEditor.textContent = '💾 Guardar cambios';
     document.getElementById('editor-nombre').value = boton.dataset.nombre || '';
     document.getElementById('editor-codigo').value = boton.dataset.codigo || '';
     const editorCategoria = document.getElementById('editor-categoria');
@@ -1887,6 +1891,59 @@ function cerrarEditorProducto() {
     document.body.classList.remove('menu-editor-abierto');
 }
 
+// v161: actualizá solo los productos en el panel; la pestaña y la búsqueda permanecen intactas.
+async function refrescarListadoMenuSinRecargar() {
+    const listado = document.getElementById('menu-admin-categorias');
+    if (!listado) return;
+    const abiertos = new Set(Array.from(listado.querySelectorAll('details[open] .menu-admin-categoria__titulo'))
+        .map(el => el.textContent.trim()));
+    const respuesta = await fetch('/dashboard/?tab=menu', {
+        credentials: 'same-origin', cache: 'no-store', headers: {'X-Requested-With': 'XMLHttpRequest'}
+    });
+    if (!respuesta.ok) throw new Error('No se pudo actualizar la lista visual de productos.');
+    const documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+    const nuevo = documento.getElementById('menu-admin-categorias');
+    if (!nuevo) throw new Error('No se pudo recuperar el menú; quizás venció tu sesión.');
+    const scroll = {x: window.scrollX, y: window.scrollY};
+    listado.replaceChildren(...Array.from(nuevo.children).map(el => document.importNode(el, true)));
+    listado.querySelectorAll('details').forEach(details => {
+        const titulo = details.querySelector('.menu-admin-categoria__titulo');
+        details.open = !!(titulo && abiertos.has(titulo.textContent.trim()));
+    });
+    // Se vuelven a aplicar filtros y búsqueda, sin tocar inputs ni navegación.
+    if (typeof aplicarFiltrosMenuAdmin === 'function') aplicarFiltrosMenuAdmin();
+    if (typeof window.filtrarMenu === 'function') {
+        const activo = document.querySelector('.menu-admin-filtro.is-active');
+        if (activo) window.filtrarMenu(activo.dataset.puesto || 'todos', activo);
+    }
+    window.scrollTo(scroll.x, scroll.y);
+}
+function mensajeMenuGuardado(mensaje, icono) {
+    if (window.Swal) Swal.fire({toast:true,position:'top-end',icon: icono || 'success',title:mensaje,
+        timer:2600,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+}
+function abrirNuevoProducto() {
+    const form = document.getElementById('form-editor-producto');
+    const modal = document.getElementById('modal-editor-producto');
+    const boton = document.querySelector('[data-url-nuevo]');
+    if (!form || !modal || !boton) return;
+    form.reset();
+    form.action = boton.dataset.urlNuevo;
+    form.dataset.modo = 'nuevo';
+    document.getElementById('editor-producto-titulo').textContent = 'Agregar producto';
+    const guardar = document.getElementById('btn-guardar-editor-producto');
+    if (guardar) guardar.textContent = '💾 Guardar y agregar otro';
+    document.querySelectorAll('#editor-puntos-venta input[name="puntos_venta"]').forEach(el => {el.checked = false;});
+    const imagen = document.getElementById('editor-imagen');
+    if (imagen) imagen.value = '';
+    actualizarPreviewEditorProducto('');
+    actualizarAvisoCategoriaSalon();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden','false');
+    document.body.classList.add('menu-editor-abierto');
+    window.setTimeout(() => document.getElementById('editor-nombre')?.focus(), 60);
+}
+
 function guardarEditorProducto(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -1923,21 +1980,23 @@ function guardarEditorProducto(event) {
         }
         return data;
     })
-    .then(() => {
+    .then(async (datos) => {
         localStorage.setItem('tabDashboardActiva', 'menu');
-        cerrarEditorProducto();
-        return Swal.fire({
-            icon: 'success',
-            title: 'Producto actualizado',
-            text: 'Los cambios quedaron guardados.',
-            timer: 900,
-            showConfirmButton: false,
-            background: 'var(--card-bg)',
-            color: 'var(--text-color)'
-        });
-    })
-    .then(() => {
-        window.location.reload();
+        let aviso = 'Producto guardado. Seguís en el mismo lugar.';
+        try {
+            await refrescarListadoMenuSinRecargar();
+        } catch(error) {
+            // El POST ya fue exitoso: no pedir reenvío ni informar falso fallo de guardado.
+            aviso = 'Guardado. No se pudo actualizar la lista; revisala después.';
+        }
+        if (form.dataset.modo === 'nuevo') {
+            form.reset();
+            document.getElementById('editor-imagen').value = '';
+            actualizarPreviewEditorProducto('');
+            actualizarAvisoCategoriaSalon();
+            document.getElementById('editor-nombre').focus({preventScroll:true});
+        }
+        mensajeMenuGuardado(aviso, 'success');
     })
     .catch(error => {
         Swal.fire({
@@ -2469,7 +2528,7 @@ function eliminarOpinion(opinionId, url) {
                 codigo: String(item.codigo || id),
                 nombre: String(item.nombre || 'Producto'),
                 precio: Number(item.precio || 0),
-                es_salon: true
+                es_salon: item.es_salon !== false
             });
         }
     });
@@ -2498,6 +2557,17 @@ function eliminarOpinion(opinionId, url) {
             numero: indice + 1,
             etiqueta: (indice + 1) + '. ' + mozo.nombre
         };
+    });
+    window.addEventListener('sm-mozos-modificados', function(event){
+        var detalle=event.detail||{}, mozo=detalle.mozo||{};
+        if (detalle.accion==='agregar' && mozo.id) {
+            mozos.push({id:Number(mozo.id),nombre:String(mozo.nombre||'')});
+        } else if (detalle.accion==='eliminar') {
+            mozos=mozos.filter(function(m){return Number(m.id)!==Number(mozo.id);});
+        }
+        mozos.sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es');});
+        mozosNumerados=mozos.map(function(m,i){return {id:m.id,nombre:m.nombre,numero:i+1,etiqueta:(i+1)+'. '+m.nombre};});
+        reconstruirSelectorMozos();
     });
     // Clientes activos para el cobro a cuenta corriente.
     var cuentasCorrientesPOS = [];
@@ -2820,13 +2890,14 @@ function eliminarOpinion(opinionId, url) {
     function modalEstaAbierto() {
         return Boolean(modalComanda && modalComanda.classList.contains("is-open"));
     }
+    // Nunca devolver el teclado a Mesa rápida mientras la comanda esté abierta.
     function enfocarMesaRapida() {
         window.setTimeout(function () {
-            if (inputMesaRapida) {
-                inputMesaRapida.value = "";
-                inputMesaRapida.focus();
-                inputMesaRapida.select();
-            }
+            if (!inputMesaRapida || modalEstaAbierto() ||
+                (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible())) return;
+            inputMesaRapida.value = "";
+            inputMesaRapida.focus({preventScroll: true});
+            inputMesaRapida.select();
         }, 70);
     }
     function obtenerMozoPorId(mozoId) {
@@ -2943,23 +3014,63 @@ function eliminarOpinion(opinionId, url) {
     }
     function enfocarCantidad() {
         window.setTimeout(function () {
-            if (inputCant) {
-                inputCant.focus();
-                inputCant.select();
-            }
-        }, 60);
+            if (!modalEstaAbierto() || !inputCant) return;
+            inputCant.focus({preventScroll: true});
+            inputCant.select();
+        }, 30);
+    }
+    // Bloquea los controles que están detrás de la comanda (también para Tab).
+    // No se aplica al resto del documento para permitir los avisos SweetAlert.
+    var fondoInerteComanda = [];
+    function bloquearFondoComanda() {
+        fondoInerteComanda = [];
+        Array.prototype.forEach.call(root.children, function (elemento) {
+            if (elemento === modalComanda || elemento === modalOverlay) return;
+            fondoInerteComanda.push({elemento: elemento, anterior: elemento.inert});
+            elemento.inert = true;
+        });
+    }
+    function restaurarFondoComanda() {
+        fondoInerteComanda.forEach(function (registro) { registro.elemento.inert = registro.anterior; });
+        fondoInerteComanda = [];
+    }
+    function hayAlertaSobreComanda() {
+        return !!(window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible());
     }
     function abrirComanda() {
-        if (modalComanda) {
-            modalComanda.classList.add("is-open");
-        }
+        if (!modalComanda) return;
+        modalComanda.classList.add("is-open");
+        modalComanda.setAttribute("aria-hidden", "false");
         if (modalOverlay) {
             modalOverlay.classList.add("is-open");
             modalOverlay.setAttribute("aria-hidden", "false");
         }
+        bloquearFondoComanda();
         document.body.style.overflow = "hidden";
+        // Foco inmediato + otro después de mostrar el modal para evitar que
+        // un botón de la grilla se lo vuelva a llevar al fondo.
+        if (inputCant) inputCant.focus({preventScroll: true});
         enfocarCantidad();
     }
+    // Si otro script devuelve accidentalmente el foco al fondo, recuperarlo.
+    document.addEventListener('focusin', function (event) {
+        if (!modalEstaAbierto() || !modalComanda || hayAlertaSobreComanda()) return;
+        if (modalComanda.contains(event.target)) return;
+        if (inputCant && !document.activeElement.closest('.swal2-container')) {
+            inputCant.focus({preventScroll: true});
+        }
+    });
+    // Tab queda en la comanda, no en los botones de mesas del fondo.
+    document.addEventListener('keydown', function (event) {
+        if (!modalEstaAbierto() || !modalComanda || hayAlertaSobreComanda() || event.key !== 'Tab') return;
+        var elementos = Array.prototype.filter.call(modalComanda.querySelectorAll(
+            'input:not([disabled]),select:not([disabled]),button:not([disabled]),a[href]'
+        ), function (el) { return el.getClientRects().length > 0; });
+        if (!elementos.length) return;
+        var primero = elementos[0], ultimo = elementos[elementos.length - 1];
+        if (event.shiftKey && document.activeElement === primero) {event.preventDefault(); ultimo.focus();}
+        else if (!event.shiftKey && document.activeElement === ultimo) {event.preventDefault(); primero.focus();}
+    }, true);
     function cerrarComanda() {
         cerrarSugerencias();
         modoParcial = false;
@@ -2969,11 +3080,13 @@ function eliminarOpinion(opinionId, url) {
         guardar();
         if (modalComanda) {
             modalComanda.classList.remove("is-open");
+            modalComanda.setAttribute("aria-hidden", "true");
         }
         if (modalOverlay) {
             modalOverlay.classList.remove("is-open");
             modalOverlay.setAttribute("aria-hidden", "true");
         }
+        restaurarFondoComanda();
         document.body.style.overflow = "";
         actualizarMesas();
         enfocarMesaRapida();
@@ -3055,11 +3168,13 @@ function eliminarOpinion(opinionId, url) {
         actualizarMesas();
         if (modalComanda) {
             modalComanda.classList.remove("is-open");
+            modalComanda.setAttribute("aria-hidden", "true");
         }
         if (modalOverlay) {
             modalOverlay.classList.remove("is-open");
             modalOverlay.setAttribute("aria-hidden", "true");
         }
+        restaurarFondoComanda();
         document.body.style.overflow = "";
         enfocarMesaRapida();
     }
@@ -3945,9 +4060,31 @@ function eliminarOpinion(opinionId, url) {
             seleccionarMesa(inputMesaRapida.value);
         });
     }
+    // v160: navegación del teclado sólo dentro de la comanda.
+    // En Mozo, Arriba/Abajo siguen eligiendo mozos normalmente.
+    if (selectorMozoMesa) {
+        selectorMozoMesa.addEventListener('keydown', function (event) {
+            if (!modalEstaAbierto() || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === 'ArrowRight' || event.key === 'Enter') {
+                event.preventDefault(); event.stopPropagation(); enfocarCantidad();
+            }
+        });
+    }
     if (inputCant) {
         // v156: los comandos se introducen en CANTIDAD, nunca en Código.
         inputCant.addEventListener("keydown", function (event) {
+            if (!modalEstaAbierto() || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                event.preventDefault(); event.stopPropagation();
+                if (buscador) { buscador.focus({preventScroll:true}); buscador.select(); }
+                return;
+            }
+            if (event.key === 'ArrowUp' ||
+                (event.key === 'ArrowLeft' && inputCant.selectionStart === 0)) {
+                event.preventDefault(); event.stopPropagation();
+                if (selectorMozoMesa) selectorMozoMesa.focus({preventScroll:true});
+                return;
+            }
             if (event.key !== "Enter") return;
             event.preventDefault();
             event.stopPropagation();
@@ -3987,6 +4124,13 @@ function eliminarOpinion(opinionId, url) {
             pintarSugerencias();
         });
         buscador.addEventListener("keydown", function (event) {
+            // Flecha izquierda vuelve a Cantidad solo al inicio del texto;
+            // Arriba vuelve si no hay sugerencias abiertas que recorrer.
+            if (!event.altKey && !event.ctrlKey && !event.metaKey &&
+                (event.key === 'ArrowLeft' && buscador.selectionStart === 0 && buscador.selectionEnd === 0 ||
+                 event.key === 'ArrowUp' && !(sugerencias.length && listaSugerencias && listaSugerencias.classList.contains('is-visible')))) {
+                event.preventDefault(); event.stopPropagation(); enfocarCantidad(); return;
+            }
             if (event.key === "ArrowDown" && sugerencias.length) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -4207,9 +4351,10 @@ function eliminarOpinion(opinionId, url) {
             }
             return;
         }
-        // Mientras se escribe un producto, las flechas y Enter son del buscador.
-        // No permitir que la seleccion parcial capture esas teclas.
-        if (modoParcial && event.target === buscador) {
+        // Los campos de la comanda manejan sus propias flechas/Enter.
+        // No dejar que el modo parcial les robe las teclas.
+        if (modoParcial && (event.target === buscador || event.target === inputCant ||
+                            event.target === selectorMozoMesa)) {
             return;
         }
         if (modoParcial) {
@@ -5317,38 +5462,68 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 })();
 
-// STERAK V103 - Personal de Salón dentro del POS unificado
+// San Martín v161 - Mozos sin recargas: formulario y lista quedan abiertos.
 (function(){
-    function init(){
-        var form=document.getElementById('salon-form-agregar-mozo');
-        var bloque=document.getElementById('salon-gestion-mozos');
-        if(!form||!bloque||bloque.dataset.iniciado==='1')return;
-        bloque.dataset.iniciado='1';
-        var csrf=form.querySelector('input[name="csrfmiddlewaretoken"]');
-        form.addEventListener('submit',function(event){
-            event.preventDefault();
-            var boton=form.querySelector('button[type="submit"]');
-            if(boton)boton.disabled=true;
-            fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf.value},body:new FormData(form)})
-              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo agregar');return d;});})
-              .then(function(){location.reload();})
-              .catch(function(e){alert(e.message);if(boton)boton.disabled=false;});
-        });
-        bloque.addEventListener('click',function(event){
-            var boton=event.target.closest('[data-salon-borrar-mozo]');
-            if(!boton)return;
-            if(!confirm('¿Eliminar a '+(boton.dataset.nombre||'este mozo')+'?'))return;
-            boton.disabled=true;
-            fetch(boton.dataset.salonBorrarMozo,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf.value}})
-              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo eliminar');return d;});})
-              .then(function(){location.reload();})
-              .catch(function(e){alert(e.message);boton.disabled=false;});
-        });
+  function init(){
+    var form = document.getElementById('salon-form-agregar-mozo');
+    var bloque = document.getElementById('salon-gestion-mozos');
+    if (!form || !bloque || bloque.dataset.iniciado === '1') return;
+    bloque.dataset.iniciado = '1';
+    var csrf = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    var lista = bloque.querySelector('.salon-pos__personal-lista');
+    function avisar(texto, error) {
+      if (window.Swal) window.Swal.fire({toast:true,position:'top-end',icon:error?'error':'success',
+        title:texto,timer:2600,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+      else if (error) window.alert(texto);
     }
-    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-    else init();
+    function numerar() {
+      lista.querySelectorAll('.salon-pos__personal-chip').forEach(function(chip,indice){
+        var numero=chip.querySelector('.salon-pos__personal-numero');
+        if (numero) numero.textContent=String(indice+1);
+      });
+    }
+    form.addEventListener('submit', async function(event){
+      event.preventDefault();
+      var boton=form.querySelector('button[type="submit"]');
+      if (boton) boton.disabled=true;
+      try {
+        var res=await fetch(form.action,{method:'POST',credentials:'same-origin',
+          headers:{'X-CSRFToken':csrf.value,'X-Requested-With':'XMLHttpRequest'},body:new FormData(form)});
+        var d=await res.json().catch(function(){return {};});
+        if(!res.ok||d.status!=='ok') throw Error(d.mensaje || 'No se pudo agregar el mozo.');
+        lista.querySelectorAll('small').forEach(function(el){el.remove();});
+        var chip=document.createElement('span');chip.className='salon-pos__personal-chip';
+        var numero=document.createElement('b');numero.className='salon-pos__personal-numero';
+        var etiqueta=document.createTextNode(' '+d.mozo.nombre+' ');
+        var borrar=document.createElement('button');borrar.type='button';borrar.textContent='×';
+        borrar.title='Eliminar mozo';borrar.dataset.salonBorrarMozo=d.mozo.eliminar_url;borrar.dataset.nombre=d.mozo.nombre;
+        chip.append(numero,etiqueta,borrar);lista.appendChild(chip);numerar();
+        form.reset();form.querySelector('input[name="nombre"]').focus({preventScroll:true});
+        window.dispatchEvent(new CustomEvent('sm-mozos-modificados',{detail:{accion:'agregar',mozo:d.mozo}}));
+        avisar('Mozo agregado: '+d.mozo.nombre);
+      }catch(e){avisar(e.message||'Error al agregar mozo.',true);}
+      finally{if(boton)boton.disabled=false;}
+    });
+    bloque.addEventListener('click', async function(event){
+      var boton=event.target.closest('[data-salon-borrar-mozo]');
+      if(!boton) return;
+      if(!window.confirm('¿Eliminar a '+(boton.dataset.nombre||'este mozo')+'?')) return;
+      boton.disabled=true;
+      try {
+        var res=await fetch(boton.dataset.salonBorrarMozo,{method:'POST',credentials:'same-origin',
+          headers:{'X-CSRFToken':csrf.value,'X-Requested-With':'XMLHttpRequest'}});
+        var d=await res.json().catch(function(){return {};});
+        if(!res.ok||d.status!=='ok') throw Error(d.mensaje||'No se pudo eliminar el mozo.');
+        var nombre=boton.dataset.nombre;
+        var id=Number((boton.dataset.salonBorrarMozo.match(/\/(\d+)\/eliminar\/?$/)||[])[1]||0);
+        boton.closest('.salon-pos__personal-chip').remove();numerar();
+        window.dispatchEvent(new CustomEvent('sm-mozos-modificados',{detail:{accion:'eliminar',mozo:{id:id,nombre:nombre}}}));
+        avisar('Mozo eliminado: '+nombre);
+      }catch(e){boton.disabled=false;avisar(e.message||'Error al eliminar mozo.',true);}
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-
 
 // SterakFood v105 - Reimpresión desde Cuentas sin navegar fuera del panel
 (function () {
@@ -5801,6 +5976,36 @@ document.addEventListener('DOMContentLoaded', function () {
         var msg=document.getElementById('sm-impresoras-mensaje');
         var estado=document.getElementById('sm-impresoras-estado');
         var vincular=document.getElementById('sm-impresoras-vincular');
+        var btnAbrir=document.getElementById('sm-impresoras-abrir');
+        var dialogo=document.getElementById('sm-impresoras-dialogo');
+        var focoAnterior=null;
+        function cerrarDialogo(){
+            if(!dialogo||dialogo.hidden)return;
+            dialogo.hidden=true;
+            document.body.style.overflow='';
+            if(focoAnterior&&focoAnterior.isConnected)focoAnterior.focus({preventScroll:true});
+        }
+        if(btnAbrir&&dialogo){
+            btnAbrir.addEventListener('click',function(){
+                focoAnterior=document.activeElement;
+                dialogo.hidden=false;
+                document.body.style.overflow='hidden';
+                var primerCampo=form.querySelector('input');
+                if(primerCampo)primerCampo.focus({preventScroll:true});
+            });
+            dialogo.querySelectorAll('[data-impresoras-cerrar]').forEach(function(btn){
+                btn.addEventListener('click',cerrarDialogo);
+            });
+            document.addEventListener('keydown',function(ev){
+                if(dialogo.hidden)return;
+                if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();cerrarDialogo();return;}
+                if(ev.key!=='Tab')return;
+                var els=Array.from(dialogo.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),summary')).filter(function(el){return el.getClientRects().length>0&&el.tabIndex!==-1;});
+                if(!els.length)return;
+                if(ev.shiftKey&&document.activeElement===els[0]){ev.preventDefault();els[els.length-1].focus();}
+                else if(!ev.shiftKey&&document.activeElement===els[els.length-1]){ev.preventDefault();els[0].focus();}
+            },true);
+        }
         function csrf(){
             var input=document.querySelector('input[name="csrfmiddlewaretoken"]');
             if(input&&input.value)return input.value;
@@ -5841,3 +6046,20 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
 })();
+
+// Alta de producto en iframe seguro del propio dominio, sin cerrar la mesa ni recargar.
+window.addEventListener('message', function(event){
+    var iframe=document.getElementById('salon-form-producto-iframe');
+    if (!iframe || event.origin!==window.location.origin || event.source!==iframe.contentWindow) return;
+    var datos=event.data||{};
+    if (datos.tipo==='sm-producto-cerrar') {
+        var cerrar=document.querySelector('#salon-tool-dialog-producto [data-salon-tool-close="producto"]');
+        if (cerrar) cerrar.click();
+        return;
+    }
+    if (datos.tipo!=='sm-producto-guardado' || !datos.producto) return;
+    var p=datos.producto;
+    window.dispatchEvent(new CustomEvent('salon-catalogo-actualizado', {detail:p}));
+    var actualizar=document.getElementById('salon-catalogo-recargar');
+    if (actualizar) actualizar.click();
+});

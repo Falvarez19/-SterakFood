@@ -410,7 +410,7 @@
                         <button type="button" class="menu-admin-filtro btn-filtro-menu" data-puesto="{{ puesto.id }}" onclick="filtrarMenu('{{ puesto.id }}', this)">{{ puesto.nombre }}</button>
                     {% endfor %}
                 </div>
-                <a href="{% url 'pedidos:agregar_producto' %}" class="menu-admin-nuevo">+ NUEVO PRODUCTO</a>
+                <button type="button" class="menu-admin-nuevo" onclick="abrirNuevoProducto()" data-url-nuevo="{% url 'pedidos:agregar_producto' %}">+ NUEVO PRODUCTO</button>
             </div>
             <div class="menu-admin-toolbar__fila menu-admin-toolbar__fila--busqueda">
                 <div class="menu-admin-buscador">
@@ -1189,27 +1189,54 @@
                  data-leer="{% url 'pedidos:impresoras_obtener' %}"
                  data-guardar="{% url 'pedidos:impresoras_guardar' %}"
                  data-vincular="{% url 'pedidos:impresoras_vincular' %}">
-                <div class="sm-impresoras__titulo">
-                    <div><strong>🖨️ Impresoras del POS</strong>
-                        <p>Cambiá destinos de impresión sin editar Python. Se aplican a la ticketera de esta PC cuando esté vinculada.</p></div>
-                    <span id="sm-impresoras-estado">Consultando...</span>
-                </div>
-                <form id="sm-impresoras-form" class="sm-impresoras__form">
-                    <label>Impresora caja (nombre exacto de Windows)
-                        <input name="caja_windows" maxlength="120" placeholder="FACTURA_PYTHON" autocomplete="off" required></label>
-                    <label>IP cocina
-                        <input name="ip_cocina" placeholder="192.168.200.250" required inputmode="decimal"></label>
-                    <label>IP barra
-                        <input name="ip_barra" placeholder="192.168.200.198" required inputmode="decimal"></label>
-                    <label>Ancho del papel (caracteres)
-                        <select name="ancho_ticket"><option value="32">32</option><option value="42">42</option><option value="48">48</option></select></label>
-                    <div class="sm-impresoras__acciones">
-                        <button type="submit" class="btn-panel">Guardar impresoras</button>
-                        <button type="button" id="sm-impresoras-vincular" class="btn-panel">Vincular PC / descargar clave</button>
+                <div class="sm-impresoras__resumen">
+                    <div class="sm-impresoras__resumen-icono" aria-hidden="true">🖨</div>
+                    <div class="sm-impresoras__resumen-info">
+                        <strong>Impresoras del POS</strong>
+                        <span>Configurá caja, cocina y barra desde el panel.</span>
                     </div>
-                </form>
-                <small>Primera vez: descargá la clave y copiala en <code>SisteMaSM\datos_locales\impresoras_config.json</code>. Reiniciá la ticketera si fuera necesario. Guardá ese archivo fuera de GitHub. Si generás otra clave, la anterior deja de servir.</small>
-                <span id="sm-impresoras-mensaje" role="status" aria-live="polite"></span>
+                    <span id="sm-impresoras-estado" class="sm-impresoras__estado" role="status">Consultando...</span>
+                    <button type="button" id="sm-impresoras-abrir" class="sm-impresoras__btn sm-impresoras__btn--principal"
+                            aria-haspopup="dialog" aria-controls="sm-impresoras-dialogo">Configurar impresoras</button>
+                </div>
+                <div id="sm-impresoras-dialogo" class="sm-impresoras__overlay" hidden>
+                    <button type="button" class="sm-impresoras__fondo" data-impresoras-cerrar
+                            tabindex="-1" aria-label="Cerrar configuración"></button>
+                    <section class="sm-impresoras__ventana" role="dialog" aria-modal="true"
+                             aria-labelledby="sm-impresoras-titulo">
+                        <header class="sm-impresoras__cabecera">
+                            <div>
+                                <span class="sm-impresoras__kicker">HERRAMIENTAS · IMPRESIÓN</span>
+                                <h3 id="sm-impresoras-titulo">Configurar impresoras</h3>
+                                <p>Elegí los destinos de impresión. La PC vinculada recibirá estos ajustes.</p>
+                            </div>
+                            <button type="button" class="sm-impresoras__cerrar" data-impresoras-cerrar
+                                    aria-label="Cerrar ventana">×</button>
+                        </header>
+                        <form id="sm-impresoras-form" class="sm-impresoras__form">
+                            <label>Impresora de caja <small>Nombre exacto en Windows</small>
+                                <input name="caja_windows" maxlength="120" placeholder="FACTURA_PYTHON"
+                                       autocomplete="off" required></label>
+                            <label>Ancho del ticket <small>Caracteres por línea</small>
+                                <select name="ancho_ticket"><option value="32">32</option><option value="42">42</option><option value="48">48</option></select></label>
+                            <label>Impresora de cocina <small>Dirección IP</small>
+                                <input name="ip_cocina" placeholder="192.168.200.250" required inputmode="decimal"></label>
+                            <label>Impresora de barra <small>Dirección IP</small>
+                                <input name="ip_barra" placeholder="192.168.200.198" required inputmode="decimal"></label>
+                            <div class="sm-impresoras__acciones">
+                                <button type="submit" class="sm-impresoras__btn sm-impresoras__btn--principal">Guardar cambios</button>
+                                <button type="button" id="sm-impresoras-vincular" class="sm-impresoras__btn sm-impresoras__btn--secundario">Vincular PC / descargar clave</button>
+                            </div>
+                        </form>
+                        <details class="sm-impresoras__ayuda">
+                            <summary>¿Cómo vinculo esta computadora?</summary>
+                            <p>Descargá la clave y guardala como <code>datos_locales\impresoras_config.json</code>
+                               dentro de SisteMaSM. Reiniciá la ticketera si hace falta. No subas esa clave a GitHub.
+                               Generar otra clave invalida la anterior.</p>
+                        </details>
+                        <div id="sm-impresoras-mensaje" role="status" aria-live="polite"></div>
+                    </section>
+                </div>
             </div>
 
             <div class="config-ayuda-v2">

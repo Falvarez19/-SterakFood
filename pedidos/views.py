@@ -872,7 +872,20 @@ def agregar_producto(request):
         form = ProductoForm(request.POST, request.FILES)
 
         if form.is_valid():
-            form.save()
+            producto_nuevo = form.save()
+            if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+                return JsonResponse({
+                    'status': 'ok',
+                    'mensaje': 'Producto agregado correctamente.',
+                    'producto': {
+                        'id': producto_nuevo.pk,
+                        'codigo': producto_nuevo.codigo_rapido or str(producto_nuevo.pk),
+                        'nombre': producto_nuevo.nombre,
+                        'precio': str(producto_nuevo.precio),
+                        'disponible': producto_nuevo.disponible,
+                        'es_salon': producto_nuevo.categoria.nombre == 'Salon',
+                    },
+                })
             messages.success(
                 request,
                 'Producto guardado. Podés cargar otro sin salir de esta pantalla.'
@@ -881,6 +894,9 @@ def agregar_producto(request):
             # Después de guardar vuelve al mismo formulario vacío.
             # Esto agiliza la carga de varios productos seguidos.
             return redirect('pedidos:agregar_producto')
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            errores = [f'{campo}: {msg}' for campo, mensajes in form.errors.items() for msg in mensajes]
+            return JsonResponse({'status': 'error', 'mensaje': ' | '.join(errores) or 'Revisá los campos.'}, status=400)
     else:
         form = ProductoForm()
 
@@ -896,7 +912,7 @@ def editar_producto(request, producto_id):
         if form.is_valid():
             form.save()
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-                return JsonResponse({'status': 'ok'})
+                return JsonResponse({'status': 'ok', 'producto': {'id': producto.pk, 'nombre': producto.nombre}})
             return redirect('pedidos:panel_control')
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             errores = []

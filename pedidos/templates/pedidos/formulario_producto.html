@@ -168,3 +168,54 @@
     </div>
 </div>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  if (window.self === window.top || new URLSearchParams(location.search).get('embed') !== '1') return;
+  document.body.classList.add('producto-embebido');
+  var form = document.querySelector('.producto-form');
+  if (!form) return;
+  var cancelar = document.querySelector('.producto-form-btn--cancelar');
+  if (cancelar) cancelar.addEventListener('click', function(event) {
+    event.preventDefault();
+    window.parent.postMessage({tipo:'sm-producto-cerrar'}, location.origin);
+  });
+  form.addEventListener('submit', async function(event){
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    var boton = form.querySelector('button[type="submit"]');
+    boton.disabled = true;
+    var texto = boton.textContent;
+    boton.textContent = 'Guardando...';
+    var aviso = document.getElementById('sm-producto-guardado-ajax');
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.id = 'sm-producto-guardado-ajax';
+      aviso.setAttribute('role','status');
+      aviso.className = 'producto-form-alerta';
+      form.before(aviso);
+    }
+    aviso.textContent = '';
+    try {
+      var res = await fetch(form.action || location.pathname, {method:'POST', credentials:'same-origin',
+        headers:{'X-Requested-With':'XMLHttpRequest'}, body:new FormData(form)});
+      var data = await res.json().catch(function(){return {};});
+      if (!res.ok || data.status !== 'ok') throw Error(data.mensaje || 'No se pudo guardar.');
+      aviso.className='producto-form-alerta producto-form-alerta--ok';
+      aviso.textContent='✓ Producto guardado. Podés agregar otro.';
+      if (window.parent !== window) window.parent.postMessage({tipo:'sm-producto-guardado',producto:data.producto},location.origin);
+      form.reset();
+      var nombre = form.querySelector('input[name="nombre"]');
+      if (nombre) nombre.focus({preventScroll:true});
+    } catch(err) {
+      aviso.className='producto-form-alerta producto-form-alerta--error';
+      aviso.textContent=err.message || 'Error de conexión. Reintentá.';
+    } finally {
+      boton.disabled = false;
+      boton.textContent = texto;
+    }
+  });
+})();
+</script>
+{% endblock %}

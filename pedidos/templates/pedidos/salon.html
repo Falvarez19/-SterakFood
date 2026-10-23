@@ -102,11 +102,11 @@
                     <span class="salon-pos__herramienta-icono" aria-hidden="true">🍔</span>
                     <span class="salon-pos__herramienta-textos"><strong>Menú</strong><small>Editar el catálogo y el menú web.</small></span>
                 </a>
-                <a href="{% url 'pedidos:agregar_producto' %}"
-                   class="salon-pos__herramienta-boton" title="Agregar producto en esta misma pestaña">
+                <button type="button" class="salon-pos__herramienta-boton" data-salon-tool-open="producto"
+                        aria-controls="salon-tool-dialog-producto" aria-haspopup="dialog" title="Agregar producto sin salir de Mesas">
                     <span class="salon-pos__herramienta-icono" aria-hidden="true">➕</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Agregar producto</strong><small>Crear producto con precio y código.</small></span>
-                </a>
+                    <span class="salon-pos__herramienta-textos"><strong>Agregar producto</strong><small>Crear y seguir cargando sin salir de Mesas.</small></span>
+                </button>
                 <button type="button" class="salon-pos__herramienta-boton"
                         data-salon-tool-open="importar" aria-haspopup="dialog" aria-controls="salon-tool-dialog-importar">
                     <span class="salon-pos__herramienta-icono" aria-hidden="true">📋</span>
@@ -157,6 +157,17 @@
         </div>
     </details>
         </div>
+      </section>
+    </div>
+    <div id="salon-tool-dialog-producto" class="salon-pos__tool-overlay" data-salon-tool-dialog="producto" aria-hidden="true" hidden>
+      <button type="button" class="salon-pos__tool-fondo" data-salon-tool-close="producto" tabindex="-1" aria-label="Cerrar"></button>
+      <section class="salon-pos__tool-ventana salon-pos__tool-ventana--producto" role="dialog" aria-modal="true" aria-labelledby="salon-tool-title-producto" tabindex="-1">
+        <header class="salon-pos__tool-ventana-header">
+          <div><small>HERRAMIENTAS DEL SALÓN</small><h2 id="salon-tool-title-producto">➕ Agregar producto</h2><p>Guardá y seguí cargando sin salir de Mesas.</p></div>
+          <button type="button" class="salon-pos__tool-cerrar" data-salon-tool-close="producto" aria-label="Cerrar ventana">✕</button>
+        </header>
+        <iframe id="salon-form-producto-iframe" title="Formulario para agregar producto"
+                src="{% url 'pedidos:agregar_producto' %}?embed=1" loading="lazy"></iframe>
       </section>
     </div>
     <div id="salon-tool-dialog-importar" class="salon-pos__tool-overlay" data-salon-tool-dialog="importar" aria-hidden="true" hidden>
