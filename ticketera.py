@@ -4,6 +4,17 @@ import hashlib
 import sys
 import ctypes
 import time
+# Diagnóstico solo en modo dual. No crear múltiples instancias ni mostrar secretos.
+if os.environ.get('SM_TICKETERA_DUAL_PRUEBA') == '1':
+    try:
+        _log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'datos_locales', 'logs')
+        os.makedirs(_log_dir, exist_ok=True)
+        _salida = open(os.path.join(_log_dir, 'ticketera_dual.log'), 'a', encoding='utf-8', buffering=1)
+        sys.stdout = _salida
+        sys.stderr = _salida
+        print('--- Arranque de ticketera dual: '+time.strftime('%Y-%m-%d %H:%M:%S')+' ---', flush=True)
+    except OSError:
+        pass
 import requests
 import winsound
 import textwrap 
@@ -421,6 +432,31 @@ def imprimir_pendientes_cuenta(estado):
             print("Error en comprobante cuenta: " + str(error), flush=True)
 
 
+# Estado de salud consultable localmente; no autoriza reimpresiones automáticas.
+_DUAL_ESTADO = {}
+_DUAL_ESTADO_ARCHIVO = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  'datos_locales', 'ticketera_dual_estado.json')
+
+def _estado_dual_fuente(fuente, correcto, detalle='', en_cola=None):
+    if not SM_TICKETERA_DUAL_PRUEBA:
+        return
+    try:
+        ahora = datetime.now().astimezone().isoformat(timespec='seconds')
+        fila = {'ok': bool(correcto), 'revision': ahora}
+        if en_cola is not None:
+            fila['en_cola'] = int(en_cola)
+        if detalle:
+            fila['error'] = str(detalle)[:240]
+        _DUAL_ESTADO[fuente] = fila
+        contenido = {'ticketera_dual_activa': True, 'actualizado': ahora,
+                     'fuentes': _DUAL_ESTADO}
+        temporal = _DUAL_ESTADO_ARCHIVO + '.tmp'
+        with open(temporal, 'w', encoding='utf-8') as salida:
+            json.dump(contenido, salida, ensure_ascii=False)
+        os.replace(temporal, _DUAL_ESTADO_ARCHIVO)
+    except (OSError, TypeError, ValueError) as error:
+        print('No se pudo guardar el estado de ticketera dual: '+str(error), flush=True)
+
 def bucle_impresion():
     global sistema_activo
     try:
@@ -448,6 +484,7 @@ def bucle_impresion():
                 datos = res.json()
                 if datos.get('status') != 'ok':
                     raise RuntimeError('Respuesta inesperada del servidor de impresión')
+                _estado_dual_fuente(nombre_fuente, True, en_cola=len(datos.get('pedidos', [])))
                 for pedido in datos.get('pedidos', []):
                     clave = _clave(pedido, 'pedido' if nombre_fuente == 'render' else 'pedido_local')
                     if clave not in notificados:
@@ -474,6 +511,7 @@ def bucle_impresion():
                         except Exception as error:
                             print('Impreso en '+nombre_fuente+' pero no se pudo confirmar: '+str(error),flush=True)
             except Exception as error:
+                _estado_dual_fuente(nombre_fuente, False, error)
                 print('No se pudo consultar cola '+nombre_fuente+': '+str(error),flush=True)
         try:
             imprimir_pendientes_cuenta(estado)

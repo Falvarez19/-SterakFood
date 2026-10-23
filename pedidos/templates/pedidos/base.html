@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=161">
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=1656">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -41,7 +41,7 @@
 
 <body class="bloquear-scroll">
     {% if sm_local_mode %}
-    <div class="sm-offline-banner" role="status">🟢 CAJA LOCAL · Funciona sin internet · Las ventas de esta PC no se sincronizan con Render</div>
+    <div class="sm-offline-banner" role="status">🟢 CAJA LOCAL · Puede operar sin internet · Verificá la sincronización de ventas en el panel</div>
     {% endif %}
     <!-- PANTALLA DE CARGA MODERNA - mantiene GIF y colores San Martín -->
     <div id="pantalla-carga">
@@ -222,7 +222,7 @@
     </div>
 
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
-    <script src="{% static 'script/script.js' %}?v=161"></script>
+    <script src="{% static 'script/script.js' %}?v=1656"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
