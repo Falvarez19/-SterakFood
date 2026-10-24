@@ -1,20 +1,5 @@
 import os
-import json
-import hashlib
-import sys
-import ctypes
 import time
-# Diagnóstico solo en modo dual. No crear múltiples instancias ni mostrar secretos.
-if os.environ.get('SM_TICKETERA_DUAL_PRUEBA') == '1':
-    try:
-        _log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'datos_locales', 'logs')
-        os.makedirs(_log_dir, exist_ok=True)
-        _salida = open(os.path.join(_log_dir, 'ticketera_dual.log'), 'a', encoding='utf-8', buffering=1)
-        sys.stdout = _salida
-        sys.stderr = _salida
-        print('--- Arranque de ticketera dual: '+time.strftime('%Y-%m-%d %H:%M:%S')+' ---', flush=True)
-    except OSError:
-        pass
 import requests
 import winsound
 import textwrap 
@@ -30,90 +15,12 @@ URL_MARCAR = f"{BASE_URL}/api/marcar-impreso/"
 URL_TICKETS_CUENTA = f"{BASE_URL}/api/tickets-cuenta-pendientes/"
 URL_MARCAR_CUENTA = f"{BASE_URL}/api/marcar-ticket-cuenta-impreso/"
 TICKETERA_PRINT_TOKEN = os.environ.get('TICKETERA_PRINT_TOKEN', '').strip()
-# Prueba v164: opcionalmente leer ambos orígenes desde UNA SOLA ticketera.
-# Desactivado por defecto para conservar el comportamiento actualmente funcional.
-SM_TICKETERA_DUAL_PRUEBA = os.environ.get('SM_TICKETERA_DUAL_PRUEBA') == '1'
-SM_TICKETERA_LOCAL_URL = os.environ.get('SM_TICKETERA_LOCAL_URL', 'http://127.0.0.1:8080').rstrip('/')
-
 
 NOMBRE_RESTAURANTE = os.environ.get("RESTAURANT_NAME", "BUFFET SAN MARTÍN").strip() or "BUFFET SAN MARTÍN"
 IMPRESORA_CAJA = os.environ.get("IMPRESORA_CAJA", "FACTURA_PYTHON")
 IP_COCINA = os.environ.get("IP_COCINA", "192.168.200.250")
 IP_BARRA = os.environ.get("IP_BARRA", "192.168.200.198")
 ANCHO_TICKET = int(os.environ.get("ANCHO_TICKET", "32")) 
-
-# Sin editar este archivo: configuración desde el panel con clave privada por PC.
-ARCHIVO_CONFIG_IMPRESORAS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                           'datos_locales', 'impresoras_config.json')
-_PROXIMA_CONSULTA_CONFIG = 0
-_ARCHIVO_IMPRESORAS_CACHE = os.path.join(os.path.dirname(ARCHIVO_CONFIG_IMPRESORAS), 'impresoras_ultima_config.json')
-
-def _validar_destinos_remotos(c):
-    import ipaddress
-    caja = str(c['caja_windows']).strip()
-    ips = [str(c['ip_cocina']).strip(), str(c['ip_barra']).strip()]
-    ancho = int(c['ancho_ticket'])
-    if not caja or len(caja) > 120 or any(ord(ch) < 32 for ch in caja):
-        raise ValueError('Nombre de caja inválido')
-    for ip in ips:
-        d = ipaddress.ip_address(ip)
-        if d.version != 4 or not (d.is_private or d.is_link_local):
-            raise ValueError('IP de impresora no permitida')
-    if ancho not in (32, 42, 48):
-        raise ValueError('Ancho no permitido')
-    return caja, ips[0], ips[1], ancho
-
-def _cargar_ultima_config_impresoras():
-    global IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET
-    try:
-        with open(_ARCHIVO_IMPRESORAS_CACHE, 'r', encoding='utf-8') as f:
-            c = json.load(f)
-        IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET = _validar_destinos_remotos(c)
-    except (FileNotFoundError, ValueError, KeyError, TypeError, OSError):
-        pass
-
-_cargar_ultima_config_impresoras()
-
-def _actualizar_impresoras_desde_panel():
-    global _PROXIMA_CONSULTA_CONFIG, IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET
-    if time.monotonic() < _PROXIMA_CONSULTA_CONFIG:
-        return
-    _PROXIMA_CONSULTA_CONFIG = time.monotonic() + 30
-    if not os.path.exists(ARCHIVO_CONFIG_IMPRESORAS):
-        return  # Sin vinculación: usar la configuración original funcional.
-    try:
-        with open(ARCHIVO_CONFIG_IMPRESORAS,'r',encoding='utf-8-sig') as f:
-            credenciales=json.load(f)
-        token=credenciales.get('token','')
-        servidor=str(credenciales.get('servidor',BASE_URL)).rstrip('/')
-        if len(token)<32 or not servidor.startswith('https://'):
-            raise ValueError('Clave o servidor inválido; usá el archivo descargado desde Render')
-        respuesta=requests.get(servidor+'/api/ticketera/configuracion/',
-                   headers={'X-Config-Impresora-Token': token},timeout=7)
-        respuesta.raise_for_status()
-        datos=respuesta.json()
-        if datos.get('status')!='ok':
-            raise ValueError('El servidor no confirmó la configuración')
-        c=datos['configuracion']
-        cambios=_validar_destinos_remotos(c)
-        anteriores=(IMPRESORA_CAJA,IP_COCINA,IP_BARRA,ANCHO_TICKET)
-        IMPRESORA_CAJA, IP_COCINA, IP_BARRA, ANCHO_TICKET=cambios
-        # Reutilizar ajustes cuando se reinicie sin internet. No almacenar tokens en caché.
-        try:
-            os.makedirs(os.path.dirname(_ARCHIVO_IMPRESORAS_CACHE), exist_ok=True)
-            cache_tmp = _ARCHIVO_IMPRESORAS_CACHE + '.tmp'
-            with open(cache_tmp, 'w', encoding='utf-8') as f:
-                json.dump({'caja_windows':cambios[0],'ip_cocina':cambios[1],
-                           'ip_barra':cambios[2],'ancho_ticket':cambios[3]},f)
-            os.replace(cache_tmp,_ARCHIVO_IMPRESORAS_CACHE)
-        except OSError as e:
-            print('Aviso: no se pudo guardar último ajuste de impresoras: '+str(e), flush=True)
-        if cambios!=anteriores:
-            print('Impresoras actualizadas desde el Panel San Martín: caja='+IMPRESORA_CAJA+
-                  ', cocina='+IP_COCINA+', barra='+IP_BARRA,flush=True)
-    except Exception as e:
-        # Nunca bloquear impresión por no poder leer Render: conservar ajustes previos.
-        print('Aviso configuración impresoras: '+str(e)+'; se mantiene última configuración.',flush=True)
 
 # Variable global para prender/apagar
 sistema_activo = True
@@ -325,200 +232,76 @@ def imprimir_ticket_deuda(impresora, comprobante):
     impresora.cut()
 
 
-# Seguridad de impresion: conservar confirmaciones por destino en un archivo local.
-# Asi, si la impresora de barra esta apagada, no se reimprime cocina cada 5 segundos.
-# Estado "enviando": hubo un intento cuyo resultado puede ser ambiguo; requiere
-# revision manual antes de reintentarlo. No se confirma el pedido en Render.
-ESTADO_IMPRESION = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "datos_locales", "ticketera_estado_impresion.json")
-
-
-def _estado_leer():
-    if not os.path.isfile(ESTADO_IMPRESION):
-        return {}
-    with open(ESTADO_IMPRESION, "r", encoding="utf-8") as archivo:
-        datos = json.load(archivo)
-    if not isinstance(datos, dict):
-        raise ValueError("Estado de impresion corrupto: se detuvo para evitar duplicados")
-    return datos
-
-
-def _estado_guardar(datos):
-    carpeta = os.path.dirname(ESTADO_IMPRESION)
-    os.makedirs(carpeta, exist_ok=True)
-    temporal = ESTADO_IMPRESION + ".tmp"
-    with open(temporal, "w", encoding="utf-8") as archivo:
-        json.dump(datos, archivo, ensure_ascii=False, indent=1)
-        archivo.flush()
-        os.fsync(archivo.fileno())
-    os.replace(temporal, ESTADO_IMPRESION)
-
-
-def _clave(trabajo, tipo):
-    # Incluir informacion del pedido para no confundir ids reutilizados.
-    texto = json.dumps([tipo, trabajo], sort_keys=True, ensure_ascii=False, default=str)
-    return tipo + ":" + hashlib.sha256(texto.encode("utf-8")).hexdigest()
-
-
-def _imprimir_solo_una_vez(estado, clave, destino, abrir, imprimir):
-    paso = estado.get(clave, {}).get(destino)
-    if paso == "ok":
-        return True
-    if paso == "enviando":
-        print("REVISION NECESARIA: el trabajo " + clave[:22] +
-              " tiene una impresion de " + destino + " con resultado incierto. "
-              "Revisar el papel antes de reintentar. No se marca impreso.", flush=True)
-        return False
-    impresora = None
-    try:
-        impresora = abrir()  # Si no conecta, aun se puede reintentar con seguridad.
-    except Exception as e:
-        print("No se pudo conectar a " + destino + ": " + str(e), flush=True)
-        return False
-    # Desde que empezamos a enviar bytes, el resultado podria ser ambiguo.
-    # Si se corta energia en medio, no duplicar automaticamente.
-    try:
-        estado.setdefault(clave, {})[destino] = "enviando"
-        _estado_guardar(estado)
-    except Exception as e:
-        try:
-            impresora.close()
-        except Exception:
-            pass
-        print("No se guardo el estado de impresion: " + str(e), flush=True)
-        return False
-    try:
-        imprimir(impresora)
-        impresora.close()
-        estado[clave][destino] = "ok"
-        _estado_guardar(estado)
-        print("Enviado a " + destino + " (" + clave[:22] + ")", flush=True)
-        return True
-    except Exception as e:
-        try:
-            impresora.close()
-        except Exception:
-            pass
-        print("ERROR al imprimir en " + destino + ": " + str(e) +
-              " (resultado incierto; revisar papel)", flush=True)
-        return False
-
-
-def _confirmar(url, cabeceras=None):
-    res = requests.post(url, headers=cabeceras or {}, timeout=10)
-    res.raise_for_status()
-    try:
-        datos = res.json()
-        if datos.get("status") != "ok":
-            raise RuntimeError("El servidor no confirmo el ticket")
-    except ValueError:
-        raise RuntimeError("El servidor no devolvio confirmacion JSON")
-
-
-def imprimir_pendientes_cuenta(estado):
+def imprimir_pendientes_cuenta():
     cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
     respuesta = requests.get(URL_TICKETS_CUENTA, headers=cabeceras, timeout=10)
     respuesta.raise_for_status()
     datos = respuesta.json()
     for comprobante in datos.get('tickets', []):
-        clave = _clave(comprobante, 'cuenta')
         try:
-            bien = _imprimir_solo_una_vez(
-                estado, clave, "caja", lambda: Win32Raw(IMPRESORA_CAJA),
-                lambda imp: imprimir_ticket_deuda(imp, comprobante))
-            if bien:
-                _confirmar(f"{URL_MARCAR_CUENTA}{comprobante['id']}/", cabeceras)
+            imp_caja = Win32Raw(IMPRESORA_CAJA)
+            try:
+                imprimir_ticket_deuda(imp_caja, comprobante)
+            finally:
+                imp_caja.close()
+            confirmado = requests.post(
+                f"{URL_MARCAR_CUENTA}{comprobante['id']}/",
+                headers=cabeceras, timeout=10,
+            )
+            confirmado.raise_for_status()
         except Exception as error:
-            print("Error en comprobante cuenta: " + str(error), flush=True)
+            # Si falla la impresora, NO marcar impreso: queda en cola.
+            print(f'Error imprimiendo ticket de deuda: {error}')
 
-
-# Estado de salud consultable localmente; no autoriza reimpresiones automáticas.
-_DUAL_ESTADO = {}
-_DUAL_ESTADO_ARCHIVO = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  'datos_locales', 'ticketera_dual_estado.json')
-
-def _estado_dual_fuente(fuente, correcto, detalle='', en_cola=None):
-    if not SM_TICKETERA_DUAL_PRUEBA:
-        return
-    try:
-        ahora = datetime.now().astimezone().isoformat(timespec='seconds')
-        fila = {'ok': bool(correcto), 'revision': ahora}
-        if en_cola is not None:
-            fila['en_cola'] = int(en_cola)
-        if detalle:
-            fila['error'] = str(detalle)[:240]
-        _DUAL_ESTADO[fuente] = fila
-        contenido = {'ticketera_dual_activa': True, 'actualizado': ahora,
-                     'fuentes': _DUAL_ESTADO}
-        temporal = _DUAL_ESTADO_ARCHIVO + '.tmp'
-        with open(temporal, 'w', encoding='utf-8') as salida:
-            json.dump(contenido, salida, ensure_ascii=False)
-        os.replace(temporal, _DUAL_ESTADO_ARCHIVO)
-    except (OSError, TypeError, ValueError) as error:
-        print('No se pudo guardar el estado de ticketera dual: '+str(error), flush=True)
-
+# ====================================================================
+# 🔥 BUCLE QUE CORRE EN SEGUNDO PLANO 🔥
+# ====================================================================
 def bucle_impresion():
     global sistema_activo
-    try:
-        estado = _estado_leer()
-    except Exception as e:
-        print("ERROR CRITICO: " + str(e) + ". Ticketera detenida para proteger comandas.", flush=True)
-        sistema_activo = False
-        return
-    notificados = set()
-    cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
     while sistema_activo:
-        _actualizar_impresoras_desde_panel()
-        # Una única instancia administra ambas colas, usando IDs identificados
-        # por ORIGEN. En modo estándar solamente consulta Render, como siempre.
-        fuentes = [('render', BASE_URL)]
-        if SM_TICKETERA_DUAL_PRUEBA:
-            fuentes.insert(0, ('local', SM_TICKETERA_LOCAL_URL))
-        for nombre_fuente, servidor in fuentes:
-            try:
-                url_pendientes = servidor + '/api/pedidos-pendientes/'
-                url_marcar = servidor + '/api/marcar-impreso/'
-                res = requests.get(url_pendientes, headers=cabeceras,
-                                   timeout=(2, 5) if nombre_fuente == 'local' else (4,10))
-                res.raise_for_status()
-                datos = res.json()
-                if datos.get('status') != 'ok':
-                    raise RuntimeError('Respuesta inesperada del servidor de impresión')
-                _estado_dual_fuente(nombre_fuente, True, en_cola=len(datos.get('pedidos', [])))
-                for pedido in datos.get('pedidos', []):
-                    clave = _clave(pedido, 'pedido' if nombre_fuente == 'render' else 'pedido_local')
-                    if clave not in notificados:
-                        hacer_ruido()
-                        notificados.add(clave)
-                    salidas = []
-                    if pedido.get('items_cocina'):
-                        salidas.append(('cocina', lambda: Network(IP_COCINA),
-                                        lambda imp, p=pedido: imprimir_ticket(imp,p,'COCINA',p['items_cocina'])))
-                    if pedido.get('items_barra'):
-                        salidas.append(('barra', lambda: Network(IP_BARRA),
-                                        lambda imp, p=pedido: imprimir_ticket(imp,p,'BARRA / CAFE',p['items_barra'])))
-                    if pedido.get('imprimir_ticket_cobro'):
-                        salidas.append(('caja', lambda: Win32Raw(IMPRESORA_CAJA),
-                                        lambda imp, p=pedido: imprimir_ticket_cobro(imp,p)))
-                    if not salidas:
-                        print('Pedido sin destino de impresión: '+str(pedido.get('id')),flush=True)
-                        continue
-                    resultados = [_imprimir_solo_una_vez(estado,clave,destino,abrir,imprimir)
-                                  for destino,abrir,imprimir in salidas]
-                    if all(resultados):
-                        try:
-                            _confirmar(url_marcar + str(pedido['id']) + '/', cabeceras)
-                        except Exception as error:
-                            print('Impreso en '+nombre_fuente+' pero no se pudo confirmar: '+str(error),flush=True)
-            except Exception as error:
-                _estado_dual_fuente(nombre_fuente, False, error)
-                print('No se pudo consultar cola '+nombre_fuente+': '+str(error),flush=True)
         try:
-            imprimir_pendientes_cuenta(estado)
-        except Exception as error:
-            print("No se pudo consultar cola de comprobantes: " + str(error), flush=True)
-        time.sleep(5)
+            res = requests.get(URL_PENDIENTES, timeout=10)
+            if res.status_code == 200:
+                datos = res.json()
+                if datos.get('status') == 'ok' and datos.get('pedidos'):
+                    for pedido in datos['pedidos']:
+                        hacer_ruido()
+                        
+                        # 🔥 IMPRIME EN COCINA (AHORA SÍ VA POR RED A LA IP) 🔥
+                        if len(pedido.get('items_cocina', [])) > 0:
+                            try:
+                                imp_cocina = Network(IP_COCINA) # Acá estaba el error, ya está arreglado
+                                imprimir_ticket(imp_cocina, pedido, "COCINA", pedido['items_cocina'])
+                                imp_cocina.close()
+                            except Exception as e: 
+                                print(f"Error en cocina: {e}")
+                                
+                        # 🔥 IMPRIME EN BARRA (Va por RED a la IP de la barra) 🔥
+                        if len(pedido.get('items_barra', [])) > 0:
+                            try:
+                                imp_barra = Network(IP_BARRA)
+                                imprimir_ticket(imp_barra, pedido, "BARRA / CAFE", pedido['items_barra'])
+                                imp_barra.close()
+                            except Exception as e: 
+                                print(f"Error en barra: {e}")
+                                
+                        # IMPRIME LA CUENTA EN LA CAJA (Sigue en USB)
+                        if pedido.get('imprimir_ticket_cobro'):
+                            try:
+                                imp_caja = Win32Raw(IMPRESORA_CAJA)
+                                imprimir_ticket_cobro(imp_caja, pedido)
+                                imp_caja.close()
+                            except Exception as e: 
+                                print(f"Error en caja: {e}")
 
+                        requests.post(f"{URL_MARCAR}{pedido['id']}/", timeout=10)
+        except Exception: 
+            pass
+        try:
+            imprimir_pendientes_cuenta()
+        except Exception as error:
+            print(f'No se pudo consultar cola de comprobantes: {error}')
+        time.sleep(5)
 
 # ====================================================================
 # 🔥 DIBUJO Y MENÚ DEL RELOJ 🔥
@@ -548,9 +331,4 @@ def iniciar_tray():
     icono.run()
 
 if __name__ == "__main__":
-    # Solo una instancia de la version nueva por equipo.
-    mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\SanMartinTicketeraUnica")
-    if ctypes.windll.kernel32.GetLastError() == 183:
-        print("La ticketera ya se esta ejecutando. No se abre otra.", flush=True)
-        sys.exit(0)
     iniciar_tray()

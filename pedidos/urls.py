@@ -2,13 +2,9 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views, qr_sync_views, impresoras_views, pos_sync_views
+from . import views
 app_name = 'pedidos'
 urlpatterns = [
-    path('api/sync/pos/', pos_sync_views.recibir_evento_pos, name='recibir_evento_pos'),
-    path('api/sync/pos/catalogo/', pos_sync_views.catalogo_pos_render, name='catalogo_pos_render'),
-    path('api/sync/pedidos-qr/', qr_sync_views.exportar_pedidos_qr, name='exportar_pedidos_qr'),
-    path('dashboard/api/pedidos-qr/', qr_sync_views.pedidos_qr_local, name='pedidos_qr_local'),
     # ==========================================
     # 1. RUTAS PÚBLICAS (CLIENTES)
     # ==========================================
@@ -42,10 +38,6 @@ urlpatterns = [
     # ==========================================
     path('dashboard/', views.panel_control, name='panel_control'),
     path('dashboard/configuracion/actualizar/', views.actualizar_configuracion, name='actualizar_configuracion'),
-    path('dashboard/impresoras/configuracion/', impresoras_views.impresoras_obtener, name='impresoras_obtener'),
-    path('dashboard/impresoras/guardar/', impresoras_views.impresoras_guardar, name='impresoras_guardar'),
-    path('dashboard/impresoras/vincular/', impresoras_views.impresoras_vincular, name='impresoras_vincular'),
-    path('api/ticketera/configuracion/', impresoras_views.ticketera_configuracion_api, name='ticketera_configuracion_api'),
     path('dashboard/popup-bienvenida/subir/', views.subir_popup_bienvenida, name='subir_popup_bienvenida'),
     path('dashboard/popup-bienvenida/eliminar/', views.eliminar_popup_bienvenida, name='eliminar_popup_bienvenida'),
     path('dashboard/opinion/<int:opinion_id>/leida/', views.marcar_opinion_leida, name='marcar_opinion_leida'),
@@ -68,20 +60,11 @@ urlpatterns = [
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
     path('salon/', views.salon, name='salon'),
-    path('salon/api/estado-sync-pos/', views.estado_sync_pos_local, name='estado_sync_pos_local'),
-    path('salon/api/mesas-central/', pos_sync_views.mesas_pos_en_render, name='mesas_pos_en_render'),
-    path('salon/api/resumen-ventas/', views.salon_resumen_ventas_api, name='salon_resumen_ventas_api'),
-    path('salon/api/reiniciar-historial-ventas/', views.reiniciar_historial_ventas, name='reiniciar_historial_ventas'),
-    path('salon/api/respaldo-local/', views.respaldo_mesas_local_api, name='respaldo_mesas_local_api'),
     path('salon/importar-codigos/', views.importar_codigos_salon, name='importar_codigos_salon'),
     path('salon/catalogo/', views.catalogo_salon_api, name='catalogo_salon_api'),
     path('salon/catalogo/<int:producto_id>/editar/', views.editar_producto_salon, name='editar_producto_salon'),
     path('salon/imprimir-ticket/', views.imprimir_ticket_salon, name='imprimir_ticket_salon'),
-    path('salon/estado-ticket/', views.estado_ticket_salon, name='estado_ticket_salon'),
     path('salon/cobrar-mesa/', views.cobrar_mesa_salon, name='cobrar_mesa_salon'),
-    path('salon/fiscal/', views.fiscal_preparacion, name='fiscal_preparacion'),
-    path('salon/fiscal/borrador/', views.fiscal_guardar_borrador, name='fiscal_guardar_borrador'),
-    path('salon/fiscal/probar-conexion/', views.fiscal_probar_conexion_arca, name='fiscal_probar_conexion_arca'),
     # 🔥 NUEVA RUTA PARA DESCARGAR EL BACKUP 🔥
     path('dashboard/backup/', views.descargar_backup_secreto, name='descargar_backup'),
     # ==========================================
@@ -99,7 +82,6 @@ urlpatterns = [
     # SAN MARTIN - CUENTAS CORRIENTES Y COMPROBANTES
     path('dashboard/cuentas/crear/', views.crear_cuenta_corriente, name='crear_cuenta_corriente'),
     path('dashboard/cuentas/<int:cuenta_id>/movimiento/', views.agregar_movimiento_cuenta, name='agregar_movimiento_cuenta'),
-    path('dashboard/cuentas/<int:cuenta_id>/saldar/', views.saldar_cuenta_corriente, name='saldar_cuenta_corriente'),
     path('dashboard/cuentas/<int:cuenta_id>/eliminar/', views.eliminar_cuenta_corriente, name='eliminar_cuenta_corriente'),
     path('dashboard/cuentas/movimiento/<int:movimiento_id>/eliminar/', views.eliminar_movimiento_cuenta, name='eliminar_movimiento_cuenta'),
     path('dashboard/cuentas/comprobante/<int:comprobante_id>/imprimir/', views.imprimir_comprobante_cuenta, name='imprimir_comprobante_cuenta'),

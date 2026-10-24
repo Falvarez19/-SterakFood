@@ -8,9 +8,14 @@ import dj_database_url
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-8rap(l^@enrgtv&^(7^bn(3ro7d3unq=k&zu)3rr%gm3&+)+mi'
+SECRET_KEY = os.environ.get('SECRET_KEY', '').strip()
+if not SECRET_KEY:
+    if os.environ.get('RENDER') or os.environ.get('DATABASE_URL'):
+        raise RuntimeError('Falta SECRET_KEY en Environment de Render')
+    SECRET_KEY = 'solo-desarrollo-local-sin-uso-en-produccion' 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = os.environ.get('DEBUG', 'false').strip().lower() in ('1', 'true', 'yes') and not os.environ.get('RENDER')
+
 ALLOWED_HOSTS = [
     'buffetclubsm.onrender.com',
     'buffetclubsm.com.ar',
@@ -53,7 +58,6 @@ TEMPLATES = [
             'context_processors': [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
-                'pedidos.context_processors.modo_local',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -69,7 +73,7 @@ DATABASES = {
     }
 }
 # Si Django detecta que está en Render, pisa la configuración y usa PostgreSQL
-if 'RENDER' in os.environ:
+if os.environ.get('DATABASE_URL'):
     DATABASES['default'] = dj_database_url.config(
         default=os.environ.get('DATABASE_URL'),
         conn_max_age=600
@@ -101,39 +105,3 @@ MEDIA_ROOT = os.environ.get(
 )
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-
-# -----------------------------------------------------------------------
-# SAN MARTIN v135 — SERVIDOR AUTONOMO EN EL LOCAL
-# Solo se activa desde el iniciador local: NO cambia los datos de Render.
-# -----------------------------------------------------------------------
-SM_LOCAL_MODE = os.getenv('SM_LOCAL_MODE') == '1'
-if SM_LOCAL_MODE:
-    LOCAL_DATA = BASE_DIR / 'datos_locales'
-    LOCAL_DATA.mkdir(exist_ok=True)
-    secret_path = LOCAL_DATA / 'django_secret.txt'
-    if not secret_path.is_file():
-        from django.core.exceptions import ImproperlyConfigured
-        raise ImproperlyConfigured('Falta la clave local. Ejecuta PREPARAR_LOCAL.bat primero.')
-    SECRET_KEY = secret_path.read_text(encoding='utf-8').strip()
-    DEBUG = False
-    # Agrega la IP privada de ESTA PC, nunca '*'.
-    local_ip = os.getenv('SM_LOCAL_IP', '').strip()
-    ALLOWED_HOSTS = ['localhost', '127.0.0.1']
-    if local_ip:
-        ALLOWED_HOSTS.append(local_ip)
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': LOCAL_DATA / 'sanmartin_local.sqlite3',
-            'OPTIONS': {'timeout': 25},
-        }
-    }
-    MEDIA_ROOT = str(LOCAL_DATA / 'media')
-    # En un servidor de caja sin internet no debe depender de CDN ni Render.
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
-
-# Activar SOLO EN RENDER cuando el POS único LOCAL está instalado y probado.
-# Impide registrar ventas desde dos cajas con estados de mesas independientes.
-SM_POS_LOCAL_PRIMARY = os.getenv('SM_POS_LOCAL_PRIMARY') == '1'
