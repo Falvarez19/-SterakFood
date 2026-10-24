@@ -1353,7 +1353,8 @@ function abrirTab(tabId, btnElement) {
 }
 document.addEventListener("DOMContentLoaded", function() {
     if(document.querySelector('.dash-tabs') || document.querySelector('.panel-tabs')) {
-        let tabGuardada = localStorage.getItem('tabDashboardActiva') || 'inicio';
+        let tabURL = new URLSearchParams(window.location.search).get('tab');
+        let tabGuardada = tabURL && document.getElementById('tab-' + tabURL) ? tabURL : (localStorage.getItem('tabDashboardActiva') || 'inicio');
         abrirTab(tabGuardada, document.getElementById('btn-tab-' + tabGuardada));
     }
 });
@@ -1833,6 +1834,10 @@ function abrirEditorProducto(boton) {
     if (!modal || !form || !boton) return;
 
     form.action = boton.dataset.url || '';
+    form.dataset.modo = 'editar';
+    document.getElementById('editor-producto-titulo').textContent = 'Editar producto';
+    const botonGuardarEditor = document.getElementById('btn-guardar-editor-producto');
+    if (botonGuardarEditor) botonGuardarEditor.textContent = '💾 Guardar cambios';
     document.getElementById('editor-nombre').value = boton.dataset.nombre || '';
     document.getElementById('editor-codigo').value = boton.dataset.codigo || '';
     const editorCategoria = document.getElementById('editor-categoria');
@@ -1886,6 +1891,59 @@ function cerrarEditorProducto() {
     document.body.classList.remove('menu-editor-abierto');
 }
 
+// v161: actualizá solo los productos en el panel; la pestaña y la búsqueda permanecen intactas.
+async function refrescarListadoMenuSinRecargar() {
+    const listado = document.getElementById('menu-admin-categorias');
+    if (!listado) return;
+    const abiertos = new Set(Array.from(listado.querySelectorAll('details[open] .menu-admin-categoria__titulo'))
+        .map(el => el.textContent.trim()));
+    const respuesta = await fetch('/dashboard/?tab=menu', {
+        credentials: 'same-origin', cache: 'no-store', headers: {'X-Requested-With': 'XMLHttpRequest'}
+    });
+    if (!respuesta.ok) throw new Error('No se pudo actualizar la lista visual de productos.');
+    const documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+    const nuevo = documento.getElementById('menu-admin-categorias');
+    if (!nuevo) throw new Error('No se pudo recuperar el menú; quizás venció tu sesión.');
+    const scroll = {x: window.scrollX, y: window.scrollY};
+    listado.replaceChildren(...Array.from(nuevo.children).map(el => document.importNode(el, true)));
+    listado.querySelectorAll('details').forEach(details => {
+        const titulo = details.querySelector('.menu-admin-categoria__titulo');
+        details.open = !!(titulo && abiertos.has(titulo.textContent.trim()));
+    });
+    // Se vuelven a aplicar filtros y búsqueda, sin tocar inputs ni navegación.
+    if (typeof aplicarFiltrosMenuAdmin === 'function') aplicarFiltrosMenuAdmin();
+    if (typeof window.filtrarMenu === 'function') {
+        const activo = document.querySelector('.menu-admin-filtro.is-active');
+        if (activo) window.filtrarMenu(activo.dataset.puesto || 'todos', activo);
+    }
+    window.scrollTo(scroll.x, scroll.y);
+}
+function mensajeMenuGuardado(mensaje, icono) {
+    if (window.Swal) Swal.fire({toast:true,position:'top-end',icon: icono || 'success',title:mensaje,
+        timer:2600,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+}
+function abrirNuevoProducto() {
+    const form = document.getElementById('form-editor-producto');
+    const modal = document.getElementById('modal-editor-producto');
+    const boton = document.querySelector('[data-url-nuevo]');
+    if (!form || !modal || !boton) return;
+    form.reset();
+    form.action = boton.dataset.urlNuevo;
+    form.dataset.modo = 'nuevo';
+    document.getElementById('editor-producto-titulo').textContent = 'Agregar producto';
+    const guardar = document.getElementById('btn-guardar-editor-producto');
+    if (guardar) guardar.textContent = '💾 Guardar y agregar otro';
+    document.querySelectorAll('#editor-puntos-venta input[name="puntos_venta"]').forEach(el => {el.checked = false;});
+    const imagen = document.getElementById('editor-imagen');
+    if (imagen) imagen.value = '';
+    actualizarPreviewEditorProducto('');
+    actualizarAvisoCategoriaSalon();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden','false');
+    document.body.classList.add('menu-editor-abierto');
+    window.setTimeout(() => document.getElementById('editor-nombre')?.focus(), 60);
+}
+
 function guardarEditorProducto(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -1922,21 +1980,23 @@ function guardarEditorProducto(event) {
         }
         return data;
     })
-    .then(() => {
+    .then(async (datos) => {
         localStorage.setItem('tabDashboardActiva', 'menu');
-        cerrarEditorProducto();
-        return Swal.fire({
-            icon: 'success',
-            title: 'Producto actualizado',
-            text: 'Los cambios quedaron guardados.',
-            timer: 900,
-            showConfirmButton: false,
-            background: 'var(--card-bg)',
-            color: 'var(--text-color)'
-        });
-    })
-    .then(() => {
-        window.location.reload();
+        let aviso = 'Producto guardado. Seguís en el mismo lugar.';
+        try {
+            await refrescarListadoMenuSinRecargar();
+        } catch(error) {
+            // El POST ya fue exitoso: no pedir reenvío ni informar falso fallo de guardado.
+            aviso = 'Guardado. No se pudo actualizar la lista; revisala después.';
+        }
+        if (form.dataset.modo === 'nuevo') {
+            form.reset();
+            document.getElementById('editor-imagen').value = '';
+            actualizarPreviewEditorProducto('');
+            actualizarAvisoCategoriaSalon();
+            document.getElementById('editor-nombre').focus({preventScroll:true});
+        }
+        mensajeMenuGuardado(aviso, 'success');
     })
     .catch(error => {
         Swal.fire({
@@ -2468,7 +2528,7 @@ function eliminarOpinion(opinionId, url) {
                 codigo: String(item.codigo || id),
                 nombre: String(item.nombre || 'Producto'),
                 precio: Number(item.precio || 0),
-                es_salon: true
+                es_salon: item.es_salon !== false
             });
         }
     });
@@ -2498,6 +2558,17 @@ function eliminarOpinion(opinionId, url) {
             etiqueta: (indice + 1) + '. ' + mozo.nombre
         };
     });
+    window.addEventListener('sm-mozos-modificados', function(event){
+        var detalle=event.detail||{}, mozo=detalle.mozo||{};
+        if (detalle.accion==='agregar' && mozo.id) {
+            mozos.push({id:Number(mozo.id),nombre:String(mozo.nombre||'')});
+        } else if (detalle.accion==='eliminar') {
+            mozos=mozos.filter(function(m){return Number(m.id)!==Number(mozo.id);});
+        }
+        mozos.sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es');});
+        mozosNumerados=mozos.map(function(m,i){return {id:m.id,nombre:m.nombre,numero:i+1,etiqueta:(i+1)+'. '+m.nombre};});
+        reconstruirSelectorMozos();
+    });
     // Clientes activos para el cobro a cuenta corriente.
     var cuentasCorrientesPOS = [];
     try {
@@ -2510,6 +2581,79 @@ function eliminarOpinion(opinionId, url) {
     var pedidosWebIniciales = [];
     try { pedidosWebIniciales = JSON.parse(pedidosWebData ? pedidosWebData.textContent : '[]'); }
     catch (error) { console.warn('No se pudo leer pedidos web de mesa',error); }
+    // El servidor local guarda otra copia de las mesas para recuperarlas incluso
+    // si se borra el almacenamiento del navegador. Una sola terminal de edición.
+    var respaldoUrl = root.getAttribute('data-backup-url') || '';
+    var respaldoPreparado = !respaldoUrl;
+    var respaldoBloqueado = false;
+    var respaldoVersion = 0;
+    var respaldoPendiente = false;
+    var respaldoGuardando = false;
+    var respaldoTimer = null;
+    var estadoGuardado = document.getElementById('sm-local-save-state');
+    if (respaldoUrl) root.style.pointerEvents = 'none';
+    function indicarRespaldo(mensaje, fallo) {
+        if (estadoGuardado) {
+            estadoGuardado.textContent = mensaje;
+            estadoGuardado.classList.toggle('is-error', !!fallo);
+        }
+    }
+    function bloquearRespaldo(texto) {
+        if (respaldoBloqueado) return;
+        respaldoBloqueado = true;
+        root.style.pointerEvents = 'none';
+        indicarRespaldo('ATENCIÓN: guardado de mesas detenido', true);
+        // No se puede seguir cobrando sin un respaldo consistente.
+        Swal.fire({icon:'error',title:'Protección de las mesas',
+            text:texto + ' No continúes operando desde esta ventana. Recargá y revisá las mesas.',
+            confirmButtonText:'Entendido',allowOutsideClick:false,
+            background:'var(--card-bg)',color:'var(--text-color)'});
+    }
+    function enviarRespaldo() {
+        if (!respaldoUrl || !respaldoPreparado || respaldoBloqueado ||
+            respaldoGuardando || !respaldoPendiente) return;
+        if (respaldoTimer) { clearTimeout(respaldoTimer); respaldoTimer=null; }
+        respaldoPendiente = false;
+        respaldoGuardando = true;
+        var copia = JSON.parse(JSON.stringify(cuentas));
+        indicarRespaldo('Guardando mesas en esta PC...');
+        fetch(respaldoUrl,{method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+            body:JSON.stringify({version:respaldoVersion,cuentas:copia})})
+        .then(function(res){
+            return res.json().catch(function(){return {};}).then(function(d){
+                if (!res.ok || d.status !== 'ok') {
+                    throw new Error(d.mensaje || 'No se pudo guardar en esta PC.');
+                }
+                respaldoVersion = Number(d.version);
+                indicarRespaldo('Mesas respaldadas en esta PC · versión '+respaldoVersion);
+            });
+        }).catch(function(err){ bloquearRespaldo(err.message); })
+        .finally(function(){
+            respaldoGuardando = false;
+            if (respaldoPendiente && !respaldoBloqueado) enviarRespaldo();
+        });
+    }
+    function programarRespaldo() {
+        if (!respaldoUrl || !respaldoPreparado || respaldoBloqueado) return;
+        respaldoPendiente = true;
+        if (respaldoTimer) clearTimeout(respaldoTimer);
+        respaldoTimer = setTimeout(enviarRespaldo,250);
+    }
+    function esperarRespaldoAntesDeCobrar() {
+        if (!respaldoUrl) return Promise.resolve();
+        if (!respaldoPreparado || respaldoBloqueado)
+            return Promise.reject(new Error('El respaldo de mesas no está disponible.'));
+        enviarRespaldo();
+        return new Promise(function(resolve,reject){
+            function comprobar(){
+                if (respaldoBloqueado) return reject(new Error('Fallo al guardar las mesas en esta PC.'));
+                if (!respaldoGuardando && !respaldoPendiente) return resolve();
+                setTimeout(comprobar,70);
+            }
+            comprobar();
+        });
+    }
     var storageKey = "sistemasm_salon_cuentas_v2";
     var storageAnteriores = [
         "sistemasm_salon_cuentas_v1",
@@ -2596,6 +2740,8 @@ function eliminarOpinion(opinionId, url) {
         return null;
     }
     function guardar() {
+        // El respaldo al servidor se agenda INDEPENDIENTEMENTE de localStorage.
+        programarRespaldo();
         try {
             localStorage.setItem(storageKey, JSON.stringify(cuentas));
             if (mesaActual) {
@@ -2635,7 +2781,7 @@ function eliminarOpinion(opinionId, url) {
             return (item && Number(item.cantidad || 0) > 0);
         }).map(function (item) {
             var cantidad = Number(item.cantidad || 1);
-            var cantPagar = Number(item.cant_pagar || cantidad);
+            var cantPagar = Number(item.cant_pagar || 1);
             if (cantidad < 1) {
                 cantidad = 1;
             }
@@ -2686,14 +2832,14 @@ function eliminarOpinion(opinionId, url) {
             var cantidad = Math.max(1, Number(web.cantidad || 1));
             if (existente) {
                 existente.cantidad = cantidad;
-                existente.cant_pagar = Math.max(1,Math.min(Number(existente.cant_pagar || cantidad),cantidad));
+                existente.cant_pagar = Math.max(1, Math.min(Number(existente.cant_pagar || 1), cantidad));
                 existente.precio = Number(web.precio || 0);
                 existente.nombre = String(web.nombre || 'Producto');
             } else {
                 cuenta.items.push({
                     producto_id: Number(web.producto_id || 0),codigo: String(web.codigo || ''),
                     nombre: String(web.nombre || 'Producto'),precio: Number(web.precio || 0),
-                    cantidad: cantidad,seleccionado: false,cant_pagar: cantidad,
+                    cantidad: cantidad,seleccionado: false,cant_pagar: 1,
                     origen: 'web',pedido_id: Number(web.pedido_id || 0),detalle_id: detalleId
                 });
             }
@@ -2729,7 +2875,7 @@ function eliminarOpinion(opinionId, url) {
         }
         cuenta.items.forEach(function (item) {
             item.seleccionado = false;
-            item.cant_pagar = Number(item.cantidad || 1);
+            item.cant_pagar = 1;
         });
     }
     function dinero(valor) {
@@ -2744,13 +2890,14 @@ function eliminarOpinion(opinionId, url) {
     function modalEstaAbierto() {
         return Boolean(modalComanda && modalComanda.classList.contains("is-open"));
     }
+    // Nunca devolver el teclado a Mesa rápida mientras la comanda esté abierta.
     function enfocarMesaRapida() {
         window.setTimeout(function () {
-            if (inputMesaRapida) {
-                inputMesaRapida.value = "";
-                inputMesaRapida.focus();
-                inputMesaRapida.select();
-            }
+            if (!inputMesaRapida || modalEstaAbierto() ||
+                (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible())) return;
+            inputMesaRapida.value = "";
+            inputMesaRapida.focus({preventScroll: true});
+            inputMesaRapida.select();
         }, 70);
     }
     function obtenerMozoPorId(mozoId) {
@@ -2867,23 +3014,63 @@ function eliminarOpinion(opinionId, url) {
     }
     function enfocarCantidad() {
         window.setTimeout(function () {
-            if (inputCant) {
-                inputCant.focus();
-                inputCant.select();
-            }
-        }, 60);
+            if (!modalEstaAbierto() || !inputCant) return;
+            inputCant.focus({preventScroll: true});
+            inputCant.select();
+        }, 30);
+    }
+    // Bloquea los controles que están detrás de la comanda (también para Tab).
+    // No se aplica al resto del documento para permitir los avisos SweetAlert.
+    var fondoInerteComanda = [];
+    function bloquearFondoComanda() {
+        fondoInerteComanda = [];
+        Array.prototype.forEach.call(root.children, function (elemento) {
+            if (elemento === modalComanda || elemento === modalOverlay) return;
+            fondoInerteComanda.push({elemento: elemento, anterior: elemento.inert});
+            elemento.inert = true;
+        });
+    }
+    function restaurarFondoComanda() {
+        fondoInerteComanda.forEach(function (registro) { registro.elemento.inert = registro.anterior; });
+        fondoInerteComanda = [];
+    }
+    function hayAlertaSobreComanda() {
+        return !!(window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible());
     }
     function abrirComanda() {
-        if (modalComanda) {
-            modalComanda.classList.add("is-open");
-        }
+        if (!modalComanda) return;
+        modalComanda.classList.add("is-open");
+        modalComanda.setAttribute("aria-hidden", "false");
         if (modalOverlay) {
             modalOverlay.classList.add("is-open");
             modalOverlay.setAttribute("aria-hidden", "false");
         }
+        bloquearFondoComanda();
         document.body.style.overflow = "hidden";
+        // Foco inmediato + otro después de mostrar el modal para evitar que
+        // un botón de la grilla se lo vuelva a llevar al fondo.
+        if (inputCant) inputCant.focus({preventScroll: true});
         enfocarCantidad();
     }
+    // Si otro script devuelve accidentalmente el foco al fondo, recuperarlo.
+    document.addEventListener('focusin', function (event) {
+        if (!modalEstaAbierto() || !modalComanda || hayAlertaSobreComanda()) return;
+        if (modalComanda.contains(event.target)) return;
+        if (inputCant && !document.activeElement.closest('.swal2-container')) {
+            inputCant.focus({preventScroll: true});
+        }
+    });
+    // Tab queda en la comanda, no en los botones de mesas del fondo.
+    document.addEventListener('keydown', function (event) {
+        if (!modalEstaAbierto() || !modalComanda || hayAlertaSobreComanda() || event.key !== 'Tab') return;
+        var elementos = Array.prototype.filter.call(modalComanda.querySelectorAll(
+            'input:not([disabled]),select:not([disabled]),button:not([disabled]),a[href]'
+        ), function (el) { return el.getClientRects().length > 0; });
+        if (!elementos.length) return;
+        var primero = elementos[0], ultimo = elementos[elementos.length - 1];
+        if (event.shiftKey && document.activeElement === primero) {event.preventDefault(); ultimo.focus();}
+        else if (!event.shiftKey && document.activeElement === ultimo) {event.preventDefault(); primero.focus();}
+    }, true);
     function cerrarComanda() {
         cerrarSugerencias();
         modoParcial = false;
@@ -2893,11 +3080,13 @@ function eliminarOpinion(opinionId, url) {
         guardar();
         if (modalComanda) {
             modalComanda.classList.remove("is-open");
+            modalComanda.setAttribute("aria-hidden", "true");
         }
         if (modalOverlay) {
             modalOverlay.classList.remove("is-open");
             modalOverlay.setAttribute("aria-hidden", "true");
         }
+        restaurarFondoComanda();
         document.body.style.overflow = "";
         actualizarMesas();
         enfocarMesaRapida();
@@ -2979,13 +3168,59 @@ function eliminarOpinion(opinionId, url) {
         actualizarMesas();
         if (modalComanda) {
             modalComanda.classList.remove("is-open");
+            modalComanda.setAttribute("aria-hidden", "true");
         }
         if (modalOverlay) {
             modalOverlay.classList.remove("is-open");
             modalOverlay.setAttribute("aria-hidden", "true");
         }
+        restaurarFondoComanda();
         document.body.style.overflow = "";
         enfocarMesaRapida();
+    }
+    // Estado asociado a la lista exacta de productos, no a la mesa vacia.
+    function firmaTicket(cuenta) {
+        return JSON.stringify((cuenta && cuenta.items || []).filter(function (i) {
+            return Number(i.cantidad || 0) > 0;
+        }).map(function (i) {
+            return [Number(i.producto_id || 0), String(i.codigo || ''),
+                Number(i.cantidad || 0), Number(i.precio || 0),
+                String(i.origen || ''), Number(i.detalle_id || 0)];
+        }));
+    }
+    function estadoVisibleTicket(cuenta) {
+        if (!cuenta || !cuenta.items || !cuenta.items.length) return '';
+        if (cuenta.ticket_firma !== firmaTicket(cuenta)) return '';
+        return cuenta.ticket_estado === 'impreso' || cuenta.ticket_estado === 'pendiente'
+            ? cuenta.ticket_estado : '';
+    }
+    function consultarEstadoTickets() {
+        var url = root.getAttribute('data-print-status-url');
+        if (!url || document.hidden) return;
+        var ids = [];
+        Object.keys(cuentas).forEach(function (mesa) {
+            var c = cuentas[mesa];
+            if (c && c.ticket_estado === 'pendiente' && Number(c.ticket_id) > 0)
+                ids.push(Number(c.ticket_id));
+        });
+        if (!ids.length) return;
+        fetch(url + '?ids=' + ids.slice(0, 100).join(','),
+            {credentials:'same-origin',cache:'no-store'})
+        .then(function (r) { if (!r.ok) throw new Error('Estado no disponible'); return r.json(); })
+        .then(function (data) {
+            if (data.status !== 'ok' || !data.estados) return;
+            var cambiado = false;
+            Object.keys(cuentas).forEach(function (mesa) {
+                var c = cuentas[mesa];
+                // No confirmar una impresión anterior si otro ticket ya fue enviado.
+                if (c && c.ticket_estado === 'pendiente' &&
+                    data.estados[String(c.ticket_id)] === 'impreso') {
+                    c.ticket_estado = 'impreso';
+                    cambiado = true;
+                }
+            });
+            if (cambiado) { guardar(); actualizarMesas(); if (mesaActual) render(); }
+        }).catch(function (e) { console.warn('Consulta ticket:', e.message); });
     }
     function actualizarMesas() {
         botonesMesa.forEach(function (boton) {
@@ -3007,8 +3242,11 @@ function eliminarOpinion(opinionId, url) {
             boton.classList.toggle("is-ocupada", ocupada);
             boton.classList.toggle("mesa-seleccionada", seleccionada);
             boton.classList.toggle("is-actual", seleccionada);
+            var estadoTicket = ocupada ? estadoVisibleTicket(cuenta) : '';
+            boton.classList.toggle('ticket-en-cola', estadoTicket === 'pendiente');
+            boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
             if (ocupada) {
-                boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>";
+                boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
             }
             else {
                 boton.innerHTML = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
@@ -3033,7 +3271,7 @@ function eliminarOpinion(opinionId, url) {
         if (existente) {
             existente.cantidad += cantidad;
             if (existente.seleccionado) {
-                existente.cant_pagar = existente.cantidad;
+                existente.cant_pagar = 1;
             }
         }
         else {
@@ -3044,7 +3282,7 @@ function eliminarOpinion(opinionId, url) {
                 precio: producto.precio,
                 cantidad: cantidad,
                 seleccionado: false,
-                cant_pagar: cantidad
+                cant_pagar: 1
             });
         }
         recalcular(cuenta);
@@ -3058,7 +3296,7 @@ function eliminarOpinion(opinionId, url) {
     }
     function buscarProductos(texto) {
         texto = String(texto || "").trim().toLowerCase();
-        if (!texto || texto === ".." || texto === "//" || texto === "*") {
+        if (!texto) {
             return [];
         }
         var exactos = [];
@@ -3116,7 +3354,7 @@ function eliminarOpinion(opinionId, url) {
             if (!item.seleccionado) {
                 return;
             }
-            var cant = Number(item.cant_pagar || item.cantidad);
+            var cant = Number(item.cant_pagar || 1);
             if (cant < 1) {
                 cant = 1;
             }
@@ -3138,7 +3376,7 @@ function eliminarOpinion(opinionId, url) {
         }
         var item = cuenta.items[index];
         item.seleccionado = !item.seleccionado;
-        item.cant_pagar = item.cantidad;
+        item.cant_pagar = 1;
         guardar();
         render();
     }
@@ -3151,7 +3389,7 @@ function eliminarOpinion(opinionId, url) {
         if (!item.seleccionado) {
             return;
         }
-        var cantidad = Number(item.cant_pagar || item.cantidad) + diferencia;
+        var cantidad = Number(item.cant_pagar || 1) + diferencia;
         if (cantidad < 1) {
             cantidad = 1;
         }
@@ -3295,7 +3533,8 @@ function eliminarOpinion(opinionId, url) {
             btnParcial.disabled = !cuenta.items.length || enviando;
         }
         btnAccion.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
-        btnTicket.disabled = !cuenta.items.length || enviando;
+        btnTicket.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
+        btnTicket.textContent = modoParcial ? '🖨 Ticket selección' : '🖨 Ticket mesa';
         guardar();
         actualizarMesas();
     }
@@ -3309,7 +3548,7 @@ function eliminarOpinion(opinionId, url) {
             if (soloSeleccionados && !item.seleccionado) {
                 return;
             }
-            var cantidad = soloSeleccionados ? Number(item.cant_pagar || item.cantidad) : Number(item.cantidad);
+            var cantidad = soloSeleccionados ? Number(item.cant_pagar || 1) : Number(item.cantidad);
             items.push({
                 producto_id: item.producto_id,
                 codigo: item.codigo,
@@ -3330,7 +3569,7 @@ function eliminarOpinion(opinionId, url) {
         }
         enviando = true;
         render();
-        return fetch(url, {
+        return esperarRespaldoAntesDeCobrar().then(function(){return fetch(url, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -3351,7 +3590,7 @@ function eliminarOpinion(opinionId, url) {
                 }
                 return data;
             });
-        }).finally(function () {
+        });}).finally(function () {
             enviando = false;
             if (mesaActual) {
                 render();
@@ -3572,21 +3811,73 @@ function eliminarOpinion(opinionId, url) {
     }
     function imprimirMesa() {
         var cuenta = cuentaActual();
-        if (!cuenta || !cuenta.items.length || enviando) {
-            return Promise.resolve();
+        if (!cuenta || !cuenta.items.length || enviando) return Promise.resolve();
+        // En división, un control de caja con SOLAMENTE los renglones y cantidades elegidos.
+        // Nunca marcar el control de la mesa completa como impreso por un ticket parcial.
+        if (modoParcial) {
+            var elegidos = obtenerItemsTicket(cuenta, true);
+            if (!elegidos.length) {
+                return Swal.fire({icon:'info',title:'Elegí productos',
+                    text:'Seleccioná una línea y ajustá la cantidad a cobrar. Luego presioná Ticket.',
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }
+            var firmaParcial = JSON.stringify(elegidos.map(function(it) {
+                return [it.detalle_id, it.producto_id, it.codigo, it.precio, it.cantidad];
+            }));
+            function mandarParcial() {
+                return enviarTicket(elegidos, 'cuenta_parcial').then(function(data) {
+                    if (!data.ticket_id) throw new Error('No se recibió el identificador del ticket. Revisá la cola antes de reenviar.');
+                    cuenta.ultimo_ticket_parcial_firma = firmaParcial;
+                    cuenta.ultimo_ticket_parcial_id = Number(data.ticket_id);
+                    guardar();
+                    return Swal.fire({icon:'success', title:'Control parcial enviado',
+                        text:'Solo se enviaron los productos seleccionados. La mesa sigue abierta y no se cobró nada.',
+                        timer:1900,showConfirmButton:false,
+                        background:'var(--card-bg)',color:'var(--text-color)'});
+                }).catch(mostrarError);
+            }
+            if (cuenta.ultimo_ticket_parcial_firma === firmaParcial) {
+                return Swal.fire({icon:'question',title:'Ya enviaste esta selección',
+                    text:'¿Querés enviar una segunda copia del mismo control parcial?',
+                    showCancelButton:true,confirmButtonText:'Reimprimir',cancelButtonText:'Cancelar',
+                    background:'var(--card-bg)',color:'var(--text-color)'})
+                    .then(function(r){ if (r.isConfirmed) return mandarParcial(); });
+            }
+            return mandarParcial();
         }
-        return enviarTicket(obtenerItemsTicket(cuenta, false), "cuenta_mesa").then(function () {
-            return Swal.fire({
-                icon: "success",
-                title: "Ticket enviado",
-                timer: 900,
-                showConfirmButton: false,
-                background: "var(--card-bg)",
-                color: "var(--text-color)"
-            });
-        }).catch(function (error) {
-            mostrarError(error);
-        });
+        var firma = firmaTicket(cuenta);
+        var estado = estadoVisibleTicket(cuenta);
+        if (estado === 'pendiente') {
+            return Swal.fire({icon:'info',title:'Ticket en cola',
+                text:'Ya se envió esta versión de la mesa. No se mandará otra copia.',
+                background:'var(--card-bg)',color:'var(--text-color)'});
+        }
+        function enviar() {
+            return enviarTicket(obtenerItemsTicket(cuenta, false), 'cuenta_mesa')
+            .then(function (data) {
+                if (!data.ticket_id) throw new Error('El servidor no devolvió el número del ticket. Consultá la cola antes de reintentar.');
+                // Si la cuenta cambió durante la petición, no marcar los productos nuevos.
+                if (firmaTicket(cuenta) === firma) {
+                    cuenta.ticket_id = Number(data.ticket_id);
+                    cuenta.ticket_firma = firma;
+                    cuenta.ticket_estado = 'pendiente';
+                    guardar(); actualizarMesas(); render();
+                    consultarEstadoTickets();
+                }
+                return Swal.fire({icon:'success',title:'Ticket en cola',
+                    text:'La mesa cambiará a verde cuando la ticketera confirme la impresión.',
+                    timer:1700,showConfirmButton:false,
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }).catch(mostrarError);
+        }
+        if (estado === 'impreso') {
+            return Swal.fire({icon:'question',title:'Este control ya se imprimió',
+                text:'¿Querés enviar otra copia a la impresora de caja?',
+                showCancelButton:true,confirmButtonText:'Sí, reimprimir',cancelButtonText:'Cancelar',
+                background:'var(--card-bg)',color:'var(--text-color)'})
+            .then(function (r) { if (r.isConfirmed) return enviar(); });
+        }
+        return enviar();
     }
     function cobrarParcial() {
         var cuenta = cuentaActual();
@@ -3603,15 +3894,17 @@ function eliminarOpinion(opinionId, url) {
                 cuenta.items.forEach(function (item) {
                     if (!item.seleccionado)
                         return;
-                    var cantidad = Number(item.cant_pagar || item.cantidad);
+                    var cantidad = Number(item.cant_pagar || 1);
                     item.cantidad -= cantidad;
                     item.seleccionado = false;
-                    item.cant_pagar = item.cantidad > 0 ? item.cantidad : 0;
+                    item.cant_pagar = item.cantidad > 0 ? 1 : 0;
                 });
                 cuenta.items = cuenta.items.filter(function (item) {
                     return item.cantidad > 0;
                 });
                 recalcular(cuenta);
+                delete cuenta.ultimo_ticket_parcial_firma;
+                delete cuenta.ultimo_ticket_parcial_id;
                 guardar();
                 if (!cuenta.items.length) {
                     if (resultado.value !== 'cuenta_corriente') Swal.fire({
@@ -3677,30 +3970,80 @@ function eliminarOpinion(opinionId, url) {
         });
     }
 
+    // Primera etapa de integración: guarda un borrador, nunca una factura real.
     function cobrarMesaFiscal() {
         var cuenta = cuentaActual();
-        if (!cuenta || !cuenta.items.length)
-            return;
+        if (!cuenta || !cuenta.items.length || enviando) return;
+        var items = obtenerItemsTicket(cuenta, false);
+        var firma = JSON.stringify({mesa: mesaActual, items: items});
         Swal.fire({
-            icon: "warning",
-            title: "Cierre fiscal",
-            text: "Se va a cerrar la mesa como factura/ticket fiscal real.",
+            icon: 'info',
+            title: 'Preparación fiscal · Sin CAE',
+            html: '<p>Se guardará una copia de la mesa para preparar la integración con ARCA.</p>' +
+                  '<p><b>No se factura, no se imprime y no se cierra la mesa.</b></p>',
             showCancelButton: true,
-            confirmButtonText: "Continuar",
-            cancelButtonText: "Cancelar",
-            confirmButtonColor: "var(--naranja-sterak)",
-            background: "var(--card-bg)",
-            color: "var(--text-color)"
+            confirmButtonText: 'Guardar borrador',
+            cancelButtonText: 'Cancelar',
+            background: 'var(--card-bg)', color: 'var(--text-color)'
         }).then(function (resultado) {
-            if (resultado.isConfirmed) {
-                cobrarMesa(true);
+            if (!resultado.isConfirmed) return;
+            var clave = 'sanmartin_borrador_fiscal_mesa_' + mesaActual;
+            var op = null;
+            try {
+                var previo = JSON.parse(localStorage.getItem(clave) || 'null');
+                if (previo && previo.firma === firma) op = previo.id;
+            } catch (e) { /* almacenamiento deshabilitado */ }
+            if (!op) {
+                if (window.crypto && window.crypto.randomUUID) op = window.crypto.randomUUID();
+                else op = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                    var n = Math.floor(Math.random() * 16);
+                    return (c === 'x' ? n : (n & 3 | 8)).toString(16);
+                });
+                try { localStorage.setItem(clave, JSON.stringify({firma: firma, id: op})); }
+                catch (e) { /* almacenamiento deshabilitado */ }
             }
+            var url = root.getAttribute('data-fiscal-draft-url');
+            if (!url) { mostrarError(new Error('Falta la URL de borradores fiscales.')); return; }
+            enviando = true;
+            render();
+            fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+                body: JSON.stringify({operacion_id:op, mesa:mesaActual,
+                    mozo:cuenta.mozo_nombre || '', items:items})
+            }).then(function(resp) {
+                return resp.json().then(function(data) {
+                    if (!resp.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se guardó el borrador.');
+                    return data;
+                });
+            }).then(function(data) {
+                return Swal.fire({icon:'success',title:'Borrador #' + data.borrador_id,
+                    text:'NO es factura: no tiene CAE. La mesa permanece abierta.',
+                    confirmButtonText:'Entendido',
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }).catch(mostrarError).finally(function() {enviando = false; render();});
         });
     }
     botonesMesa.forEach(function (boton) {
         boton.addEventListener("click", function () {
             seleccionarMesa(boton.getAttribute("data-mesa"));
         });
+    });
+    // v156: estando en la grilla del POS, Enter ubica el cursor en Mesa rápida.
+    // No secuestrar Enter dentro de botones, enlaces, campos o diálogos.
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" || event.repeat || event.altKey || event.ctrlKey ||
+            event.metaKey || event.shiftKey || modalEstaAbierto() || enviando ||
+            (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible())) return;
+        var objetivo = event.target;
+        if (objetivo === inputMesaRapida) return; // Enter acá abre la mesa elegida.
+        if (objetivo && objetivo.closest && objetivo.closest(
+                'input,textarea,select,button,a,summary,[contenteditable="true"],[role="dialog"]')) return;
+        // Otras ventanas internas también tienen sus propios controles.
+        if (document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        enfocarMesaRapida();
     });
     if (inputMesaRapida) {
         inputMesaRapida.addEventListener("keydown", function (event) {
@@ -3709,37 +4052,85 @@ function eliminarOpinion(opinionId, url) {
             }
             event.preventDefault();
             event.stopPropagation();
+            // Enter sin número solo deja Mesa rápida preparada para escribir.
+            if (!String(inputMesaRapida.value || "").trim()) {
+                inputMesaRapida.focus();
+                return;
+            }
             seleccionarMesa(inputMesaRapida.value);
         });
     }
+    // v160: navegación del teclado sólo dentro de la comanda.
+    // En Mozo, Arriba/Abajo siguen eligiendo mozos normalmente.
+    if (selectorMozoMesa) {
+        selectorMozoMesa.addEventListener('keydown', function (event) {
+            if (!modalEstaAbierto() || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === 'ArrowRight' || event.key === 'Enter') {
+                event.preventDefault(); event.stopPropagation(); enfocarCantidad();
+            }
+        });
+    }
     if (inputCant) {
+        // v156: los comandos se introducen en CANTIDAD, nunca en Código.
         inputCant.addEventListener("keydown", function (event) {
-            if (event.key !== "Enter") {
+            if (!modalEstaAbierto() || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                event.preventDefault(); event.stopPropagation();
+                if (buscador) { buscador.focus({preventScroll:true}); buscador.select(); }
                 return;
             }
+            if (event.key === 'ArrowUp' ||
+                (event.key === 'ArrowLeft' && inputCant.selectionStart === 0)) {
+                event.preventDefault(); event.stopPropagation();
+                if (selectorMozoMesa) selectorMozoMesa.focus({preventScroll:true});
+                return;
+            }
+            if (event.key !== "Enter") return;
             event.preventDefault();
             event.stopPropagation();
-            var cantidad = parseInt(inputCant.value, 10);
-            if (!cantidad || cantidad < 1) {
-                inputCant.value = 1;
+            var valor = String(inputCant.value || "").trim();
+            if (valor === ".." || valor === "/" || valor === "//" ||
+                valor === "*" || valor === "**") {
+                inputCant.value = "1";
+                cerrarSugerencias();
+                if (valor === "..") imprimirMesa();
+                else if (valor === "/" || valor === "//") cobrarMesa(false);
+                else cobrarMesaFiscal(); // Solo borrador fiscal, sin CAE.
+                return;
             }
+            // Para cantidades válidas: Enter pasa al campo Código.
+            var cantidad = Number(valor);
+            inputCant.value = /^\d+$/.test(valor) && Number.isSafeInteger(cantidad) &&
+                cantidad > 0 ? String(cantidad) : "1";
             if (buscador) {
                 buscador.focus();
                 buscador.select();
             }
         });
+        // Si se pegó un atajo y luego se abandona el campo, no debe convertirse
+        // silenciosamente en una cantidad al agregar un producto.
+        inputCant.addEventListener("blur", function () {
+            var valor = String(inputCant.value || "").trim();
+            var numero = Number(valor);
+            if (!/^\d+$/.test(valor) || !Number.isSafeInteger(numero) || numero < 1) {
+                inputCant.value = "1";
+            }
+        });
     }
     if (buscador) {
         buscador.addEventListener("input", function () {
-            if (String(buscador.value || "").trim() === "..") {
-                cerrarSugerencias();
-                return;
-            }
             sugerencias = buscarProductos(buscador.value);
             sugerenciaActiva = sugerencias.length ? 0 : -1;
             pintarSugerencias();
         });
         buscador.addEventListener("keydown", function (event) {
+            // Flecha izquierda vuelve a Cantidad solo al inicio del texto;
+            // Arriba vuelve si no hay sugerencias abiertas que recorrer.
+            if (!event.altKey && !event.ctrlKey && !event.metaKey &&
+                (event.key === 'ArrowLeft' && buscador.selectionStart === 0 && buscador.selectionEnd === 0 ||
+                 event.key === 'ArrowUp' && !(sugerencias.length && listaSugerencias && listaSugerencias.classList.contains('is-visible')))) {
+                event.preventDefault(); event.stopPropagation(); enfocarCantidad(); return;
+            }
             if (event.key === "ArrowDown" && sugerencias.length) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -3779,27 +4170,7 @@ function eliminarOpinion(opinionId, url) {
             event.preventDefault();
             event.stopPropagation();
             var valor = String(buscador.value || "").trim();
-            if (valor === "..") {
-                buscador.value = "";
-                cerrarSugerencias();
-                imprimirMesa();
-                enfocarCantidad();
-                return;
-            }
-            if (valor === "//") {
-                buscador.value = "";
-                cerrarSugerencias();
-                cobrarMesa(false);
-                enfocarCantidad();
-                return;
-            }
-            if (valor === "*") {
-                buscador.value = "";
-                cerrarSugerencias();
-                cobrarMesaFiscal();
-                enfocarCantidad();
-                return;
-            }
+            // Código del producto queda dedicado exclusivamente al catálogo.
             // Resolver la busqueda usando el texto ACTUAL, no una lista vieja
             // o una segunda capa de listeners (v124).
             var resultados = buscarProductos(valor);
@@ -3865,6 +4236,75 @@ function eliminarOpinion(opinionId, url) {
             asignarMozoCuenta(cuenta, selectorMozoMesa.value);
         });
     }
+    function resumenPendienteMesasLocal() {
+        var abiertas = 0, importe = 0, detalle = [];
+        Object.keys(cuentas).forEach(function(mesa) {
+            var c = normalizarCuenta(mesa);
+            var valor = c.items.reduce(function(acc, it) {
+                return acc + Number(it.cantidad || 0) * Number(it.precio || 0);
+            }, 0);
+            if (c.items.length && valor > 0) {
+                abiertas++; importe += valor;
+                detalle.push({mesa:mesa, total:valor});
+            }
+        });
+        detalle.sort(function(a,b){return Number(a.mesa)-Number(b.mesa);});
+        return {mesas:abiertas, importe:importe, detalle:detalle};
+    }
+    function verResumenVentas() {
+        var local = resumenPendienteMesasLocal();
+        var html = '<div class="salon-ventas-resumen">' +
+            '<div class="salon-ventas-cifras">' +
+            '<div><small>Total registrado hoy · Render</small><strong id="sm-venta-total">Cargando...</strong></div>' +
+            '<div><small>Ventas de salón · hoy</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
+            '<div><small>Facturado fiscal (CAE)</small><strong>Sin seguimiento</strong></div>' +
+            '<div><small>Sin factura fiscal acreditada</small><strong id="sm-venta-sinfactura">Sin verificar</strong></div>' +
+            '<div><small>Mesas abiertas · este navegador</small><strong>' + local.mesas + ' · ' + dinero(local.importe) + '</strong></div>' +
+            '</div><h4 class="salon-ventas-subtitulo">Mesas por cerrar (esta PC)</h4>' +
+            '<div class="salon-ventas-mesas">' + (local.detalle.length ? local.detalle.map(function(it){
+                return '<span>Mesa ' + escapar(it.mesa) + ' · <b>' + dinero(it.total) + '</b></span>';
+            }).join('') : '<span>No hay mesas pendientes guardadas aquí.</span>') + '</div>' +
+            '<p id="sm-venta-nota" class="salon-ventas-nota">Los datos de las ventas se consultan a Render. Las mesas abiertas se leen de este navegador; todavía no están centralizadas.</p>' +
+            '<div class="salon-ventas-acciones">' +
+            '<button type="button" id="sm-refrescar-ventas" class="salon-pos__atajo">↻ Actualizar</button>' +
+            '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro" title="Apartar ventas finalizadas del historial visible; NO elimina documentos ni cuentas de deudores">🧹 Reiniciar historial</button></div>' +
+            '<small class="salon-ventas-advertencia">Se reinician los totales visibles y se ocultan ventas finalizadas anteriores. Los comprobantes y las cuentas de deudores quedan intactos. Esta opción no borra facturas fiscales.</small></div>';
+        Swal.fire({title:'📊 Ventas y mesas',html:html,width:'660px',
+            confirmButtonText:'Volver al salón',
+            background:'var(--card-bg)', color:'var(--text-color)',
+            didOpen:function(){
+                function cargar(){
+                    var url = root.getAttribute('data-sales-url');
+                    fetch(url, {credentials:'same-origin',cache:'no-store'})
+                    .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'No se pudieron leer las ventas');return d;});})
+                    .then(function(d){
+                        var t=document.getElementById('sm-venta-total');
+                        var s=document.getElementById('sm-venta-salon');
+                        var n=document.getElementById('sm-venta-sinfactura');
+                        if(t)t.textContent=dinero(d.total_registrado);
+                        if(s)s.textContent=dinero(d.total_salon);
+                        if(n)n.textContent='Sin datos fiscales';
+                        var note=document.getElementById('sm-venta-nota');
+                        if(note)note.textContent='Solo pedidos finalizados hoy ('+d.fecha+'), sin tickets temporales. No equivalen necesariamente a cobros conciliados. No se almacena CAE: no es posible separar facturado/no facturado con certeza. Mesas abiertas: únicamente este navegador.';
+                    }).catch(function(err){
+                        var note=document.getElementById('sm-venta-nota');
+                        if(note)note.textContent='No se pudieron leer las ventas de Render: '+err.message+' · Mesas abiertas: solo este navegador.';
+                    });
+                }
+                var btn=document.getElementById('sm-refrescar-ventas');
+                if(btn)btn.addEventListener('click',cargar);
+                var limpiar=document.getElementById('sm-reiniciar-ventas');
+                if(limpiar)limpiar.addEventListener('click', function(){
+                    window.smReiniciarHistorialVentas(root.getAttribute('data-reset-sales-url'),function(){
+                        verResumenVentas();
+                    },limpiar);
+                });
+                cargar();
+            }
+        });
+    }
+    var btnVentas=document.getElementById('salon-ver-ventas');
+    if(btnVentas)btnVentas.addEventListener('click',verResumenVentas);
     if (btnParcial) {
         btnParcial.addEventListener("click", toggleModoParcial);
     }
@@ -3911,9 +4351,10 @@ function eliminarOpinion(opinionId, url) {
             }
             return;
         }
-        // Mientras se escribe un producto, las flechas y Enter son del buscador.
-        // No permitir que la seleccion parcial capture esas teclas.
-        if (modoParcial && event.target === buscador) {
+        // Los campos de la comanda manejan sus propias flechas/Enter.
+        // No dejar que el modo parcial les robe las teclas.
+        if (modoParcial && (event.target === buscador || event.target === inputCant ||
+                            event.target === selectorMozoMesa)) {
             return;
         }
         if (modoParcial) {
@@ -3970,6 +4411,8 @@ function eliminarOpinion(opinionId, url) {
     });
     sincronizarPedidosWebSalon(pedidosWebIniciales);
     window.setInterval(refrescarPedidosWebSalon, 15000);
+    window.setInterval(consultarEstadoTickets, 4500);
+    window.setTimeout(consultarEstadoTickets, 900);
     document.addEventListener('visibilitychange',function () { if (!document.hidden) refrescarPedidosWebSalon(); });
     window.addEventListener("pagehide", guardar);
     window.addEventListener("beforeunload", guardar);
@@ -3986,6 +4429,28 @@ function eliminarOpinion(opinionId, url) {
         mesaActual = null;
         borrarMesaActualGuardada();
         actualizarMesas();
+    }
+    // Abrimos la caja solamente después de recuperar el respaldo del servidor.
+    // El almacenamiento del navegador sirve como copia en caso de migración.
+    if (respaldoUrl) {
+        indicarRespaldo('Recuperando comandas de esta PC...');
+        fetch(respaldoUrl,{credentials:'same-origin',cache:'no-store'})
+        .then(function(res){if (!res.ok) throw new Error('No se pudo leer la base local');return res.json();})
+        .then(function(d){
+            if (d.status !== 'ok' || !d.cuentas || typeof d.cuentas !== 'object')
+                throw new Error('La copia de mesas no es válida');
+            respaldoVersion = Number(d.version || 0);
+            if (respaldoVersion > 0) {
+                cuentas = d.cuentas;
+                try { localStorage.setItem(storageKey,JSON.stringify(cuentas)); }catch(e){}
+            }
+            respaldoPreparado = true;
+            root.style.pointerEvents = '';
+            indicarRespaldo(respaldoVersion ? 'Mesas recuperadas de esta PC' : 'Caja local lista');
+            sincronizarPedidosWebSalon(pedidosWebIniciales);
+            if (mesaActual) render();
+            else actualizarMesas();
+        }).catch(function(err){ bloquearRespaldo(err.message); });
     }
     enfocarMesaRapida();
 })();
@@ -4937,8 +5402,6 @@ document.addEventListener('DOMContentLoaded', function () {
         var borrar = panel.querySelector('#cuentas-limpiar');
         var contador = panel.querySelector('#cuentas-resultados');
         var vacio = panel.querySelector('#cuentas-sin-resultados');
-        var cuentas = Array.prototype.slice.call(panel.querySelectorAll('.cuentas-lista .cuenta-card'));
-
         if (!entrada || !estado) return;
 
         function normalizar(valor) {
@@ -4948,36 +5411,35 @@ document.addEventListener('DOMContentLoaded', function () {
                 .trim();
         }
 
-        // Solo se busca en datos de la persona, no en sus movimientos.
-        var catalogo = cuentas.map(function (card) {
-            return {
-                card: card,
-                texto: normalizar([
-                    card.dataset.cuentaNombre,
-                    card.dataset.cuentaTelefono,
-                    card.dataset.cuentaNota
-                ].join(' ')),
-                estado: card.dataset.cuentaEstado || ''
-            };
-        });
-
+        // Leer el DOM cada vez: las tarjetas cambian por AJAX y no se recarga el panel.
         function filtrar() {
+            var tarjetas = Array.prototype.slice.call(panel.querySelectorAll('.cuentas-lista .cuenta-card'));
+            var catalogo = tarjetas.map(function (card) {
+                return {
+                    card: card,
+                    texto: normalizar([
+                        card.dataset.cuentaNombre,
+                        card.dataset.cuentaTelefono,
+                        card.dataset.cuentaNota
+                    ].join(' ')),
+                    estado: card.dataset.cuentaEstado || ''
+                };
+            });
             var palabras = normalizar(entrada.value).split(/\s+/).filter(Boolean);
             var tipo = estado.value;
             var visibles = 0;
-
             catalogo.forEach(function (item) {
-                var coincideTexto = palabras.every(function (p) { return item.texto.includes(p); });
+                var coincideTexto = palabras.every(function (palabra) { return item.texto.includes(palabra); });
                 var coincideEstado = tipo === 'todos' || item.estado === tipo;
                 var mostrar = coincideTexto && coincideEstado;
                 item.card.hidden = !mostrar;
-                if (mostrar) visibles += 1;
+                if (mostrar) visibles++;
             });
-
             if (contador) contador.textContent = visibles + ' de ' + catalogo.length;
             if (vacio) vacio.hidden = visibles !== 0 || catalogo.length === 0;
         }
 
+        panel.addEventListener('sm-cuentas-actualizadas', filtrar);
         entrada.addEventListener('input', filtrar);
         estado.addEventListener('change', filtrar);
         if (borrar) borrar.addEventListener('click', function () {
@@ -4997,38 +5459,200 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 })();
 
-// STERAK V103 - Personal de Salón dentro del POS unificado
+// San Martín v161 - Mozos sin recargas: formulario y lista quedan abiertos.
 (function(){
-    function init(){
-        var form=document.getElementById('salon-form-agregar-mozo');
-        var bloque=document.getElementById('salon-gestion-mozos');
-        if(!form||!bloque||bloque.dataset.iniciado==='1')return;
-        bloque.dataset.iniciado='1';
-        var csrf=form.querySelector('input[name="csrfmiddlewaretoken"]');
-        form.addEventListener('submit',function(event){
-            event.preventDefault();
-            var boton=form.querySelector('button[type="submit"]');
-            if(boton)boton.disabled=true;
-            fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf.value},body:new FormData(form)})
-              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo agregar');return d;});})
-              .then(function(){location.reload();})
-              .catch(function(e){alert(e.message);if(boton)boton.disabled=false;});
-        });
-        bloque.addEventListener('click',function(event){
-            var boton=event.target.closest('[data-salon-borrar-mozo]');
-            if(!boton)return;
-            if(!confirm('¿Eliminar a '+(boton.dataset.nombre||'este mozo')+'?'))return;
-            boton.disabled=true;
-            fetch(boton.dataset.salonBorrarMozo,{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf.value}})
-              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo eliminar');return d;});})
-              .then(function(){location.reload();})
-              .catch(function(e){alert(e.message);boton.disabled=false;});
-        });
+  function init(){
+    var form = document.getElementById('salon-form-agregar-mozo');
+    var bloque = document.getElementById('salon-gestion-mozos');
+    if (!form || !bloque || bloque.dataset.iniciado === '1') return;
+    bloque.dataset.iniciado = '1';
+    var csrf = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    var lista = bloque.querySelector('.salon-pos__personal-lista');
+    function avisar(texto, error) {
+      if (window.Swal) window.Swal.fire({toast:true,position:'top-end',icon:error?'error':'success',
+        title:texto,timer:2600,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+      else if (error) window.alert(texto);
     }
-    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-    else init();
+    function numerar() {
+      lista.querySelectorAll('.salon-pos__personal-chip').forEach(function(chip,indice){
+        var numero=chip.querySelector('.salon-pos__personal-numero');
+        if (numero) numero.textContent=String(indice+1);
+      });
+    }
+    form.addEventListener('submit', async function(event){
+      event.preventDefault();
+      var boton=form.querySelector('button[type="submit"]');
+      if (boton) boton.disabled=true;
+      try {
+        var res=await fetch(form.action,{method:'POST',credentials:'same-origin',
+          headers:{'X-CSRFToken':csrf.value,'X-Requested-With':'XMLHttpRequest'},body:new FormData(form)});
+        var d=await res.json().catch(function(){return {};});
+        if(!res.ok||d.status!=='ok') throw Error(d.mensaje || 'No se pudo agregar el mozo.');
+        lista.querySelectorAll('small').forEach(function(el){el.remove();});
+        var chip=document.createElement('span');chip.className='salon-pos__personal-chip';
+        var numero=document.createElement('b');numero.className='salon-pos__personal-numero';
+        var etiqueta=document.createTextNode(' '+d.mozo.nombre+' ');
+        var borrar=document.createElement('button');borrar.type='button';borrar.textContent='×';
+        borrar.title='Eliminar mozo';borrar.dataset.salonBorrarMozo=d.mozo.eliminar_url;borrar.dataset.nombre=d.mozo.nombre;
+        chip.append(numero,etiqueta,borrar);lista.appendChild(chip);numerar();
+        form.reset();form.querySelector('input[name="nombre"]').focus({preventScroll:true});
+        window.dispatchEvent(new CustomEvent('sm-mozos-modificados',{detail:{accion:'agregar',mozo:d.mozo}}));
+        avisar('Mozo agregado: '+d.mozo.nombre);
+      }catch(e){avisar(e.message||'Error al agregar mozo.',true);}
+      finally{if(boton)boton.disabled=false;}
+    });
+    bloque.addEventListener('click', async function(event){
+      var boton=event.target.closest('[data-salon-borrar-mozo]');
+      if(!boton) return;
+      if(!window.confirm('¿Eliminar a '+(boton.dataset.nombre||'este mozo')+'?')) return;
+      boton.disabled=true;
+      try {
+        var res=await fetch(boton.dataset.salonBorrarMozo,{method:'POST',credentials:'same-origin',
+          headers:{'X-CSRFToken':csrf.value,'X-Requested-With':'XMLHttpRequest'}});
+        var d=await res.json().catch(function(){return {};});
+        if(!res.ok||d.status!=='ok') throw Error(d.mensaje||'No se pudo eliminar el mozo.');
+        var nombre=boton.dataset.nombre;
+        var id=Number((boton.dataset.salonBorrarMozo.match(/\/(\d+)\/eliminar\/?$/)||[])[1]||0);
+        boton.closest('.salon-pos__personal-chip').remove();numerar();
+        window.dispatchEvent(new CustomEvent('sm-mozos-modificados',{detail:{accion:'eliminar',mozo:{id:id,nombre:nombre}}}));
+        avisar('Mozo eliminado: '+nombre);
+      }catch(e){boton.disabled=false;avisar(e.message||'Error al eliminar mozo.',true);}
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 
+// SAN MARTIN v163 - Cuentas sin recargas y saldar deuda en una sola accion.
+(function () {
+    'use strict';
+    function iniciar() {
+        var panel = document.getElementById('tab-cuentas');
+        if (!panel || panel.dataset.ajaxCuentasV163 === '1') return;
+        panel.dataset.ajaxCuentasV163 = '1';
+        var lista = panel.querySelector('.cuentas-lista');
+        var aviso = panel.querySelector('#cuentas-ajax-mensaje');
+        if (!lista) return;
+
+        function informar(mensaje, error) {
+            if (aviso) {
+                aviso.hidden = false;
+                aviso.textContent = mensaje;
+                aviso.classList.toggle('is-error', Boolean(error));
+            }
+            if (window.Swal) {
+                window.Swal.fire({
+                    toast: true, position: 'top-end',
+                    icon: error ? 'error' : 'success',
+                    title: mensaje, timer: error ? 4300 : 2600,
+                    showConfirmButton: false,
+                    background: 'var(--card-bg)', color: 'var(--text-color)'
+                });
+            }
+        }
+
+        function moneda(valor) {
+            var numero = Number(valor);
+            return '$' + (Number.isFinite(numero) ? numero.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2}) : '0');
+        }
+
+        function actualizarDatos(data, form, eraNueva) {
+            var totalDeuda = panel.querySelector('[data-cuentas-total-deuda]');
+            var totalFavor = panel.querySelector('[data-cuentas-total-favor]');
+            if (totalDeuda) totalDeuda.textContent = moneda(data.total_deuda);
+            if (totalFavor) totalFavor.textContent = moneda(data.total_favor);
+            var id = 'cuenta-' + String(data.cuenta_id);
+            var vieja = document.getElementById(id);
+
+            if (data.eliminada) {
+                if (vieja) vieja.remove();
+            } else if (data.html) {
+                var contenedor = document.createElement('template');
+                contenedor.innerHTML = data.html.trim();
+                var tarjeta = contenedor.content.firstElementChild;
+                if (!tarjeta || !tarjeta.matches('.cuenta-card')) {
+                    throw new Error('El servidor devolvio una ficha incompleta.');
+                }
+                if (vieja) {
+                    tarjeta.open = vieja.open;
+                    vieja.replaceWith(tarjeta);
+                } else {
+                    // Crear una cuenta nueva sin mover ni cerrar las otras fichas.
+                    var tarjetas = Array.from(lista.querySelectorAll('.cuenta-card'));
+                    var siguiente = tarjetas.find(function (c) {
+                        return c.dataset.cuentaNombre.localeCompare(tarjeta.dataset.cuentaNombre, 'es', {sensitivity:'base'}) > 0;
+                    });
+                    if (siguiente) lista.insertBefore(tarjeta, siguiente);
+                    else lista.appendChild(tarjeta);
+                }
+            }
+
+            var totalTarjetas = lista.querySelectorAll('.cuenta-card').length;
+            var vacioGeneral = lista.querySelector('.cuentas-vacio');
+            if (totalTarjetas && vacioGeneral) vacioGeneral.remove();
+            if (!totalTarjetas && !vacioGeneral) {
+                var vacio = document.createElement('div');
+                vacio.className = 'cuentas-vacio';
+                vacio.textContent = 'Todavía no hay cuentas. Creá una arriba para empezar.';
+                lista.prepend(vacio);
+            }
+            panel.dispatchEvent(new CustomEvent('sm-cuentas-actualizadas'));
+            if (eraNueva) {
+                form.reset();
+                var nombre = form.querySelector('input[name="nombre"]');
+                if (nombre) nombre.focus({preventScroll:true});
+            } else if (!data.eliminada && form.matches('.cuenta-mov-form')) {
+                var tarjetaAbierta = document.getElementById(id);
+                if (tarjetaAbierta) {
+                    var monto = tarjetaAbierta.querySelector('.cuenta-mov-form [name="monto"]');
+                    if (monto) monto.focus({preventScroll:true});
+                }
+            }
+        }
+
+        // La captura evita el onsubmit antiguo que forzaba navegar y confirmar 2 veces.
+        document.addEventListener('submit', async function (event) {
+            var form = event.target;
+            if (!panel.contains(form) || !form.matches('form[data-cuenta-ajax]')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (form.dataset.enviando === '1') return;
+
+            var pregunta = form.dataset.confirm || '';
+            if (form.matches('.cuenta-saldar-form')) {
+                // Confirmar que se cobro realmente: saldar NO significa perdonar la deuda.
+                pregunta += '\nEsto registra un PAGO en la cuenta; no elimina movimientos ni genera ingreso en caja.';
+            }
+            if (pregunta && !window.confirm(pregunta)) return;
+
+            var boton = form.querySelector('button[type="submit"]');
+            var eraNueva = form.classList.contains('cuentas-form-card');
+            form.dataset.enviando = '1';
+            if (boton) boton.disabled = true;
+            try {
+                var datosFormulario = new FormData(form);
+                var token = datosFormulario.get('csrfmiddlewaretoken');
+                if (!token) throw new Error('Falta el token de seguridad del formulario.');
+                var respuesta = await fetch(form.action, {
+                    method: 'POST', body: datosFormulario, credentials: 'same-origin',
+                    headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': token}
+                });
+                var datos = await respuesta.json().catch(function () { return {}; });
+                if (!respuesta.ok || datos.status !== 'ok') {
+                    throw new Error(datos.mensaje || 'No se pudo guardar. Comproba la conexion o volve a iniciar sesion.');
+                }
+                actualizarDatos(datos, form, eraNueva);
+                informar(datos.mensaje || 'Cuenta actualizada.', false);
+            } catch (error) {
+                informar(error.message || 'No se pudo actualizar la cuenta.', true);
+            } finally {
+                form.dataset.enviando = '';
+                if (boton && boton.isConnected) boton.disabled = false;
+            }
+        }, true);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+    else iniciar();
+})();
 
 // SterakFood v105 - Reimpresión desde Cuentas sin navegar fuera del panel
 (function () {
@@ -5312,7 +5936,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // SAN MARTIN V120 — Ventanas independientes para Mozos, Importar y Editar catálogo.
 (function () {
     function iniciarModalesSalonV120() {
-        var salon = document.getElementById('salon-pos');
+        var salon = document.getElementById('salon-pos') || document.getElementById('tab-config');
         if (!salon || salon.dataset.herramientasV120 === '1') return;
         salon.dataset.herramientasV120 = '1';
         var modalActual = null;
@@ -5332,6 +5956,9 @@ document.addEventListener('DOMContentLoaded', function () {
             var modal = document.getElementById('salon-tool-dialog-' + tipo);
             if (!modal) return;
             cerrar();
+            // Cerrar el desplegable al mostrar el editor; el usuario permanece en Mesas.
+            var desplegable = document.getElementById('salon-menu-herramientas');
+            if (desplegable) desplegable.open = false;
             modalActual = modal;
             botonAnterior = boton;
             modal.hidden = false;
@@ -5375,3 +6002,193 @@ document.addEventListener('DOMContentLoaded', function () {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarModalesSalonV120);
     else iniciarModalesSalonV120();
 })();
+
+
+// San Martín v131: sondeo FEDummy, SOLO homologación; sin factura ni credenciales.
+(function () {
+    function iniciarPruebaArca() {
+        var formulario = document.getElementById('fiscal-probar-arca-form');
+        var resultado = document.getElementById('fiscal-probar-arca-resultado');
+        if (!formulario || !resultado) return;
+        formulario.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            var boton = formulario.querySelector('button[type="submit"]');
+            boton.disabled = true;
+            resultado.textContent = 'Consultando ARCA (homologación)...';
+            resultado.className = 'fiscal-prep__estado';
+            try {
+                var datos = new FormData(formulario);
+                var respuesta = await fetch(formulario.action, {
+                    method: 'POST', body: datos, credentials: 'same-origin',
+                    headers: {'Accept':'application/json'},
+                });
+                var cuerpo = await respuesta.json();
+                if (!respuesta.ok || cuerpo.status === 'error') {
+                    throw new Error(cuerpo.mensaje || 'La conexión falló.');
+                }
+                var estados = cuerpo.estados || {};
+                resultado.classList.add(cuerpo.status === 'ok' ? 'fiscal-prep__estado--ok' : 'fiscal-prep__estado--aviso');
+                resultado.textContent = (cuerpo.mensaje || 'Respuesta de homologación.') +
+                    ' AppServer: ' + (estados.AppServer || '-') +
+                    ' · DbServer: ' + (estados.DbServer || '-') +
+                    ' · AuthServer: ' + (estados.AuthServer || '-') +
+                    '. Esto NO confirma permisos para facturar.';
+            } catch (error) {
+                resultado.classList.add('fiscal-prep__estado--error');
+                resultado.textContent = 'Prueba fallida: ' + (error.message || 'Error desconocido.');
+            } finally {
+                boton.disabled = false;
+            }
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarPruebaArca);
+    else iniciarPruebaArca();
+})();
+
+
+// v157: un solo botón de reinicio con doble clic de confirmación, sin cuadro modal.
+(function(){
+    'use strict';
+    function csrfToken(){
+        var input=document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if(input&&input.value)return input.value;
+        var m=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m?decodeURIComponent(m[1]):'';
+    }
+    window.smReiniciarHistorialVentas=function(url,alTerminar,boton){
+        if(!url||!boton)return;
+        if(boton.dataset.cargando==='1')return;
+        if(boton.dataset.confirmar!=='1'){
+            boton.dataset.confirmar='1';
+            boton.dataset.etiquetaOriginal=boton.textContent;
+            boton.textContent='¿Confirmar reinicio? Volvé a pulsar';
+            boton.title='Segundo clic: reinicia el historial visible; no elimina deudores ni ventas originales';
+            setTimeout(function(){
+                if(boton.isConnected&&boton.dataset.confirmar==='1'){
+                    boton.dataset.confirmar='0';boton.textContent=boton.dataset.etiquetaOriginal;
+                }
+            },8000);
+            return;
+        }
+        boton.dataset.confirmar='0';boton.dataset.cargando='1';boton.disabled=true;
+        boton.textContent='Reiniciando...';
+        fetch(url,{method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
+            body:JSON.stringify({confirmacion:'REINICIAR'})
+        }).then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');return d;});})
+          .then(function(d){
+              boton.dataset.cargando='0';
+              boton.textContent='✓ Historial reiniciado ('+d.cantidad_archivada+')';
+              if(typeof alTerminar==='function')alTerminar();
+              else window.location.reload();
+          }).catch(function(e){
+              boton.dataset.cargando='0';boton.disabled=false;
+              boton.textContent='Error: '+(e.message||'No se pudo reiniciar');
+              setTimeout(function(){if(boton.isConnected){boton.textContent=boton.dataset.etiquetaOriginal||'Reiniciar historial';}},5000);
+          });
+    };
+    document.addEventListener('DOMContentLoaded',function(){
+        var b=document.getElementById('sm-reiniciar-ventas-panel');
+        if(b)b.addEventListener('click',function(){
+            window.smReiniciarHistorialVentas(b.getAttribute('data-reset-url'),null,b);
+        });
+    });
+})();
+
+// v157: impresión. Render guarda opciones, el agente Windows las consulta por clave.
+(function(){
+    'use strict';
+    function iniciar(){
+        var root=document.getElementById('sm-impresoras-panel');
+        if(!root)return;
+        var form=document.getElementById('sm-impresoras-form');
+        var msg=document.getElementById('sm-impresoras-mensaje');
+        var estado=document.getElementById('sm-impresoras-estado');
+        var vincular=document.getElementById('sm-impresoras-vincular');
+        var btnAbrir=document.getElementById('sm-impresoras-abrir');
+        var dialogo=document.getElementById('sm-impresoras-dialogo');
+        var focoAnterior=null;
+        function cerrarDialogo(){
+            if(!dialogo||dialogo.hidden)return;
+            dialogo.hidden=true;
+            document.body.style.overflow='';
+            if(focoAnterior&&focoAnterior.isConnected)focoAnterior.focus({preventScroll:true});
+        }
+        if(btnAbrir&&dialogo){
+            btnAbrir.addEventListener('click',function(){
+                focoAnterior=document.activeElement;
+                dialogo.hidden=false;
+                document.body.style.overflow='hidden';
+                var primerCampo=form.querySelector('input');
+                if(primerCampo)primerCampo.focus({preventScroll:true});
+            });
+            dialogo.querySelectorAll('[data-impresoras-cerrar]').forEach(function(btn){
+                btn.addEventListener('click',cerrarDialogo);
+            });
+            document.addEventListener('keydown',function(ev){
+                if(dialogo.hidden)return;
+                if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();cerrarDialogo();return;}
+                if(ev.key!=='Tab')return;
+                var els=Array.from(dialogo.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),summary')).filter(function(el){return el.getClientRects().length>0&&el.tabIndex!==-1;});
+                if(!els.length)return;
+                if(ev.shiftKey&&document.activeElement===els[0]){ev.preventDefault();els[els.length-1].focus();}
+                else if(!ev.shiftKey&&document.activeElement===els[els.length-1]){ev.preventDefault();els[0].focus();}
+            },true);
+        }
+        function csrf(){
+            var input=document.querySelector('input[name="csrfmiddlewaretoken"]');
+            if(input&&input.value)return input.value;
+            var m=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+            return m?decodeURIComponent(m[1]):'';
+        }
+        function fill(d){
+            ['caja_windows','ip_cocina','ip_barra','ancho_ticket'].forEach(function(k){if(form.elements[k]&&d[k]!=null)form.elements[k].value=d[k];});
+            estado.textContent=!d.vinculada?'Sin PC vinculada':d.ultima_conexion?'Última conexión: '+new Date(d.ultima_conexion).toLocaleString('es-AR'):'Clave generada · Aún no conectada';
+        }
+        function send(url,payload){
+            return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload||{})})
+              .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo guardar');return d;});});
+        }
+        fetch(root.dataset.leer,{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+            if(d.status!=='ok')throw Error(d.mensaje||'Sin permiso');
+            fill(d.configuracion);
+        }).catch(function(e){estado.textContent='No se pudo leer: '+e.message;});
+        form.addEventListener('submit',function(ev){
+            ev.preventDefault();
+            var data={};['caja_windows','ip_cocina','ip_barra','ancho_ticket'].forEach(function(k){data[k]=form.elements[k].value;});
+            msg.textContent='Guardando...';
+            send(root.dataset.guardar,data).then(function(d){fill(d.configuracion);msg.textContent='✓ Guardado. La ticketera vinculada tomará el cambio al consultar Render.';})
+              .catch(function(e){msg.textContent='Error: '+e.message;});
+        });
+        vincular.addEventListener('click',function(){
+            if(!window.confirm('¿Generar una nueva clave? Si la PC ya estaba vinculada, la clave anterior dejará de servir.'))return;
+            vincular.disabled=true;msg.textContent='Preparando vinculación...';
+            send(root.dataset.vincular,{}).then(function(d){
+                var blob=new Blob([JSON.stringify(d.archivo,null,2)],{type:'application/json'});
+                var url=URL.createObjectURL(blob);var a=document.createElement('a');
+                a.href=url;a.download=d.nombre_archivo||'VINCULAR_IMPRESORA_SAN_MARTIN.json';
+                document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+                msg.textContent='Clave descargada. Copiala en datos_locales como impresoras_config.json. No la compartas.';
+                estado.textContent='Esperando conexión desde la PC';
+            }).catch(function(e){msg.textContent='Error: '+e.message;}).finally(function(){vincular.disabled=false;});
+        });
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+
+// Alta de producto en iframe seguro del propio dominio, sin cerrar la mesa ni recargar.
+window.addEventListener('message', function(event){
+    var iframe=document.getElementById('salon-form-producto-iframe');
+    if (!iframe || event.origin!==window.location.origin || event.source!==iframe.contentWindow) return;
+    var datos=event.data||{};
+    if (datos.tipo==='sm-producto-cerrar') {
+        var cerrar=document.querySelector('#salon-tool-dialog-producto [data-salon-tool-close="producto"]');
+        if (cerrar) cerrar.click();
+        return;
+    }
+    if (datos.tipo!=='sm-producto-guardado' || !datos.producto) return;
+    var p=datos.producto;
+    window.dispatchEvent(new CustomEvent('salon-catalogo-actualizado', {detail:p}));
+    var actualizar=document.getElementById('salon-catalogo-recargar');
+    if (actualizar) actualizar.click();
+});

@@ -2,9 +2,23 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views
+from . import views, impresoras_views
 app_name = 'pedidos'
 urlpatterns = [
+    # Panel de impresoras: guarda destinos, no imprime desde Render.
+    path('dashboard/impresoras/configuracion/', impresoras_views.impresoras_obtener, name='impresoras_obtener'),
+    path('dashboard/impresoras/guardar/', impresoras_views.impresoras_guardar, name='impresoras_guardar'),
+    path('dashboard/impresoras/vincular/', impresoras_views.impresoras_vincular, name='impresoras_vincular'),
+    path('api/ticketera/configuracion/', impresoras_views.ticketera_configuracion_api, name='ticketera_configuracion_api'),
+    path('salon/api/resumen-ventas/', views.salon_resumen_ventas_api, name='salon_resumen_ventas_api'),
+    path('salon/api/reiniciar-historial-ventas/', views.reiniciar_historial_ventas, name='reiniciar_historial_ventas'),
+    path('salon/api/respaldo-local/', views.respaldo_mesas_local_api, name='respaldo_mesas_local_api'),
+    path('salon/estado-ticket/', views.estado_ticket_salon, name='estado_ticket_salon'),
+    path('salon/fiscal/', views.fiscal_preparacion, name='fiscal_preparacion'),
+    path('salon/fiscal/borrador/', views.fiscal_guardar_borrador, name='fiscal_guardar_borrador'),
+    path('salon/fiscal/probar-conexion/', views.fiscal_probar_conexion_arca, name='fiscal_probar_conexion_arca'),
+    path('dashboard/cuentas/<int:cuenta_id>/saldar/', views.saldar_cuenta_corriente, name='saldar_cuenta_corriente'),
+
     # ==========================================
     # 1. RUTAS PÚBLICAS (CLIENTES)
     # ==========================================

@@ -1,0 +1,50 @@
+{
+  "pedidos/impresoras_views.py": {
+    "sha256_web_base": null,
+    "sha256_actualizacion": "925178720aff259c64c76698ddb6edbc1a962d366966cb55cead562b3a2a86bc"
+  },
+  "pedidos/views.py": {
+    "sha256_web_base": "08d26c2092d96a8ed2fab30fb20f57b1cdb04112300823c59ee2104a663ee583",
+    "sha256_actualizacion": "ab94397353ca3adaba951fe30fadec0663c6966fc49414172529fc6647b6b2fd"
+  },
+  "pedidos/urls.py": {
+    "sha256_web_base": "95a8e7d9c485a72888ff366c9a42807865dc274732829b7c1497196312f2a15a",
+    "sha256_actualizacion": "fd7d8412b602b89e220d3a280cd2581f06a0e3a57df8d6d10ae382af225202d9"
+  },
+  "pedidos/static/css/estilos.css": {
+    "sha256_web_base": "53354d0bff1496eb5c7509f71e5960876b88003aec77bb6cdc6c34a3b0d878ae",
+    "sha256_actualizacion": "1a84f0d3c4f88758ac194b8c94d8695b26f40630c312340378993becc6a04589"
+  },
+  "pedidos/static/script/script.js": {
+    "sha256_web_base": "826617da7a4ba829545b406a20edcd26a0a50c40e9ac405cd1d494ed2497968f",
+    "sha256_actualizacion": "2e6d79871c23b187566921dff7bd2d385f7d5ea56c4138b1d191f6b48cdf2331"
+  },
+  "pedidos/templates/pedidos/base.html": {
+    "sha256_web_base": "ff11c3fd92841eba866e64fc2ea0d949d6ae1a3e540cff46c790d51fd43ed869",
+    "sha256_actualizacion": "963b1244f099a86b67c4c2d7f735569ea62832c6f24b10db4695e04eee02b245"
+  },
+  "pedidos/templates/pedidos/salon.html": {
+    "sha256_web_base": "d3b21aaab1c31e02c2ccd327e1647c79cbfd6be16628b29c136856a99ea110c4",
+    "sha256_actualizacion": "532261a4ceac8c041ffd5d4a065e2e3143519d64b3f728f99048ede13773d547"
+  },
+  "pedidos/templates/pedidos/formulario_producto.html": {
+    "sha256_web_base": "ce7d835ad22004d3083e2717770273b5e1acc973c6e5003a85f3152658bc1f4d",
+    "sha256_actualizacion": "beede822881e729e716e90d19cfb866f0eee67848b79d890d560a60b0d9986c4"
+  },
+  "pedidos/templates/pedidos/panel.html": {
+    "sha256_web_base": "5cd89febd1dfb0b00977f7b172f1244f4f11c4c7f9ee3e7d67c98f6da28760ba",
+    "sha256_actualizacion": "e2a1a39de63069d4fb63e5e7e1afb9ef2769a51391e8f0606f1a57304e9ed75a"
+  },
+  "pedidos/templates/pedidos/fiscal_preparacion.html": {
+    "sha256_web_base": null,
+    "sha256_actualizacion": "876a866d18fe68b94cf01f5c96743090533644d6db3afd4afcddbc90c92a9af0"
+  },
+  "pedidos/templates/pedidos/_cuenta_tarjeta.html": {
+    "sha256_web_base": null,
+    "sha256_actualizacion": "f16e4280099946b753aabb5e94c45243e9323b1390867a1e0fdfa3358e15563a"
+  },
+  "pedidos/templates/pedidos/login_dashboard.html": {
+    "sha256_web_base": "8934d2b44abf540d06f3d98874089a482eba585533d0afc6105e01aaec9705ce",
+    "sha256_actualizacion": "fd66296c260b2148a5f1a9a178fb14f16c37c9661a2a62a4d3b7bb23a9370705"
+  }
+}
