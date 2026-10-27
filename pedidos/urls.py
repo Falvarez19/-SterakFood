@@ -2,9 +2,13 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views, impresoras_views
+from . import views, impresoras_views, fiscal_views
 app_name = 'pedidos'
 urlpatterns = [
+    path('salon/fiscal/emitir-manual/', fiscal_views.emitir_manual, name='fiscal_emitir_manual'),
+    path('salon/fiscal/consultar/<int:factura_id>/', fiscal_views.consultar_incierta, name='fiscal_consultar_incierta'),
+    path('api/tickets-fiscales-pendientes/', fiscal_views.tickets_fiscales_pendientes, name='tickets_fiscales_pendientes'),
+    path('api/tickets-fiscales-confirmar/<int:factura_id>/', fiscal_views.confirmar_impresion, name='tickets_fiscales_confirmar'),
     # Panel de impresoras: guarda destinos, no imprime desde Render.
     path('dashboard/impresoras/configuracion/', impresoras_views.impresoras_obtener, name='impresoras_obtener'),
     path('dashboard/impresoras/guardar/', impresoras_views.impresoras_guardar, name='impresoras_guardar'),

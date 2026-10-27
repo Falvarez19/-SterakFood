@@ -399,3 +399,42 @@ class EventoSyncPOS(models.Model):
     class Meta:
         ordering = ['creado', 'id']
         verbose_name = 'Evento POS para sincronizar'
+
+
+# Facturas fiscales reales: separado de los borradores y de la caja POS.
+class FacturaFiscal(models.Model):
+    ESTADOS = [
+        ('pendiente', 'Pendiente de solicitar'),
+        ('incierto', 'Verificar en ARCA antes de reintentar'),
+        ('autorizada', 'Autorizada con CAE'),
+        ('rechazada', 'Rechazada por ARCA'),
+    ]
+    borrador = models.OneToOneField('BorradorFiscal', on_delete=models.PROTECT, related_name='factura_real')
+    estado = models.CharField(max_length=16, choices=ESTADOS, default='pendiente', db_index=True)
+    entorno = models.CharField(max_length=20)
+    cuit_emisor = models.CharField(max_length=11)
+    punto_venta = models.PositiveIntegerField()
+    tipo_comprobante = models.PositiveSmallIntegerField(default=6)
+    numero = models.PositiveIntegerField(null=True, blank=True)
+    fecha_comprobante = models.CharField(max_length=8, blank=True)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    neto_21 = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    iva_21 = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    cae = models.CharField(max_length=20, blank=True)
+    vencimiento_cae = models.CharField(max_length=8, blank=True)
+    url_qr = models.TextField(blank=True)
+    observaciones = models.TextField(blank=True)
+    impresion_confirmada = models.BooleanField(default=False, db_index=True)
+    fecha_impresion = models.DateTimeField(null=True, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-creado']
+        constraints = [
+            models.UniqueConstraint(fields=['entorno','cuit_emisor','punto_venta','tipo_comprobante','numero'],
+                                    name='unica_factura_arca_numero'),
+        ]
+
+    def __str__(self):
+        return f"{self.entorno}: B-{self.punto_venta:05d}-{(self.numero or 0):08d} {self.estado}"

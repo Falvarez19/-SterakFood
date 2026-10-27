@@ -3153,6 +3153,10 @@ function eliminarOpinion(opinionId, url) {
     function liberarMesaActual() {
         var numeroMesa = mesaActual;
         if (numeroMesa) {
+            // Al completar una venta se libera el UUID del borrador fiscal;
+            // una mesa nueva nunca hereda el comprobante de la anterior.
+            try { localStorage.removeItem('sanmartin_borrador_fiscal_mesa_' + numeroMesa); }
+            catch (e) { /* acceso restringido a storage */ }
             cuentas[numeroMesa] = {
                 items: [],
                 total: 0,
@@ -3970,19 +3974,24 @@ function eliminarOpinion(opinionId, url) {
         });
     }
 
-    // Primera etapa de integración: guarda un borrador, nunca una factura real.
+    // Emisión MANUAL por *, independiente del medio de cobro.
+    // Con ARCA deshabilitado conserva el borrador de diagnóstico.
     function cobrarMesaFiscal() {
         var cuenta = cuentaActual();
         if (!cuenta || !cuenta.items.length || enviando) return;
         var items = obtenerItemsTicket(cuenta, false);
         var firma = JSON.stringify({mesa: mesaActual, items: items});
+        var habilitado = root.getAttribute('data-fiscal-emission-enabled') === '1';
         Swal.fire({
-            icon: 'info',
-            title: 'Preparación fiscal · Sin CAE',
-            html: '<p>Se guardará una copia de la mesa para preparar la integración con ARCA.</p>' +
-                  '<p><b>No se factura, no se imprime y no se cierra la mesa.</b></p>',
+            icon: habilitado ? 'warning' : 'info',
+            title: habilitado ? 'Emitir Factura B con ARCA' : 'Preparación fiscal · Sin CAE',
+            html: habilitado
+                ? '<p><b>Solicitarás un CAE real si está configurado PRODUCCIÓN.</b></p>' +
+                  '<p>Confirmá que todos los productos están gravados al 21% de IVA y que los datos de la mesa son correctos.</p>' +
+                  '<p>La mesa NO se cobrará ni cerrará automáticamente. Se enviará a imprimir solo si ARCA autoriza.</p>'
+                : '<p>Se guardará un borrador de la mesa. No se factura ni se imprime.</p>',
             showCancelButton: true,
-            confirmButtonText: 'Guardar borrador',
+            confirmButtonText: habilitado ? 'Sí, facturar con *' : 'Guardar borrador',
             cancelButtonText: 'Cancelar',
             background: 'var(--card-bg)', color: 'var(--text-color)'
         }).then(function (resultado) {
@@ -4017,10 +4026,23 @@ function eliminarOpinion(opinionId, url) {
                     return data;
                 });
             }).then(function(data) {
-                return Swal.fire({icon:'success',title:'Borrador #' + data.borrador_id,
+                if (!habilitado) return Swal.fire({icon:'info',title:'Borrador #' + data.borrador_id,
                     text:'NO es factura: no tiene CAE. La mesa permanece abierta.',
-                    confirmButtonText:'Entendido',
-                    background:'var(--card-bg)',color:'var(--text-color)'});
+                    confirmButtonText:'Entendido', background:'var(--card-bg)',color:'var(--text-color)'});
+                var emitirUrl = root.getAttribute('data-fiscal-emit-url');
+                if (!emitirUrl) throw new Error('Falta la URL de emisión fiscal.');
+                return fetch(emitirUrl, {method:'POST',
+                    headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+                    body:JSON.stringify({borrador_id:data.borrador_id,
+                        confirmacion:'FACTURAR_CON_ASTERISCO',iva_21_confirmado:true})
+                }).then(function(r){return r.json().then(function(d){
+                    if(!r.ok || d.status!=='ok') throw new Error(d.mensaje || 'ARCA no autorizó la factura.');
+                    return d;
+                });}).then(function(d){
+                    return Swal.fire({icon:'success', title:'Factura B · '+d.numero,
+                        text:'CAE: '+d.cae+' · La ticketera la imprimirá desde la cola fiscal. La mesa sigue abierta.',
+                        confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+                });
             }).catch(mostrarError).finally(function() {enviando = false; render();});
         });
     }
@@ -4257,8 +4279,8 @@ function eliminarOpinion(opinionId, url) {
             '<div class="salon-ventas-cifras">' +
             '<div><small>Total registrado hoy · Render</small><strong id="sm-venta-total">Cargando...</strong></div>' +
             '<div><small>Ventas de salón · hoy</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
-            '<div><small>Facturado fiscal (CAE)</small><strong>Sin seguimiento</strong></div>' +
-            '<div><small>Sin factura fiscal acreditada</small><strong id="sm-venta-sinfactura">Sin verificar</strong></div>' +
+            '<div><small>Facturado fiscal (CAE)</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
+            '<div><small>Sin conciliar</small><strong id="sm-venta-sinfactura">Por venta</strong></div>' +
             '<div><small>Mesas abiertas · este navegador</small><strong>' + local.mesas + ' · ' + dinero(local.importe) + '</strong></div>' +
             '</div><h4 class="salon-ventas-subtitulo">Mesas por cerrar (esta PC)</h4>' +
             '<div class="salon-ventas-mesas">' + (local.detalle.length ? local.detalle.map(function(it){
@@ -4283,7 +4305,9 @@ function eliminarOpinion(opinionId, url) {
                         var n=document.getElementById('sm-venta-sinfactura');
                         if(t)t.textContent=dinero(d.total_registrado);
                         if(s)s.textContent=dinero(d.total_salon);
-                        if(n)n.textContent='Sin datos fiscales';
+                        var f=document.getElementById('sm-venta-fiscal');
+                        if(f)f.textContent=dinero(d.total_facturado_fiscal || 0) + ' (' + (d.cantidad_facturas_fiscales || 0) + ')';
+                        if(n)n.textContent='Pendiente de vincular';
                         var note=document.getElementById('sm-venta-nota');
                         if(note)note.textContent='Solo pedidos finalizados hoy ('+d.fecha+'), sin tickets temporales. No equivalen necesariamente a cobros conciliados. No se almacena CAE: no es posible separar facturado/no facturado con certeza. Mesas abiertas: únicamente este navegador.';
                     }).catch(function(err){

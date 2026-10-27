@@ -1807,6 +1807,7 @@ def salon(request):
         'mesas': range(1,101), 'productos': productos_js,
         'mozos': mozos_js, 'pedidos_web_salon': _salon_items_pedidos_web(),
         'cuentas_corrientes_pos': cuentas_credito_js,
+        'fiscal_emision_activa': os.environ.get('ARCA_FISCAL_ENABLED')=='1' and (os.environ.get('ARCA_ENV','homologacion')!='produccion' or os.environ.get('ARCA_PRODUCCION_CONFIRMADA')=='SI'),
     })
 
 
@@ -2337,13 +2338,20 @@ def salon_resumen_ventas_api(request):
     total = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     salon = (pedidos.filter(tipo_entrega='mesa')
              .aggregate(importe=Sum('total'))['importe'] or Decimal('0.00'))
+    from .models import FacturaFiscal
+    # Se muestra por separado: todavía NO se puede conciliar automáticamente
+    # factura contra cada cobro, porque las mesas actuales se guardan en navegador.
+    autorizadas = FacturaFiscal.objects.filter(creado__date=hoy, estado='autorizada')
+    importe_fiscal = autorizadas.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     return JsonResponse({
         'status': 'ok',
         'fecha': hoy.isoformat(),
         'total_registrado': float(total),
         'total_salon': float(salon),
-        'facturacion_fiscal_disponible': False,
-        'nota_fiscal': 'Este sistema no registra emisión fiscal ARCA ni CAE.',
+        'total_facturado_fiscal': float(importe_fiscal),
+        'cantidad_facturas_fiscales': autorizadas.count(),
+        'facturacion_fiscal_disponible': os.environ.get('ARCA_FISCAL_ENABLED')=='1',
+        'nota_fiscal': 'Facturas con CAE emitidas hoy. NO equivale a conciliación con cada cobro; consultá el historial fiscal.',
     })
 
 

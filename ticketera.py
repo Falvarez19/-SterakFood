@@ -15,6 +15,8 @@ URL_MARCAR = f"{BASE_URL}/api/marcar-impreso/"
 URL_TICKETS_CUENTA = f"{BASE_URL}/api/tickets-cuenta-pendientes/"
 URL_MARCAR_CUENTA = f"{BASE_URL}/api/marcar-ticket-cuenta-impreso/"
 TICKETERA_PRINT_TOKEN = os.environ.get('TICKETERA_PRINT_TOKEN', '').strip()
+URL_FACTURAS = f'{BASE_URL}/api/tickets-fiscales-pendientes/'
+URL_FACTURAS_CONFIRMAR = f'{BASE_URL}/api/tickets-fiscales-confirmar/'
 
 NOMBRE_RESTAURANTE = os.environ.get("RESTAURANT_NAME", "BUFFET SAN MARTÍN").strip() or "BUFFET SAN MARTÍN"
 IMPRESORA_CAJA = os.environ.get("IMPRESORA_CAJA", "FACTURA_PYTHON")
@@ -253,6 +255,73 @@ def imprimir_pendientes_cuenta():
             # Si falla la impresora, NO marcar impreso: queda en cola.
             print(f'Error imprimiendo ticket de deuda: {error}')
 
+
+# Facturas fiscales: mismo destino Win32Raw de caja, diferente cola. Solo
+# imprime comprobantes con CAE confirmado por ARCA en el servidor.
+def imprimir_factura_fiscal(impresora, factura):
+    import qrcode
+    entorno = factura.get('entorno')
+    prueba = entorno != 'produccion'
+    impresora.text('\x1b\x40')
+    impresora.set(align='center',font='a',bold=True)
+    impresora.text(str(factura.get('razon_social') or NOMBRE_RESTAURANTE).upper()+'\n')
+    if prueba:
+        impresora.text('HOMOLOGACION - SIN VALOR FISCAL\n')
+    if factura.get('domicilio'):
+        for l in textwrap.wrap(str(factura['domicilio']),width=ANCHO_TICKET): impresora.text(l+'\n')
+    impresora.text('CUIT '+str(factura['cuit'])+'\n')
+    for campo,etiqueta in [('condicion_iva_emisor','IVA: '),('ingresos_brutos','IIBB: '),('inicio_actividades','Inicio actividades: ')]:
+        if factura.get(campo):
+            for l in textwrap.wrap(etiqueta+str(factura[campo]),width=ANCHO_TICKET): impresora.text(l+'\n')
+    impresora.text('FACTURA B\n')
+    impresora.text('Nro. '+str(factura['numero'])+'\n')
+    fecha = str(factura.get('fecha',''))
+    if len(fecha)==8: fecha=f'{fecha[6:8]}/{fecha[4:6]}/{fecha[:4]}'
+    impresora.text('Fecha: '+fecha+'\n')
+    impresora.set(align='left',bold=False)
+    impresora.text('-'*ANCHO_TICKET+'\n')
+    impresora.text('Consumidor Final\n')
+    impresora.text('Mesa '+str(factura.get('mesa',''))+'  Mozo '+str(factura.get('mozo',''))+'\n')
+    impresora.text('-'*ANCHO_TICKET+'\n')
+    for item in factura.get('items',[]):
+        nombre=str(item.get('nombre','Producto')).upper()
+        cantidad=int(item.get('cantidad',1)); subtotal=str(item.get('subtotal','0'))
+        for l in textwrap.wrap(f'{cantidad}x {nombre}',width=ANCHO_TICKET): impresora.text(l+'\n')
+        impresora.set(align='right');impresora.text('$ '+subtotal+'\n')
+        impresora.set(align='left')
+    impresora.text('-'*ANCHO_TICKET+'\n')
+    impresora.set(align='right',bold=True)
+    impresora.text('TOTAL $ '+str(factura['total'])+'\n')
+    impresora.set(align='center',bold=False)
+    impresora.text('CAE: '+str(factura['cae'])+'\n')
+    venc=str(factura.get('vencimiento_cae',''))
+    if len(venc)==8: venc=f'{venc[6:8]}/{venc[4:6]}/{venc[:4]}'
+    impresora.text('Vto. CAE: '+venc+'\n')
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=4,border=2)
+    qr.add_data(factura['url_qr']);qr.make(fit=True)
+    impresora.image(qr.make_image(fill_color='black',back_color='white').convert('RGB'))
+    if prueba: impresora.text('COMPROBANTE DE PRUEBA\n')
+    impresora.text('\n\n\n')
+    impresora.cut()
+
+
+def imprimir_pendientes_fiscales():
+    if not TICKETERA_PRINT_TOKEN:
+        return   # No consultar cola fiscal sin token configurado.
+    headers={'X-Ticketera-Token':TICKETERA_PRINT_TOKEN}
+    respuesta=requests.get(URL_FACTURAS,headers=headers,timeout=10)
+    respuesta.raise_for_status()
+    for factura in respuesta.json().get('tickets',[]):
+        try:
+            impresora=Win32Raw(IMPRESORA_CAJA)
+            try: imprimir_factura_fiscal(impresora,factura)
+            finally: impresora.close()
+            # ACK después de imprimir; si se pierde ACK podría reimprimirse.
+            ack=requests.post(f"{URL_FACTURAS_CONFIRMAR}{factura['id']}/",headers=headers,timeout=10)
+            ack.raise_for_status()
+        except Exception as exc:
+            print(f'Error imprimiendo factura fiscal #{factura.get("id")}: {exc}')
+
 # ====================================================================
 # 🔥 BUCLE QUE CORRE EN SEGUNDO PLANO 🔥
 # ====================================================================
@@ -301,6 +370,10 @@ def bucle_impresion():
             imprimir_pendientes_cuenta()
         except Exception as error:
             print(f'No se pudo consultar cola de comprobantes: {error}')
+        try:
+            imprimir_pendientes_fiscales()
+        except Exception as error:
+            print(f'No se pudo consultar cola fiscal: {error}')
         time.sleep(5)
 
 # ====================================================================
