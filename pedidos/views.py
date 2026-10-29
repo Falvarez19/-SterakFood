@@ -736,6 +736,18 @@ def panel_control(request):
     })
 
 
+def cuentas_ventana_salon(request):
+    """Cuentas corrientes como fragmento HTML dentro del Salón, sin iframe."""
+    if not request.session.get('dashboard_auth'):
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'status': 'error', 'mensaje': 'La sesión venció.'}, status=403)
+        return redirect('pedidos:login_dashboard')
+    cuentas, deuda, favor = _preparar_cuentas_corrientes()
+    return render(request, 'pedidos/_cuentas_panel.html', {
+        'cuentas_corrientes': cuentas, 'cuentas_total_deuda': deuda,
+        'cuentas_total_favor': favor,
+    })
+
 def crear_cuenta_corriente(request):
     sin_acceso = _acceso_cuentas(request)
     if sin_acceso is not None:
@@ -1079,13 +1091,25 @@ def eliminar_opinion(request, opinion_id):
 # MÓDULO 5: API PARA LA TICKETERA LOCAL (IMPRESORA) Y PANTALLA ESTADO
 # ==========================================================================
 
+def _opcion_sin_precio_cocina(texto):
+    """Quita SOLO modificadores de importe del menú, sin perder variantes o puntos.
+
+    Ej.: 'Napolitana (+2500)' -> 'Napolitana'. No cambia el precio real
+    guardado en DetallePedido ni las opciones mostradas al operador/caja.
+    """
+    import re
+    return re.sub(r'\s*\(\s*[+-]\s*\$?\s*\d+(?:[.,]\d{1,2})?\s*\)', '',
+                  str(texto or '')).strip()
+
+
 def api_pedidos_pendientes(request):
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
-    )
+    ).prefetch_related('items__producto__categoria').select_related('para_llevar')
     data = []
     for p in pedidos_nuevos:
+        es_para_llevar = p.tipo_entrega == 'para_llevar'
         items_cocina = []
         items_barra = []
         items_caja = []
@@ -1106,13 +1130,25 @@ def api_pedidos_pendientes(request):
                 'descripcion': descripcion_completa,
                 'subtotal': f"${subtotal_item:.2f}"
             })
-            item_data = {'nombre': detalle_texto + texto_opciones, 'cantidad': item.cantidad}
+            # La comanda de preparación NO transporta importes. Los números
+            # entre paréntesis son suplementos del menú, no instrucciones para cocina.
+            ops_cocina = [_opcion_sin_precio_cocina(op) for op in ops]
+            ops_cocina = [op for op in ops_cocina if op]
+            item_data = {'nombre': detalle_texto + (f" ({' | '.join(ops_cocina)})" if ops_cocina else ''),
+                         'cantidad': item.cantidad, 'plato': detalle_texto,
+                         'opciones': ops_cocina,
+                         'aviso_celiaco': bool(item.aviso_celiaco)}
             cat_nombre = item.producto.categoria.nombre.lower() if item.producto and item.producto.categoria else ""
-            if "bebida" in cat_nombre or "cafe" in cat_nombre or "café" in cat_nombre or "cafeteria" in cat_nombre:
+            if not es_para_llevar and ("bebida" in cat_nombre or "cafe" in cat_nombre or "café" in cat_nombre or "cafeteria" in cat_nombre):
                 items_barra.append(item_data)
             else:
                 items_cocina.append(item_data)
         hora_pedido = localtime(p.fecha_creacion).strftime('%H:%M')
+        alerta_celiaco = any(i['aviso_celiaco'] for i in (items_cocina + items_barra))
+        notas_llevar = ''
+        if es_para_llevar:
+            meta = getattr(p, 'para_llevar', None)
+            notas_llevar = meta.observaciones if meta else ''
         es_ticket_salon = (p.tipo_pago == 'ticket_salon_temporal')
         es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}') or es_ticket_salon
         if es_solo_cuenta:
@@ -1134,13 +1170,15 @@ def api_pedidos_pendientes(request):
             'id': p.id,
             'hora': hora_pedido,
             'cliente': nombre_final,
+            'notas': notas_llevar,
+            'alerta_celiaco': alerta_celiaco,
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
             'mesa': p.numero_mesa if p.numero_mesa else '-',
             # La ticketera imprime MOZO con pedido['mozo']. Sin este campo
             # usaba siempre su valor de respaldo "CAJA", aunque la mesa
             # tuviera un mozo seleccionado y guardado en la base.
             'mozo': str(getattr(p, 'mozo', '') or '').strip(),
-            'pago': p.tipo_pago.upper() if p.tipo_pago else "EFECTIVO",
+            'pago': ('NO PAGADO' if p.tipo_pago == 'pendiente_para_llevar' else p.tipo_pago.upper() if p.tipo_pago else 'EFECTIVO'),
             'total': f"${p.total:.2f}",
             'imprimir_ticket_cobro': imprimir_cobro,
             'items_caja': items_caja,
@@ -1444,6 +1482,7 @@ def api_resumen_ventas(request):
         Pedido.objects
         .exclude(estado='cancelado')
         .exclude(tipo_pago='ticket_salon_temporal')
+        .exclude(tipo_pago='pendiente_para_llevar')  # Nunca contar pedidos aún sin cobrar
         .exclude(
             Q(tipo_pago__in=['mercadopago', 'nave'])
             & Q(estado='pendiente')
@@ -1501,10 +1540,15 @@ def api_resumen_ventas(request):
     )
     agregar_bloque('Salón / Mesas', pedidos_salon)
 
+    pedidos_para_llevar = pedidos_validos.filter(
+        punto_venta__isnull=True, tipo_entrega='para_llevar'
+    )
+    agregar_bloque('Para llevar', pedidos_para_llevar)
+
     pedidos_generales = (
         pedidos_validos
         .filter(punto_venta__isnull=True)
-        .exclude(tipo_entrega='mesa')
+        .exclude(tipo_entrega__in=['mesa', 'para_llevar'])
     )
     agregar_bloque('General / Sin Asignar', pedidos_generales)
 
@@ -2332,9 +2376,11 @@ def salon_resumen_ventas_api(request):
     hoy = timezone.localdate()
     # Los tickets de control no son ventas. Solo pedidos finalizados del día.
     # Un pedido de cliente aún en preparación no se toma como cobrado.
-    pedidos = (Pedido.objects.filter(fecha_creacion__date=hoy, archivado_ventas=False,
-                                     estado__in=['listo', 'entregado'])
-               .exclude(tipo_pago='ticket_salon_temporal'))
+    pedidos = (Pedido.objects.filter(fecha_creacion__date=hoy, archivado_ventas=False)
+               .filter(Q(estado__in=['listo', 'entregado']) |
+                       Q(tipo_entrega='para_llevar') & ~Q(tipo_pago='pendiente_para_llevar'))
+               .exclude(tipo_pago='ticket_salon_temporal')
+               .exclude(tipo_pago='pendiente_para_llevar'))
     total = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     salon = (pedidos.filter(tipo_entrega='mesa')
              .aggregate(importe=Sum('total'))['importe'] or Decimal('0.00'))

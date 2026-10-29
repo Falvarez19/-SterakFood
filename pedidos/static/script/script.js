@@ -5395,6 +5395,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    window.smInitEnterCuentas = instalarEnterCuentas;
     function iniciarCuentasV100() {
         abrirCuentasDesdeUrl();
         instalarEnterCuentas();
@@ -5476,6 +5477,7 @@ document.addEventListener('DOMContentLoaded', function () {
         filtrar();
     }
 
+    window.smInitBuscadorCuentas = iniciarBuscadorCuentasV102;
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', iniciarBuscadorCuentasV102);
     } else {
@@ -5674,6 +5676,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }, true);
     }
+    window.smInitAjaxCuentas = iniciar;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
     else iniciar();
 })();

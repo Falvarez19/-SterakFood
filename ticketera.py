@@ -1,3 +1,4 @@
+import re
 import os
 import time
 import requests
@@ -32,6 +33,12 @@ def hacer_ruido():
         winsound.Beep(2500, 300)
         time.sleep(0.1)
 
+def _texto_cocina_sin_importe(texto):
+    """Protección extra para el agente: no imprime suplementos económicos en comandas."""
+    return re.sub(r'\s*\(\s*[+-]\s*\$?\s*\d+(?:[.,]\d{1,2})?\s*\)', '',
+                  str(texto or '')).strip()
+
+
 def imprimir_ticket(impresora, pedido, tipo_ticket, items):
     impresora.text('\x1b\x40') 
     impresora.set(align='center', font='a', bold=True, double_height=True, double_width=False)
@@ -45,7 +52,10 @@ def imprimir_ticket(impresora, pedido, tipo_ticket, items):
     cliente = str(pedido.get('cliente', '')).upper()
     
     impresora.set(align='center', font='a', bold=True)
-    if entrega == 'mesa':
+    if entrega == 'para_llevar':
+        impresora.text("*** PARA LLEVAR ***\n")
+        impresora.text(f"PEDIDO #{pedido.get('id', '')}\n")
+    elif entrega == 'mesa':
         impresora.text("LLEVAR A:\n")
         impresora.set(align='center', bold=True, double_height=True, double_width=False)
         impresora.text(f"MESA {pedido.get('mesa', '?')}\n")
@@ -58,32 +68,53 @@ def imprimir_ticket(impresora, pedido, tipo_ticket, items):
     
     impresora.set(align='left', font='a', bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n")
+    if pedido.get('alerta_celiaco') or any(i.get('aviso_celiaco') for i in items):
+        impresora.set(align='center', font='a', bold=True, double_height=True)
+        impresora.text('*** ALERTA CELIAQUIA ***\n')
+        impresora.set(align='left', font='a', bold=True, double_height=False)
+        for aviso in ('REVISAR INGREDIENTES APTOS', 'EVITAR CONTAMINACION CRUZADA',
+                      'CONFIRMAR CON COCINA ANTES DE PREPARAR'):
+            for linea in textwrap.wrap(aviso, width=ANCHO_TICKET):
+                impresora.text(linea+'\n')
+        impresora.text("-" * ANCHO_TICKET + "\n")
     
+    if entrega == 'para_llevar' and pedido.get('notas'):
+        impresora.set(align='left', font='a', bold=True)
+        impresora.text("INDICACIONES:\n")
+        for linea in textwrap.wrap(str(pedido['notas']), width=ANCHO_TICKET):
+            impresora.text(f"{linea}\n")
+        impresora.text("-" * ANCHO_TICKET + "\n")
     for item in items:
-        nombre_crudo = item['nombre']
-        if "(" in nombre_crudo and ")" in nombre_crudo:
-            partes = nombre_crudo.split("(")
-            plato_principal = partes[0].strip()
-            opciones_texto = partes[1].replace(")", "").strip()
-            
-            impresora.set(align='left', font='a', bold=True)
-            for linea in textwrap.wrap(f"{item['cantidad']}x {plato_principal}", width=ANCHO_TICKET):
-                impresora.text(f"{linea}\n")
-            
-            impresora.set(align='left', font='b', bold=False)
-            lista_opciones = opciones_texto.split(" | ")
-            for opcion in lista_opciones:
-                for op_linea in textwrap.wrap(f"   -> {opcion}", width=42): 
-                    impresora.text(f"{op_linea}\n")
+        nombre_crudo = str(item.get('nombre') or 'Producto')
+        plato_principal = str(item.get('plato') or '').strip()
+        opciones = item.get('opciones')
+        if plato_principal and isinstance(opciones, list):
+            # Estructura explícita: conserva las variantes con (+precio) y
+            # nombres que contienen paréntesis, sin truncar las indicaciones.
+            lista_opciones = [_texto_cocina_sin_importe(op) for op in opciones if str(op).strip()]
+        elif ' (' in nombre_crudo and nombre_crudo.endswith(')'):
+            # Compatibilidad con agentes/servidores antiguos.
+            plato_principal, resto = nombre_crudo.split(' (', 1)
+            lista_opciones = [_texto_cocina_sin_importe(op) for op in resto.rsplit(')', 1)[0].split(' | ')]
         else:
-            impresora.set(align='left', font='a', bold=True)
-            for linea in textwrap.wrap(f"{item['cantidad']}x {nombre_crudo}", width=ANCHO_TICKET):
-                impresora.text(f"{linea}\n")
-    
+            plato_principal = nombre_crudo
+            lista_opciones = []
+        plato_principal = _texto_cocina_sin_importe(plato_principal)
+        impresora.set(align='left', font='a', bold=True)
+        if item.get('aviso_celiaco'):
+            impresora.text('!!! CELIACO - REVISAR !!!\n')
+        for linea in textwrap.wrap(f"{item['cantidad']}x {plato_principal}", width=ANCHO_TICKET):
+            impresora.text(f"{linea}\n")
+        if lista_opciones:
+            impresora.set(align='left', font='b', bold=False)
+            for opcion in lista_opciones:
+                for op_linea in textwrap.wrap(f"   -> {opcion}", width=42):
+                    impresora.text(f"{op_linea}\n")
+
     if "FALTA PAGAR" in pedido.get('pago', '') or "NO PAGADO" in pedido.get('pago', ''):
         impresora.text("-" * ANCHO_TICKET + "\n")
         impresora.set(align='center', font='a', bold=True)
-        impresora.text("EFECTIVO - FALTA PAGAR\n")
+        impresora.text("PEDIDO PENDIENTE DE COBRO\n" if entrega == 'para_llevar' else "EFECTIVO - FALTA PAGAR\n")
 
     impresora.set(align='left', font='a', bold=False)
     impresora.text("-" * ANCHO_TICKET + "\n\n\n\n")

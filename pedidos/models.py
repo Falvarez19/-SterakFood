@@ -96,6 +96,24 @@ class Pedido(models.Model):
 # ==========================================
 # MODELO: DETALLE PEDIDO (Cada ítem dentro del ticket)
 # ==========================================
+class PedidoParaLlevar(models.Model):
+    pedido = models.OneToOneField('Pedido', on_delete=models.CASCADE, related_name='para_llevar')
+    solicitud_id = models.UUIDField(unique=True, db_index=True)
+    observaciones = models.TextField(blank=True, default='')
+    fecha_cobro = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Pedido para llevar'
+        verbose_name_plural = 'Pedidos para llevar'
+
+    def __str__(self):
+        return f'Para llevar #{self.pedido_id}'
+
+
+# ==========================================
+# MODELO: DETALLE PEDIDO (Cada ítem dentro del ticket)
+# ==========================================
+
 class DetallePedido(models.Model):
     pedido = models.ForeignKey(Pedido, related_name='items', on_delete=models.CASCADE)
     producto = models.ForeignKey(Producto, on_delete=models.SET_NULL, null=True)
@@ -109,6 +127,7 @@ class DetallePedido(models.Model):
     salsa_elegida = models.CharField(max_length=100, blank=True, null=True)
     adicional_elegido = models.CharField(max_length=100, blank=True, null=True)
     hielo_elegido = models.CharField(max_length=100, blank=True, null=True)
+    aviso_celiaco = models.BooleanField(default=False)  # Alerta para cocina, no garantiza aptitud
     def __str__(self):
         nombre = self.producto.nombre if self.producto else "Producto Eliminado"
         return f"{self.cantidad} x {nombre} (Pedido #{self.pedido.id})"

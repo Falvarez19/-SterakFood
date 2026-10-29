@@ -2,7 +2,7 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views, impresoras_views, fiscal_views
+from . import views, impresoras_views, fiscal_views, para_llevar
 app_name = 'pedidos'
 urlpatterns = [
     path('salon/fiscal/emitir-manual/', fiscal_views.emitir_manual, name='fiscal_emitir_manual'),
@@ -77,6 +77,11 @@ urlpatterns = [
     path('dashboard/producto/editar/<int:producto_id>/', views.editar_producto, name='editar_producto'),
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
+    # POS sin mesas: Para llevar y ventana de Cuentas sin iframe.
+    path('salon/cuentas/', views.cuentas_ventana_salon, name='cuentas_ventana_salon'),
+    path('salon/para-llevar/', para_llevar.pedidos_para_llevar, name='pedidos_para_llevar'),
+    path('salon/para-llevar/<int:pedido_id>/cobrar/', para_llevar.cobrar_para_llevar, name='cobrar_para_llevar'),
+    path('salon/para-llevar/<int:pedido_id>/estado/', para_llevar.estado_para_llevar, name='estado_para_llevar'),
     path('salon/', views.salon, name='salon'),
     path('salon/importar-codigos/', views.importar_codigos_salon, name='importar_codigos_salon'),
     path('salon/catalogo/', views.catalogo_salon_api, name='catalogo_salon_api'),
