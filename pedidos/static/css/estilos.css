@@ -8690,10 +8690,10 @@ body[data-theme="light"] .navbar .logo-light { display: block !important; }
 }
 .panel-tab-btn.active { color: var(--dorado-sanmartin); }
 .hero {
-    background-image: linear-gradient(var(--hero-overlay-start),var(--hero-overlay-end)),url('../img/fondo-buffet.png');
+    background-image: linear-gradient(var(--hero-overlay-start),var(--hero-overlay-end)),url('../img/fondo-buffet.jpg');
     border-bottom: 1px solid var(--borde);
 }
-[data-theme="dark"] .hero { background-image: linear-gradient(var(--hero-overlay-start),var(--hero-overlay-end)),url('../img/fondo-buffet.png'); }
+[data-theme="dark"] .hero { background-image: linear-gradient(var(--hero-overlay-start),var(--hero-overlay-end)),url('../img/fondo-buffet.jpg'); }
 .btn-pagar-block { background: var(--dorado-sanmartin); color: #111 !important; }
 .btn-pagar-block:hover { background: var(--naranja-brillo); }
 .salon-pos__atajo--llevar {
