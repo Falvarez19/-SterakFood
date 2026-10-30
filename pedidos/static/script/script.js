@@ -4051,21 +4051,40 @@ function eliminarOpinion(opinionId, url) {
             seleccionarMesa(boton.getAttribute("data-mesa"));
         });
     });
-    // v156: estando en la grilla del POS, Enter ubica el cursor en Mesa rápida.
-    // No secuestrar Enter dentro de botones, enlaces, campos o diálogos.
+    // Enter fuera de la comanda: ir al campo «Mesa rápida».
+    // Los diálogos internos tienen <section role="dialog"> dentro de un padre [hidden].
+    // No basta con :not([hidden]) sobre la sección: detectaría ventanas cerradas.
+    function hayVentanaFlotanteSalonAbierta() {
+        var dialogos = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+        for (var i = 0; i < dialogos.length; i++) {
+            var dialogo = dialogos[i];
+            if (dialogo === modalComanda) continue; // Se comprueba con modalEstaAbierto().
+            if (dialogo.closest('[hidden],[aria-hidden="true"]')) continue;
+            if (dialogo.getClientRects().length > 0) return true;
+        }
+        return false;
+    }
     document.addEventListener("keydown", function (event) {
         if (event.key !== "Enter" || event.repeat || event.altKey || event.ctrlKey ||
-            event.metaKey || event.shiftKey || modalEstaAbierto() || enviando ||
-            (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible())) return;
+            event.metaKey || event.shiftKey || !inputMesaRapida ||
+            modalEstaAbierto() || enviando ||
+            (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible()) ||
+            hayVentanaFlotanteSalonAbierta() ||
+            document.querySelector('#salon-menu-herramientas[open]')) return;
+
         var objetivo = event.target;
-        if (objetivo === inputMesaRapida) return; // Enter acá abre la mesa elegida.
-        if (objetivo && objetivo.closest && objetivo.closest(
+        if (objetivo === inputMesaRapida) return; // En este campo Enter abre la mesa escrita.
+
+        // Se permite Enter aunque haya quedado seleccionado un botón de la grilla.
+        // Un botón de la grilla NO debe abrir su mesa al pulsar Enter: debe ir al número.
+        var esBotonDeMesa = objetivo && objetivo.closest && objetivo.closest('.salon-pos__mesa');
+        if (!esBotonDeMesa && objetivo && objetivo.closest && objetivo.closest(
                 'input,textarea,select,button,a,summary,[contenteditable="true"],[role="dialog"]')) return;
-        // Otras ventanas internas también tienen sus propios controles.
-        if (document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])')) return;
+
         event.preventDefault();
         event.stopPropagation();
-        enfocarMesaRapida();
+        inputMesaRapida.focus({preventScroll: true});
+        inputMesaRapida.select();
     });
     if (inputMesaRapida) {
         inputMesaRapida.addEventListener("keydown", function (event) {
