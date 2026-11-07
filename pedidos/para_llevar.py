@@ -200,6 +200,9 @@ def pedidos_para_llevar(request):
     if request.method == 'GET':
         recientes = timezone.now() - timedelta(days=1)
         qs = (Pedido.objects.filter(tipo_entrega='para_llevar', para_llevar__isnull=False)
+              # Historial ya cerrado queda oculto; pedidos activos siguen a la vista
+              # aunque su cobro pertenezca a un turno ya cerrado.
+              .filter(Q(archivado_ventas=False) | Q(estado__in=['pendiente', 'preparacion', 'listo']))
               .filter(Q(tipo_pago=SIN_COBRAR) | Q(fecha_creacion__gte=recientes))
               .select_related('para_llevar').prefetch_related('items').order_by('-id')[:60])
         return JsonResponse({'status': 'ok', 'pedidos': [_serialize(p) for p in qs],

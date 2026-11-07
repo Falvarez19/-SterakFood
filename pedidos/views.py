@@ -1484,13 +1484,13 @@ def api_resumen_ventas(request):
     pedidos_validos = (
         Pedido.objects
         .filter(archivado_ventas=False)
-        .exclude(estado='cancelado')
-        .exclude(tipo_pago='ticket_salon_temporal')
-        .exclude(tipo_pago='pendiente_para_llevar')  # Nunca contar pedidos aún sin cobrar
-        .exclude(
-            Q(tipo_pago__in=['mercadopago', 'nave'])
-            & Q(estado='pendiente')
+        .filter(
+            Q(estado__in=['listo', 'entregado']) |
+            Q(estado='preparacion', tipo_entrega='para_llevar',
+              tipo_pago__in=['efectivo', 'debito', 'mercadopago'])
         )
+        .exclude(tipo_pago='ticket_salon_temporal')
+        .exclude(tipo_pago='pendiente_para_llevar')
     )
 
     datos_mostradores = []
@@ -2241,7 +2241,7 @@ def pedidos_del_panel():
     """
     return (
         Pedido.objects
-        .filter(archivado_ventas=False)
+        .filter(Q(archivado_ventas=False) | Q(estado__in=['pendiente', 'preparacion']) | Q(estado='listo', tipo_entrega='para_llevar'))
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_entrega='mesa', nombre_cliente__istartswith='POS SALON')
     )
@@ -2324,10 +2324,15 @@ def saldar_cuenta_corriente(request, cuenta_id):
 
 # reiniciar_historial_ventas
 def reiniciar_historial_ventas(request):
-    """Archive completed sales in reports, without deleting any financial records.
+    """Cierra caja y limpia el historial OPERATIVO, sin borrar contabilidad.
 
-    NEVER touches CuentaCorriente, MovimientoCuentaCorriente, their comprobantes,
-    active web orders or print statuses. Does not erase fiscal documents or CAE.
+    Todas las ventas finalizadas se archivan, sin filtrar por efectivo,
+    debito, Mercado Pago, facturada o no facturada. Una venta ya cobrada
+    de Para llevar tambien puede archivarse si sigue en preparacion; su
+    comanda debe continuar visible hasta que sea entregada.
+
+    No modifica movimientos, saldos ni comprobantes de Cuenta Corriente,
+    facturas/CAE de ARCA, mesas abiertas ni trabajos de impresion.
     """
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -2336,39 +2341,57 @@ def reiniciar_historial_ventas(request):
     try:
         data = json.loads(request.body.decode('utf-8') or '{}')
     except (ValueError, UnicodeDecodeError):
-        return JsonResponse({'status': 'error', 'mensaje': 'Datos inválidos'}, status=400)
-    if data.get('confirmacion') != 'REINICIAR':
-        return JsonResponse({'status': 'error', 'mensaje': 'Escribí REINICIAR para confirmar'}, status=400)
+        return JsonResponse({'status': 'error', 'mensaje': 'Datos invalidos'}, status=400)
+    if str(data.get('confirmacion') or '').strip().upper() != 'CERRAR':
+        return JsonResponse({'status': 'error', 'mensaje': 'Escribi CERRAR para confirmar'}, status=400)
 
-    # Only completed and cancelled orders get hidden from current history.
-    # Pending/in-preparation web orders remain available to kitchen and staff.
+    # Una venta no se pierde por su medio de pago ni por tener factura fiscal.
+    # Los tickets temporales son controles de impresion, NO ventas.
+    # Los pedidos de Para llevar SIN COBRAR son deudas por cobrar: no archivarlos.
+    # Los QR pendientes/en preparacion quedan operativos, no se ocultan a cocina.
     with transaction.atomic():
-        candidatos = (Pedido.objects.select_for_update()
-                      .filter(archivado_ventas=False,
-                              estado__in=['listo', 'entregado', 'cancelado'])
-                      .exclude(tipo_pago='ticket_salon_temporal'))
-        # Lock and enumerate completed records to keep amount/count consistent.
-        # No aggregate over SELECT FOR UPDATE (PostgreSQL disallows that combination).
+        candidatos = (
+            Pedido.objects.select_for_update()
+            .filter(archivado_ventas=False)
+            .filter(
+                Q(estado__in=['listo', 'entregado', 'cancelado']) |
+                Q(estado='preparacion', tipo_entrega='para_llevar',
+                  tipo_pago__in=['efectivo', 'debito', 'mercadopago'])
+            )
+            .exclude(tipo_pago='ticket_salon_temporal')
+            .exclude(Q(tipo_pago='pendiente_para_llevar') & ~Q(estado='cancelado'))
+        )
         cantidad = 0
         total = Decimal('0.00')
         for estado, monto in candidatos.values_list('estado', 'total').iterator(chunk_size=500):
             cantidad += 1
             if estado != 'cancelado':
                 total += monto or Decimal('0.00')
-        # Keep even empty reset events to provide a reliable audit trail.
-        corte = CorteHistorialVentas.objects.create(
-            cantidad_pedidos=cantidad, total_archivado=total,
-            origen='salon_o_panel')
-        candidatos.update(archivado_ventas=True, corte_ventas=corte)
+
+        # Un segundo clic NO debe generar cortes vacios ni alterar registros.
+        corte_id = None
+        if cantidad:
+            corte = CorteHistorialVentas.objects.create(
+                cantidad_pedidos=cantidad, total_archivado=total,
+                origen='cierre_caja_manual',
+            )
+            candidatos.update(archivado_ventas=True, corte_ventas=corte)
+            corte_id = corte.pk
+
+        # Ordenes sin terminar o por cobrar siguen disponibles para operar.
+        pendientes = (Pedido.objects.filter(archivado_ventas=False)
+                      .filter(estado__in=['pendiente', 'preparacion'])
+                      .exclude(tipo_pago='ticket_salon_temporal').count())
 
     return JsonResponse({
         'status': 'ok',
-        'mensaje': 'Se reinició el historial visible de ventas. Los originales y cuentas corrientes siguen guardados.',
-        'corte_id': corte.pk,
+        'mensaje': 'Caja cerrada. Historial de ventas limpiado; cuentas corrientes y facturas conservadas.',
+        'corte_id': corte_id,
         'cantidad_archivada': cantidad,
         'total_archivado': str(total),
+        'pendientes_conservados': pendientes,
+        'sin_cambios': cantidad == 0,
     })
-
 
 
 # salon_resumen_ventas_api

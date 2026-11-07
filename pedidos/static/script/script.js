@@ -2168,62 +2168,11 @@ function cerrarCierreCaja() { document.getElementById('modalCierre').classList.r
 })();
 
 function confirmarCierreYLimpiar() {
-    // Cierre no destructivo: SOLO archiva ventas completadas, no borra libros ni cuentas.
     var boton = document.getElementById('sm-boton-cerrar-turno');
-    if (!boton || boton.disabled) return;
-    var destino = boton.getAttribute('data-reset-url');
-    if (!destino) return;
-    Swal.fire({
-        title: 'Cerrar turno',
-        html: 'Se archivarán las <b>ventas finalizadas</b> del historial visible. ' +
-              '<br>Las facturas ARCA, las cuentas corrientes, los movimientos y las mesas abiertas se conservan.' +
-              '<br><br>Escribí <b>CERRAR</b> para confirmar.',
-        icon: 'warning',
-        input: 'text',
-        inputPlaceholder: 'Escribí CERRAR',
-        inputAttributes: {autocomplete: 'off', spellcheck: 'false'},
-        showCancelButton: true,
-        confirmButtonText: 'Archivar ventas del turno',
-        cancelButtonText: 'Volver',
-        confirmButtonColor: '#ba3d3d',
-        background: 'var(--card-bg)',
-        color: 'var(--text-color)',
-        inputValidator: function(v) { if ((v || '').trim().toUpperCase() !== 'CERRAR') return 'Escribí CERRAR para continuar.'; },
-        showLoaderOnConfirm: true,
-        preConfirm: function() {
-            var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
-            var token = input ? input.value : '';
-            if (!token) {
-                var cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-                token = cookie ? decodeURIComponent(cookie[1]) : '';
-            }
-            return fetch(destino, {
-                method: 'POST', credentials: 'same-origin',
-                headers: {'Content-Type': 'application/json', 'X-CSRFToken': token, 'Accept': 'application/json'},
-                body: JSON.stringify({confirmacion: 'REINICIAR'})
-            }).then(function(r) {
-                return r.json().then(function(d) {
-                    if (!r.ok || d.status !== 'ok') throw new Error(d.mensaje || 'No se pudo cerrar el turno');
-                    return d;
-                });
-            }).catch(function(err) {
-                Swal.showValidationMessage(err.message || 'Fallo de conexión');
-                return false;
-            });
-        },
-        allowOutsideClick: function() { return !Swal.isLoading(); }
-    }).then(function(result) {
-        if (!result.isConfirmed || !result.value) return;
-        var n = Number(result.value.cantidad_archivada || 0);
-        document.getElementById('modalCierre')?.classList.remove('activo');
-        Swal.fire({
-            icon: 'success', title: 'Turno cerrado',
-            text: n + ' pedidos finalizados archivados. Facturas, cuentas y mesas abiertas conservadas.',
-            confirmButtonText: 'Volver al panel',
-            background: 'var(--card-bg)', color: 'var(--text-color)'
-        }).then(function() { window.location.reload(); });
-    });
+    if (!boton) return;
+    window.smCerrarCajaSeguro(boton.getAttribute('data-reset-url'), null, boton);
 }
+
 // ==========================================================================
 // # MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)
 // ==========================================================================
@@ -4490,7 +4439,7 @@ function eliminarOpinion(opinionId, url) {
             '<p id="sm-venta-nota" class="salon-ventas-nota">Los datos de las ventas se consultan a Render. Las mesas abiertas se leen de este navegador; todavía no están centralizadas.</p>' +
             '<div class="salon-ventas-acciones">' +
             '<button type="button" id="sm-refrescar-ventas" class="salon-pos__atajo">↻ Actualizar</button>' +
-            '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro" title="Apartar ventas finalizadas del historial visible; NO elimina documentos ni cuentas de deudores">🧹 Reiniciar historial</button></div>' +
+            '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro" title="Limpiar ventas del turno; conserva cuentas corrientes, facturas y pedidos activos">🧹 Cerrar caja y limpiar historial</button></div>' +
             '<small class="salon-ventas-advertencia">Se reinician los totales visibles y se ocultan ventas finalizadas anteriores. Los comprobantes y las cuentas de deudores quedan intactos. Esta opción no borra facturas fiscales.</small></div>';
         Swal.fire({title:'📊 Ventas y mesas',html:html,width:'660px',
             confirmButtonText:'Volver al salón',
@@ -6274,53 +6223,104 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 
 
-// v157: un solo botón de reinicio con doble clic de confirmación, sin cuadro modal.
-(function(){
+// Cierre de caja unificado: confirmacion escrita desde Dashboard y Salon.
+// No hay borrado de filas: se crea CorteHistorialVentas y se ocultan ventas del turno.
+(function () {
     'use strict';
-    function csrfToken(){
-        var input=document.querySelector('input[name="csrfmiddlewaretoken"]');
-        if(input&&input.value)return input.value;
-        var m=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-        return m?decodeURIComponent(m[1]):'';
+    var procesando = false;
+    function csrfToken() {
+        var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (input && input.value) return input.value;
+        var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
     }
-    window.smReiniciarHistorialVentas=function(url,alTerminar,boton){
-        if(!url||!boton)return;
-        if(boton.dataset.cargando==='1')return;
-        if(boton.dataset.confirmar!=='1'){
-            boton.dataset.confirmar='1';
-            boton.dataset.etiquetaOriginal=boton.textContent;
-            boton.textContent='¿Confirmar reinicio? Volvé a pulsar';
-            boton.title='Segundo clic: reinicia el historial visible; no elimina deudores ni ventas originales';
-            setTimeout(function(){
-                if(boton.isConnected&&boton.dataset.confirmar==='1'){
-                    boton.dataset.confirmar='0';boton.textContent=boton.dataset.etiquetaOriginal;
+    window.smCerrarCajaSeguro = function (url, alTerminar, boton) {
+        if (!url || procesando || !window.Swal) return;
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cerrar caja y limpiar historial',
+            html: 'Se limpiara el historial visible de <b>todas las ventas finalizadas</b>: efectivo, debito, Mercado Pago, facturadas y no facturadas.' +
+                '<br><br><b>Se conservan:</b> cuentas corrientes, comprobantes ARCA, registros originales, mesas abiertas y pedidos por preparar o cobrar.' +
+                '<br><br>Escribi <b>CERRAR</b> para confirmar.',
+            input: 'text',
+            inputPlaceholder: 'Escribi CERRAR',
+            inputAttributes: { autocomplete: 'off', spellcheck: 'false' },
+            showCancelButton: true,
+            confirmButtonText: 'Cerrar caja y limpiar',
+            cancelButtonText: 'Volver',
+            confirmButtonColor: '#ba3d3d',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)',
+            inputValidator: function (value) {
+                if ((value || '').trim().toUpperCase() !== 'CERRAR') {
+                    return 'Escribi CERRAR para continuar.';
                 }
-            },8000);
-            return;
-        }
-        boton.dataset.confirmar='0';boton.dataset.cargando='1';boton.disabled=true;
-        boton.textContent='Reiniciando...';
-        fetch(url,{method:'POST',credentials:'same-origin',
-            headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
-            body:JSON.stringify({confirmacion:'REINICIAR'})
-        }).then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');return d;});})
-          .then(function(d){
-              boton.dataset.cargando='0';
-              boton.textContent='✓ Historial reiniciado ('+d.cantidad_archivada+')';
-              if(typeof alTerminar==='function')alTerminar();
-              else window.location.reload();
-          }).catch(function(e){
-              boton.dataset.cargando='0';boton.disabled=false;
-              boton.textContent='Error: '+(e.message||'No se pudo reiniciar');
-              setTimeout(function(){if(boton.isConnected){boton.textContent=boton.dataset.etiquetaOriginal||'Reiniciar historial';}},5000);
-          });
-    };
-    document.addEventListener('DOMContentLoaded',function(){
-        var b=document.getElementById('sm-reiniciar-ventas-panel');
-        if(b)b.addEventListener('click',function(){
-            window.smReiniciarHistorialVentas(b.getAttribute('data-reset-url'),null,b);
+            },
+            showLoaderOnConfirm: true,
+            preConfirm: function () {
+                procesando = true;
+                if (boton) boton.disabled = true;
+                return fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken(),
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ confirmacion: 'CERRAR' })
+                }).then(function (response) {
+                    return response.json().then(function (data) {
+                        if (!response.ok || data.status !== 'ok') {
+                            throw new Error(data.mensaje || 'No se pudo cerrar la caja.');
+                        }
+                        return data;
+                    });
+                }).catch(function (err) {
+                    Swal.showValidationMessage(err.message || 'Fallo de conexion');
+                    return false;
+                }).finally(function () {
+                    procesando = false;
+                    if (boton) boton.disabled = false;
+                });
+            },
+            allowOutsideClick: function () { return !Swal.isLoading(); }
+        }).then(function (result) {
+            if (!result.isConfirmed || !result.value) return;
+            var data = result.value;
+            var cantidad = Number(data.cantidad_archivada || 0);
+            var pendientes = Number(data.pendientes_conservados || 0);
+            var texto = cantidad + ' operaciones retiradas del historial visible. ' +
+                'Las cuentas corrientes y facturas se conservaron.';
+            if (pendientes) texto += ' Quedan ' + pendientes + ' pedidos sin finalizar.';
+            var modal = document.getElementById('modalCierre');
+            if (modal) modal.classList.remove('activo');
+            Swal.fire({
+                icon: 'success', title: data.sin_cambios ? 'Historial ya limpio' : 'Caja cerrada',
+                text: texto, confirmButtonText: 'Continuar',
+                background: 'var(--card-bg)', color: 'var(--text-color)'
+            }).then(function () {
+                if (typeof alTerminar === 'function') alTerminar();
+                else window.location.reload();
+            });
         });
-    });
+    };
+    // Se conserva el nombre de esta funcion porque la usa la vista de Ventas del Salon.
+    window.smReiniciarHistorialVentas = function (url, alTerminar, boton) {
+        window.smCerrarCajaSeguro(url, alTerminar, boton);
+    };
+    function instalarBotonPanel() {
+        var boton = document.getElementById('sm-reiniciar-ventas-panel');
+        if (!boton) return;
+        boton.addEventListener('click', function () {
+            window.smCerrarCajaSeguro(boton.getAttribute('data-reset-url'), null, boton);
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', instalarBotonPanel);
+    } else {
+        instalarBotonPanel();
+    }
 })();
 
 // v157: impresión. Render guarda opciones, el agente Windows las consulta por clave.

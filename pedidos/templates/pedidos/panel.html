@@ -146,9 +146,9 @@
                 id="sm-reiniciar-ventas-panel"
                 data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
                 class="btn-panel btn-rojo"
-                title="Oculta las ventas finalizadas del historial y reportes actuales, sin borrar registros ni cuentas corrientes"
+                title="Limpiar todas las ventas finalizadas del historial visible; conservar cuentas corrientes y facturas"
             >
-                🧹 Reiniciar historial de ventas
+                🧹 Cerrar caja y limpiar historial
             </button>
         </div>
 
@@ -1454,9 +1454,9 @@
                     background-color: var(--error);
                 "
             >
-                📋 CERRAR TURNO · ARCHIVAR VENTAS
+                🧹 CERRAR CAJA Y LIMPIAR HISTORIAL
             </button>
-            <p class="sm-cierre-aviso">Archiva las ventas finalizadas del historial visible. No borra facturas, cuentas corrientes ni mesas abiertas.</p>
+            <p class="sm-cierre-aviso">Limpia el historial visible de todas las ventas finalizadas, sin importar el medio de pago ni la facturacion. Conserva las cuentas corrientes, comprobantes ARCA, mesas abiertas y pedidos activos.</p>
         </div>
     </div>
 </div>
