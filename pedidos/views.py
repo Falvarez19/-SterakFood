@@ -980,10 +980,11 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
 def eliminar_todo_historial(request):
-    # Compatibility for old bookmarked route: NEVER delete order history on GET.
-    # Reset uses a POST+CSRF+explicit confirmation, keeping originals for audit.
+    # Ruta histórica: NO se debe reiniciar el historial desde un enlace GET.
+    # Si alguien abre un marcador viejo, vuelve al panel sin ninguna mutación.
     if request.method == 'GET':
         return redirect('pedidos:panel_control')
+    # Compatibilidad para POST de clientes antiguos (misma validación CSRF, sesión y confirmación).
     return reiniciar_historial_ventas(request)
 
 
@@ -1482,6 +1483,7 @@ def api_resumen_ventas(request):
     # una cuenta del salón siguen quedando afuera del cierre.
     pedidos_validos = (
         Pedido.objects
+        .filter(archivado_ventas=False)
         .exclude(estado='cancelado')
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_pago='pendiente_para_llevar')  # Nunca contar pedidos aún sin cobrar

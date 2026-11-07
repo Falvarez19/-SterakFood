@@ -8904,3 +8904,248 @@ body[data-theme="light"] .navbar .logo-light { display: block !important; }
         background: rgba(5, 8, 10, .56);
     }
 }
+
+/* Interfaz web unificada con la navegación y la comanda del escritorio. */
+/* SAN MARTÍN POS — Cancelar una mesa vacía (no cancela ventas). */
+.salon-pos--clasico #salon-comanda-modal .salon-pos__cancelar-mesa-vacia {
+    display: inline-block;
+    margin-top: 7px;
+    padding: 6px 10px;
+    border: 1px solid rgba(239, 68, 68, .45);
+    border-radius: 9px;
+    background: rgba(239, 68, 68, .09);
+    color: #f89a9a;
+    font: inherit;
+    font-size: .70rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.salon-pos--clasico #salon-comanda-modal .salon-pos__cancelar-mesa-vacia:hover,
+.salon-pos--clasico #salon-comanda-modal .salon-pos__cancelar-mesa-vacia:focus-visible {
+    border-color: #f56565;
+    background: rgba(239, 68, 68, .16);
+    outline-offset: 2px;
+}
+@media (max-width: 620px) {
+    .salon-pos--clasico #salon-comanda-modal .salon-pos__cancelar-mesa-vacia {
+        font-size: .62rem;
+        white-space: normal;
+    }
+}
+
+
+/* San Martin POS Escritorio 2026-11-06: impresoras compactas, solo CSS externo. */
+.sm-impresoras__ventana--asistente{width:min(710px,100%);padding:20px}
+.sm-impresoras .sm-impresoras__form--compact,.sm-impresoras .sm-impresoras__form--asistente{display:flex;flex-direction:column;gap:11px}
+.sm-impresoras__ventana--asistente .sm-impresoras__cabecera{margin-bottom:12px}
+.sm-printer-compact-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sm-printer-compact-intro>div{display:flex;flex-direction:column;gap:3px;flex:1;min-width:190px}
+.sm-printer-compact-intro strong{font-size:.95rem}
+.sm-printer-compact-intro small{font-size:.77rem;opacity:.72;line-height:1.35}
+.sm-printer-compact-list{border:1px solid var(--borde,#494949);border-radius:11px;overflow:hidden}
+.sm-printer-compact-row{display:grid;grid-template-columns:minmax(105px,130px) minmax(120px,1fr) 82px;align-items:center;gap:13px;padding:11px 12px;background:var(--card-bg,#202020)}
+.sm-printer-compact-row+.sm-printer-compact-row{border-top:1px solid var(--borde,#3f3f3f)}
+.sm-printer-compact-sector{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sm-printer-compact-sector strong{font-size:.94rem}
+.sm-printer-compact-sector small{font-size:.72rem;opacity:.75}
+.sm-printer-compact-choice{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sm-impresoras .sm-printer-compact-choice select{min-height:38px;width:100%;box-sizing:border-box;padding:7px 9px;font-size:.85rem}
+.sm-printer-compact-current{font-size:.7rem;opacity:.73;overflow-wrap:anywhere}
+.sm-printer-compact-row>.sm-impresoras__btn{min-height:35px;padding:7px 9px;font-size:.79rem}
+.sm-printer-compact-search{font-size:.76rem;opacity:.8;margin:0;line-height:1.4}
+.sm-printer-compact-advanced{border:1px solid var(--borde,#454545);border-radius:9px;padding:0 12px}
+.sm-printer-compact-advanced summary{cursor:pointer;padding:11px 0;font-size:.8rem;font-weight:750;line-height:1.4}
+.sm-printer-compact-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:1px 0 12px}
+.sm-impresoras .sm-printer-compact-fields label{font-size:.77rem;min-width:0}
+.sm-impresoras .sm-printer-compact-fields input,.sm-impresoras .sm-printer-compact-fields select{min-height:38px;padding:7px 9px;font-size:.85rem}
+.sm-impresoras__ventana--asistente .sm-impresoras__local-toggle{padding:10px 12px;margin:0}
+.sm-impresoras__ventana--asistente .sm-impresoras__local-toggle strong{font-size:.84rem}
+.sm-impresoras__ventana--asistente .sm-impresoras__local-toggle small{font-size:.74rem;line-height:1.35}
+.sm-impresoras__ventana--asistente .sm-impresoras__acciones{margin-top:0}
+.sm-impresoras__ventana--asistente .sm-impresoras__acciones .sm-impresoras__btn--principal{flex:1}
+.sm-impresoras__ventana--asistente .sm-impresoras__nota-local{margin:10px 0 0;font-size:.73rem;opacity:.72;line-height:1.4}
+.sm-printer-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:610px){.sm-printer-compact-row{grid-template-columns:1fr 76px;gap:6px 10px}.sm-printer-compact-sector{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}.sm-printer-compact-choice{grid-column:1}.sm-printer-compact-row>.sm-impresoras__btn{grid-column:2}.sm-printer-compact-fields{grid-template-columns:1fr}}
+/* Ajuste fino de espacio y alineación del interruptor de seguridad. */
+.sm-impresoras__ventana--asistente .sm-printer-compact-row{padding:8px 12px;gap:9px 12px}
+.sm-impresoras__ventana--asistente .sm-printer-compact-search{font-size:.73rem}
+.sm-impresoras__ventana--asistente .sm-printer-setup-equipos{display:none}
+.sm-impresoras__ventana--asistente label.sm-impresoras__local-toggle{display:flex;flex-direction:row;align-items:center;gap:11px}
+.sm-impresoras__ventana--asistente label.sm-impresoras__local-toggle input{width:19px;height:19px;min-width:19px;flex:0 0 19px;margin:0}
+.sm-impresoras__ventana--asistente label.sm-impresoras__local-toggle span{display:flex;flex-direction:column;gap:2px;min-width:0}
+
+/* SAN MARTIN POS — NAV DE ESCRITORIO SIMPLIFICADA (2026-11-06)
+   Se aplica solo donde se usan estas clases. Sin CSS dentro de templates. */
+.panel-tabs--sm-simple {
+  position:relative; display:flex !important; align-items:center !important;
+  gap:8px !important; flex-wrap:wrap !important; overflow:visible !important;
+  padding:0 0 12px !important; border-bottom:1px solid var(--borde) !important;
+}
+.panel-tabs--sm-simple > .panel-tab-btn,
+.panel-tabs--sm-simple > .sm-panel-mas > summary {
+  display:inline-flex !important; justify-content:center; align-items:center;
+  min-height:39px; padding:9px 14px !important; margin:0 !important;
+  border:1px solid var(--borde) !important; border-radius:10px !important;
+  border-bottom:1px solid var(--borde) !important;
+  background:var(--card-bg) !important; color:var(--text-color) !important;
+  font-size:.85rem !important; font-weight:800 !important; line-height:1.2;
+  cursor:pointer; text-decoration:none !important; transition: background .16s, border-color .16s;
+}
+.panel-tabs--sm-simple > .panel-tab-btn:hover,
+.panel-tabs--sm-simple > .sm-panel-mas > summary:hover {
+  background:rgba(246,192,85,.10) !important; border-color:var(--dorado-sanmartin,#f6c055) !important;
+}
+.panel-tabs--sm-simple > .panel-tab-btn.active,
+.panel-tabs--sm-simple > .panel-tab-btn.is-active {
+  color:var(--dorado-sanmartin,#f6c055) !important;
+  border-color:var(--dorado-sanmartin,#f6c055) !important;
+  background:rgba(246,192,85,.11) !important;
+}
+.panel-tabs--sm-simple > .panel-tab-btn[hidden] {display:none !important}
+.panel-tabs--sm-simple .sm-panel-mas {position:relative; margin-left:auto; flex:0 0 auto;}
+.panel-tabs--sm-simple .sm-panel-mas > summary {list-style:none; gap:8px; user-select:none;}
+.panel-tabs--sm-simple .sm-panel-mas > summary::-webkit-details-marker {display:none;}
+.panel-tabs--sm-simple .sm-panel-mas[open] > summary,
+.panel-tabs--sm-simple .sm-panel-mas:has(.panel-tab-btn.active) > summary {
+  border-color:var(--dorado-sanmartin,#f6c055) !important;
+  color:var(--dorado-sanmartin,#f6c055) !important;
+}
+.sm-panel-mas__flecha {font-size:.7rem; color:var(--texto-mutado);}
+.panel-tabs--sm-simple .sm-panel-mas__lista {
+  position:absolute; right:0; top:calc(100% + 8px); z-index:1500;
+  display:grid; gap:3px; min-width:238px; max-height:min(490px,75vh); overflow:auto;
+  padding:9px; border:1px solid var(--borde); border-radius:13px;
+  background:var(--card-bg); box-shadow:0 18px 44px rgba(0,0,0,.30);
+}
+.panel-tabs--sm-simple .sm-panel-mas:not([open]) .sm-panel-mas__lista {display:none;}
+.panel-tabs--sm-simple .sm-panel-mas__grupo {
+  display:block; margin:7px 7px 3px; color:var(--texto-mutado);
+  font-size:.67rem; font-weight:900; letter-spacing:.08em; text-transform:uppercase;
+}
+.panel-tabs--sm-simple .sm-panel-mas__lista > .panel-tab-btn,
+.panel-tabs--sm-simple .sm-panel-mas__enlace-web {
+  display:flex !important; align-items:center; text-align:left !important;
+  width:100% !important; margin:0 !important; padding:11px 12px !important;
+  border:1px solid transparent !important; border-radius:9px !important;
+  background:transparent !important; color:var(--text-color) !important;
+  text-decoration:none; font-size:.81rem !important; font-weight:700 !important;
+  white-space:normal !important; cursor:pointer;
+}
+.panel-tabs--sm-simple .sm-panel-mas__lista > .panel-tab-btn:hover,
+.panel-tabs--sm-simple .sm-panel-mas__enlace-web:hover,
+.panel-tabs--sm-simple .sm-panel-mas__lista > .panel-tab-btn.active {
+  background:rgba(246,192,85,.10) !important; color:var(--dorado-sanmartin,#f6c055) !important;
+}
+.panel-tabs--sm-simple :is(button,a,summary):focus-visible {outline:2px solid var(--dorado-sanmartin,#f6c055);outline-offset:2px}
+.sm-panel-accesos {margin-top:17px;}
+.sm-panel-accesos__cabecera {display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:9px;}
+.sm-panel-accesos__cabecera h3 {font-size:1rem; margin:0;}
+.sm-panel-accesos__cabecera span {color:var(--texto-mutado); font-size:.77rem;}
+.sm-panel-accesos__grid {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px;}
+.sm-panel-acceso {
+  text-align:left; display:flex; flex-direction:column; align-items:flex-start; gap:5px;
+  min-height:110px; padding:14px; border:1px solid var(--borde); border-radius:12px;
+  color:var(--text-color); background:var(--card-bg); text-decoration:none; cursor:pointer;
+  font:inherit; box-sizing:border-box;
+}
+.sm-panel-acceso > span {font-size:1.3rem; line-height:1.2}
+.sm-panel-acceso strong {font-size:.85rem;}
+.sm-panel-acceso small {font-size:.72rem; color:var(--texto-mutado); line-height:1.35}
+.sm-panel-acceso:hover {border-color:var(--dorado-sanmartin,#f6c055); background:rgba(246,192,85,.08)}
+.sm-panel-acceso--principal {border-color:rgba(246,192,85,.55);}
+/* Salón: cuatro tareas frecuentes más acceso a teclado, ajustes agrupados aparte. */
+.salon-pos--clasico .salon-pos__barra-simple {gap:9px !important; margin-bottom:11px !important;}
+.salon-pos--clasico .salon-pos__barra-simple > .salon-pos__atajos {flex:1 1 auto !important; align-items:center; justify-content:flex-start !important; gap:7px !important;}
+.salon-pos--clasico .salon-pos__barra-simple .salon-pos__atajo {min-height:36px !important; padding:8px 12px !important; font-size:.78rem; font-weight:800;}
+.salon-pos--clasico .salon-pos__acciones-secundarias {display:flex; align-items:center; gap:8px; flex:0 0 auto;}
+.salon-pos--clasico .sm-salon-ir-mesa {
+  display:inline-flex; align-items:center; gap:9px; min-height:35px; padding:7px 10px;
+  background:rgba(246,192,85,.07); color:var(--text-color); border:1px solid rgba(246,192,85,.35);
+  border-radius:9px; font-size:.74rem; font-weight:800; cursor:pointer;
+}
+.salon-pos--clasico .sm-salon-ir-mesa:hover {background:rgba(246,192,85,.14);}
+.salon-pos--clasico .sm-salon-ir-mesa kbd {border:1px solid var(--borde); border-radius:5px; font-size:.66rem; padding:2px 5px; color:var(--texto-mutado); background:var(--card-bg)}
+.salon-pos--clasico .salon-pos__barra-simple .sm-salon-herramientas-grupo {
+  grid-column:1/-1; margin:4px 0 0; padding:5px 7px 2px;
+  font-size:.66rem; font-weight:900; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--texto-mutado); border-bottom:1px solid var(--borde);
+}
+.salon-pos--clasico .salon-pos__barra-simple .salon-pos__menu-herramientas .salon-pos__herramientas-grid {
+  width:min(610px,calc(100vw - 24px)); grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:6px !important; padding:11px !important;
+}
+.salon-pos--clasico .salon-pos__barra-simple .salon-pos__menu-herramientas .salon-pos__herramienta-boton {padding:8px 10px !important;}
+.salon-pos--clasico .salon-pos__barra-simple .salon-pos__menu-herramientas .salon-pos__herramienta-textos small {font-size:.65rem;}
+@media(max-width:950px){.sm-panel-accesos__grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:800px){
+  .panel-tabs--sm-simple .sm-panel-mas {margin-left:0;}
+  .salon-pos--clasico .salon-pos__acciones-secundarias {margin-left:auto;}
+  .salon-pos--clasico .salon-pos__barra-simple > .salon-pos__atajos {flex:1 1 100% !important;}
+}
+@media(max-width:590px){
+  .panel-tabs--sm-simple > .panel-tab-btn,.panel-tabs--sm-simple > .sm-panel-mas > summary {padding:8px 10px !important;font-size:.75rem !important;}
+  .sm-panel-accesos__grid {grid-template-columns:1fr;}
+  .salon-pos--clasico .sm-salon-ir-mesa kbd {display:none;}
+  .salon-pos--clasico .salon-pos__barra-simple .salon-pos__menu-herramientas .salon-pos__herramientas-grid {grid-template-columns:1fr !important;}
+}
+
+
+/* San Martín POS escritorio — Configuración sencilla y enlaces del Salón (2026-11-06).
+   HTML y JavaScript separados: no se modifica la lógica de cobro ni impresión. */
+#tab-config .sm-config-inicio {margin:6px 0 18px;padding:20px;border:1px solid var(--borde);border-radius:15px;background:var(--card-bg);}
+#tab-config .sm-config-inicio__encabezado h2 {font-size:1.42rem;margin:7px 0 5px;color:var(--text-color);}
+#tab-config .sm-config-inicio__encabezado p {color:var(--texto-mutado);font-size:.84rem;margin:0 0 16px;}
+#tab-config .sm-config-inicio__accesos {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+#tab-config .sm-config-acceso {text-decoration:none;min-width:0;min-height:116px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;padding:13px;border-radius:12px;background:var(--bg-color,var(--card-bg));color:var(--text-color);border:1px solid var(--borde);cursor:pointer;font:inherit;}
+#tab-config .sm-config-acceso > span {font-size:1.3rem;line-height:1.2;}
+#tab-config .sm-config-acceso strong {font-size:.85rem;line-height:1.25;}
+#tab-config .sm-config-acceso small {font-size:.71rem;line-height:1.35;color:var(--texto-mutado);}
+#tab-config .sm-config-acceso:hover, #tab-config .sm-config-acceso:focus-visible {border-color:var(--dorado-sanmartin,#f6c055);background:rgba(246,192,85,.08);}
+#tab-config .sm-config-acceso--impresora {border-color:rgba(246,192,85,.56);}
+#tab-config .sm-config-herramientas-extra {margin:0 0 18px;border:1px solid var(--borde);border-radius:12px;background:var(--card-bg);}
+#tab-config .sm-config-herramientas-extra > summary {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;cursor:pointer;padding:13px 16px;list-style:none;color:var(--text-color);font-size:.88rem;font-weight:800;}
+#tab-config .sm-config-herramientas-extra > summary::-webkit-details-marker {display:none;}
+#tab-config .sm-config-herramientas-extra > summary small {font-size:.69rem;color:var(--texto-mutado);font-weight:400;}
+#tab-config .sm-config-herramientas-extra[open] > summary {border-bottom:1px solid var(--borde);}
+#tab-config .sm-config-herramientas-extra > .sm-herramientas-central, #tab-config .sm-config-herramientas-extra > .sm-herramientas-operaciones {padding:12px 15px;margin:0;}
+#tab-config .sm-config-acordeon {margin:10px 0;border:1px solid var(--borde);border-radius:12px;background:var(--card-bg);overflow:hidden;}
+#tab-config .sm-config-acordeon > summary {padding:15px 17px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;color:var(--text-color);}
+#tab-config .sm-config-acordeon > summary::-webkit-details-marker {display:none;}
+#tab-config .sm-config-acordeon > summary span {font-size:.91rem;font-weight:850;}
+#tab-config .sm-config-acordeon > summary small {font-size:.72rem;font-weight:400;color:var(--texto-mutado);}
+#tab-config .sm-config-acordeon[open] > summary {border-bottom:1px solid var(--borde);background:rgba(246,192,85,.045);}
+#tab-config .sm-config-acordeon > .config-grupo {padding:14px 16px;margin:0;border:0;background:transparent;}
+#tab-config .sm-config-acordeon > .config-grupo + .config-grupo {border-top:1px solid var(--borde);}
+#tab-config .sm-config-acordeon :is(button,select,input,a,summary):focus-visible, #tab-config .sm-config-herramientas-extra summary:focus-visible {outline:2px solid var(--dorado-sanmartin,#f6c055);outline-offset:2px;}
+/* The two navigation buttons are always visible, not nested under Herramientas. */
+.salon-pos--clasico .salon-pos__barra-simple .sm-salon-link-rapido {display:inline-flex;align-items:center;justify-content:center;min-height:35px;white-space:nowrap;border:1px solid var(--borde);border-radius:9px;padding:7px 11px;text-decoration:none;color:var(--text-color);font-weight:800;font-size:.75rem;background:var(--card-bg);}
+.salon-pos--clasico .salon-pos__barra-simple .sm-salon-link-rapido:hover {border-color:var(--dorado-sanmartin,#f6c055);background:rgba(246,192,85,.10);}
+.salon-pos--clasico .salon-pos__barra-simple .sm-salon-link-rapido--principal {border-color:rgba(246,192,85,.48);}
+.salon-pos--clasico .salon-pos__barra-simple .salon-pos__acciones-secundarias {flex-wrap:wrap;justify-content:flex-end;}
+@media(max-width:1150px){#tab-config .sm-config-inicio__accesos {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:760px){#tab-config .sm-config-herramientas-extra > summary {display:block;}#tab-config .sm-config-herramientas-extra > summary small {display:block;margin-top:4px;}#tab-config .sm-config-acordeon > summary {flex-direction:column;align-items:flex-start;} .salon-pos--clasico .salon-pos__barra-simple .salon-pos__acciones-secundarias{justify-content:flex-start;}}
+@media(max-width:520px){#tab-config .sm-config-inicio__accesos {grid-template-columns:1fr;}#tab-config .sm-config-acceso{min-height:85px;}}
+
+
+.sm-cierre-aviso{margin:10px 0 0;font-size:.79rem;color:var(--texto-mutado);line-height:1.45;text-align:center;}
+
+/* WEB + ESCRITORIO: impresión compacta y editable en el servidor web. */
+.sm-impresoras__ventana--asistente .sm-printer-compact-row--web {
+  grid-template-columns: minmax(100px,135px) minmax(140px,1fr);
+}
+.sm-impresoras .sm-printer-compact-row--web .sm-printer-compact-choice input {
+  box-sizing:border-box; width:100%; min-width:0; min-height:38px;
+  padding:7px 10px; font-size:.88rem; border-radius:8px;
+  border:1px solid var(--borde,#555); background:var(--input-bg,#171717);
+  color:var(--text-color,#fff);
+}
+.sm-impresoras .sm-printer-compact-row--web .sm-printer-compact-choice input:focus-visible {
+  outline:2px solid var(--dorado-sanmartin,#f6c055); outline-offset:1px;
+}
+@media(max-width:610px){
+  .sm-impresoras__ventana--asistente .sm-printer-compact-row--web {
+    grid-template-columns:1fr;
+  }
+  .sm-impresoras__ventana--asistente .sm-printer-compact-row--web .sm-printer-compact-choice {grid-column:1;}
+}

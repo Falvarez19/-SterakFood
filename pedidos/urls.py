@@ -2,9 +2,12 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views, impresoras_views, fiscal_views, para_llevar
+from . import views, impresoras_views, fiscal_views, para_llevar, sync_menu_cloud
 app_name = 'pedidos'
 urlpatterns = [
+    # Solo lectura. Token Bearer en SM_CATALOGO_SYNC_TOKEN (variable en Render).
+    path('api/catalogo-buffet-escritorio/', sync_menu_cloud.catalogo_buffet_para_escritorio,
+         name='catalogo_buffet_escritorio'),
     path('salon/fiscal/emitir-manual/', fiscal_views.emitir_manual, name='fiscal_emitir_manual'),
     path('salon/fiscal/consultar/<int:factura_id>/', fiscal_views.consultar_incierta, name='fiscal_consultar_incierta'),
     path('api/tickets-fiscales-pendientes/', fiscal_views.tickets_fiscales_pendientes, name='tickets_fiscales_pendientes'),

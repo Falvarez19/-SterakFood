@@ -2137,72 +2137,60 @@ function abrirCierreCaja() {
 }
 function cerrarCierreCaja() { document.getElementById('modalCierre').classList.remove('activo'); }
 function confirmarCierreYLimpiar() {
-    // Cierre seguro: POST autenticado, token CSRF, confirmacion explicita.
-    const boton = document.getElementById('sm-boton-cerrar-turno');
+    // Cierre no destructivo: SOLO archiva ventas completadas, no borra libros ni cuentas.
+    var boton = document.getElementById('sm-boton-cerrar-turno');
     if (!boton || boton.disabled) return;
-    const destino = boton.getAttribute('data-reset-url');
+    var destino = boton.getAttribute('data-reset-url');
     if (!destino) return;
     Swal.fire({
         title: 'Cerrar turno',
-        html: 'Se archivaran las ventas finalizadas del historial visible.<br>' +
-              'Las facturas, cuentas corrientes y mesas abiertas se conservan.<br><br>' +
-              'Escribi <b>CERRAR</b> para confirmar.',
+        html: 'Se archivarán las <b>ventas finalizadas</b> del historial visible. ' +
+              '<br>Las facturas ARCA, las cuentas corrientes, los movimientos y las mesas abiertas se conservan.' +
+              '<br><br>Escribí <b>CERRAR</b> para confirmar.',
         icon: 'warning',
         input: 'text',
-        inputPlaceholder: 'CERRAR',
+        inputPlaceholder: 'Escribí CERRAR',
+        inputAttributes: {autocomplete: 'off', spellcheck: 'false'},
         showCancelButton: true,
         confirmButtonText: 'Archivar ventas del turno',
-        cancelButtonText: 'Cancelar',
+        cancelButtonText: 'Volver',
+        confirmButtonColor: '#ba3d3d',
+        background: 'var(--card-bg)',
+        color: 'var(--text-color)',
+        inputValidator: function(v) { if ((v || '').trim().toUpperCase() !== 'CERRAR') return 'Escribí CERRAR para continuar.'; },
         showLoaderOnConfirm: true,
-        inputValidator: function (texto) {
-            if ((texto || '').trim().toUpperCase() !== 'CERRAR') {
-                return 'Escribi CERRAR para continuar.';
-            }
-        },
-        preConfirm: function () {
-            const campo = document.querySelector('input[name="csrfmiddlewaretoken"]');
-            let csrf = campo ? campo.value : '';
-            if (!csrf) {
-                const cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-                csrf = cookie ? decodeURIComponent(cookie[1]) : '';
-            }
-            if (!csrf) {
-                Swal.showValidationMessage('No se encontro el token de seguridad. Recarga el Dashboard.');
-                return false;
+        preConfirm: function() {
+            var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+            var token = input ? input.value : '';
+            if (!token) {
+                var cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+                token = cookie ? decodeURIComponent(cookie[1]) : '';
             }
             return fetch(destino, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRFToken': csrf
-                },
+                method: 'POST', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': token, 'Accept': 'application/json'},
                 body: JSON.stringify({confirmacion: 'REINICIAR'})
-            }).then(function (respuesta) {
-                return respuesta.json().then(function (datos) {
-                    if (!respuesta.ok || datos.status !== 'ok') {
-                        throw new Error(datos.mensaje || 'No se pudo cerrar el turno');
-                    }
-                    return datos;
+            }).then(function(r) {
+                return r.json().then(function(d) {
+                    if (!r.ok || d.status !== 'ok') throw new Error(d.mensaje || 'No se pudo cerrar el turno');
+                    return d;
                 });
-            }).catch(function (error) {
-                Swal.showValidationMessage(error.message || 'Error de conexion');
+            }).catch(function(err) {
+                Swal.showValidationMessage(err.message || 'Fallo de conexión');
                 return false;
             });
         },
-        allowOutsideClick: function () { return !Swal.isLoading(); }
-    }).then(function (resultado) {
-        if (!resultado.isConfirmed || !resultado.value) return;
-        const modal = document.getElementById('modalCierre');
-        if (modal) modal.classList.remove('activo');
+        allowOutsideClick: function() { return !Swal.isLoading(); }
+    }).then(function(result) {
+        if (!result.isConfirmed || !result.value) return;
+        var n = Number(result.value.cantidad_archivada || 0);
+        document.getElementById('modalCierre')?.classList.remove('activo');
         Swal.fire({
-            icon: 'success',
-            title: 'Turno cerrado',
-            text: String(resultado.value.cantidad_archivada || 0) +
-                  ' pedidos archivados. La contabilidad se conserva.',
-            confirmButtonText: 'Volver al panel'
-        }).then(function () { window.location.reload(); });
+            icon: 'success', title: 'Turno cerrado',
+            text: n + ' pedidos finalizados archivados. Facturas, cuentas y mesas abiertas conservadas.',
+            confirmButtonText: 'Volver al panel',
+            background: 'var(--card-bg)', color: 'var(--text-color)'
+        }).then(function() { window.location.reload(); });
     });
 }
 // ==========================================================================
@@ -2725,6 +2713,7 @@ function eliminarOpinion(opinionId, url) {
     var mesaActual = cargarUltimaMesa();
     var sugerencias = [];
     var sugerenciaActiva = -1;
+    var navegandoSugerenciasConFlechas = false;
     var enviando = false;
     var modoParcial = false;
     var filaTeclado = 0;
@@ -3006,6 +2995,8 @@ function eliminarOpinion(opinionId, url) {
                     '<div class="salon-mozo-popup__ayuda">Podés escribir el número del mozo o elegirlo de la lista.</div>' +
                 '</div>',
             showCancelButton: true,
+            // Al cerrar el selector, no devolver el foco a la mesa del fondo.
+            returnFocus: false,
             confirmButtonText: 'Abrir mesa',
             cancelButtonText: 'Cancelar',
             confirmButtonColor: 'var(--verde-sanmartin)',
@@ -3013,6 +3004,11 @@ function eliminarOpinion(opinionId, url) {
             color: 'var(--text-color)',
             customClass: {
                 popup: 'salon-mozo-popup__swal'
+            },
+            didClose: function () {
+                // En la primera mesa, SweetAlert puede terminar de cerrar después de abrir la comanda.
+                // Reaplicar foco si ninguna persona empezó a usar otro campo de la comanda.
+                window.setTimeout(repararFocoComandaInicial, 0);
             },
             didOpen: function () {
                 var popup = Swal.getPopup();
@@ -3060,6 +3056,13 @@ function eliminarOpinion(opinionId, url) {
             if (!resultado.isConfirmed) {
                 mesaActual = null;
                 borrarMesaActualGuardada();
+                // Si se canceló la elección de mozo, limpiar únicamente el
+                // registro vacío recién abierto; nunca tocar consumos previos.
+                if (mesaVaciaSinMovimientos(cuenta, numeroMesa)) {
+                    delete cuentas[String(numeroMesa)];
+                    guardar();
+                    actualizarMesas();
+                }
                 enfocarMesaRapida();
                 return;
             }
@@ -3067,12 +3070,37 @@ function eliminarOpinion(opinionId, url) {
             finalizarAperturaMesa(cuenta);
         });
     }
-    function enfocarCantidad() {
+    function enfocarCantidad(forzarNavegacion) {
+        // En aperturas automaticas respetar el campo que eligio el operador.
+        // Pero si uso una flecha desde Mozo/Codigo, la navegacion es EXPLICITA:
+        // el foco debe poder abandonar ese campo, incluso si contiene texto.
+        var esFlechaExplicita = forzarNavegacion === true;
         window.setTimeout(function () {
-            if (!modalEstaAbierto() || !inputCant) return;
+            if (!modalEstaAbierto() || !inputCant || hayAlertaSobreComanda()) return;
+            if (!esFlechaExplicita && modalComanda &&
+                modalComanda.contains(document.activeElement) &&
+                document.activeElement !== inputCant) return;
             inputCant.focus({preventScroll: true});
             inputCant.select();
-        }, 30);
+        }, esFlechaExplicita ? 0 : 30);
+    }
+    // Desktop: al abrir la PRIMERA mesa el selector SweetAlert puede devolver
+    // el foco al botón de fondo. Reintentar brevemente, sin robarlo si el usuario
+    // ya está en Mozo, Código, botones o cualquier otro control de la comanda.
+    function repararFocoComandaInicial() {
+        if (!modalEstaAbierto() || !inputCant || hayAlertaSobreComanda()) return;
+        var activo = document.activeElement;
+        if (modalComanda && activo && modalComanda.contains(activo)) return;
+        if (inputCant.closest('[hidden], [inert]')) return;
+        inputCant.focus({preventScroll: true});
+        inputCant.select();
+    }
+    function programarFocoAlAbrirComanda() {
+        if (!root.hasAttribute('data-desktop-mode')) return;
+        window.requestAnimationFrame(repararFocoComandaInicial);
+        [100, 260, 480].forEach(function (ms) {
+            window.setTimeout(repararFocoComandaInicial, ms);
+        });
     }
     // Bloquea los controles que están detrás de la comanda (también para Tab).
     // No se aplica al resto del documento para permitir los avisos SweetAlert.
@@ -3106,12 +3134,13 @@ function eliminarOpinion(opinionId, url) {
         // un botón de la grilla se lo vuelva a llevar al fondo.
         if (inputCant) inputCant.focus({preventScroll: true});
         enfocarCantidad();
+        programarFocoAlAbrirComanda();
     }
     // Si otro script devuelve accidentalmente el foco al fondo, recuperarlo.
     document.addEventListener('focusin', function (event) {
         if (!modalEstaAbierto() || !modalComanda || hayAlertaSobreComanda()) return;
         if (modalComanda.contains(event.target)) return;
-        if (inputCant && !document.activeElement.closest('.swal2-container')) {
+        if (inputCant && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.swal2-container'))) {
             inputCant.focus({preventScroll: true});
         }
     });
@@ -3205,6 +3234,66 @@ function eliminarOpinion(opinionId, url) {
         }
         abrirSelectorMozoMesa(mesaActual, cuenta);
     }
+    // Cancelación SEGURA: retira del salón únicamente una mesa abierta por error,
+    // sin productos, tickets ni borradores fiscales. Nunca borra consumos/cobros.
+    function mesaVaciaSinMovimientos(cuenta, numeroMesa) {
+        if (!cuenta || !Array.isArray(cuenta.items)) return false;
+        if (cuenta.items.some(function (item) { return Number(item.cantidad || 0) > 0; })) return false;
+        if (Number(cuenta.total || 0) !== 0) return false;
+        if (cuenta.ticket_id || cuenta.ticket_estado || cuenta.ticket_firma || cuenta.ultimo_ticket_parcial_id) return false;
+        try {
+            if (localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numeroMesa)) return false;
+        } catch (_e) { return false; }
+        return true;
+    }
+    function cancelarMesaVacia() {
+        if (!mesaActual || enviando || respaldoBloqueado || !respaldoPreparado) return;
+        var numeroMesa = String(mesaActual);
+        var cuenta = cuentas[numeroMesa];
+        if (!mesaVaciaSinMovimientos(cuenta, numeroMesa)) {
+            Swal.fire({icon:'warning', title:'La mesa tiene movimientos',
+                text:'No se puede cancelar una mesa con productos, tickets o facturación. Cerrá este aviso sin borrar los consumos; para anulaciones con movimientos necesitamos un registro de auditoría.',
+                confirmButtonText:'Entendido', background:'var(--card-bg)',color:'var(--text-color)'});
+            return;
+        }
+        Swal.fire({icon:'question', title:'¿Cancelar mesa ' + numeroMesa + '?',
+            text:'Solo se quitará esta mesa vacía y su mozo asignado. No se registrará ninguna venta.',
+            showCancelButton:true, confirmButtonText:'Sí, cancelar mesa',
+            cancelButtonText:'Volver a la mesa', confirmButtonColor:'#b91c1c',
+            returnFocus:false, background:'var(--card-bg)',color:'var(--text-color)',
+            didClose: function () {
+                if (modalEstaAbierto()) repararFocoComandaInicial();
+                else enfocarMesaRapida();
+            }}
+        ).then(function (resultado) {
+            if (!resultado.isConfirmed || mesaActual !== numeroMesa) return;
+            // Revalidar: la cuenta podría haber cambiado mientras estaba el aviso.
+            if (!mesaVaciaSinMovimientos(cuentas[numeroMesa],numeroMesa) || respaldoBloqueado) return;
+            delete cuentas[numeroMesa];
+            mesaActual = null;
+            borrarMesaActualGuardada();
+            modoParcial = false;
+            filaTeclado = 0;
+            guardar(); // Respaldo SQLite + localStorage, sin modificar ventas.
+            if (modalComanda) {
+                modalComanda.classList.remove('is-open');
+                modalComanda.setAttribute('aria-hidden','true');
+            }
+            if (modalOverlay) {
+                modalOverlay.classList.remove('is-open');
+                modalOverlay.setAttribute('aria-hidden','true');
+            }
+            restaurarFondoComanda();
+            document.body.style.overflow = '';
+            actualizarMesas();
+            enfocarMesaRapida();
+        });
+    }
+    var btnCancelarMesaVacia = document.getElementById('btn-cancelar-mesa-vacia');
+    if (btnCancelarMesaVacia) {
+        btnCancelarMesaVacia.addEventListener('click', cancelarMesaVacia);
+    }
+
     function liberarMesaActual() {
         var numeroMesa = mesaActual;
         if (numeroMesa) {
@@ -3351,7 +3440,9 @@ function eliminarOpinion(opinionId, url) {
         inputCant.value = 1;
         buscador.value = "";
         cerrarSugerencias();
-        enfocarCantidad();
+        // El producto fue agregado desde Codigo: regresar a Cantidad para
+        // ingresar inmediatamente el siguiente renglon con el teclado.
+        enfocarCantidad(true);
     }
     function buscarProductos(texto) {
         texto = String(texto || "").trim().toLowerCase();
@@ -3382,6 +3473,7 @@ function eliminarOpinion(opinionId, url) {
     function cerrarSugerencias() {
         sugerencias = [];
         sugerenciaActiva = -1;
+        navegandoSugerenciasConFlechas = false;
         if (listaSugerencias) {
             listaSugerencias.innerHTML = "";
             listaSugerencias.classList.remove("is-visible");
@@ -4162,7 +4254,7 @@ function eliminarOpinion(opinionId, url) {
         selectorMozoMesa.addEventListener('keydown', function (event) {
             if (!modalEstaAbierto() || event.altKey || event.ctrlKey || event.metaKey) return;
             if (event.key === 'ArrowRight' || event.key === 'Enter') {
-                event.preventDefault(); event.stopPropagation(); enfocarCantidad();
+                event.preventDefault(); event.stopPropagation(); enfocarCantidad(true);
             }
         });
     }
@@ -4215,35 +4307,39 @@ function eliminarOpinion(opinionId, url) {
     }
     if (buscador) {
         buscador.addEventListener("input", function () {
+            navegandoSugerenciasConFlechas = false;
             sugerencias = buscarProductos(buscador.value);
             sugerenciaActiva = sugerencias.length ? 0 : -1;
             pintarSugerencias();
         });
         buscador.addEventListener("keydown", function (event) {
-            // Flecha izquierda vuelve a Cantidad solo al inicio del texto;
-            // Arriba vuelve si no hay sugerencias abiertas que recorrer.
-            if (!event.altKey && !event.ctrlKey && !event.metaKey &&
-                (event.key === 'ArrowLeft' && buscador.selectionStart === 0 && buscador.selectionEnd === 0 ||
-                 event.key === 'ArrowUp' && !(sugerencias.length && listaSugerencias && listaSugerencias.classList.contains('is-visible')))) {
-                event.preventDefault(); event.stopPropagation(); enfocarCantidad(); return;
+            if (event.altKey || event.ctrlKey || event.metaKey) return;
+            // Flecha IZQUIERDA siempre vuelve a Cantidad, aun con un codigo
+            // escrito, todo el texto seleccionado o sugerencias visibles.
+            // Arriba tambien vuelve, salvo si el operador ya empezo a recorrer
+            // las sugerencias con Abajo (en ese caso Arriba recorre la lista).
+            if (event.key === 'ArrowLeft' ||
+                (event.key === 'ArrowUp' && !navegandoSugerenciasConFlechas)) {
+                event.preventDefault();
+                event.stopPropagation();
+                cerrarSugerencias();
+                enfocarCantidad(true);
+                return;
             }
             if (event.key === "ArrowDown" && sugerencias.length) {
                 event.preventDefault();
                 event.stopPropagation();
+                navegandoSugerenciasConFlechas = true;
                 sugerenciaActiva++;
-                if (sugerenciaActiva >= sugerencias.length) {
-                    sugerenciaActiva = 0;
-                }
+                if (sugerenciaActiva >= sugerencias.length) sugerenciaActiva = 0;
                 pintarSugerencias();
                 return;
             }
-            if (event.key === "ArrowUp" && sugerencias.length) {
+            if (event.key === "ArrowUp" && sugerencias.length && navegandoSugerenciasConFlechas) {
                 event.preventDefault();
                 event.stopPropagation();
                 sugerenciaActiva--;
-                if (sugerenciaActiva < 0) {
-                    sugerenciaActiva = sugerencias.length - 1;
-                }
+                if (sugerenciaActiva < 0) sugerenciaActiva = sugerencias.length - 1;
                 pintarSugerencias();
                 return;
             }

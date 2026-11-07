@@ -9,6 +9,13 @@
     </a>
 {% endblock %}
 {% block content %}
+{% if sm_desktop_mode %}
+<section class="sm-escritorio-aviso" role="status">
+  PILOTO LOCAL · Las ventas acá no se sincronizan todavía con Render.
+  Pedidos QR: <a href="https://buffetclubsm.com.ar/dashboard/" target="_blank" rel="noopener noreferrer">habilitar/deshabilitar desde el panel online</a>.
+</section>
+{% endif %}
+
 <!-- # SONIDO DE NUEVO PEDIDO -->
 <audio
     id="audio-beep"
@@ -24,32 +31,31 @@
         Panel Buffet San Martín
     </h1>
 
-    <!-- # TABS -->
-    <div class="panel-tabs panel-tabs--moderno">
-        <button class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">🏠 Inicio</button>
-        <button class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">📝 Pedidos</button>
-        <a
-            href="{% url 'pedidos:salon' %}"
-            class="panel-tab-btn"
-            {% if not salon_habilitado %}hidden{% endif %}
-            style="text-decoration: none; display: inline-flex; align-items: center;"
-        >
-            🧾 Salón POS
-        </a>
-        {% if sm_local_mode %}
-        <button class="panel-tab-btn" onclick="abrirTab('qr', this)" id="btn-tab-qr">📲 Pedidos QR</button>
-        {% endif %}
-        <button class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">🍔 Menú</button>
-        <button class="panel-tab-btn" onclick="abrirTab('mostradores', this)" id="btn-tab-mostradores">🏪 Mostradores</button>
-        <button class="panel-tab-btn" onclick="abrirTab('opiniones', this)" id="btn-tab-opiniones">
-            💬 Opiniones
-            {% if opiniones_no_leidas %}
-                <span class="opiniones-badge">{{ opiniones_no_leidas }}</span>
-            {% endif %}
-        </button>
-        <button class="panel-tab-btn" onclick="abrirTab('cuentas', this)" id="btn-tab-cuentas">💳 Cuentas</button>
-        <button class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">⚙️ Configuración</button>
-    </div>
+    <!-- Navegación simplificada web y escritorio; mismos IDs y abrirTab. -->
+    <nav class="panel-tabs panel-tabs--moderno panel-tabs--sm-simple" aria-label="Secciones del panel">
+        <button type="button" class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">🏠 Inicio</button>
+        <a href="{% url 'pedidos:salon' %}" class="panel-tab-btn panel-tab-btn--salon"
+           {% if not salon_habilitado %}hidden{% endif %}>🍽 Salón POS</a>
+        <button type="button" class="panel-tab-btn" onclick="abrirTab('cuentas', this)" id="btn-tab-cuentas">💳 Cuentas</button>
+        <button type="button" class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">🍔 Menú</button>
+        <details class="sm-panel-mas" id="sm-panel-mas">
+            <summary aria-label="Abrir más secciones del panel">☰ Más <span class="sm-panel-mas__flecha" aria-hidden="true">▾</span></summary>
+            <div class="sm-panel-mas__lista">
+                <span class="sm-panel-mas__grupo">Operaciones</span>
+                <button type="button" class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">📝 Pedidos</button>
+                <button type="button" class="panel-tab-btn" onclick="abrirTab('opiniones', this)" id="btn-tab-opiniones">💬 Opiniones
+                    {% if opiniones_no_leidas %}<span class="opiniones-badge">{{ opiniones_no_leidas }}</span>{% endif %}
+                </button>
+                <span class="sm-panel-mas__grupo">Administración</span>
+                <button type="button" class="panel-tab-btn" onclick="abrirTab('mostradores', this)" id="btn-tab-mostradores">🏪 Mostradores</button>
+                <button type="button" class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">⚙ Configuración</button>
+                {% if sm_local_mode %}
+                <a class="sm-panel-mas__enlace-web" href="https://buffetclubsm.com.ar/dashboard/"
+                   target="_blank" rel="noopener noreferrer">📲 Pedidos QR · Render <span aria-hidden="true">↗</span></a>
+                {% endif %}
+            </div>
+        </details>
+    </nav>
 
     {# Módulo local QR retirado: web exclusivamente en Render. #}
 
@@ -60,11 +66,11 @@
                 <div>
                     <span class="categoria-kicker">VISTA RÁPIDA</span>
                     <h2>Panel del día</h2>
-                    <p>Resumen general. Para navegar usá solo las pestañas de abajo.</p>
+                    <p>El estado del negocio y tus acciones más utilizadas, sin buscar entre tantas pestañas.</p>
                 </div>
 
                 {% if sm_local_mode %}
-                <div class="panel-inicio-v4__estado">🖥️ POS local · <span id="smqr-home-sync">Pedidos QR: esperando sincronización</span></div>
+                <div class="panel-inicio-v4__estado">🖥️ POS local · Pedidos QR se administran en Render</div>
                 {% else %}
                 <div class="panel-inicio-v4__estado {% if buffet_habilitado %}is-online{% else %}is-offline{% endif %}">
                     {% if buffet_habilitado %}
@@ -102,6 +108,21 @@
                 </article>
             </div>
 
+        </section>
+        <section class="sm-panel-accesos" aria-label="Accesos rápidos del panel">
+            <div class="sm-panel-accesos__cabecera"><h3>Accesos rápidos</h3><span>Lo que más usás durante el turno</span></div>
+            <div class="sm-panel-accesos__grid">
+                {% if salon_habilitado %}
+                <a class="sm-panel-acceso sm-panel-acceso--principal" href="{% url 'pedidos:salon' %}"><span>🍽</span><strong>Entrar al Salón</strong><small>Mesas, cobros y Para llevar</small></a>
+                {% endif %}
+                <button type="button" class="sm-panel-acceso" data-sm-panel-tab="menu"><span>🍔</span><strong>Editar menú</strong><small>Productos y precios</small></button>
+                <button type="button" class="sm-panel-acceso" data-sm-panel-tab="cuentas"><span>💳</span><strong>Ver cuentas</strong><small>Clientes y saldos</small></button>
+                {% if sm_local_mode %}
+                <a class="sm-panel-acceso" href="https://buffetclubsm.com.ar/dashboard/" target="_blank" rel="noopener noreferrer"><span>📲</span><strong>Pedidos QR</strong><small>Habilitar o pausar en Render ↗</small></a>
+                {% else %}
+                <button type="button" class="sm-panel-acceso" data-sm-panel-tab="pedidos"><span>📝</span><strong>Ver pedidos</strong><small>Pedidos recibidos</small></button>
+                {% endif %}
+            </div>
         </section>
     </div>
 
@@ -813,6 +834,69 @@
 
     <!-- # TAB HERRAMIENTAS: mantiene ID tab-config por compatibilidad -->
     <div id="tab-config" class="tab-content">
+    <!-- Configuración guiada: accesos visibles; los detalles técnicos quedan plegados. -->
+    <section class="sm-config-inicio" aria-labelledby="sm-config-inicio-titulo">
+        <div class="sm-config-inicio__encabezado">
+            <span class="categoria-kicker">TODO EN UN SOLO LUGAR</span>
+            <h2 id="sm-config-inicio-titulo">⚙ Configuración sencilla</h2>
+            <p>Elegí lo que querés hacer. El resto de las opciones queda guardado en secciones desplegables.</p>
+        </div>
+        <div class="sm-config-inicio__accesos">
+            <button type="button" class="sm-config-acceso sm-config-acceso--impresora" data-sm-config-open="impresoras" aria-controls="sm-impresoras-dialogo">
+                <span aria-hidden="true">🖨</span><strong>Impresoras</strong><small>Caja USB, cocina y barra · elegir y probar</small>
+            </button>
+            {% if sm_local_mode %}
+            <button type="button" class="sm-config-acceso" data-sm-menu-ir-a-sync>
+                <span aria-hidden="true">🔄</span><strong>Actualizar menú</strong><small>Traer productos y precios desde Render</small>
+            </button>
+            {% endif %}
+            <button type="button" class="sm-config-acceso" data-sm-panel-tab="menu">
+                <span aria-hidden="true">🍔</span><strong>Editar productos</strong><small>Menú, precios y disponibilidad</small>
+            </button>
+            <a class="sm-config-acceso" href="{% url 'pedidos:inicio' %}" target="_blank" rel="noopener noreferrer" data-sm-public-menu>
+                <span aria-hidden="true">📖</span><strong>Ver menú público</strong><small>La carta real que ven los clientes</small>
+            </a>
+            {% if sm_local_mode %}
+            <a class="sm-config-acceso" href="https://buffetclubsm.com.ar/dashboard/" target="_blank" rel="noopener noreferrer">
+                <span aria-hidden="true">📲</span><strong>Pedidos QR</strong><small>Habilitar o pausar desde Render · requiere internet</small>
+            </a>
+            {% else %}
+            <button type="button" class="sm-config-acceso" data-sm-config-open="ventas">
+                <span aria-hidden="true">📲</span><strong>Pedidos online</strong><small>Activar, pausar y descuentos</small>
+            </button>
+            {% endif %}
+        </div>
+    </section>
+    {% if sm_local_mode %}
+    <section class="sm-menu-sync" id="sm-menu-sync" data-endpoint="{% url 'pedidos:sincronizacion_menu' %}"
+             aria-labelledby="sm-menu-sync-title">
+        <div class="sm-menu-sync__cabecera">
+            <div>
+                <span class="categoria-kicker">MENÚ REAL DEL BUFFET</span>
+                <h3 id="sm-menu-sync-title">🔄 Actualizar menú desde Render</h3>
+                <p>Descargá platos, precios, códigos, categorías y opciones. No se copian ventas ni mesas.</p>
+            </div>
+            <button class="sm-menu-sync__actualizar" type="button" id="sm-menu-sync-ahora">Actualizar ahora</button>
+        </div>
+        <div class="sm-menu-sync__estado" id="sm-menu-sync-estado" role="status" aria-live="polite">Consultando estado...</div>
+        <details class="sm-menu-sync__clave">
+            <summary>🔑 Configurar clave de Render (una sola vez)</summary>
+            <div class="sm-menu-sync__clave-fila">
+                <label for="sm-menu-sync-token">Clave de sincronización</label>
+                <input type="password" id="sm-menu-sync-token" autocomplete="off" spellcheck="false"
+                       placeholder="Pegá la clave que configuraste en Render">
+                <button type="button" id="sm-menu-sync-guardar">Guardar clave</button>
+            </div>
+            <p>La clave se guarda únicamente en esta PC, no en el ZIP ni en el navegador.</p>
+        </details>
+        <label class="sm-menu-sync__automatico">
+            <input type="checkbox" id="sm-menu-sync-auto"> Actualizar al iniciar el programa (si hay internet)
+        </label>
+        <small>Los pedidos QR se siguen habilitando y deshabilitando desde Render. No se sincronizan ventas.</small>
+    </section>
+    {% endif %}
+    <details class="sm-config-herramientas-extra" id="sm-config-herramientas-extra">
+        <summary><span>🧰 Más herramientas y administración</span><small>Mozos, precios internos, importar códigos, respaldo y cierre de caja</small></summary>
         <section id="sm-herramientas-central" class="sm-herramientas-central" aria-labelledby="sm-herramientas-title">
             <div class="sm-herramientas-central__titulo">
                 <div>
@@ -832,18 +916,18 @@
                 <button type="button" data-salon-tool-open="importar" aria-controls="salon-tool-dialog-importar" aria-haspopup="dialog">
                     <b>📋 Importar códigos</b><small>Importar catálogo CSV del POS anterior</small>
                 </button>
-                <a href="#sm-impresoras-panel">
+                <button type="button" data-sm-config-open="impresoras">
                     <b>🖨 Impresoras</b><small>Caja, cocina, barra y vinculación de esta PC</small>
-                </a>
+                </button>
                 <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu">
                     <b>🍔 Menú web</b><small>Precios y productos del menú QR</small>
                 </a>
                 <a href="{% url 'pedidos:fiscal_preparacion' %}">
                     <b>🧾 Preparación fiscal</b><small>Solo borradores, sin emitir comprobantes</small>
                 </a>
-                <a href="#sm-ajustes-sistema">
+                <button type="button" data-sm-config-open="ventas">
                     <b>⚙ Ajustes del sistema</b><small>Pedidos online, descuentos y funciones activas</small>
-                </a>
+                </button>
             </div>
             <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
         </section>
@@ -873,6 +957,8 @@
                 </div>
             </div>
         </section>
+
+    </details>
 
     <div id="salon-tool-dialog-mozos" class="salon-pos__tool-overlay" data-salon-tool-dialog="mozos" aria-hidden="true" hidden>
       <button type="button" class="salon-pos__tool-fondo" data-salon-tool-close="mozos" tabindex="-1" aria-label="Cerrar"></button>
@@ -985,9 +1071,9 @@
             <form id="config-csrf-form" hidden>{% csrf_token %}</form>
             <div class="config-sistema__header">
                 <div>
-                    <span class="categoria-kicker">AJUSTES GENERALES</span>
-                    <h2>Funciones del sistema</h2>
-                    <p>Activá o desactivá las funciones más usadas sin tocar código.</p>
+                    <span class="categoria-kicker">IMPRESIÓN Y PREFERENCIAS</span>
+                    <h2>Impresoras y otros ajustes</h2>
+                    <p>Configurá las ticketeras acá. Los cambios menos frecuentes están agrupados más abajo.</p>
                 </div>
                 <span id="config-estado-guardado" class="config-guardado" aria-live="polite"></span>
             </div>
@@ -996,6 +1082,7 @@
             <div id="sm-impresoras-panel" class="sm-impresoras"
                  data-leer="{% url 'pedidos:impresoras_obtener' %}"
                  data-guardar="{% url 'pedidos:impresoras_guardar' %}"
+                 {% if sm_local_mode %}data-probar="{% url 'pedidos:impresoras_probar' %}" data-buscar="{% url 'pedidos:impresoras_buscar' %}"{% endif %}
                  data-vincular="{% url 'pedidos:impresoras_vincular' %}">
                 <div class="sm-impresoras__resumen">
                     <div class="sm-impresoras__resumen-icono" aria-hidden="true">🖨</div>
@@ -1010,58 +1097,143 @@
                 <div id="sm-impresoras-dialogo" class="sm-impresoras__overlay" hidden>
                     <button type="button" class="sm-impresoras__fondo" data-impresoras-cerrar
                             tabindex="-1" aria-label="Cerrar configuración"></button>
-                    <section class="sm-impresoras__ventana" role="dialog" aria-modal="true"
+                    <section class="sm-impresoras__ventana sm-impresoras__ventana--asistente" role="dialog" aria-modal="true"
                              aria-labelledby="sm-impresoras-titulo">
                         <header class="sm-impresoras__cabecera">
                             <div>
                                 <span class="sm-impresoras__kicker">HERRAMIENTAS · IMPRESIÓN</span>
                                 <h3 id="sm-impresoras-titulo">Configurar impresoras</h3>
-                                <p>Elegí los destinos de impresión. La PC vinculada recibirá estos ajustes.</p>
+                                <p>{% if sm_local_mode %}Elegí Caja, Cocina y Barra; probá y guardá.{% else %}Elegí los destinos de impresión. La PC vinculada recibirá estos ajustes.{% endif %}</p>
                             </div>
                             <button type="button" class="sm-impresoras__cerrar" data-impresoras-cerrar
                                     aria-label="Cerrar ventana">×</button>
                         </header>
-                        <form id="sm-impresoras-form" class="sm-impresoras__form">
-                            <label>Impresora de caja <small>Nombre exacto en Windows</small>
-                                <input name="caja_windows" maxlength="120" placeholder="FACTURA_PYTHON"
-                                       autocomplete="off" required></label>
-                            <label>Ancho del ticket <small>Caracteres por línea</small>
-                                <select name="ancho_ticket"><option value="32">32</option><option value="42">42</option><option value="48">48</option></select></label>
-                            <label>Impresora de cocina <small>Dirección IP</small>
-                                <input name="ip_cocina" placeholder="192.168.200.250" required inputmode="decimal"></label>
-                            <label>Impresora de barra <small>Dirección IP</small>
-                                <input name="ip_barra" placeholder="192.168.200.198" required inputmode="decimal"></label>
+                        <form id="sm-impresoras-form" class="sm-impresoras__form sm-impresoras__form--asistente">
+                            {% if sm_local_mode %}
+                            <div class="sm-printer-compact-intro">
+                                <div><strong>Elegí y probá cada ticketera</strong><small>Una fila por sector. No hace falta tocar IPs si la impresora aparece en la lista.</small></div>
+                                <button type="button" id="sm-impresoras-buscar-red" class="sm-impresoras__btn sm-impresoras__btn--secundario">⌕ Buscar en red</button>
+                            </div>
+                            <div class="sm-printer-compact-list">
+                                <div class="sm-printer-compact-row">
+                                    <div class="sm-printer-compact-sector"><strong>🧾 Caja</strong><small>USB · Windows</small></div>
+                                    <div class="sm-printer-compact-choice">
+                                        <label for="sm-impresoras-caja-select" class="sm-printer-visually-hidden">Elegir impresora USB de caja</label>
+                                        <select id="sm-impresoras-caja-select" aria-label="Ticketera USB de caja"><option value="">Buscando impresoras de Windows...</option></select>
+                                        <small id="sm-printer-actual-caja" class="sm-printer-compact-current">Sin configurar</small>
+                                    </div>
+                                    <button type="button" data-probar-impresora="caja" class="sm-impresoras__btn sm-impresoras__btn--secundario">Probar</button>
+                                </div>
+                                <div class="sm-printer-compact-row">
+                                    <div class="sm-printer-compact-sector"><strong>🍳 Cocina</strong><small>Red local</small></div>
+                                    <div class="sm-printer-compact-choice">
+                                        <label for="sm-impresoras-cocina-select" class="sm-printer-visually-hidden">Elegir impresora de cocina en red</label>
+                                        <select id="sm-impresoras-cocina-select" aria-label="Ticketera de cocina"><option value="">— Buscar en red o configurar IP —</option></select>
+                                        <small id="sm-printer-actual-cocina" class="sm-printer-compact-current">Sin configurar</small>
+                                    </div>
+                                    <button type="button" data-probar-impresora="cocina" class="sm-impresoras__btn sm-impresoras__btn--secundario">Probar</button>
+                                </div>
+                                <div class="sm-printer-compact-row">
+                                    <div class="sm-printer-compact-sector"><strong>🥤 Barra</strong><small>Red local</small></div>
+                                    <div class="sm-printer-compact-choice">
+                                        <label for="sm-impresoras-barra-select" class="sm-printer-visually-hidden">Elegir impresora de barra en red</label>
+                                        <select id="sm-impresoras-barra-select" aria-label="Ticketera de barra"><option value="">— Buscar en red o configurar IP —</option></select>
+                                        <small id="sm-printer-actual-barra" class="sm-printer-compact-current">Sin configurar</small>
+                                    </div>
+                                    <button type="button" data-probar-impresora="barra" class="sm-impresoras__btn sm-impresoras__btn--secundario">Probar</button>
+                                </div>
+                            </div>
+                            <p id="sm-impresoras-busqueda-estado" class="sm-printer-compact-search" role="status" aria-live="polite">Para encontrar cocina y barra, pulsá «Buscar en red».</p>
+                            <div id="sm-impresoras-equipos" class="sm-printer-setup-equipos" hidden></div>
+                            <details id="sm-printer-advanced" class="sm-printer-compact-advanced">
+                                <summary>⚙ ¿No aparece una impresora? Configuración manual y ancho de papel</summary>
+                                <div class="sm-printer-compact-fields">
+                                    <label>Nombre de la ticketera de caja en Windows
+                                        <input name="caja_windows" maxlength="120" placeholder="Ej.: FACTURA_PYTHON" autocomplete="off">
+                                    </label>
+                                    <label>Dirección de cocina
+                                        <input name="ip_cocina" placeholder="Ej.: 192.168.1.250" inputmode="decimal">
+                                    </label>
+                                    <label>Dirección de barra
+                                        <input name="ip_barra" placeholder="Ej.: 192.168.1.198" inputmode="decimal">
+                                    </label>
+                                    <label>Ancho del ticket
+                                        <select name="ancho_ticket"><option value="32">58 mm · 32 caracteres</option><option value="42">80 mm · 42 caracteres</option><option value="48">80 mm · 48 caracteres</option></select>
+                                    </label>
+                                </div>
+                            </details>
+                            {% else %}
+                            <!-- En Render se guardan destinos para el agente de impresión de la PC.
+                                 No buscar ni imprimir directamente desde el servidor de nube. -->
+                            <div class="sm-printer-compact-intro">
+                                <div><strong>Tres destinos, una configuración</strong>
+                                <small>La PC vinculada recibe estos ajustes. Para detectar o probar equipos de la red, usá el POS de escritorio.</small></div>
+                            </div>
+                            <div class="sm-printer-compact-list" aria-label="Destinos de impresión">
+                                <div class="sm-printer-compact-row sm-printer-compact-row--web">
+                                    <div class="sm-printer-compact-sector"><strong>🧾 Caja</strong><small>USB de Windows</small></div>
+                                    <label class="sm-printer-compact-choice" for="sm-web-caja">
+                                        <span class="sm-printer-visually-hidden">Nombre de impresora de caja</span>
+                                        <input id="sm-web-caja" name="caja_windows" maxlength="120" placeholder="Nombre de Windows" required autocomplete="off">
+                                    </label>
+                                </div>
+                                <div class="sm-printer-compact-row sm-printer-compact-row--web">
+                                    <div class="sm-printer-compact-sector"><strong>🍳 Cocina</strong><small>Red Ethernet</small></div>
+                                    <label class="sm-printer-compact-choice" for="sm-web-cocina">
+                                        <span class="sm-printer-visually-hidden">IP de impresora de cocina</span>
+                                        <input id="sm-web-cocina" name="ip_cocina" placeholder="192.168.1.250" required inputmode="decimal">
+                                    </label>
+                                </div>
+                                <div class="sm-printer-compact-row sm-printer-compact-row--web">
+                                    <div class="sm-printer-compact-sector"><strong>🥤 Barra</strong><small>Red Ethernet</small></div>
+                                    <label class="sm-printer-compact-choice" for="sm-web-barra">
+                                        <span class="sm-printer-visually-hidden">IP de impresora de barra</span>
+                                        <input id="sm-web-barra" name="ip_barra" placeholder="192.168.1.198" required inputmode="decimal">
+                                    </label>
+                                </div>
+                            </div>
+                            <details class="sm-printer-compact-advanced">
+                                <summary>⚙ Opciones avanzadas · Ancho de ticket</summary>
+                                <div class="sm-printer-compact-fields">
+                                    <label>Formato de papel
+                                        <select name="ancho_ticket">
+                                            <option value="32">58 mm · 32 caracteres</option>
+                                            <option value="42">80 mm · 42 caracteres</option>
+                                            <option value="48">80 mm · 48 caracteres</option>
+                                        </select>
+                                    </label>
+                                </div>
+                            </details>
+                            {% endif %}
+                            {% if sm_local_mode %}
+                            <label class="sm-impresoras__local-toggle">
+                                <input name="impresion_local_activa" type="checkbox">
+                                <span><strong>Activar impresión automática de nuevas comandas</strong><small>Primero probá las 3 impresoras. Las comandas anteriores no se envían al activar.</small></span>
+                            </label>
+                            {% endif %}
+                            {% if not sm_local_mode %}
+                            <div class="sm-impresoras__pruebas">
+                                <span>La prueba de impresión sólo está disponible en el programa de escritorio.</span>
+                            </div>
+                            {% endif %}
                             <div class="sm-impresoras__acciones">
                                 <button type="submit" class="sm-impresoras__btn sm-impresoras__btn--principal">Guardar cambios</button>
-                                <button type="button" id="sm-impresoras-vincular" class="sm-impresoras__btn sm-impresoras__btn--secundario">Vincular PC / descargar clave</button>
+                                {% if not sm_local_mode %}<button type="button" id="sm-impresoras-vincular" class="sm-impresoras__btn sm-impresoras__btn--secundario">Vincular PC / descargar clave</button>{% endif %}
                             </div>
                         </form>
-                        <details class="sm-impresoras__ayuda">
+                        {% if not sm_local_mode %}<details class="sm-impresoras__ayuda">
                             <summary>¿Cómo vinculo esta computadora?</summary>
                             <p>Descargá la clave y guardala como <code>datos_locales\impresoras_config.json</code>
                                dentro de SisteMaSM. Reiniciá la ticketera si hace falta. No subas esa clave a GitHub.
                                Generar otra clave invalida la anterior.</p>
-                        </details>
+                        </details>{% else %}<p class="sm-impresoras__nota-local">Antes de habilitar, usá «Probar» en cada sector y comprobá el papel. Las comandas de cocina y barra no incluyen precios.</p>{% endif %}
                         <div id="sm-impresoras-mensaje" role="status" aria-live="polite"></div>
                     </section>
                 </div>
             </div>
 
-            <div class="config-ayuda-v2">
-                <div>
-                    <strong>🟢 Pedidos online</strong>
-                    <span>Activa o pausa el menú público.</span>
-                </div>
-                <div>
-                    <strong>💵 Descuento</strong>
-                    <span>Solo se aplica al pago en efectivo.</span>
-                </div>
-                <div>
-                    <strong>🔒 Solo control manual</strong>
-                    <span>Cerrar la pestaña o quedarse sin internet no pausa ni cancela pedidos.</span>
-                </div>
-            </div>
-
+            <details class="sm-config-acordeon" id="sm-config-ventas">
+                <summary><span>💳 Ventas y pedidos</span><small>Descuento en efectivo y pedidos online</small></summary>
             <div class="config-grupo">
                 <h3>🛒 Ventas</h3>
                 {% if sm_local_mode %}
@@ -1092,6 +1264,9 @@
                 <p>La web pública mantiene el estado de pedidos que elegiste manualmente. Si no hay internet en el buffet, los pedidos web pueden seguir entrando a Render y no serán visibles localmente hasta volver la conexión. Los pedidos ya creados no se cancelan al pausar.</p>
             </div>
 
+            </details>
+            <details class="sm-config-acordeon" id="sm-config-menu">
+                <summary><span>🍔 Menú público</span><small>Promociones y fotos de bienvenida</small></summary>
             <div class="config-grupo">
                 <h3>🍔 Menú público</h3>
                 <label class="config-fila">
@@ -1182,6 +1357,9 @@
             </div>
 
 
+            </details>
+            <details class="sm-config-acordeon" id="sm-config-salon">
+                <summary><span>👥 Clientes y Salón</span><small>Opiniones, reseñas y acceso al Salón POS</small></summary>
 <div class="config-grupo">
                 <h3>💬 Clientes</h3>
                 <label class="config-fila">
@@ -1205,6 +1383,7 @@
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
             </div>
+            </details>
         </section>
     </div>
 
@@ -1262,15 +1441,18 @@
             >
             </div>
             <button
-                type="button" id="sm-boton-cerrar-turno" data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}" onclick="confirmarCierreYLimpiar()"
+                type="button"
+                id="sm-boton-cerrar-turno"
+                data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
+                onclick="confirmarCierreYLimpiar()"
                 class="btn-pagar-block"
                 style="
                     background-color: var(--error);
                 "
             >
-                🗑️ CERRAR TURNO - ARCHIVAR VENTAS
+                📋 CERRAR TURNO · ARCHIVAR VENTAS
             </button>
-            <p class="sm-cierre-aviso">Se archivan las ventas terminadas del historial visible. Se conservan facturas, cuentas y mesas abiertas.</p>
+            <p class="sm-cierre-aviso">Archiva las ventas finalizadas del historial visible. No borra facturas, cuentas corrientes ni mesas abiertas.</p>
         </div>
     </div>
 </div>
@@ -1558,4 +1740,9 @@
         }
     );
 </script>
+{% endblock %}
+
+{% block extra_js %}
+{% load static %}
+<script src="{% static 'script/sm_navegacion_web.js' %}?v=sm-web-unificado-20261107-1"></script>
 {% endblock %}

@@ -3,15 +3,7 @@
 {% block title %}Salón | Buffet Club San Martín{% endblock %}
 {% load static %}
 
-{% block nav_acciones %}
-
-    <a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">
-
-        ← Volver al Panel
-
-    </a>
-
-{% endblock %}
+{% block nav_acciones %}{% endblock %}
 
 {% block content %}
 
@@ -20,6 +12,7 @@
     id="salon-pos"
 
     class="salon-pos salon-pos--clasico"
+    {% if sm_desktop_mode %}data-desktop-mode="1"{% endif %}
 
     data-print-url="{% url 'pedidos:imprimir_ticket_salon' %}"
     data-print-status-url="{% url 'pedidos:estado_ticket_salon' %}"
@@ -30,7 +23,7 @@
     data-fiscal-draft-url="{% url 'pedidos:fiscal_guardar_borrador' %}"
     data-fiscal-emit-url="{% url 'pedidos:fiscal_emitir_manual' %}"
     data-fiscal-emission-enabled="{{ fiscal_emision_activa|yesno:'1,0' }}"
-    data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"
+    {% if not sm_local_mode %}    data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"{% endif %}
     {% if sm_local_mode %}data-backup-url="{% url 'pedidos:respaldo_mesas_local_api' %}"{% endif %}
 
 >
@@ -39,7 +32,8 @@
 
         <div>
 
-            <h1>Control de Salón 🍽️</h1>
+            <h1>🍽 Salón POS</h1>
+            {% if sm_desktop_mode %}<div class="sm-escritorio-aviso" role="status">PILOTO ESCRITORIO · Base de datos local · Sin sincronización con Render · ARCA desactivada</div>{% endif %}
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             {% if sm_local_mode %}<span id="sm-local-save-state" class="sm-local-save">Cargando respaldo de mesas...</span>{% endif %}
@@ -78,8 +72,9 @@
 
     </div>
 
-    <nav class="salon-pos__barra-discreta salon-pos__barra-discreta--operativa" aria-label="Accesos del Salón">
-        <div class="salon-pos__atajos">
+    <!-- Barra de trabajo: cuatro acciones y teclado. La administración queda secundaria. -->
+    <nav class="salon-pos__barra-discreta salon-pos__barra-discreta--operativa salon-pos__barra-simple" aria-label="Accesos del Salón">
+        <div class="salon-pos__atajos" aria-label="Operaciones frecuentes">
             <a href="#grilla-mesas" class="salon-pos__atajo salon-pos__atajo--mesas">🍽 Mesas</a>
             <button type="button" id="salon-ver-ventas" class="salon-pos__atajo salon-pos__atajo--ventas" title="Ver ventas y mesas pendientes">📊 Ventas</button>
             <button type="button" id="salon-abrir-cuentas" class="salon-pos__atajo salon-pos__atajo--cuentas"
@@ -87,48 +82,55 @@
             <button type="button" id="pl-abrir" class="salon-pos__atajo salon-pos__atajo--llevar"
                     aria-haspopup="dialog" aria-controls="pl-dialog">🥡 Para llevar</button>
         </div>
-        <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
-            <summary>⚙ Herramientas <span aria-hidden="true">▾</span></summary>
-            <div class="salon-pos__herramientas-grid" aria-label="Herramientas del Salón">
-                <button type="button" class="salon-pos__herramienta-boton"
-                        data-salon-tool-open="mozos" aria-haspopup="dialog" aria-controls="salon-tool-dialog-mozos">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">👥</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Mozos</strong><small>Administrar mozos sin salir de las mesas.</small></span>
-                </button>
-                <button type="button" class="salon-pos__herramienta-boton"
-                        data-salon-tool-open="catalogo" aria-haspopup="dialog" aria-controls="salon-tool-dialog-catalogo">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">💲</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Cambiar precios</strong><small>Editar precios del salón en una ventana.</small></span>
-                </button>
-                <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
-                   class="salon-pos__herramienta-boton" title="Administrar menú en la misma pestaña">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🍔</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Menú</strong><small>Editar el catálogo y el menú web.</small></span>
-                </a>
-                <button type="button" class="salon-pos__herramienta-boton" data-salon-tool-open="producto"
-                        aria-controls="salon-tool-dialog-producto" aria-haspopup="dialog" title="Agregar producto sin salir de Mesas">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">➕</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Agregar producto</strong><small>Crear y seguir cargando sin salir de Mesas.</small></span>
-                </button>
-                <button type="button" class="salon-pos__herramienta-boton"
-                        data-salon-tool-open="importar" aria-haspopup="dialog" aria-controls="salon-tool-dialog-importar">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">📋</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Importar códigos</strong><small>CSV de productos internos del salón.</small></span>
-                </button>
-                <a href="{% url 'pedidos:panel_control' %}?tab=config#sm-impresoras-panel"
-                   class="salon-pos__herramienta-boton" title="Configurar impresoras sin abrir pestañas">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🖨</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Impresoras</strong><small>Caja, cocina y barra.</small></span>
-                </a>
-                <a href="{% url 'pedidos:fiscal_preparacion' %}"
-                   class="salon-pos__herramienta-boton" title="Facturación ARCA: habilitación y datos fiscales">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🧾</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Facturación ARCA</strong><small>Control manual con * y emisión habilitable.</small></span>
-                </a>
-            </div>
-        </details>
+        <div class="salon-pos__acciones-secundarias">
+            <a class="sm-salon-link-rapido sm-salon-link-rapido--principal" href="{% url 'pedidos:panel_control' %}?tab=inicio#tab-inicio" title="Volver a la pantalla principal del POS">🏠 Principal</a>
+            <a class="sm-salon-link-rapido" href="{% url 'pedidos:inicio' %}" target="_blank" rel="noopener noreferrer" data-sm-public-menu title="Abrir el menú público real en el navegador">📖 Menú público</a>
+            <button type="button" id="salon-foco-mesa-rapida" class="sm-salon-ir-mesa" title="Llevar el cursor a Mesa rápida">⌨ Mesa rápida <kbd>Enter</kbd></button>
+            <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
+                <summary>⚙ Herramientas <span aria-hidden="true">▾</span></summary>
+                <div class="salon-pos__herramientas-grid" aria-label="Herramientas del Salón">
+                    <div class="sm-salon-herramientas-grupo">Durante el turno</div>
+                    <button type="button" class="salon-pos__herramienta-boton"
+                            data-salon-tool-open="mozos" aria-haspopup="dialog" aria-controls="salon-tool-dialog-mozos">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">👥</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Mozos</strong><small>Personal del turno</small></span>
+                    </button>
+                    <button type="button" class="salon-pos__herramienta-boton"
+                            data-salon-tool-open="catalogo" aria-haspopup="dialog" aria-controls="salon-tool-dialog-catalogo">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">💲</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Cambiar precios</strong><small>Productos del salón</small></span>
+                    </button>
+                    <button type="button" class="salon-pos__herramienta-boton" data-salon-tool-open="producto"
+                            aria-controls="salon-tool-dialog-producto" aria-haspopup="dialog" title="Agregar producto sin salir de Mesas">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">➕</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Agregar producto</strong><small>Alta rápida de productos</small></span>
+                    </button>
+                    <div class="sm-salon-herramientas-grupo">Administración y equipos</div>
+                    <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
+                       class="salon-pos__herramienta-boton" title="Administrar menú en la misma pestaña">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">🍔</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Menú</strong><small>Productos del menú público</small></span>
+                    </a>
+                    <button type="button" class="salon-pos__herramienta-boton"
+                            data-salon-tool-open="importar" aria-haspopup="dialog" aria-controls="salon-tool-dialog-importar">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">📋</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Importar códigos</strong><small>Catálogo CSV interno</small></span>
+                    </button>
+                    <a href="{% url 'pedidos:panel_control' %}?tab=config#sm-impresoras-panel"
+                       class="salon-pos__herramienta-boton" title="Configurar impresoras sin abrir pestañas">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">🖨</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Impresoras</strong><small>Caja, cocina y barra</small></span>
+                    </a>
+                    <a href="{% url 'pedidos:fiscal_preparacion' %}"
+                       class="salon-pos__herramienta-boton" title="Facturación ARCA: habilitación y datos fiscales">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">🧾</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Facturación ARCA</strong><small>Emisión manual con *</small></span>
+                    </a>
+                </div>
+            </details>
+        </div>
     </nav>
-    <!-- Cuentas dentro de Salon, sin abrir otra pestaña ni cargar todo el dashboard. -->
+
     <div id="salon-cuentas-dialog" class="sc-dialog" hidden aria-hidden="true">
       <button class="sc-dialog__backdrop" type="button" data-sc-cerrar tabindex="-1" aria-label="Cerrar Cuentas"></button>
       <section class="sc-dialog__window" role="dialog" aria-modal="true" aria-labelledby="sc-dialog-titulo" tabindex="-1">
@@ -361,7 +363,7 @@
 
                 <h2>Mesas</h2>
 
-                <p>Presioná Enter para ir a Mesa rápida, escribí el número y Enter para abrir.</p>
+                <p>Enter → número de mesa → Enter</p>
 
             </div>
 
@@ -554,6 +556,12 @@
                     $0
 
                 </strong>
+
+                <button type="button" id="btn-cancelar-mesa-vacia"
+                        class="salon-pos__cancelar-mesa-vacia"
+                        title="Cancelar solamente mesas sin consumos ni tickets">
+                    <span aria-hidden="true">✕</span> Cancelar mesa vacía
+                </button>
 
             </div>
 
@@ -866,4 +874,6 @@
 {% block extra_js %}
 <script src="{% static 'script/para_llevar_pos.js' %}?v=20261029-sm-llevar-1"></script>
 <script src="{% static 'script/salon_cuentas_modal.js' %}?v=20261029-sm-cuentas-1"></script>
+<script src="{% static 'script/sm_navegacion_web.js' %}?v=sm-web-unificado-20261107-1"></script>
+<script src="{% static 'script/sm_enter_web.js' %}?v=sm-web-unificado-20261107-1"></script>
 {% endblock %}
