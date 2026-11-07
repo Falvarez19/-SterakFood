@@ -117,6 +117,7 @@
                 {% endif %}
                 <button type="button" class="sm-panel-acceso" data-sm-panel-tab="menu"><span>🍔</span><strong>Editar menú</strong><small>Productos y precios</small></button>
                 <button type="button" class="sm-panel-acceso" data-sm-panel-tab="cuentas"><span>💳</span><strong>Ver cuentas</strong><small>Clientes y saldos</small></button>
+                <button type="button" class="sm-panel-acceso sm-panel-acceso--cierre" data-sm-abrir-cierre aria-haspopup="dialog" aria-controls="modalCierre"><span>📊</span><strong>Cierre de caja</strong><small>Ver recaudación por mostrador y medio de pago</small></button>
                 {% if sm_local_mode %}
                 <a class="sm-panel-acceso" href="https://buffetclubsm.com.ar/dashboard/" target="_blank" rel="noopener noreferrer"><span>📲</span><strong>Pedidos QR</strong><small>Habilitar o pausar en Render ↗</small></a>
                 {% else %}
@@ -852,6 +853,9 @@
             {% endif %}
             <button type="button" class="sm-config-acceso" data-sm-panel-tab="menu">
                 <span aria-hidden="true">🍔</span><strong>Editar productos</strong><small>Menú, precios y disponibilidad</small>
+            </button>
+            <button type="button" class="sm-config-acceso sm-config-acceso--cierre" data-sm-abrir-cierre aria-haspopup="dialog" aria-controls="modalCierre">
+                <span aria-hidden="true">📊</span><strong>Cierre de caja</strong><small>Recaudación actual y detalle de ventas</small>
             </button>
             <a class="sm-config-acceso" href="{% url 'pedidos:inicio' %}" target="_blank" rel="noopener noreferrer" data-sm-public-menu>
                 <span aria-hidden="true">📖</span><strong>Ver menú público</strong><small>La carta real que ven los clientes</small>

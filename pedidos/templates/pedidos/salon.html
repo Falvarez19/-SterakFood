@@ -77,6 +77,7 @@
         <div class="salon-pos__atajos" aria-label="Operaciones frecuentes">
             <a href="#grilla-mesas" class="salon-pos__atajo salon-pos__atajo--mesas">🍽 Mesas</a>
             <button type="button" id="salon-ver-ventas" class="salon-pos__atajo salon-pos__atajo--ventas" title="Ver ventas y mesas pendientes">📊 Ventas</button>
+            <a class="salon-pos__atajo salon-pos__atajo--cierre" href="{% url 'pedidos:panel_control' %}?tab=inicio&amp;abrir_cierre=1" title="Consultar el cierre de caja (no cierra ni borra nada)">🧾 Cierre de caja</a>
             <button type="button" id="salon-abrir-cuentas" class="salon-pos__atajo salon-pos__atajo--cuentas"
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog">💳 Cuentas</button>
             <button type="button" id="pl-abrir" class="salon-pos__atajo salon-pos__atajo--llevar"

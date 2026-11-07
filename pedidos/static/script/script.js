@@ -2136,6 +2136,37 @@ function abrirCierreCaja() {
         }).catch(error => console.error("Error al obtener cierre:", error));
 }
 function cerrarCierreCaja() { document.getElementById('modalCierre').classList.remove('activo'); }
+// Acceso visible al cierre: es una CONSULTA, nunca archiva ni borra ventas.
+// Soporta los botones del Dashboard / Configuración y el enlace desde Salón.
+(function() {
+    function instalarAccesosCierre() {
+        var modal = document.getElementById('modalCierre');
+        if (!modal || typeof abrirCierreCaja !== 'function') return;
+        document.addEventListener('click', function(event) {
+            var boton = event.target.closest('[data-sm-abrir-cierre]');
+            if (!boton || !document.contains(boton)) return;
+            event.preventDefault();
+            abrirCierreCaja();
+        });
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('abrir_cierre') === '1') {
+            // Permitir que el Dashboard termine de mostrar la pestaña Inicio.
+            window.setTimeout(function() { abrirCierreCaja(); }, 100);
+            // Eliminar el parámetro para que actualizar la página no repita el modal.
+            if (window.history && window.history.replaceState) {
+                params.delete('abrir_cierre');
+                var query = params.toString();
+                window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+            }
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', instalarAccesosCierre);
+    } else {
+        instalarAccesosCierre();
+    }
+})();
+
 function confirmarCierreYLimpiar() {
     // Cierre no destructivo: SOLO archiva ventas completadas, no borra libros ni cuentas.
     var boton = document.getElementById('sm-boton-cerrar-turno');

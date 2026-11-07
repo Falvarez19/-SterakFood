@@ -9149,3 +9149,12 @@ body[data-theme="light"] .navbar .logo-light { display: block !important; }
   }
   .sm-impresoras__ventana--asistente .sm-printer-compact-row--web .sm-printer-compact-choice {grid-column:1;}
 }
+
+/* San Martín POS — accesos directos a consulta de cierre de caja (2026-11-06) */
+.sm-panel-accesos__grid {grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));}
+.sm-panel-acceso--cierre {border-color:rgba(246,192,85,.52)!important;}
+.sm-panel-acceso--cierre:hover, .sm-panel-acceso--cierre:focus-visible {background:rgba(246,192,85,.10);}
+#tab-config .sm-config-acceso--cierre {border-color:rgba(246,192,85,.52);}
+.salon-pos--clasico .salon-pos__atajo--cierre {border-color:rgba(246,192,85,.42);text-decoration:none;}
+@media (max-width:950px) {.sm-panel-accesos__grid {grid-template-columns: repeat(2, minmax(0,1fr));}}
+@media (max-width:520px) {.sm-panel-accesos__grid {grid-template-columns: 1fr;}}
