@@ -982,6 +982,8 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
 def eliminar_todo_historial(request):
     # Compatibility for old bookmarked route: NEVER delete order history on GET.
     # Reset uses a POST+CSRF+explicit confirmation, keeping originals for audit.
+    if request.method == 'GET':
+        return redirect('pedidos:panel_control')
     return reiniciar_historial_ventas(request)
 
 

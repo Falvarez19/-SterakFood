@@ -2137,18 +2137,73 @@ function abrirCierreCaja() {
 }
 function cerrarCierreCaja() { document.getElementById('modalCierre').classList.remove('activo'); }
 function confirmarCierreYLimpiar() {
+    // Cierre seguro: POST autenticado, token CSRF, confirmacion explicita.
+    const boton = document.getElementById('sm-boton-cerrar-turno');
+    if (!boton || boton.disabled) return;
+    const destino = boton.getAttribute('data-reset-url');
+    if (!destino) return;
     Swal.fire({
-        title: '¿Seguro que querés cerrar el turno?',
-        text: "Esto va a borrar todos los pedidos del panel para arrancar de cero mañana.",
+        title: 'Cerrar turno',
+        html: 'Se archivaran las ventas finalizadas del historial visible.<br>' +
+              'Las facturas, cuentas corrientes y mesas abiertas se conservan.<br><br>' +
+              'Escribi <b>CERRAR</b> para confirmar.',
         icon: 'warning',
+        input: 'text',
+        inputPlaceholder: 'CERRAR',
         showCancelButton: true,
-        confirmButtonColor: 'var(--error)',
-        cancelButtonColor: 'var(--texto-mutado)',
-        confirmButtonText: 'Sí, Cerrar Turno',
+        confirmButtonText: 'Archivar ventas del turno',
         cancelButtonText: 'Cancelar',
-        background: 'var(--card-bg)',
-        color: 'var(--text-color)'
-    }).then((result) => { if (result.isConfirmed) { window.location.href = "/dashboard/eliminar-todo/"; } });
+        showLoaderOnConfirm: true,
+        inputValidator: function (texto) {
+            if ((texto || '').trim().toUpperCase() !== 'CERRAR') {
+                return 'Escribi CERRAR para continuar.';
+            }
+        },
+        preConfirm: function () {
+            const campo = document.querySelector('input[name="csrfmiddlewaretoken"]');
+            let csrf = campo ? campo.value : '';
+            if (!csrf) {
+                const cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+                csrf = cookie ? decodeURIComponent(cookie[1]) : '';
+            }
+            if (!csrf) {
+                Swal.showValidationMessage('No se encontro el token de seguridad. Recarga el Dashboard.');
+                return false;
+            }
+            return fetch(destino, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRFToken': csrf
+                },
+                body: JSON.stringify({confirmacion: 'REINICIAR'})
+            }).then(function (respuesta) {
+                return respuesta.json().then(function (datos) {
+                    if (!respuesta.ok || datos.status !== 'ok') {
+                        throw new Error(datos.mensaje || 'No se pudo cerrar el turno');
+                    }
+                    return datos;
+                });
+            }).catch(function (error) {
+                Swal.showValidationMessage(error.message || 'Error de conexion');
+                return false;
+            });
+        },
+        allowOutsideClick: function () { return !Swal.isLoading(); }
+    }).then(function (resultado) {
+        if (!resultado.isConfirmed || !resultado.value) return;
+        const modal = document.getElementById('modalCierre');
+        if (modal) modal.classList.remove('activo');
+        Swal.fire({
+            icon: 'success',
+            title: 'Turno cerrado',
+            text: String(resultado.value.cantidad_archivada || 0) +
+                  ' pedidos archivados. La contabilidad se conserva.',
+            confirmButtonText: 'Volver al panel'
+        }).then(function () { window.location.reload(); });
+    });
 }
 // ==========================================================================
 // # MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)

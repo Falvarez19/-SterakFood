@@ -1262,14 +1262,15 @@
             >
             </div>
             <button
-                onclick="confirmarCierreYLimpiar()"
+                type="button" id="sm-boton-cerrar-turno" data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}" onclick="confirmarCierreYLimpiar()"
                 class="btn-pagar-block"
                 style="
                     background-color: var(--error);
                 "
             >
-                🗑️ CERRAR TURNO Y LIMPIAR TODO
+                🗑️ CERRAR TURNO - ARCHIVAR VENTAS
             </button>
+            <p class="sm-cierre-aviso">Se archivan las ventas terminadas del historial visible. Se conservan facturas, cuentas y mesas abiertas.</p>
         </div>
     </div>
 </div>
