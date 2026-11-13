@@ -21,6 +21,33 @@ def _normalizar(cadena):
     return ''.join(c.lower() for c in value if c.isalnum() and not unicodedata.combining(c))
 
 
+def _imagen_url_publica(request, producto):
+    """URL HTTPS de la foto real; no lee archivos ni modifica datos.
+
+    Soporta imagenes locales (/media/...) y almacenamientos externos.
+    Si no hay foto, la sincronizacion sigue devolviendo el producto.
+    """
+    if not producto.imagen:
+        return ''
+    try:
+        url = producto.imagen.url
+    except (ValueError, OSError):
+        return ''
+    if not url or not isinstance(url, str):
+        return ''
+    if url.startswith('//'):
+        return 'https:' + url
+    if url.startswith('https://'):
+        return url
+    if url.startswith('http://'):
+        return 'https://' + url[len('http://'):]
+    if '://' in url:
+        return ''
+    absoluta = request.build_absolute_uri(url)
+    # Django puede estar detras del proxy TLS de Render.
+    return 'https://' + absoluta[len('http://'):] if absoluta.startswith('http://') else absoluta
+
+
 def elegir_buffet():
     """Nunca elegir Foodtruck ni un puesto arbitrario por defecto."""
     puntos = list(PuntoVenta.objects.all().order_by('pk'))
@@ -67,6 +94,7 @@ def catalogo_buffet_para_escritorio(request):
         lista.append({
             'id': p.pk, 'nombre': p.nombre, 'codigo': p.codigo_rapido or '',
             'descripcion': p.descripcion or '', 'precio': str(p.precio),
+            'imagen_url': _imagen_url_publica(request, p),
             'categoria': p.categoria.nombre, 'disponible': p.disponible,
             'orden': p.orden, 'en_promocion': p.en_promocion,
             'variantes': p.variantes or '', 'guarniciones': p.guarniciones or '',

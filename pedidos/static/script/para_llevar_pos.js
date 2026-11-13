@@ -70,45 +70,99 @@
   function tieneOpciones(p) {
     return NOMBRES.some(([clave]) => (p.opciones?.[clave] || []).length);
   }
+  /* SM_PARA_LLEVAR_VENTA_RAPIDA_20261111 */
   function renderCategorias() {
     const lista = ['Todas', ...new Set(productos.map(p => p.categoria || 'Menú'))];
     if (!lista.includes(categoriaActual)) categoriaActual = 'Todas';
-    categorias.replaceChildren();
-    lista.forEach(cat => {
-      const boton = el('button', cat, 'pl-categoria' + (cat===categoriaActual ? ' is-active' : ''));
-      boton.type='button'; boton.setAttribute('aria-pressed', String(cat===categoriaActual));
-      boton.onclick=()=>{categoriaActual=cat;renderCategorias();renderCatalogo();};
-      categorias.append(boton);
+    // El parche anterior creaba dos filtros. Mantener uno solo junto al buscador.
+    document.getElementById('pl-selector-etiqueta')?.remove();
+    document.getElementById('pl-resultados')?.remove();
+    const buscar = $('pl-buscar').closest('label.pl-busqueda');
+    let filtros = document.getElementById('pl-filtros-rapidos');
+    if (!filtros) {
+      filtros = el('div', undefined, 'pl-filtros-rapidos');
+      filtros.id = 'pl-filtros-rapidos';
+      buscar.parentNode.insertBefore(filtros, buscar);
+      filtros.append(buscar, categorias);
+    }
+    let selector = document.getElementById('pl-selector-venta-rapida');
+    if (!selector) {
+      selector = el('select');
+      selector.id = 'pl-selector-venta-rapida';
+      selector.setAttribute('aria-label','Filtrar por categoría');
+      selector.title = 'Elegí una categoría';
+      selector.onchange = () => {
+        categoriaActual = selector.value;
+        renderCatalogo();
+      };
+    }
+    selector.replaceChildren();
+    const cantidades = new Map();
+    productos.forEach(p => {
+      const cat=p.categoria || 'Menú';
+      cantidades.set(cat,(cantidades.get(cat)||0)+1);
     });
+    lista.forEach(cat => {
+      const n = cat==='Todas' ? productos.length : (cantidades.get(cat)||0);
+      const opt = el('option',cat==='Todas'?`Todas las categorías (${n})`:`${cat} (${n})`);
+      opt.value=cat;selector.append(opt);
+    });
+    selector.value=categoriaActual;
+    categorias.replaceChildren(selector);
+    let total = document.getElementById('pl-total-catalogo');
+    if (!total) {
+      total=el('p',undefined,'pl-total-catalogo');
+      total.id='pl-total-catalogo';
+      filtros.parentNode.insertBefore(total,catalogo);
+    }
+    const titulo=document.querySelector('#pl-contenido-nuevo .pl-seccion-titulo h3');
+    if(titulo) titulo.textContent='Productos';
+    const subtitulo=document.querySelector('#pl-contenido-nuevo .pl-seccion-titulo p');
+    if(subtitulo) subtitulo.textContent='Buscá por nombre o código y agregá al pedido.';
   }
   function renderCatalogo() {
     const q = lower($('pl-buscar').value.trim());
     catalogo.replaceChildren();
     const lista = productos.filter(p => (categoriaActual==='Todas' || (p.categoria||'Menú')===categoriaActual)
-      && (!q || [p.nombre,p.codigo,p.categoria].some(x => lower(x).includes(q))));
+      && (!q || [p.nombre,p.codigo,p.categoria].some(x=>lower(x).includes(q))));
+    const total=document.getElementById('pl-total-catalogo');
+    if (total) total.textContent = `${lista.length} ${lista.length===1?'producto':'productos'}` + (q?' encontrados':' disponibles');
     if (!lista.length) {
-      catalogo.append(el('p', q ? 'No encontramos ese producto. Probá otro nombre.' : 'No hay productos en esta categoría.', 'pl-empty'));
+      catalogo.append(el('p',q?'No encontramos productos. Probá otro nombre o código.':'No hay productos en esta categoría.','pl-empty'));
       return;
     }
-    for (const p of lista.slice(0,200)) {
-      const btn = el('button',undefined,'pl-producto'); btn.type = 'button';
-      if (p.imagen) {
-        const foto = el('img'); foto.src = p.imagen; foto.alt = ''; foto.loading = 'lazy';
-        foto.className = 'pl-miniatura'; btn.append(foto);
-      } else {
-        btn.append(el('span','🍽️','pl-miniatura pl-miniatura-vacia'));
-      }
-      const info = el('span',undefined,'pl-producto-info');
-      info.append(el('strong',p.nombre),el('small',`${p.categoria || 'Menú'} · ${tieneOpciones(p) ? 'Elegir variante' : 'Agregar directo'}`));
-      btn.append(info);
-      const accion=el('span',undefined,'pl-producto-accion');
-      accion.append(el('span',money(Number(p.precio)),'pl-precio-producto'),el('span',tieneOpciones(p)?'Elegir ›':'+ Agregar','pl-boton-sumar'));
-      btn.append(accion);
-      btn.onclick = () => {
-        if (tieneOpciones(p)) mostrarConfigurador(p);
-        else agregarItem(p,Object.fromEntries(NOMBRES.map(([clave])=>[clave, clave==='adicional'?[]:''])),false);
+    const precioVista = (n) => Number.isInteger(n)
+      ? new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(n)
+      : money(n);
+    for (const p of lista) {
+      const tiene=tieneOpciones(p);
+      const fila=el('button',undefined,'pl-producto pl-producto--venta-rapida');
+      fila.type='button';
+      fila.title=p.nombre;
+      fila.setAttribute('aria-label',`${p.nombre}, ${precioVista(Number(p.precio))}. ${tiene?'Elegir opciones':'Agregar al pedido'}`);
+      const marco=el('span',undefined,'pl-vr-foto');
+      const sinFoto=()=>{
+        marco.replaceChildren(el('span','🍽','pl-vr-placeholder-icon'),el('small','Sin foto','pl-vr-placeholder-txt'));
+        marco.classList.add('pl-vr-foto--vacia');
       };
-      catalogo.append(btn);
+      if(p.imagen) {
+        const img=el('img');
+        img.src=p.imagen;img.alt='';img.loading='lazy';img.decoding='async';
+        img.className='pl-vr-img';img.onerror=sinFoto;marco.append(img);
+      } else sinFoto();
+      const info=el('span',undefined,'pl-vr-info');
+      info.append(el('strong',p.nombre));
+      const meta = p.codigo ? `Código ${p.codigo}` : p.categoria || 'Menú';
+      info.append(el('small',meta,'pl-vr-meta'));
+      const accion=el('span',undefined,'pl-vr-accion');
+      accion.append(el('strong',precioVista(Number(p.precio)),'pl-vr-precio'),
+        el('span',tiene?'Elegir opciones':'+ Agregar','pl-vr-boton'));
+      fila.append(marco,info,accion);
+      fila.onclick=()=>{
+        if(tiene) mostrarConfigurador(p);
+        else agregarItem(p,Object.fromEntries(NOMBRES.map(([clave])=>[clave,clave==='adicional'?[]:''])),false);
+      };
+      catalogo.append(fila);
     }
   }
   function cerrarConfigurador() {

@@ -9158,3 +9158,74 @@ body[data-theme="light"] .navbar .logo-light { display: block !important; }
 .salon-pos--clasico .salon-pos__atajo--cierre {border-color:rgba(246,192,85,.42);text-decoration:none;}
 @media (max-width:950px) {.sm-panel-accesos__grid {grid-template-columns: repeat(2, minmax(0,1fr));}}
 @media (max-width:520px) {.sm-panel-accesos__grid {grid-template-columns: 1fr;}}
+
+/* SM_PARA_LLEVAR_VENTA_RAPIDA_CSS_20261111
+   Sobrescribe exclusivamente la pantalla de Para llevar. */
+.pl-window .pl-head{padding:10px 20px;gap:12px}
+.pl-window .pl-head small{font-size:.7rem;letter-spacing:.05em}
+.pl-window .pl-head h2{font-size:1.32rem}
+.pl-window .pl-head p{display:none}
+.pl-window .pl-content{grid-template-columns:minmax(0,1.43fr) minmax(370px,.8fr)}
+.pl-window .pl-editor{padding:15px 16px;scrollbar-color:#444 transparent;color-scheme:dark}
+.pl-window .pl-editor::-webkit-scrollbar,.pl-window .pl-checkout::-webkit-scrollbar{width:7px}
+.pl-window .pl-editor::-webkit-scrollbar-thumb,.pl-window .pl-checkout::-webkit-scrollbar-thumb{background:#484848;border-radius:8px}
+.pl-window .pl-seccion-titulo{margin-bottom:9px}
+.pl-window .pl-seccion-titulo h3{font-size:1rem}
+.pl-window .pl-seccion-titulo p{font-size:.77rem;opacity:.73}
+.pl-window .pl-filtros-rapidos{display:flex;align-items:stretch;gap:9px;margin:0 0 4px}
+.pl-window .pl-editor label.pl-busqueda{flex:1;min-width:0;height:44px;margin:0!important;padding:0 12px}
+.pl-window .pl-editor label.pl-busqueda input{height:100%;min-width:0;font-size:.88rem}
+.pl-window .pl-categorias{flex:0 1 235px;min-width:175px;max-width:265px;display:block!important;margin:0!important;padding:0!important;overflow:visible!important}
+.pl-window #pl-selector-venta-rapida{height:44px;width:100%;padding:0 28px 0 10px;background:#111214;color:#f4f4f4;border:1px solid #414144;border-radius:10px;font-size:.83rem;font-weight:700;cursor:pointer}
+.pl-window #pl-selector-venta-rapida:focus-visible{outline:2px solid #f5bb49;outline-offset:1px}
+.pl-window .pl-total-catalogo{font-size:.73rem;opacity:.7;margin:4px 0 8px;line-height:1.3}
+.pl-window .pl-catalogo{display:flex!important;flex-direction:column!important;gap:7px!important;padding:0 1px 12px!important;overflow:visible!important;max-height:none!important}
+.pl-window .pl-producto.pl-producto--venta-rapida{box-sizing:border-box;display:grid!important;grid-template-columns:64px minmax(0,1fr) 122px!important;grid-template-rows:auto!important;align-items:center!important;gap:10px!important;min-height:77px!important;padding:8px 11px!important;text-align:left!important;border:1px solid #393a3d!important;border-radius:11px!important;background:#202123!important;transition:background .12s,border-color .12s}
+.pl-window .pl-producto.pl-producto--venta-rapida:hover{border-color:#d9aa51!important;background:#2c2821!important;transform:none!important}
+.pl-window .pl-producto.pl-producto--venta-rapida:focus-visible{outline:2px solid #f7bd4f;outline-offset:1px}
+.pl-window .pl-vr-foto{display:flex!important;align-items:center;justify-content:center;flex-direction:column;gap:0;width:64px;height:60px;overflow:hidden;border-radius:8px;background:#292b2d}
+.pl-window .pl-vr-img{display:block;width:100%;height:100%;object-fit:cover;border-radius:8px}
+.pl-window .pl-vr-foto--vacia{border:1px dashed #45484a;color:#a2a2a2}
+.pl-window .pl-vr-placeholder-icon{font-size:1.3rem;line-height:1.3;opacity:.65}
+.pl-window .pl-vr-placeholder-txt{font-size:.59rem;opacity:.8}
+.pl-window .pl-vr-info{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;min-height:57px}
+.pl-window .pl-vr-info strong{font-weight:800;line-height:1.25;font-size:.91rem;white-space:normal;overflow-wrap:anywhere;color:#f4f4f4}
+.pl-window .pl-vr-info .pl-vr-meta{font-size:.68rem;color:#a5a5a5}
+.pl-window .pl-vr-accion{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px;min-width:118px;padding:0!important;margin:0!important;border:0!important}
+.pl-window .pl-vr-precio{font-size:.97rem;color:#ffc65b;font-weight:850;white-space:nowrap}
+.pl-window .pl-vr-boton{display:block;padding:5px 8px;border-radius:7px;background:#f4bd4f;color:#1a1814;font-size:.72rem;line-height:1.25;font-weight:850;white-space:nowrap;text-align:center;min-width:85px}
+.pl-window .pl-checkout{padding:14px 17px 0;color-scheme:dark}
+.pl-window .pl-checkout-head{margin-bottom:8px}
+.pl-window .pl-carrito{min-height:55px;margin-bottom:8px}
+.pl-window .pl-empty-cart{padding:16px 12px!important;font-size:.79rem}
+.pl-window .pl-datos{padding-top:8px}
+.pl-window .pl-datos label{font-size:.74rem;margin-bottom:8px;gap:4px}
+.pl-window .pl-datos .pl-fields{gap:8px}
+.pl-window .pl-datos input,.pl-window .pl-datos select,.pl-window .pl-datos textarea{padding:8px 9px}
+.pl-window .pl-datos .pl-alerta-pedido{padding:7px 9px!important;margin:1px 0 8px!important}
+.pl-window .pl-datos .pl-alerta-pedido small{font-size:.66rem}
+.pl-window .pl-checkout-footer{position:sticky;bottom:0;padding:12px 0 12px;background:#202123}
+.pl-window .pl-enviar{min-height:45px}
+@media(max-width:1050px){
+  .pl-window .pl-content{grid-template-columns:minmax(0,1.12fr) minmax(335px,.85fr)}
+  .pl-window .pl-producto.pl-producto--venta-rapida{grid-template-columns:55px minmax(0,1fr) 111px!important;gap:8px!important;padding:7px!important}
+  .pl-window .pl-vr-foto{width:55px;height:57px}
+  .pl-window .pl-vr-precio{font-size:.89rem}
+}
+@media(max-width:750px){
+  .pl-window .pl-content{display:block!important;overflow-y:auto}
+  .pl-window .pl-editor{overflow:visible;padding:12px}
+  .pl-window .pl-catalogo{max-height:280px!important;overflow-y:auto!important}
+  .pl-window .pl-checkout{overflow:visible;padding:12px;border-left:0;border-top:1px solid #3f3f3f}
+  .pl-window .pl-filtros-rapidos{gap:6px}
+  .pl-window .pl-categorias{flex:0 1 175px;min-width:130px}
+  .pl-window .pl-checkout-footer{padding:10px 0}
+}
+@media(max-width:430px){
+  .pl-window .pl-filtros-rapidos{flex-wrap:wrap}
+  .pl-window .pl-categorias{flex:1 1 100%;max-width:none}
+  .pl-window .pl-producto.pl-producto--venta-rapida{grid-template-columns:48px minmax(0,1fr) 88px!important}
+  .pl-window .pl-vr-foto{width:48px;height:52px}
+  .pl-window .pl-vr-boton{font-size:.65rem;min-width:78px}
+  .pl-window .pl-vr-precio{font-size:.8rem}
+}
