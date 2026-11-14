@@ -5,6 +5,10 @@
 
 {% block nav_acciones %}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/para_llevar_visual.css' %}?v=sm-pl-visual-20261113-1">
+{% endblock %}
+
 {% block content %}
 
 <section
@@ -169,49 +173,68 @@
           </nav>
           <button type="button" class="pl-close" data-pl-close aria-label="Cerrar">✕</button>
         </header>
-        <div class="pl-content" id="pl-contenido-nuevo">
-          <section class="pl-editor" aria-label="Catálogo del menú público">
+        <div class="pl-content pl-layout-visual" id="pl-contenido-nuevo">
+          <section class="pl-editor" aria-label="Catálogo para pedidos para llevar">
             <div class="pl-seccion-titulo">
-              <div><h3>1. Elegí productos</h3><p>El mismo menú que ven tus clientes.</p></div>
+              <div>
+                <span class="pl-eyebrow">MENÚ DEL BUFFET</span>
+                <h3>Elegí los productos</h3>
+                <p>Seleccioná un plato o buscá por nombre y código.</p>
+              </div>
+              <span id="pl-total-catalogo" class="pl-resultados" aria-live="polite">Cargando…</span>
             </div>
-            <label class="pl-busqueda" for="pl-buscar">
-              <span aria-hidden="true">⌕</span>
-              <input id="pl-buscar" placeholder="Buscar milanesa, café, código…" autocomplete="off" aria-label="Buscar productos del menú">
-            </label>
-            <div id="pl-categorias" class="pl-categorias" aria-label="Filtrar productos por categoría"></div>
+            <div class="pl-herramientas">
+              <label class="pl-busqueda" for="pl-buscar">
+                <span aria-hidden="true">⌕</span>
+                <input id="pl-buscar" placeholder="Buscar milanesa, café, código…" autocomplete="off" aria-label="Buscar productos del menú">
+              </label>
+              <div id="pl-categorias" class="pl-categorias" aria-label="Filtrar productos por categoría"></div>
+            </div>
             <div id="pl-catalogo" class="pl-catalogo" aria-label="Productos disponibles del menú"></div>
           </section>
-          <section class="pl-checkout" aria-label="Detalle y envío del pedido">
+          <section class="pl-checkout" aria-label="Pedido actual y envío a cocina">
             <header class="pl-checkout-head">
-              <div><h3>2. Tu pedido</h3><p>Podés cambiar cantidades antes de enviarlo.</p></div>
-              <span id="pl-contador" class="pl-contador">0 productos</span>
+              <div><h3>Tu pedido</h3><p>Revisá cantidades y elegí el cobro.</p></div>
+              <div class="pl-checkout-actions">
+                <span id="pl-contador" class="pl-contador">0 unidades</span>
+                <button type="button" id="pl-vaciar" class="pl-vaciar" disabled title="Vaciar el pedido actual">Vaciar</button>
+              </div>
             </header>
-            <div id="pl-carrito" class="pl-carrito"><p>Elegí productos del menú público.</p></div>
+            <div id="pl-carrito" class="pl-carrito"><p>Elegí productos del menú.</p></div>
             <div class="pl-datos">
-              <div class="pl-fields">
-                <label>Nombre o referencia <input id="pl-cliente" maxlength="100" placeholder="Ej.: Juan / Pedido 17"></label>
-                <label>Teléfono (opcional) <input id="pl-telefono" maxlength="20" placeholder="Para avisar cuando esté listo"></label>
+              <div class="pl-quickfields">
+                <label>Nombre o referencia
+                  <input id="pl-cliente" maxlength="100" placeholder="Ej.: Juan / Pedido 17">
+                </label>
+                <label>Forma de cobro
+                  <select id="pl-pago">
+                    <option value="pendiente">Cobrar después</option>
+                    <option value="efectivo">Cobrado · Efectivo</option>
+                    <option value="debito">Cobrado · Débito</option>
+                    <option value="mercadopago">Cobrado · Mercado Pago</option>
+                  </select>
+                </label>
               </div>
               <label class="pl-alerta-alimentos pl-alerta-pedido" for="pl-celiaco-pedido">
                 <input type="checkbox" id="pl-celiaco-pedido">
-                <span><strong>⚠️ CELÍACO — pedido completo</strong>
-                  <small>Se avisa a cocina en todos los platos. Verificar ingredientes y contaminación cruzada.</small></span>
+                <span><strong>⚠️ Aviso de celiaquía — pedido completo</strong>
+                  <small>Se notifica a cocina. Verificar ingredientes y contaminación cruzada.</small></span>
               </label>
-              <label class="pl-label">Indicaciones para cocina
-                <textarea id="pl-notas" rows="2" maxlength="350" placeholder="Ej.: sin cebolla, retirar en 15 minutos…"></textarea>
-              </label>
-              <label class="pl-label">Cobro
-                <select id="pl-pago">
-                  <option value="pendiente">Cobrar después</option>
-                  <option value="efectivo">Cobrado · Efectivo</option>
-                  <option value="debito">Cobrado · Débito</option>
-                  <option value="mercadopago">Cobrado · Mercado Pago</option>
-                </select>
-              </label>
+              <details class="pl-extras" id="pl-extras">
+                <summary>Teléfono e indicaciones especiales</summary>
+                <div class="pl-extras-contenido">
+                  <label>Teléfono (opcional)
+                    <input id="pl-telefono" maxlength="20" placeholder="Para avisar cuando esté listo">
+                  </label>
+                  <label>Indicaciones para cocina
+                    <textarea id="pl-notas" rows="2" maxlength="350" placeholder="Ej.: sin cebolla, retirar en 15 minutos…"></textarea>
+                  </label>
+                </div>
+              </details>
             </div>
             <footer class="pl-checkout-footer">
               <div class="pl-total"><span>Total del pedido</span><strong id="pl-total">$ 0</strong></div>
-              <button type="button" id="pl-enviar" class="pl-enviar">🖨 Enviar a cocina</button>
+              <button type="button" id="pl-enviar" class="pl-enviar">🖨 Enviar pedido a cocina</button>
               <p id="pl-aviso" class="pl-aviso" role="status" aria-live="polite"></p>
             </footer>
           </section>
@@ -873,7 +896,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'script/para_llevar_pos.js' %}?v=20261113-sm-llevar-vr-1"></script>
+<script src="{% static 'script/para_llevar_pos.js' %}?v=sm-pl-visual-20261113-1"></script>
 <script src="{% static 'script/salon_cuentas_modal.js' %}?v=20261029-sm-cuentas-1"></script>
 <script src="{% static 'script/sm_navegacion_web.js' %}?v=sm-web-unificado-20261107-1"></script>
 <script src="{% static 'script/sm_enter_web.js' %}?v=sm-web-unificado-20261107-1"></script>
