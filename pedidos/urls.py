@@ -2,6 +2,7 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
+from . import arca_web_views
 from . import views, impresoras_views, fiscal_views, para_llevar, sync_menu_cloud
 app_name = 'pedidos'
 urlpatterns = [
@@ -21,6 +22,8 @@ urlpatterns = [
     path('salon/api/reiniciar-historial-ventas/', views.reiniciar_historial_ventas, name='reiniciar_historial_ventas'),
     path('salon/api/respaldo-local/', views.respaldo_mesas_local_api, name='respaldo_mesas_local_api'),
     path('salon/estado-ticket/', views.estado_ticket_salon, name='estado_ticket_salon'),
+    # UPDATE_ARCA_WEB_CONFIGURABLE_V1
+    path('salon/fiscal/configurar/', arca_web_views.configurar_arca_web, name='arca_configurar_web'),
     path('salon/fiscal/', views.fiscal_preparacion, name='fiscal_preparacion'),
     path('salon/fiscal/borrador/', views.fiscal_guardar_borrador, name='fiscal_guardar_borrador'),
     path('salon/fiscal/probar-conexion/', views.fiscal_probar_conexion_arca, name='fiscal_probar_conexion_arca'),

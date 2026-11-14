@@ -457,3 +457,26 @@ class FacturaFiscal(models.Model):
 
     def __str__(self):
         return f"{self.entorno}: B-{self.punto_venta:05d}-{(self.numero or 0):08d} {self.estado}"
+
+
+# UPDATE_ARCA_WEB_CONFIGURABLE_V1
+class PerfilARCAWeb(models.Model):
+    """Configuración del emisor en Render: persistente, no habilita emisión."""
+    razon_social = models.CharField(max_length=180, blank=True, default='')
+    cuit = models.CharField(max_length=11, blank=True, default='')
+    condicion_iva = models.CharField(max_length=20, default='ri')
+    punto_venta = models.PositiveIntegerField(default=0)
+    entorno = models.CharField(max_length=20, default='homologacion')
+    domicilio = models.CharField(max_length=220, blank=True, default='')
+    ingresos_brutos = models.CharField(max_length=60, blank=True, default='')
+    inicio_actividades = models.CharField(max_length=10, blank=True, default='')
+    certificado_cifrado = models.BinaryField(null=True, blank=True, editable=False)
+    cert_vencimiento = models.DateField(null=True, blank=True)
+    cert_asunto = models.CharField(max_length=250, blank=True, default='')
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Perfil ARCA web (preparación, no emite)'
+
+    def __str__(self):
+        return self.razon_social or 'Perfil fiscal sin configurar'

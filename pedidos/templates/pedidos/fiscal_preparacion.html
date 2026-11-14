@@ -8,6 +8,8 @@
     <p class="fiscal-prep__alerta"><strong>Modo preparación: NO emite facturas ni imprime comprobantes fiscales. La prueba de conexión solo consulta el estado de ARCA en homologación.</strong> Los borradores se utilizan únicamente para preparar la integración.</p>
   </header>
   {% for message in messages %}<p role="status" class="fiscal-prep__mensaje">{{ message }}</p>{% endfor %}
+  <!-- UPDATE_ARCA_WEB_CONFIGURABLE_V1 -->
+  <p><a href="{% url 'pedidos:arca_configurar_web' %}">🔐 Abrir configuración ARCA del propietario (certificados y datos del emisor)</a></p>
   <section class="fiscal-prep__tarjeta">
     <h2>Prueba de conexión ARCA — homologación</h2>
     <p>Este botón consulta el estado técnico de WSFEv1 (FEDummy). <strong>No usa CUIT, no autentica, no solicita CAE y no genera facturas.</strong></p>

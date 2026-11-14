@@ -126,6 +126,11 @@
                         <span class="salon-pos__herramienta-icono" aria-hidden="true">🖨</span>
                         <span class="salon-pos__herramienta-textos"><strong>Impresoras</strong><small>Caja, cocina y barra</small></span>
                     </a>
+                    <!-- UPDATE_ARCA_WEB_CONFIGURABLE_V1 -->
+                    <a href="{% url 'pedidos:arca_configurar_web' %}" class="salon-pos__herramienta-boton" title="Solo propietario">
+                        <span class="salon-pos__herramienta-icono" aria-hidden="true">🔐</span>
+                        <span class="salon-pos__herramienta-textos"><strong>Configurar ARCA</strong><small>Datos y certificado fiscal</small></span>
+                    </a>
                     <a href="{% url 'pedidos:fiscal_preparacion' %}"
                        class="salon-pos__herramienta-boton" title="Facturación ARCA: habilitación y datos fiscales">
                         <span class="salon-pos__herramienta-icono" aria-hidden="true">🧾</span>

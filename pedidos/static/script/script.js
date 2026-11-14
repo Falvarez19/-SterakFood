@@ -4427,10 +4427,12 @@ function eliminarOpinion(opinionId, url) {
         var local = resumenPendienteMesasLocal();
         var html = '<div class="salon-ventas-resumen">' +
             '<div class="salon-ventas-cifras">' +
-            '<div><small>Total registrado hoy · Render</small><strong id="sm-venta-total">Cargando...</strong></div>' +
-            '<div><small>Ventas de salón · hoy</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
-            '<div><small>Facturado fiscal (CAE)</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
-            '<div><small>Sin conciliar</small><strong id="sm-venta-sinfactura">Por venta</strong></div>' +
+            // SM_SEPARACION_POS_FISCAL_UI_20261113
+            '<div><small>Ventas POS · sin conciliar</small><strong id="sm-venta-total">Cargando...</strong></div>' +
+            '<div><small>De ese total, Salón / Mesas</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
+            '<div><small>Facturas * con CAE real · ARCA</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
+            '<div><small>Sin factura, verificado</small><strong id="sm-venta-sinfactura">Sin conciliar</strong></div>' +
+            '<div><small>Pruebas ARCA · no fiscales</small><strong id="sm-venta-prueba">Consultando...</strong></div>' +
             '<div><small>Mesas abiertas · este navegador</small><strong>' + local.mesas + ' · ' + dinero(local.importe) + '</strong></div>' +
             '</div><h4 class="salon-ventas-subtitulo">Mesas por cerrar (esta PC)</h4>' +
             '<div class="salon-ventas-mesas">' + (local.detalle.length ? local.detalle.map(function(it){
@@ -4457,9 +4459,11 @@ function eliminarOpinion(opinionId, url) {
                         if(s)s.textContent=dinero(d.total_salon);
                         var f=document.getElementById('sm-venta-fiscal');
                         if(f)f.textContent=dinero(d.total_facturado_fiscal || 0) + ' (' + (d.cantidad_facturas_fiscales || 0) + ')';
-                        if(n)n.textContent='Pendiente de vincular';
+                        if(n)n.textContent='Sin conciliar';
+                        var prueba=document.getElementById('sm-venta-prueba');
+                        if(prueba)prueba.textContent=dinero(d.total_fiscal_arca_homologacion || 0) + ' (' + (d.cantidad_fiscal_arca_homologacion || 0) + ')';
                         var note=document.getElementById('sm-venta-nota');
-                        if(note)note.textContent='Solo pedidos finalizados hoy ('+d.fecha+'), sin tickets temporales. No equivalen necesariamente a cobros conciliados. No se almacena CAE: no es posible separar facturado/no facturado con certeza. Mesas abiertas: únicamente este navegador.';
+                        if(note)note.textContent='Caja POS y facturas con CAE se consultan por separado: NO sumar ni restar uno del otro. La caja todavia no enlaza cada cobro con su factura, por lo que no se puede calcular la cifra de ventas sin factura de forma fiable. Mesas abiertas: solo este navegador. Fecha: '+d.fecha+'.';
                     }).catch(function(err){
                         var note=document.getElementById('sm-venta-nota');
                         if(note)note.textContent='No se pudieron leer las ventas de Render: '+err.message+' · Mesas abiertas: solo este navegador.';

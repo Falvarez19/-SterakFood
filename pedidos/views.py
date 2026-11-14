@@ -2368,9 +2368,18 @@ def reiniciar_historial_ventas(request):
             if estado != 'cancelado':
                 total += monto or Decimal('0.00')
 
-        # Un segundo clic NO debe generar cortes vacios ni alterar registros.
+        # SM_CORTE_FISCAL_TURNO_20261113
+        # Una factura con CAE emitida desde el corte anterior tambien requiere
+        # reiniciar el contador visual. Los comprobantes de ARCA no se tocan.
+        from .models import FacturaFiscal
+        ultimo_corte = (CorteHistorialVentas.objects.order_by('-fecha', '-pk')
+                        .values_list('fecha', flat=True).first())
+        hay_factura_nueva = FacturaFiscal.objects.filter(
+            creado__date=timezone.localdate(), estado='autorizada').exclude(cae='')
+        if ultimo_corte is not None:
+            hay_factura_nueva = hay_factura_nueva.filter(creado__gt=ultimo_corte)
         corte_id = None
-        if cantidad:
+        if cantidad or hay_factura_nueva.exists():
             corte = CorteHistorialVentas.objects.create(
                 cantidad_pedidos=cantidad, total_archivado=total,
                 origen='cierre_caja_manual',
@@ -2390,43 +2399,63 @@ def reiniciar_historial_ventas(request):
         'cantidad_archivada': cantidad,
         'total_archivado': str(total),
         'pendientes_conservados': pendientes,
-        'sin_cambios': cantidad == 0,
+        'sin_cambios': corte_id is None,
     })
 
 
 # salon_resumen_ventas_api
 def salon_resumen_ventas_api(request):
+    """Resúmenes separados: operaciones POS y facturas ARCA.
+
+    NO se resta un total del otro: todavía no existe vínculo por operación
+    entre Pedido y FacturaFiscal. No clasificar cobros como no facturados.
+    """
+    # SM_SEPARACION_POS_FISCAL_20261113
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
     if request.method != 'GET':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
     hoy = timezone.localdate()
-    # Los tickets de control no son ventas. Solo pedidos finalizados del día.
-    # Un pedido de cliente aún en preparación no se toma como cobrado.
     pedidos = (Pedido.objects.filter(fecha_creacion__date=hoy, archivado_ventas=False)
                .filter(Q(estado__in=['listo', 'entregado']) |
                        Q(tipo_entrega='para_llevar') & ~Q(tipo_pago='pendiente_para_llevar'))
                .exclude(tipo_pago='ticket_salon_temporal')
                .exclude(tipo_pago='pendiente_para_llevar'))
-    total = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
+    # Ventas registradas en el POS (tambien pueden incluir cuentas corrientes).
+    # no usar este monto como 'no facturado' hasta conciliar pedido ↔ CAE.
+    total_pos = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     salon = (pedidos.filter(tipo_entrega='mesa')
              .aggregate(importe=Sum('total'))['importe'] or Decimal('0.00'))
-    from .models import FacturaFiscal
-    # Se muestra por separado: todavía NO se puede conciliar automáticamente
-    # factura contra cada cobro, porque las mesas actuales se guardan en navegador.
-    autorizadas = FacturaFiscal.objects.filter(creado__date=hoy, estado='autorizada')
-    importe_fiscal = autorizadas.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
-    return JsonResponse({
-        'status': 'ok',
-        'fecha': hoy.isoformat(),
-        'total_registrado': float(total),
-        'total_salon': float(salon),
-        'total_facturado_fiscal': float(importe_fiscal),
-        'cantidad_facturas_fiscales': autorizadas.count(),
-        'facturacion_fiscal_disponible': os.environ.get('ARCA_FISCAL_ENABLED')=='1',
-        'nota_fiscal': 'Facturas con CAE emitidas hoy. NO equivale a conciliación con cada cobro; consultá el historial fiscal.',
-    })
 
+    from .models import FacturaFiscal
+    # Solo comprobantes con CAE en PRODUCCION son facturación fiscal real.
+    # Las pruebas de homologación se informan por separado, sin sumarlas.
+    fiscales = FacturaFiscal.objects.filter(creado__date=hoy, estado='autorizada').exclude(cae='')
+    ultimo_corte = (CorteHistorialVentas.objects.order_by('-fecha', '-pk')
+                    .values_list('fecha', flat=True).first())
+    if ultimo_corte is not None:
+        fiscales = fiscales.filter(creado__gt=ultimo_corte)
+    produccion = fiscales.filter(entorno='produccion')
+    homologacion = fiscales.filter(entorno='homologacion')
+    total_fiscal = produccion.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
+    total_prueba = homologacion.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
+    return JsonResponse({
+        'status': 'ok', 'fecha': hoy.isoformat(),
+        # Campos compatibles con la pantalla actual:
+        'total_registrado': float(total_pos), 'total_salon': float(salon),
+        'total_facturado_fiscal': float(total_fiscal),
+        'cantidad_facturas_fiscales': produccion.count(),
+        # Nuevos campos explicitos. Nunca sumar ambos totales.
+        'total_cobros_pos_sin_conciliar': float(total_pos),
+        'total_fiscal_arca_produccion': float(total_fiscal),
+        'cantidad_fiscal_arca_produccion': produccion.count(),
+        'total_fiscal_arca_homologacion': float(total_prueba),
+        'cantidad_fiscal_arca_homologacion': homologacion.count(),
+        'ventas_sin_factura_confirmadas': None,
+        'conciliacion_pedido_factura_disponible': False,
+        'facturacion_fiscal_disponible': os.environ.get('ARCA_FISCAL_ENABLED') == '1',
+        'nota_fiscal': 'Caja POS y facturas con CAE se muestran por separado, sin sumarlas. Para distinguir ventas sin factura por operación falta vincular cada cobro con su CAE. Las facturas de prueba no son fiscales de producción.',
+    })
 
 
 # _cuit_valido
