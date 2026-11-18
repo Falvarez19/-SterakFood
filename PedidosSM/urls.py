@@ -24,9 +24,10 @@ urlpatterns = [
     # Tu app de pedidos
     path('', include('pedidos.urls')),
 ]
-# 🔥 ESTO ES LA MAGIA: Fuerza a Django a mostrar fotos aunque estemos en un servidor de Producción
-urlpatterns += [
-    re_path(r'^media/(?P<path>.*)$', serve, {
-        'document_root': settings.MEDIA_ROOT,
-    }),
-]
+# Mantener fotos locales durante la transición, sin romper el catálogo.
+# Al configurar almacenamiento S3 se omite esta ruta: las fotos pasan a
+# servirse desde el proveedor externo. En producción debe usarse S3 o disco
+# persistente con entrega de medios configurada en el servidor.
+if not getattr(settings, 'STORAGES', {}).get('default', {}).get('BACKEND', '').endswith('S3Storage'):
+    urlpatterns += [re_path(r'^media/(?P<path>.*)$', serve,
+                           {'document_root': settings.MEDIA_ROOT})]

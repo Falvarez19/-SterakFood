@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/estilos.css' %}?v=sm-web-cierre-visible-20261113-vr-1">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=sm-unificado-20261118">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="/manifest.json">
@@ -94,25 +94,25 @@
 
     <div id="carrito-sidebar" class="carrito-sidebar">
         <div class="carrito-header">
-            <h3 style="margin: 0;">Tu Pedido 🛒</h3>
+            <h3 class="sm-css-base-01">Tu Pedido 🛒</h3>
             <button type="button" class="btn-cerrar" onclick="cerrarCarrito()">×</button>
         </div>
         
         <!-- 🔥 NUEVO AVISO DE 30 MINUTOS 🔥 -->
-        <div style="background-color: rgba(223, 178, 62, 0.15); color: #b8860b; padding: 10px 15px; font-size: 0.85rem; text-align: center; border-bottom: 1px solid var(--borde);">
+        <div class="sm-css-base-02">
             ⏳ Tu pedido se guarda por <strong>30 minutos</strong>. Pasado ese tiempo, el carrito se vaciará automáticamente.
         </div>
         
         <div id="carrito-items" class="carrito-items"></div>
         
         <div class="carrito-footer">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 1.2rem;">
+            <div class="sm-css-base-03">
                 <strong>Total:</strong>
                 <strong>$<span id="carrito-precio-total">0.00</span></strong>
             </div>
-            <div style="display: flex; gap: 10px;">
-                <button type="button" class="btn-panel btn-rojo" style="flex: 1; padding: 12px;" onclick="vaciarCarritoTotal()">Vaciar</button>
-                <button type="button" class="btn-panel btn-verde" style="flex: 2; padding: 12px;" onclick="abrirModalEntrega()">Continuar</button>
+            <div class="sm-css-base-04">
+                <button type="button" class="btn-panel btn-rojo sm-css-base-05" onclick="vaciarCarritoTotal()">Vaciar</button>
+                <button type="button" class="btn-panel btn-verde sm-css-base-06" onclick="abrirModalEntrega()">Continuar</button>
             </div>
         </div>
     </div>
@@ -148,12 +148,12 @@
                     </label>
                 </div>
 
-                <div id="form-mesa" class="form-group oculto" style="margin-top: 15px;">
+                <div id="form-mesa" class="form-group oculto sm-css-base-07">
                     <label>Número de Mesa:</label>
                     <input type="text" id="numero_mesa" class="input-grande input-destacado" placeholder="Ej: 14">
-                    <label style="margin-top: 10px; display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                        <input type="checkbox" id="armar_mesa" style="width: 20px; height: 20px;">
-                        <span style="font-size: 0.9rem; color: var(--texto-mutado);">Falta armar la mesa (Cubiertos, pan, etc.)</span>
+                    <label class="sm-css-base-08">
+                        <input type="checkbox" id="armar_mesa" class="sm-css-base-09">
+                        <span class="sm-css-base-10">Falta armar la mesa (Cubiertos, pan, etc.)</span>
                     </label>
                 </div>
 
@@ -167,7 +167,7 @@
                         </div>
                     </label>
                     
-                    <label class="opcion-card" style="opacity: 0.5; cursor: not-allowed; filter: grayscale(100%);">
+                    <label class="opcion-card sm-css-base-11">
                         <input type="radio" name="tipo_pago" value="nave" disabled>
                         <div class="opcion-contenido">
                             <span class="emoji">🏦</span>
@@ -184,12 +184,12 @@
                     </label>
                 </div>
 
-                <div id="form-telefono" class="form-group oculto" style="margin-top: 15px;">
+                <div id="form-telefono" class="form-group oculto sm-css-base-12">
                     <label>Tu número de WhatsApp:</label>
                     <input type="tel" id="telefono_cliente" class="input-grande" placeholder="Ej: 11 1234 5678">
                 </div>
 
-                <div class="form-group" style="margin-top: 20px;">
+                <div class="form-group sm-css-base-13">
                     <label>Comentarios extras (Opcional):</label>
                     <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Sin sal, aderezo aparte...">
                 </div>
@@ -198,13 +198,13 @@
                 <div
                     data-descuento-activo="{{ descuento_activo|yesno:'1,0' }}"
                     data-descuento-porcentaje="{{ descuento_porcentaje|default:'10' }}"
-                    id="resumen-pago" style="margin-top: 20px; margin-bottom: 15px; background: rgba(0,0,0,0.02); padding: 15px; border-radius: 12px; border: 1px dashed var(--dorado-sanmartin); text-align: center;">
-                    <p style="margin: 0; color: var(--texto-mutado); font-weight: bold; text-transform: uppercase; font-size: 0.85rem;">Total a pagar</p>
-                    <h3 style="margin: 5px 0 0 0; font-size: 2rem; color: var(--verde-sanmartin);">
-                        <s id="modal-total-original" style="display: none; color: var(--texto-mutado); font-size: 1.2rem; margin-right: 10px;"></s>
+                    id="resumen-pago" class="sm-css-base-14">
+                    <p class="sm-css-base-15">Total a pagar</p>
+                    <h3 class="sm-css-base-16">
+                        <s id="modal-total-original" class="sm-css-base-17"></s>
                         <span id="modal-total-final">$0.00</span>
                     </h3>
-                    <div id="modal-descuento-aviso" style="display: none; margin-top: 8px; color: var(--dorado-sanmartin); font-weight: 800; font-size: 0.95rem; background: rgba(212, 163, 115, 0.15); padding: 4px 10px; border-radius: 20px;">
+                    <div id="modal-descuento-aviso" class="sm-css-base-18">
                         🎉 ¡{{ descuento_porcentaje|default:'10' }}% OFF en Efectivo aplicado!
                     </div>
                 </div>

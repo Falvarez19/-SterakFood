@@ -480,3 +480,19 @@ class PerfilARCAWeb(models.Model):
 
     def __str__(self):
         return self.razon_social or 'Perfil fiscal sin configurar'
+
+
+class EstadoImpresionSector(models.Model):
+    """Estado del agente Windows, no confirma recepción física del papel."""
+    SECTORES = [('cocina', 'Cocina'), ('barra', 'Barra'), ('caja', 'Caja')]
+    ESTADOS = [('ok', 'Enviado a la impresora'), ('error', 'Error de impresión')]
+    pedido = models.ForeignKey('Pedido', on_delete=models.CASCADE, related_name='impresion_sectores')
+    sector = models.CharField(max_length=12, choices=SECTORES)
+    estado = models.CharField(max_length=12, choices=ESTADOS)
+    detalle = models.CharField(max_length=240, blank=True, default='')
+    intentos = models.PositiveIntegerField(default=1)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('pedido', 'sector')]
+        ordering = ['-actualizado']

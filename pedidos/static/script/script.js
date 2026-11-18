@@ -6338,6 +6338,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var estado=document.getElementById('sm-impresoras-estado');
         var vincular=document.getElementById('sm-impresoras-vincular');
         var btnAbrir=document.getElementById('sm-impresoras-abrir');
+        var ayudaWeb=document.querySelector('[data-sm-impresoras-ayuda]');
+        if(ayudaWeb)ayudaWeb.addEventListener('click',function(){var d=document.querySelector('.sm-impresoras__ayuda');if(d){d.open=!d.open;d.scrollIntoView({behavior:'smooth',block:'nearest'});}});
         var dialogo=document.getElementById('sm-impresoras-dialogo');
         var focoAnterior=null;
         function cerrarDialogo(){
@@ -6375,7 +6377,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         function fill(d){
             ['caja_windows','ip_cocina','ip_barra','ancho_ticket'].forEach(function(k){if(form.elements[k]&&d[k]!=null)form.elements[k].value=d[k];});
-            estado.textContent=!d.vinculada?'Sin PC vinculada':d.ultima_conexion?'Última conexión: '+new Date(d.ultima_conexion).toLocaleString('es-AR'):'Clave generada · Aún no conectada';
+            var conectado=false;
+            if(d.ultima_conexion){
+                var t=new Date(d.ultima_conexion).getTime();
+                conectado=Number.isFinite(t)&&(Date.now()-t<120000)&&(Date.now()-t>=-60000);
+            }
+            estado.textContent=!d.vinculada?'Sin PC vinculada':conectado?'● PC conectada':d.ultima_conexion?'PC desconectada · Última vez '+new Date(d.ultima_conexion).toLocaleString('es-AR'):'Clave generada · Aún no conectada';
         }
         function send(url,payload){
             return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload||{})})
@@ -6385,6 +6392,19 @@ document.addEventListener('DOMContentLoaded', function () {
             if(d.status!=='ok')throw Error(d.mensaje||'Sin permiso');
             fill(d.configuracion);
         }).catch(function(e){estado.textContent='No se pudo leer: '+e.message;});
+        // Actualizar conexión cada 30 segundos, sin pisar campos mientras se edita.
+        setInterval(function(){
+            if(document.hidden || (dialogo && !dialogo.hidden))return;
+            fetch(root.dataset.leer,{credentials:'same-origin',cache:'no-store'})
+              .then(function(r){return r.json();})
+              .then(function(d){
+                  if(d.status!=='ok')return;
+                  var c=d.configuracion||{};
+                  var conectado=false;
+                  if(c.ultima_conexion){var delta=Date.now()-new Date(c.ultima_conexion).getTime();conectado=Number.isFinite(delta)&&delta>=-60000&&delta<120000;}
+                  estado.textContent=!c.vinculada?'Sin PC vinculada':conectado?'● PC conectada':c.ultima_conexion?'PC desconectada · Última vez '+new Date(c.ultima_conexion).toLocaleString('es-AR'):'Clave generada · Aún no conectada';
+              }).catch(function(){estado.textContent='Sin respuesta de Render';});
+        },30000);
         form.addEventListener('submit',function(ev){
             ev.preventDefault();
             var data={};['caja_windows','ip_cocina','ip_barra','ancho_ticket'].forEach(function(k){data[k]=form.elements[k].value;});
@@ -6424,3 +6444,37 @@ window.addEventListener('message', function(event){
     var actualizar=document.getElementById('salon-catalogo-recargar');
     if (actualizar) actualizar.click();
 });
+
+// San Martín · Estado de impresión por sector (solo lectura, no reimprime).
+(function(){
+ 'use strict';
+ function iniciar(){
+   var panel=document.getElementById('sm-impresoras-sectores');
+   if(!panel)return;
+   var lista=document.getElementById('sm-impresoras-sectores-lista');
+   var boton=document.getElementById('sm-impresoras-sectores-actualizar');
+   function cargar(){
+     if(!panel.open)return;
+     lista.textContent='Consultando trabajos...';
+     fetch(panel.dataset.estados,{credentials:'same-origin',cache:'no-store'})
+       .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al consultar');return d;});})
+       .then(function(d){
+         lista.replaceChildren();
+         if(!(d.sectores||[]).length){lista.textContent='Todavía no hay resultados del agente web.';return;}
+         d.sectores.forEach(function(x){
+           var fila=document.createElement('div');fila.className='sm-impresoras-sectores__fila';
+           var texto=document.createElement('span');
+           texto.textContent='Pedido #'+x.pedido+' · '+String(x.sector).toUpperCase()+' · '+x.actualizado;
+           var estado=document.createElement('strong');
+           estado.className=x.estado==='ok'?'sm-impresoras-sectores__ok':'sm-impresoras-sectores__error';
+           estado.textContent=x.estado==='ok'?'Enviado':'Revisar: '+(x.detalle||'Error sin detalle');
+           fila.append(texto,estado);lista.append(fila);
+         });
+       })
+       .catch(function(e){lista.textContent='No se pudo consultar: '+e.message;});
+   }
+   panel.addEventListener('toggle',cargar);
+   if(boton)boton.addEventListener('click',cargar);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();

@@ -7,9 +7,12 @@ import json
 import secrets
 from datetime import timedelta
 
-from django.http import JsonResponse
+from django.http import JsonResponse, FileResponse, HttpResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.csrf import csrf_exempt
+from django.conf import settings
+from pathlib import Path
 
 from .models import ConfiguracionImpresorasPOS
 
@@ -31,12 +34,17 @@ def _resultado(cfg):
 
 
 def _admin(request):
+    from .seguridad_pos import autorizado
+    return autorizado(request, 'propietario', 'administrador')
+
+
+def _panel(request):
     return bool(request.session.get('dashboard_auth'))
 
 
 @require_GET
 def impresoras_obtener(request):
-    if not _admin(request):
+    if not _panel(request):
         return JsonResponse({'status':'error','mensaje':'Ingresá al panel.'}, status=403)
     return JsonResponse({'status':'ok', 'configuracion':_resultado(_config())})
 
@@ -101,3 +109,96 @@ def ticketera_configuracion_api(request):
         cfg.ultima_conexion = ahora
         cfg.save(update_fields=['ultima_conexion'])
     return JsonResponse({'status':'ok','configuracion':_resultado(cfg)})
+
+
+# AGENTE WEB INDEPENDIENTE - no modifica los endpoints antiguos del POS.
+def _agente_web_autorizado(request):
+    cfg = _config()
+    token = request.headers.get('X-Config-Impresora-Token', '')
+    if not cfg.token_hash or len(token) < 32:
+        return False
+    return secrets.compare_digest(hashlib.sha256(token.encode('utf-8')).hexdigest(), cfg.token_hash)
+
+
+@require_GET
+def agente_web_pendientes(request):
+    if not _agente_web_autorizado(request):
+        return JsonResponse({'status':'error','mensaje':'PC no vinculada'},status=403)
+    from .views import api_pedidos_pendientes
+    return api_pedidos_pendientes(request)
+
+
+@csrf_exempt
+@require_POST
+def agente_web_confirmar(request, pedido_id):
+    if not _agente_web_autorizado(request):
+        return JsonResponse({'status':'error','mensaje':'PC no vinculada'},status=403)
+    from .views import api_marcar_impreso
+    return api_marcar_impreso(request, pedido_id)
+
+
+@require_GET
+def agente_web_descargar(request):
+    if not _admin(request):
+        return HttpResponse('Acceso al panel requerido.',status=403)
+    ruta = Path(settings.BASE_DIR) / 'pedidos' / 'static' / 'descargas' / 'AgenteImpresionWeb-Setup.exe'
+    if not ruta.is_file():
+        return HttpResponse('Todavía no se publicó el instalador Windows. Primero compilalo con el kit de creación y subilo al proyecto.',status=404,content_type='text/plain; charset=utf-8')
+    respuesta = FileResponse(ruta.open('rb'),as_attachment=True,filename=ruta.name,content_type='application/octet-stream')
+    respuesta['Cache-Control'] = 'private, no-store'
+    respuesta['X-Content-Type-Options'] = 'nosniff'
+    return respuesta
+
+
+@csrf_exempt
+@require_POST
+def agente_web_estado_sector(request):
+    """Reporte de envío de un sector. NO asume salida física del papel.
+    No imprime, no modifica el pedido y no reenvía a sectores confirmados.
+    """
+    if not _agente_web_autorizado(request):
+        return JsonResponse({'status':'error','mensaje':'PC no vinculada'},status=403)
+    try:
+        body=json.loads(request.body.decode('utf-8'))
+        pedido_id=int(body.get('pedido_id'))
+        sector=str(body.get('sector') or '')
+        estado=str(body.get('estado') or '')
+        detalle=str(body.get('detalle') or '').strip()[:240]
+        if pedido_id<=0 or sector not in ('cocina','barra','caja') or estado not in ('ok','error'):
+            raise ValueError('Datos inválidos')
+    except (ValueError,TypeError,UnicodeDecodeError,KeyError):
+        return JsonResponse({'status':'error','mensaje':'Datos inválidos'},status=400)
+    from django.db import transaction
+    from .models import Pedido, EstadoImpresionSector
+    if not Pedido.objects.filter(pk=pedido_id).exists():
+        return JsonResponse({'status':'error','mensaje':'Pedido inexistente'},status=404)
+    with transaction.atomic():
+        obj, creado = EstadoImpresionSector.objects.select_for_update().get_or_create(
+            pedido_id=pedido_id, sector=sector,
+            defaults={'estado':estado,'detalle':detalle,'intentos':1})
+        if not creado:
+            # No degradar un sector enviado a un nuevo error por un ACK tardío.
+            if obj.estado=='ok' and estado=='error':
+                return JsonResponse({'status':'ok','mensaje':'Sector ya registrado como enviado'})
+            obj.estado=estado
+            obj.detalle=detalle
+            obj.intentos+=1
+            obj.save(update_fields=['estado','detalle','intentos','actualizado'])
+    return JsonResponse({'status':'ok'})
+
+
+@require_GET
+def impresoras_estado_sectores(request):
+    if not _panel(request):
+        return JsonResponse({'status':'error','mensaje':'Acceso requerido'},status=403)
+    from .models import EstadoImpresionSector
+    qs=EstadoImpresionSector.objects.select_related('pedido').order_by('-actualizado')[:35]
+    registros=[{
+        'pedido':item.pedido_id,
+        'sector':item.sector,
+        'estado':item.estado,
+        'detalle':item.detalle if item.estado=='error' else '',
+        'intentos':item.intentos,
+        'actualizado':timezone.localtime(item.actualizado).strftime('%d/%m %H:%M'),
+    } for item in qs]
+    return JsonResponse({'status':'ok','sectores':registros})

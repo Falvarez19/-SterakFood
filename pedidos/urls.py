@@ -13,6 +13,12 @@ urlpatterns = [
     path('salon/fiscal/consultar/<int:factura_id>/', fiscal_views.consultar_incierta, name='fiscal_consultar_incierta'),
     path('api/tickets-fiscales-pendientes/', fiscal_views.tickets_fiscales_pendientes, name='tickets_fiscales_pendientes'),
     path('api/tickets-fiscales-confirmar/<int:factura_id>/', fiscal_views.confirmar_impresion, name='tickets_fiscales_confirmar'),
+    # Agente opcional para trabajar solo desde web, con clave por PC.
+    path('api/impresion-web/estado/', impresoras_views.agente_web_estado_sector, name='agente_web_estado_sector'),
+    path('dashboard/impresoras/estado-sectores/', impresoras_views.impresoras_estado_sectores, name='impresoras_estado_sectores'),
+    path('api/impresion-web/pedidos/', impresoras_views.agente_web_pendientes, name='agente_web_pendientes'),
+    path('api/impresion-web/confirmar/<int:pedido_id>/', impresoras_views.agente_web_confirmar, name='agente_web_confirmar'),
+    path('dashboard/impresoras/descargar-agente/', impresoras_views.agente_web_descargar, name='agente_web_descargar'),
     # Panel de impresoras: guarda destinos, no imprime desde Render.
     path('dashboard/impresoras/configuracion/', impresoras_views.impresoras_obtener, name='impresoras_obtener'),
     path('dashboard/impresoras/guardar/', impresoras_views.impresoras_guardar, name='impresoras_guardar'),

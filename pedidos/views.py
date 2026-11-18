@@ -1,6 +1,8 @@
+from .seguridad_pos import requiere_rol, roles_configurados
 import secrets
 import unicodedata
 # SISTEMA SM: vistas, carrito, dashboard, impresión y APIs
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from datetime import datetime
 import json
@@ -585,6 +587,12 @@ def pago_exitoso_nave(request, pedido_id):
 # ==========================================================================
 
 def login_dashboard(request):
+    import time
+    fallos=int(request.session.get('sm_login_fallos') or 0)
+    bloqueo=float(request.session.get('sm_login_bloqueo') or 0)
+    if bloqueo > time.time():
+        messages.error(request, 'Demasiados intentos. Intentá de nuevo en unos minutos.')
+        return render(request, 'pedidos/login_dashboard.html', status=429)
     # La entrada desde el icono del escritorio debe seguir al Salon despues del PIN.
     # Solo aceptar una ruta interna fija, sin redirecciones abiertas.
     destino = request.GET.get('next') or request.POST.get('next')
@@ -592,12 +600,23 @@ def login_dashboard(request):
     if request.session.get('dashboard_auth'):
         return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
     if request.method == 'POST':
-        if request.POST.get('pin') == '5968':
+        from .seguridad_pos import rol_de_pin
+        rol = rol_de_pin(request.POST.get('pin'))
+        if rol:
+            request.session.cycle_key()
+            request.session.pop('sm_login_fallos', None)
+            request.session.pop('sm_login_bloqueo', None)
             request.session['dashboard_auth'] = True
+            request.session['sm_rol_pos'] = rol
             request.session.set_expiry(0)
             return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
         else:
-            messages.error(request, "PIN incorrecto. Acceso denegado.")
+            fallos+=1
+            request.session['sm_login_fallos']=fallos
+            if fallos>=5:
+                request.session['sm_login_bloqueo']=time.time()+300
+                request.session['sm_login_fallos']=0
+            messages.error(request, 'PIN incorrecto. Acceso denegado.')
     return render(request, 'pedidos/login_dashboard.html', {'destino_salon': destino_salon})
 
 
@@ -733,6 +752,12 @@ def panel_control(request):
         'pedidos_listos_count': pedidos_listos_count,
         'productos_activos_count': productos_activos_count,
         'productos_pausados_count': productos_pausados_count,
+        'sm_rol_pos': request.session.get('sm_rol_pos', 'propietario'),
+        'sm_roles_configurados': roles_configurados(),
+        'sm_impresion_legado_activa': os.environ.get('SM_LEGACY_PRINT_API', '1').strip().lower() in ('1','true','yes'),
+        'agente_impresion_web_disponible': (
+            Path(settings.BASE_DIR) / 'pedidos' / 'static' / 'descargas' / 'AgenteImpresionWeb-Setup.exe'
+        ).is_file(),
     })
 
 
@@ -829,6 +854,7 @@ def agregar_movimiento_cuenta(request, cuenta_id):
 
 
 
+@requiere_rol('propietario', 'administrador')
 def eliminar_movimiento_cuenta(request, movimiento_id):
     sin_acceso = _acceso_cuentas(request)
     if sin_acceso is not None:
@@ -846,6 +872,7 @@ def eliminar_movimiento_cuenta(request, movimiento_id):
 
 
 
+@requiere_rol('propietario', 'administrador')
 def eliminar_cuenta_corriente(request, cuenta_id):
     sin_acceso = _acceso_cuentas(request)
     if sin_acceso is not None:
@@ -860,6 +887,7 @@ def eliminar_cuenta_corriente(request, cuenta_id):
 
 
 
+@requiere_rol('propietario', 'administrador')
 def agregar_producto(request):
     # La categoría Salon siempre debe existir para los productos internos del POS.
     Categoria.objects.get_or_create(nombre='Salon')
@@ -902,6 +930,7 @@ def agregar_producto(request):
     })
 
 
+@requiere_rol('propietario', 'administrador')
 def editar_producto(request, producto_id):
     Categoria.objects.get_or_create(nombre='Salon')
     producto = get_object_or_404(Producto, id=producto_id)
@@ -930,10 +959,12 @@ def editar_producto(request, producto_id):
     })
 
 
+@requiere_rol('propietario', 'administrador')
 def eliminar_producto(request, producto_id):
     get_object_or_404(Producto, id=producto_id).delete()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok'})
     return redirect('pedidos:panel_control')
+@requiere_rol('propietario', 'administrador')
 def editar_precio(request, producto_id):
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
@@ -943,20 +974,24 @@ def editar_precio(request, producto_id):
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             return JsonResponse({'status': 'ok'})
     return redirect('pedidos:panel_control')
+@requiere_rol('propietario', 'administrador')
 def cambiar_estado_puesto(request, puesto_id):
     puesto = get_object_or_404(PuntoVenta, id=puesto_id)
     puesto.abierto = not puesto.abierto
     puesto.save()
     return JsonResponse({'esta_abierto': puesto.abierto})
+@requiere_rol('propietario', 'administrador')
 def cambiar_disponibilidad(request, producto_id):
     prod = get_object_or_404(Producto, id=producto_id)
     prod.disponible = not prod.disponible
     prod.save()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'disponible': prod.disponible})
     return redirect('pedidos:panel_control')
+@requiere_rol('propietario', 'administrador')
 def eliminar_pedido(request, pedido_id):
     get_object_or_404(Pedido, id=pedido_id).delete()
     return redirect('pedidos:panel_control')
+@requiere_rol('propietario', 'administrador')
 def eliminar_item_pedido(request, item_id):
     item = get_object_or_404(DetallePedido, id=item_id)
     pedido = item.pedido
@@ -967,6 +1002,7 @@ def eliminar_item_pedido(request, item_id):
         pedido.total = nuevo_total
         pedido.save()
     return redirect('pedidos:panel_control')
+@requiere_rol('propietario', 'administrador')
 def actualizar_producto_puestos(request, producto_id):
     if request.method == 'POST': get_object_or_404(Producto, id=producto_id).puntos_venta.set(request.POST.getlist('puestos'))
     return redirect('pedidos:panel_control')
@@ -980,6 +1016,10 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
 def eliminar_todo_historial(request):
+    from .seguridad_pos import autorizado
+    if not autorizado(request, 'propietario', 'administrador'):
+        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
+
     # Ruta histórica: NO se debe reiniciar el historial desde un enlace GET.
     # Si alguien abre un marcador viejo, vuelve al panel sin ninguna mutación.
     if request.method == 'GET':
@@ -993,6 +1033,7 @@ def eliminar_todo_historial(request):
 # MOZOS / PERSONAL DE SALÓN
 # ==========================================================================
 
+@requiere_rol('propietario', 'administrador')
 def agregar_mozo(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -1020,6 +1061,7 @@ def agregar_mozo(request):
 
 
 
+@requiere_rol('propietario', 'administrador')
 def eliminar_mozo(request, mozo_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -1080,6 +1122,7 @@ def marcar_opinion_leida(request, opinion_id):
     return JsonResponse({'status': 'ok'})
 
 
+@requiere_rol('propietario', 'administrador')
 def eliminar_opinion(request, opinion_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -1105,7 +1148,21 @@ def _opcion_sin_precio_cocina(texto):
                   str(texto or '')).strip()
 
 
+def _acceso_impresion_heredada(request):
+    """Migración progresiva: cerrar la API vieja con SM_LEGACY_PRINT_API=0.
+
+    Los agentes nuevos utilizan /api/impresion-web/ con token propio.
+    """
+    import os
+    if os.environ.get('SM_LEGACY_PRINT_API', '1').strip().lower() in ('1', 'true', 'yes'):
+        return True
+    from .impresoras_views import _agente_web_autorizado
+    return _agente_web_autorizado(request)
+
+
 def api_pedidos_pendientes(request):
+    if not _acceso_impresion_heredada(request):
+        return JsonResponse({'status':'error', 'mensaje':'Agente antiguo deshabilitado. Instalá el agente web vinculado.'}, status=403)
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
@@ -1193,6 +1250,8 @@ def api_pedidos_pendientes(request):
 
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
+    if not _acceso_impresion_heredada(request):
+        return JsonResponse({'status':'error','mensaje':'Agente antiguo deshabilitado.'},status=403)
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
     try:
@@ -1232,6 +1291,10 @@ def seguimiento_pedido(request, pedido_id):
 
 @csrf_exempt
 def actualizar_configuracion(request):
+    from .seguridad_pos import autorizado
+    if not autorizado(request, 'propietario', 'administrador'):
+        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
+
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado. Volvé a iniciar sesión en el panel.'}, status=403)
 
@@ -1315,6 +1378,7 @@ def actualizar_configuracion(request):
 
 
 @csrf_exempt
+@requiere_rol('propietario', 'administrador')
 def subir_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1407,6 +1471,7 @@ def subir_popup_bienvenida(request):
 
 
 @csrf_exempt
+@requiere_rol('propietario', 'administrador')
 def eliminar_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1430,6 +1495,7 @@ def eliminar_popup_bienvenida(request):
     return redirect('pedidos:panel_control')
 
 
+@requiere_rol('propietario', 'administrador')
 def cambiar_estado_global(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1450,6 +1516,10 @@ def ticket_mesa(request, pedido_id):
 # ==========================================================================
 
 def descargar_backup_secreto(request):
+    from .seguridad_pos import autorizado
+    if not autorizado(request, 'propietario'):
+        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
+
     if not request.session.get('dashboard_auth'):
         raise Http404("No estás autorizado para descargar el respaldo.")
     base_dir = settings.BASE_DIR
@@ -1681,6 +1751,7 @@ def salon_pedidos_web_api(request):
 
 
 
+@requiere_rol('propietario', 'administrador')
 def importar_codigos_salon(request):
     """Carga CSV solo en categoria Salon (no aparece en el menu publico)."""
     if not request.session.get('dashboard_auth'):
@@ -1748,6 +1819,7 @@ def catalogo_salon_api(request):
 
 
 
+@requiere_rol('propietario', 'administrador')
 def editar_producto_salon(request, producto_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'Sesión vencida.'}, status=403)
@@ -2334,8 +2406,9 @@ def reiniciar_historial_ventas(request):
     No modifica movimientos, saldos ni comprobantes de Cuenta Corriente,
     facturas/CAE de ARCA, mesas abiertas ni trabajos de impresion.
     """
-    if not request.session.get('dashboard_auth'):
-        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    from .seguridad_pos import autorizado
+    if not autorizado(request, 'propietario', 'administrador'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Requiere autorización de administrador para cerrar caja.'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Se requiere POST'}, status=405)
     try:
@@ -2470,6 +2543,10 @@ def _cuit_valido(cuit):
 
 # fiscal_preparacion
 def fiscal_preparacion(request):
+    from .seguridad_pos import autorizado
+    if not autorizado(request, 'propietario', 'administrador'):
+        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
+
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     config, _ = ConfiguracionFiscal.objects.get_or_create(pk=1)

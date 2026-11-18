@@ -105,3 +105,27 @@ MEDIA_ROOT = os.environ.get(
 )
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Fotos persistentes para instalaciones web comerciales (opcional).
+# Se activa SOLO al configurar las variables del almacenamiento externo.
+# Sin estas variables se conserva MEDIA_ROOT actual; NO se migran imágenes existentes.
+if os.environ.get('SM_MEDIA_S3_BUCKET', '').strip():
+    INSTALLED_APPS.append('storages')
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+            'OPTIONS': {
+                'bucket_name': os.environ['SM_MEDIA_S3_BUCKET'].strip(),
+                'region_name': os.environ.get('SM_MEDIA_S3_REGION', '').strip() or None,
+                'endpoint_url': os.environ.get('SM_MEDIA_S3_ENDPOINT', '').strip() or None,
+                'access_key': os.environ.get('SM_MEDIA_S3_ACCESS_KEY', '').strip() or None,
+                'secret_key': os.environ.get('SM_MEDIA_S3_SECRET_KEY', '').strip() or None,
+                'custom_domain': os.environ.get('SM_MEDIA_S3_PUBLIC_HOST', '').strip() or None,
+                'location': 'media',
+                'querystring_auth': False,  # fotos públicas de menú; nunca certificados fiscales
+                'file_overwrite': False,
+            },
+        },
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+    }

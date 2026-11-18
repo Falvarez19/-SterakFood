@@ -23,8 +23,7 @@
     preload="auto"
 ></audio>
 <div
-    class="container dash-container"
-    style="margin-top: 30px;"
+    class="container dash-container sm-css-panel-01"
 >
 
     <h1 class="panel-titulo-principal">
@@ -61,6 +60,11 @@
 
     <!-- # TAB INICIO -->
     <div id="tab-inicio" class="tab-content">
+        {% if not sm_roles_configurados and not sm_local_mode %}
+        <p class="sm-impresoras-sectores__advertencia">Seguridad del panel: todavía se usa el PIN anterior. Para separar propietario, administrador y cajero, configurá los tres PIN nuevos en Render antes de distribuir el sistema.</p>
+        {% else %}
+        <p class="sm-panel-rol">Acceso actual: {{ sm_rol_pos|title }}</p>
+        {% endif %}
         <section class="panel-inicio-v4 panel-inicio-v4--sm">
             <div class="panel-inicio-v4__header">
                 <div>
@@ -133,11 +137,7 @@
         class="tab-content"
     >
         <div class="dashboard-header-row">
-            <h3
-                style="
-                    margin: 0;
-                    font-size: 1.3rem;
-                "
+            <h3 class="sm-css-panel-02"
             >
                 Pedidos web / mostradores
             </h3>
@@ -155,34 +155,19 @@
         <!-- # FILTROS -->
 
         <div
-            class="filtros-mostrador"
-            style="
-                margin-bottom: 20px;
-                display: flex;
-                gap: 10px;
-                overflow-x: auto;
-                padding-bottom: 5px;
-            "
+            class="filtros-mostrador sm-css-panel-03"
         >
             <button
-                class="btn-panel btn-azul active"
+                class="btn-panel btn-azul active sm-css-panel-04"
                 onclick="filtrarPedidos('todos', this)"
                 id="btn-filtro-todos"
-                style="
-                    min-width: max-content;
-                    border-radius: 20px;
-                "
             >
                 Todos
             </button>
             {% for puesto in puestos %}
                 <button
-                    class="btn-panel btn-gris"
+                    class="btn-panel btn-gris sm-css-panel-05"
                     onclick="filtrarPedidos('{{ puesto.slug }}', this)"
-                    style="
-                        min-width: max-content;
-                        border-radius: 20px;
-                    "
                 >
                     {{ puesto.nombre }}
                 </button>
@@ -194,25 +179,17 @@
         <table class="tabla-panel">
             <thead>
                 <tr>
-                    <th
-                        style="
-                            width: 15%;
-                            border-top-left-radius: 8px;
-                        "
+                    <th class="sm-css-panel-06"
                     >
                         Orden
                     </th>
-                    <th style="width: 40%;">
+                    <th class="sm-css-panel-07">
                         Detalle
                     </th>
-                    <th style="width: 15%;">
+                    <th class="sm-css-panel-08">
                         Total
                     </th>
-                    <th
-                        style="
-                            width: 30%;
-                            border-top-right-radius: 8px;
-                        "
+                    <th class="sm-css-panel-09"
                     >
                         Acciones
                     </th>
@@ -230,8 +207,7 @@
                         data-estado="{{ pedido.estado|default:'' }}"
                     >
                         <td>
-                            <strong
-                                style="font-size: 1.2rem;"
+                            <strong class="sm-css-panel-10"
                             >
                                 #{{ pedido.id }}
                             </strong>
@@ -240,31 +216,16 @@
                                 class="
                                     badge-estado
                                     badge-{{ pedido.estado }}
-                                "
-                                style="
-                                    display: inline-block;
-                                    margin-top: 5px;
-                                "
+                                 sm-css-panel-11"
                             >
                                 {{ pedido.get_estado_display }}
                             </span>
                             <br>
-                            <small
-                                style="
-                                    display: block;
-                                    margin-top: 8px;
-                                    font-weight: bold;
-                                    color: var(--texto-mutado);
-                                "
+                            <small class="sm-css-panel-12"
                             >
                                 🕒 {{ pedido.fecha_creacion|date:"H:i" }} hs
                             </small>
-                            <small
-                                style="
-                                    display: block;
-                                    margin-top: 2px;
-                                    color: var(--dorado-sanmartin);
-                                "
+                            <small class="sm-css-panel-13"
                             >
                                 {{ pedido.tipo_pago|upper }}
                             </small>
@@ -274,35 +235,19 @@
                                 <summary>
                                     ▶ Ver ítems ({{ pedido.items.count }})
                                 </summary>
-                                <div
-                                    style="
-                                        margin-top: 12px;
-                                        padding-left: 5px;
-                                    "
+                                <div class="sm-css-panel-14"
                                 >
                                     {% for item in pedido.items.all %}
-                                        <div
-                                            style="
-                                                margin-bottom: 8px;
-                                                font-size: 0.95rem;
-                                            "
+                                        <div class="sm-css-panel-15"
                                         >
-                                            <strong
-                                                style="
-                                                    color: var(--text-color);
-                                                "
+                                            <strong class="sm-css-panel-16"
                                             >
                                                 {{ item.cantidad }}x
                                             </strong>
                                             {{ item.producto.nombre }}
                                             {% if item.variante_elegida or item.guarnicion_elegida or item.adicional_elegido or item.punto_coccion_elegido %}
                                                 <br>
-                                                <small
-                                                    style="
-                                                        color: var(--texto-mutado);
-                                                        display: block;
-                                                        margin-top: 2px;
-                                                    "
+                                                <small class="sm-css-panel-17"
                                                 >
                                                     •
                                                     {{ item.variante_elegida }}
@@ -313,14 +258,7 @@
                                             {% endif %}
                                         </div>
                                     {% endfor %}
-                                    <div
-                                        style="
-                                            margin-top: 15px;
-                                            font-size: 0.85rem;
-                                            color: var(--texto-mutado);
-                                            border-top: 1px dashed var(--borde);
-                                            padding-top: 10px;
-                                        "
+                                    <div class="sm-css-panel-18"
                                     >
                                         <strong>
                                             👤 Cliente:
@@ -352,22 +290,12 @@
                                 </div>
                             </details>
                         </td>
-                        <td
-                            style="
-                                font-size: 1.2rem;
-                                font-weight: 800;
-                                color: var(--verde-sanmartin);
-                            "
+                        <td class="sm-css-panel-19"
                         >
                             ${{ pedido.total }}
                         </td>
                         <td>
-                            <div
-                                style="
-                                    display: flex;
-                                    gap: 8px;
-                                    flex-wrap: wrap;
-                                "
+                            <div class="sm-css-panel-20"
                             >
                                 {% if pedido.estado == 'pendiente' or pedido.estado == 'preparacion' %}
                                     <a
@@ -395,21 +323,15 @@
                                     </a>
                                 {% endif %}
                                 <button
-                                    class="btn-panel btn-azul"
+                                    class="btn-panel btn-azul sm-css-panel-21"
                                     onclick="imprimirCuentaDirecto('{% url 'pedidos:ticket_mesa' pedido.id %}')"
-                                    style="
-                                        padding: 6px 12px;
-                                    "
                                 >
                                     🖨️ Cuenta
                                 </button>
                                 {% if pedido.estado != 'cancelado' and pedido.estado != 'entregado' %}
                                     <a
                                         href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}"
-                                        class="btn-panel btn-rojo"
-                                        style="
-                                            padding: 6px 12px;
-                                        "
+                                        class="btn-panel btn-rojo sm-css-panel-22"
                                         onclick="cambiarEstadoAjax(event, this, 'cancelado', true)"
                                     >
                                         ❌
@@ -718,26 +640,18 @@
         <div class="panel-grid-mostradores">
             {% for puesto in puestos %}
                 <div class="panel-card-mostrador">
-                    <h3
-                        style="
-                            margin-top: 0;
-                            color: var(--text-color);
-                        "
+                    <h3 class="sm-css-panel-23"
                     >
                         {{ puesto.nombre }}
                     </h3>
-                    <p
-                        style="
-                            font-weight: bold;
-                            margin-bottom: 20px;
-                        "
+                    <p class="sm-css-panel-24"
                     >
                         {% if puesto.abierto %}
-                            <span style="color: #198754;">
+                            <span class="sm-css-panel-25">
                                 🟢 ABIERTO
                             </span>
                         {% else %}
-                            <span style="color: var(--error);">
+                            <span class="sm-css-panel-26">
                                 🔴 CERRADO
                             </span>
                         {% endif %}
@@ -751,13 +665,8 @@
                             {% else %}
                                 btn-verde
                             {% endif %}
-                        "
+                         sm-css-panel-27"
                         onclick="ejecutarAjax(event, this)"
-                        style="
-                            width: 100%;
-                            padding: 10px;
-                            border-radius: 8px;
-                        "
                     >
                         {{ puesto.abierto|yesno:"Cerrar Mostrador,Abrir Mostrador" }}
                     </a>
@@ -844,7 +753,7 @@
         </div>
         <div class="sm-config-inicio__accesos">
             <button type="button" class="sm-config-acceso sm-config-acceso--impresora" data-sm-config-open="impresoras" aria-controls="sm-impresoras-dialogo">
-                <span aria-hidden="true">🖨</span><strong>Impresoras</strong><small>Caja USB, cocina y barra · elegir y probar</small>
+                <span aria-hidden="true">🖨</span><strong>{% if sm_local_mode %}Impresoras{% else %}Impresión web{% endif %}</strong><small>{% if sm_local_mode %}Caja, cocina y barra · elegir y probar{% else %}Solo web: instalar agente y vincular la PC{% endif %}</small>
             </button>
             {% if sm_local_mode %}
             <button type="button" class="sm-config-acceso" data-sm-menu-ir-a-sync>
@@ -1102,6 +1011,19 @@
                     <button type="button" id="sm-impresoras-abrir" class="sm-impresoras__btn sm-impresoras__btn--principal"
                             aria-haspopup="dialog" aria-controls="sm-impresoras-dialogo">Configurar impresoras</button>
                 </div>
+                {% if not sm_local_mode %}
+                <details class="sm-impresoras-sectores" id="sm-impresoras-sectores" data-estados="{% url 'pedidos:impresoras_estado_sectores' %}">
+                    <summary>Ver últimos envíos a Cocina, Barra y Caja</summary>
+                    <div class="sm-impresoras-sectores__line">
+                        <p>Estos estados confirman lo informado por el agente, no la salida física del papel.</p>
+                        <button type="button" id="sm-impresoras-sectores-actualizar" class="sm-impresoras__btn sm-impresoras__btn--secundario">Actualizar estado</button>
+                    </div>
+                    <div id="sm-impresoras-sectores-lista" class="sm-impresoras-sectores__lista" role="status" aria-live="polite">Abrí este apartado para consultar los últimos trabajos.</div>
+                </details>
+                {% endif %}
+                {% if not sm_local_mode and sm_impresion_legado_activa %}
+                <p class="sm-impresoras-sectores__advertencia">Aviso: todavía está habilitada la impresión antigua sin clave. Cuando pruebes el agente web nuevo, configurá SM_LEGACY_PRINT_API=0 en Render para proteger esa ruta.</p>
+                {% endif %}
                 <div id="sm-impresoras-dialogo" class="sm-impresoras__overlay" hidden>
                     <button type="button" class="sm-impresoras__fondo" data-impresoras-cerrar
                             tabindex="-1" aria-label="Cerrar configuración"></button>
@@ -1229,6 +1151,31 @@
                                 {% if not sm_local_mode %}<button type="button" id="sm-impresoras-vincular" class="sm-impresoras__btn sm-impresoras__btn--secundario">Vincular PC / descargar clave</button>{% endif %}
                             </div>
                         </form>
+                        {% if not sm_local_mode %}
+                        <section class="sm-web-print-info" aria-labelledby="sm-web-print-heading">
+                            <h3 id="sm-web-print-heading">🖨 ¿Trabajás solamente desde la web?</h3>
+                            <p>Podés usar este sistema sin instalar el POS de escritorio. Para imprimir comandas automáticamente, necesitás una PC Windows encendida junto a las ticketeras y el pequeño agente local de impresión.</p>
+                            <ol class="sm-web-print-info__steps">
+                                <li>Instalá el controlador <strong>oficial</strong> de tu modelo de ticketera, si Windows todavía no la reconoce.</li>
+                                <li>Instalá el <strong>Agente de impresión web</strong> en esa PC (no incluye el POS).</li>
+                                <li>En esta pantalla, configurá Caja, Cocina y Barra, pulsá <strong>Guardar cambios</strong> y después <strong>Vincular PC / descargar clave</strong>.</li>
+                                <li>En el agente, importá la clave descargada y probá una impresión. Dejá el agente encendido para recibir los pedidos.</li>
+                            </ol>
+                            <div class="sm-web-print-info__actions">
+                              {% if agente_impresion_web_disponible %}
+                              <a class="sm-web-print-info__action" href="{% url 'pedidos:agente_web_descargar' %}">Descargar agente Windows (.exe)</a>
+                              {% else %}
+                              <span class="sm-web-print-info__note">El instalador del agente todavía no fue publicado. Se genera por separado para Windows.</span>
+                              {% endif %}
+                              <button type="button" class="sm-web-print-info__action sm-web-print-info__action--outline" data-sm-impresoras-ayuda>Ver instrucciones de vinculación</button>
+                            </div>
+                            <details class="sm-web-print-info__driver" id="sm-web-print-driver-help">
+                                <summary>¿Cuál driver tengo que descargar?</summary>
+                                <p>Depende de la marca y el modelo exactos de la ticketera. Descargalo del sitio oficial del fabricante; evitá controladores genéricos o de sitios desconocidos. La impresora USB debe figurar en Windows. Cocina y barra por red requieren la IP correcta.</p>
+                                <p><strong>Sin agente:</strong> podés imprimir manualmente con el cuadro de impresión del navegador cuando el comprobante lo permita. No imprime comandas silenciosamente.</p>
+                            </details>
+                        </section>
+                        {% endif %}
                         {% if not sm_local_mode %}<details class="sm-impresoras__ayuda">
                             <summary>¿Cómo vinculo esta computadora?</summary>
                             <p>Descargá la clave y guardala como <code>datos_locales\impresoras_config.json</code>
@@ -1402,11 +1349,7 @@
         class="modal-overlay"
     >
         <div
-            class="modal-content"
-            style="
-                max-width: 500px;
-                padding: 25px;
-            "
+            class="modal-content sm-css-panel-28"
         >
             <button
                 class="btn-cerrar-modal"
@@ -1415,37 +1358,21 @@
                 ×
             </button>
             <h2
-                class="modal-titulo"
-                style="margin-bottom: 5px;"
+                class="modal-titulo sm-css-panel-29"
             >
                 📊 Cierre del Día
             </h2>
-            <p
-                style="
-                    text-align: center;
-                    color: var(--texto-mutado);
-                    margin-bottom: 20px;
-                "
+            <p class="sm-css-panel-30"
             >
                 Recaudación Total:
                 <strong
-                    id="gran-total-cierre"
-                    style="
-                        color: var(--verde-sanmartin);
-                        font-size: 1.3rem;
-                    "
+                    id="gran-total-cierre" class="sm-css-panel-31"
                 >
                     $0
                 </strong>
             </p>
             <div
-                id="contenedor-mostradores"
-                style="
-                    max-height: 55vh;
-                    overflow-y: auto;
-                    margin-bottom: 20px;
-                    padding-right: 5px;
-                "
+                id="contenedor-mostradores" class="sm-css-panel-32"
             >
             </div>
             <button
@@ -1453,10 +1380,7 @@
                 id="sm-boton-cerrar-turno"
                 data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
                 onclick="confirmarCierreYLimpiar()"
-                class="btn-pagar-block"
-                style="
-                    background-color: var(--error);
-                "
+                class="btn-pagar-block sm-css-panel-33"
             >
                 🧹 CERRAR CAJA Y LIMPIAR HISTORIAL
             </button>

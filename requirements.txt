@@ -31,3 +31,6 @@ whitenoise==6.12.0
 
 # Firma digital CMS/PKCS7 y lectura segura del P12 para WSAA.
 cryptography>=41,<47
+
+# Opcional: almacenamiento persistente de fotos con SM_MEDIA_S3_BUCKET
+django-storages[boto3]>=1.14,<2
