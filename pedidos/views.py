@@ -38,6 +38,24 @@ from django.db import IntegrityError
 # CONFIGURACIÓN GLOBAL DEL SISTEMA
 # ==========================================================================
 
+
+
+def _sm_instalador_pos_url():
+    """URL administrada en Render. No aceptar esquemas ni destinos inseguros."""
+    url = (os.environ.get('SM_DESKTOP_INSTALLER_URL') or '').strip()
+    if not url or len(url) > 2048 or any(ch.isspace() for ch in url):
+        return ''
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if (parsed.scheme.lower() != 'https' or not parsed.hostname
+                or parsed.username or parsed.password):
+            return ''
+        if parsed.port not in (None, 443):
+            return ''
+    except ValueError:
+        return ''
+    return url
+
 def obtener_configuracion():
     config, _ = Configuracion.objects.get_or_create(id=1)
     return config
@@ -746,6 +764,7 @@ def panel_control(request):
         'welcome_image_available': bienvenida_disponible(),
         'welcome_image_url': bienvenida_popup_url(),
         'welcome_images': bienvenida_popup_urls(),
+        'sm_instalador_pos_url': _sm_instalador_pos_url(),
         'ventas_hoy_total': ventas_hoy_total,
         'pedidos_pendientes_count': pedidos_pendientes_count,
         'pedidos_preparacion_count': pedidos_preparacion_count,

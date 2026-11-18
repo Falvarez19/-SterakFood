@@ -9564,3 +9564,23 @@ body.sm-login-page .error { color: red; margin-bottom: 15px; }
 
 .sm-impresoras-sectores__advertencia{margin:12px 0;padding:12px 14px;border:1px solid rgba(222,159,54,.55);border-radius:12px;background:rgba(219,166,53,.12);color:var(--text-color,#f1f1f1)}
 .sm-panel-rol{font-weight:650;opacity:.8;margin:10px 0}
+
+/* DESCARGA POS ESCRITORIO DESDE WEB */
+.sm-panel-acceso--descarga-pos {
+  border-color: var(--dorado-sanmartin, #f6c055);
+  background: var(--card-bg);
+}
+.sm-panel-acceso--descarga-pos:hover,
+.sm-panel-acceso--descarga-pos:focus-visible {
+  border-color: var(--dorado-sanmartin, #f6c055);
+  background: rgba(246,192,85,.08);
+  outline-offset: 2px;
+}
+.sm-panel-acceso--descarga-pos.sm-panel-acceso--no-publicado {
+  cursor: default;
+  border-style: dashed;
+  opacity: .82;
+}
+.sm-panel-acceso--descarga-pos.sm-panel-acceso--no-publicado:hover {
+  background: var(--card-bg);
+}

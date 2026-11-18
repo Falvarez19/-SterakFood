@@ -127,6 +127,17 @@
                 {% else %}
                 <button type="button" class="sm-panel-acceso" data-sm-panel-tab="pedidos"><span>📝</span><strong>Ver pedidos</strong><small>Pedidos recibidos</small></button>
                 {% endif %}
+                {% if not sm_local_mode %}
+                {% if sm_instalador_pos_url %}
+                <a class="sm-panel-acceso sm-panel-acceso--descarga-pos" href="{{ sm_instalador_pos_url }}" target="_blank" rel="noopener noreferrer" aria-label="Descargar instalador de San Martín POS para Windows">
+                    <span aria-hidden="true">💻</span><strong>Descargar POS de escritorio</strong><small>Instalador para Windows · trabaja sin Internet</small>
+                </a>
+                {% else %}
+                <div class="sm-panel-acceso sm-panel-acceso--descarga-pos sm-panel-acceso--no-publicado" role="status">
+                    <span aria-hidden="true">💻</span><strong>POS de escritorio</strong><small>Instalador pendiente de publicación</small>
+                </div>
+                {% endif %}
+                {% endif %}
             </div>
         </section>
     </div>
