@@ -697,6 +697,8 @@ def _preparar_cuentas_corrientes():
 
     return cuentas, total_deuda, total_favor
 
+from .impresoras_views import _url_agente_publicada
+
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -775,8 +777,8 @@ def panel_control(request):
         'sm_roles_configurados': roles_configurados(),
         'sm_impresion_legado_activa': os.environ.get('SM_LEGACY_PRINT_API', '1').strip().lower() in ('1','true','yes'),
         'agente_impresion_web_disponible': (
-            Path(settings.BASE_DIR) / 'pedidos' / 'static' / 'descargas' / 'AgenteImpresionWeb-Setup.exe'
-        ).is_file(),
+            bool(_url_agente_publicada()) or (Path(settings.BASE_DIR) / 'pedidos' / 'static' / 'descargas' / 'AgenteImpresionWeb-Setup.exe').is_file()
+        ),
     })
 
 

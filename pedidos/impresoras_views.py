@@ -137,10 +137,35 @@ def agente_web_confirmar(request, pedido_id):
     return api_marcar_impreso(request, pedido_id)
 
 
+
+
+def _url_agente_publicada():
+    """URL HTTPS opcional del instalador independiente. No obtiene ni ejecuta la URL."""
+    import os
+    from urllib.parse import urlsplit
+    url = (os.environ.get('SM_WEB_PRINT_AGENT_INSTALLER_URL') or '').strip()
+    if not url or len(url) > 2048 or any(ch.isspace() for ch in url):
+        return ''
+    try:
+        parsed = urlsplit(url)
+        if (parsed.scheme.lower() != 'https' or not parsed.hostname
+                or parsed.username or parsed.password
+                or parsed.port not in (None, 443)):
+            return ''
+    except ValueError:
+        return ''
+    return url
+
 @require_GET
 def agente_web_descargar(request):
     if not _admin(request):
         return HttpResponse('Acceso al panel requerido.',status=403)
+    url_externa = _url_agente_publicada()
+    if url_externa:
+        from django.http import HttpResponseRedirect
+        response = HttpResponseRedirect(url_externa)
+        response['Cache-Control'] = 'private, no-store'
+        return response
     ruta = Path(settings.BASE_DIR) / 'pedidos' / 'static' / 'descargas' / 'AgenteImpresionWeb-Setup.exe'
     if not ruta.is_file():
         return HttpResponse('Todavía no se publicó el instalador Windows. Primero compilalo con el kit de creación y subilo al proyecto.',status=404,content_type='text/plain; charset=utf-8')

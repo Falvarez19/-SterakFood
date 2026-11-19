@@ -9584,3 +9584,9 @@ body.sm-login-page .error { color: red; margin-bottom: 15px; }
 .sm-panel-acceso--descarga-pos.sm-panel-acceso--no-publicado:hover {
   background: var(--card-bg);
 }
+
+/* SM DESCARGA IMPRESION WEB CHROME */
+.sm-panel-acceso--descarga-impresion-web{border:1px solid var(--dorado-sanmartin,#f6c055);background:var(--card-bg);}
+.sm-panel-acceso--descarga-impresion-web:hover,.sm-panel-acceso--descarga-impresion-web:focus-visible{border-color:var(--dorado-sanmartin,#f6c055);background:rgba(246,192,85,.08);}
+.sm-panel-acceso--impresion-pendiente{opacity:.75;border-style:dashed;cursor:default;}
+.sm-panel-acceso--impresion-pendiente:hover{background:var(--card-bg);transform:none;}

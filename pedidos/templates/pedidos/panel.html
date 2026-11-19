@@ -138,6 +138,17 @@
                 </div>
                 {% endif %}
                 {% endif %}
+                {% if not sm_local_mode %}
+                {% if agente_impresion_web_disponible %}
+                <a class="sm-panel-acceso sm-panel-acceso--descarga-impresion-web" href="{% url 'pedidos:agente_web_descargar' %}" aria-label="Descargar instalador de impresión web para Windows">
+                    <span aria-hidden="true">🖨️</span><strong>Impresión web (Chrome)</strong><small>Solo ticketera · sin POS de escritorio</small>
+                </a>
+                {% else %}
+                <div class="sm-panel-acceso sm-panel-acceso--descarga-impresion-web sm-panel-acceso--impresion-pendiente" role="status">
+                    <span aria-hidden="true">🖨️</span><strong>Impresión web (Chrome)</strong><small>Instalador pendiente de publicación</small>
+                </div>
+                {% endif %}
+                {% endif %}
             </div>
         </section>
     </div>
