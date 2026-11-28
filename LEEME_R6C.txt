@@ -1,0 +1,24 @@
+STERAKFOOD NEON R6C - REPARA ERROR RuntimeError DE R6B
+
+CAUSA:
+El R6B importa sf_neon_media.models.StoredMedia bajo SisPedidos.settings_desktop.
+Esa aplicacion solo existe en INSTALLED_APPS de la web Neon, asi que Django
+lanza RuntimeError al cargar el modelo desde Desktop. R6C ahora verifica
+las 58 fotos con una consulta SELECT COUNT(*) en Neon.
+
+PASOS:
+1. Descomprimir este ZIP en el directorio de SterakFood, junto a manage.py.
+   Reemplazar sf_neon_r6_recuperar_vinculo.py cuando Windows pregunte.
+2. Copiar Connection string desde Neon Connect con pooling desactivado.
+3. Ejecutar 07C_RECUPERAR_IDENTIDAD_NEON_R6C.cmd.
+4. Si verifica 84 productos, 19 categorias, 58 fotos y la identidad
+   de esta PC, confirmar escribiendo RECUPERAR.
+5. En caso de error, compartir SOLO el mensaje sin cadenas de conexion.
+
+SEGURIDAD:
+- No imprime, guarda ni envia URL, password o tokens.
+- No escribe en SQLite Desktop ni modifica Render.
+- Solo escribe identidad, hash de token y registro de esta PC en Neon,
+  tras verificar restricciones y recibir confirmacion.
+- No crea ventas, pagos, mesas, facturas ni usuarios.
+- No cambiar DATABASE_URL en Render hasta ver R6 IDENTIDAD NEON OK.

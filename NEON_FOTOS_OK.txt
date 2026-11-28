@@ -1,0 +1,3 @@
+SterakFood Neon: 58 imágenes almacenadas en PostgreSQL.
+Subidas nuevas: 58; ya presentes: 0
+NO se ha configurado Render. No se ha migrado la identidad de Desktop.

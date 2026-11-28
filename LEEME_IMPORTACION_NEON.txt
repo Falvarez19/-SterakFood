@@ -1,0 +1,17 @@
+STERAKFOOD NEON R3 — No hace falta pegar con botón derecho ni Ctrl+V.
+
+1. Descomprimí este ZIP en la carpeta de SterakFood que tiene manage.py.
+   Si Windows pregunta, reemplazá los archivos de la versión anterior.
+2. En Neon: Connect -> DESACTIVÁ Connection pooling -> elegí Connection string -> Copy.
+   Copiá SOLO la URL; no el comando psql ni el Agent prompt.
+3. Ejecutá 01_IMPORTAR_CATALOGO_NEON.cmd.
+4. Seleccioná el respaldo de catálogo.
+5. Cuando te diga que leyó el portapapeles, presioná Enter.
+   No hace falta pegar la URL en ningún lado. No se mostrará ni guardará en archivos.
+6. Comprobá NEON_IMPORTACION_OK.txt.
+7. Si necesitás ejecutar 02_CREAR_ADMINISTRADOR_NEON.cmd, copiá de nuevo
+   la URL directa desde Neon antes de iniciar el segundo CMD.
+
+NO configurés DATABASE_URL en Render ni publiques cambios todavía.
+NO se importan las fotos, sólo los registros SQL del catálogo.
+No publiques ni compartas la URL secreta o capturas que la muestren.

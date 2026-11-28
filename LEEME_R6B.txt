@@ -1,0 +1,23 @@
+SterakFood R6B - Corrección de lectura de Connection string en Windows.
+
+QUÉ CORRIGE
+- El R6 anterior detenía el proceso con un mensaje ambiguo aun con pooling OFF.
+- R6B acepta que el portapapeles contenga la URL PostgreSQL sola,
+  DATABASE_URL=postgresql://..., o psql 'postgresql://...'.
+- Comprueba por separado el formato, Neon, conexión DIRECTA, base SterakFood,
+  credenciales y SSL. Nunca imprime la contraseña ni el servidor.
+
+INSTALACIÓN
+1. Extraer AMBOS archivos en la raíz del repositorio SterakFood (junto a manage.py).
+   Reemplazar sf_neon_r6_recuperar_vinculo.py del R6 anterior.
+2. Neon: Connect > Database SterakFood > Connection pooling OFF > Copy Connection string.
+   Como se rotó el secreto, copiar una cadena NUEVA.
+3. Ejecutar 07B_RECUPERAR_IDENTIDAD_NEON_R6B.cmd.
+4. La operación requiere la confirmación RECUPERAR cuando supere las comprobaciones.
+
+SEGURIDAD
+- No pegar DATABASE_URL ni contraseña en chats o capturas.
+- La SQLite Desktop se lee, nunca se modifica. Neon recibe únicamente la
+  identidad estable del restaurante y hash de token de esta PC.
+- Render NO se modifica; NO CONFIGURAR DATABASE_URL en Render todavía.
+- Si indica otro motivo de detención, copiar solo el mensaje de error sin secretos.

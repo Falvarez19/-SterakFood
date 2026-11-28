@@ -1,0 +1,1 @@
+SterakFood catálogo en Neon: importación verificada.\npedidos.categoria: 19\npedidos.producto: 84\npedidos.puntoventa: 1\npedidos.configuracion: 1\nIMPORTANTE: las fotos NO se subieron. NO cambiar Render hasta resolver multimedia, administración y vínculo de cajas.\n

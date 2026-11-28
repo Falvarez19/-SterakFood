@@ -1,0 +1,28 @@
+STERAKFOOD NEON R6E — CORRECCION KEYERROR CONEXION DJANGO 5.1
+===========================================================
+
+POR QUE FALLABA R6D:
+Al crear la conexion secundaria "neon" tras django.setup(), no se
+completaron los parametros obligatorios de conexion que Django inicializa
+normalmente al arrancar. Eso puede provocar KeyError antes del primer SELECT.
+
+INSTALACION
+1) Descomprimir el contenido en la raiz de -SterakFood, donde esta manage.py.
+2) Sustituir sf_neon_r6_recuperar_vinculo.py (el anterior puede conservarse
+   como copia con otro nombre si lo deseas).
+3) Neon -> Connect -> Database SterakFood -> Connection pooling OFF -> Copy.
+4) Ejecutar 07E_RECUPERAR_IDENTIDAD_NEON_R6E.cmd.
+5) Pegar SOLO en la ventana privada. No compartir la URL ni capturas con ella.
+6) Revisar la verificacion. Teclear RECUPERAR solo si todo es correcto.
+
+GARANTIAS Y LIMITES
+- Nunca modifica Render ni su DATABASE_URL.
+- Lee la SQLite de la PC; no inserta, actualiza ni borra registros locales.
+- Verifica cantidades en Neon antes de modificar identidad/credencial.
+- Solamente crea/verifica identidad del restaurante y token de ESTA PC en Neon.
+- No importa ventas, cuentas ni mesas, ni repara otras PCs vinculadas.
+- Mantiene en memoria la URL; no la almacena en archivos de salida.
+- Si la lectura falla, se cancela sin escribir en Neon.
+- No reimportes productos ni fotos por un error de este paso.
+
+Si da error, compartir solo el mensaje, sin contrasenas ni Connection string.
