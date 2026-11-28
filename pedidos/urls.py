@@ -126,3 +126,8 @@ urlpatterns += [
     path('dashboard/impresoras/', _sf_unifica_impresoras.impresoras_unificadas, name='impresoras_unificadas'),
     path('dashboard/impresoras/probar/<str:sector>/', _sf_unifica_impresoras.prueba_local, name='impresoras_prueba_local'),
 ]
+
+
+# SF_6F12D_WEB_SHARED
+from desktop6e.web_shared_salon_6f12d import api as _sf12d_salon_api
+urlpatterns.append(path('salon/api/mesas-compartidas-6f12d/', _sf12d_salon_api, name='sf12d_mesas_compartidas'))

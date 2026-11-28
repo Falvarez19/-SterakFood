@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var salon = document.getElementById('salon-pos');
-  if (!salon || salon.hasAttribute('data-backup-url')) return; // no corre en Desktop
+  if (!salon || (salon.hasAttribute('data-backup-url') && salon.getAttribute('data-sf12-web-shared') !== '1')) return; // solo web; Desktop nunca
   var header = salon.querySelector('.salon-pos__header');
   if (!header) return;
   var aviso = document.createElement('div');

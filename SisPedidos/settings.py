@@ -163,3 +163,9 @@ if (os.environ.get('DJANGO_SETTINGS_MODULE', 'SisPedidos.settings') == 'SisPedid
         'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
     }
 # SF_NEON_MEDIA_R4_END
+
+
+# SF_6F12D_WEB_SHARED — piloto APAGADO hasta comprobar deploy y respaldo.
+STERAK_WEB_MESAS_COMPARTIDAS = (
+    os.environ.get('STERAK_WEB_MESAS_COMPARTIDAS', '0').strip() == '1'
+)

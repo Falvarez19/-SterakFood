@@ -2584,6 +2584,8 @@ function eliminarOpinion(opinionId, url) {
     // El servidor local guarda otra copia de las mesas para recuperarlas incluso
     // si se borra el almacenamiento del navegador. Una sola terminal de edición.
     var respaldoUrl = root.getAttribute('data-backup-url') || '';
+    var sf12dWeb = root.getAttribute('data-sf12-web-shared') === '1';
+    var ultimaFirmaGuardada = null; // no enviar guardados si solo se re-renderizo
     var respaldoPreparado = !respaldoUrl;
     var respaldoBloqueado = false;
     var respaldoVersion = 0;
@@ -2601,6 +2603,9 @@ function eliminarOpinion(opinionId, url) {
     function bloquearRespaldo(texto) {
         if (respaldoBloqueado) return;
         respaldoBloqueado = true;
+        if (sf12dWeb) {
+            try { localStorage.setItem('sf12d_copia_pendiente', JSON.stringify({fecha:Date.now(),cuentas:cuentas})); } catch(e) {}
+        }
         root.style.pointerEvents = 'none';
         indicarRespaldo('ATENCIÓN: guardado de mesas detenido', true);
         // No se puede seguir cobrando sin un respaldo consistente.
@@ -2619,7 +2624,7 @@ function eliminarOpinion(opinionId, url) {
         respaldoPendiente = false;
         respaldoGuardando = true;
         var copia = JSON.parse(JSON.stringify(cuentas));
-        indicarRespaldo('Guardando mesas en esta PC...');
+        indicarRespaldo(sf12dWeb ? 'Guardando mesas en Neon...' : 'Guardando mesas en esta PC...');
         fetch(respaldoUrl, {method:'POST', credentials:'same-origin',
             headers:{'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
             body:JSON.stringify({version:respaldoVersion, cuentas:copia})})
@@ -2632,7 +2637,7 @@ function eliminarOpinion(opinionId, url) {
                 }
                 respaldoReintentos = 0;
                 respaldoVersion = Number(d.version);
-                indicarRespaldo('Mesas respaldadas en esta PC · versión ' + respaldoVersion);
+                indicarRespaldo((sf12dWeb ? 'Mesas guardadas en Neon' : 'Mesas respaldadas en esta PC') + ' · versión ' + respaldoVersion);
             });
         }).catch(function(err) {
             if (err.reintentable && respaldoReintentos < 3) {
@@ -2760,9 +2765,13 @@ function eliminarOpinion(opinionId, url) {
     }
     function guardar() {
         // El respaldo al servidor se agenda INDEPENDIENTEMENTE de localStorage.
-        programarRespaldo();
+        var firmaActual = JSON.stringify(cuentas);
+        if (ultimaFirmaGuardada !== firmaActual) {
+            ultimaFirmaGuardada = firmaActual;
+            programarRespaldo();
+        }
         try {
-            localStorage.setItem(storageKey, JSON.stringify(cuentas));
+            localStorage.setItem(storageKey, firmaActual);
             if (mesaActual) {
                 localStorage.setItem(mesaActualKey, String(mesaActual));
             }
@@ -4003,6 +4012,9 @@ function eliminarOpinion(opinionId, url) {
             controladorCobro.abort();
         }, 20000) : null;
         function confirmarCobroLocal(data) {
+                if (sf12dWeb && Number.isSafeInteger(Number(data.web_shared_version))) {
+                    respaldoVersion = Number(data.web_shared_version);
+                }
                 try {
                     // Limpiar solamente el cobro que acabamos de completar.
                     var actual = JSON.parse(localStorage.getItem(storageCobro) || 'null');
@@ -4037,7 +4049,7 @@ function eliminarOpinion(opinionId, url) {
         }
         enviando = true;
         render();
-        return fetch(url, {
+        return esperarRespaldoAntesDeCobrar().then(function () { return fetch(url, {
             credentials: "same-origin",
             signal: controladorCobro ? controladorCobro.signal : undefined,
             method: "POST",
@@ -4052,9 +4064,10 @@ function eliminarOpinion(opinionId, url) {
                 cuenta_corriente_id: cuentaCorrienteId || null,
                 operacion_id: opPendiente.id,
                 modo_fiscal: Boolean(modoFiscal),
-                items: items
+                items: items,
+                web_shared_version: sf12dWeb ? respaldoVersion : null
             })
-        }).then(function (response) {
+        }); }).then(function (response) {
             return response.json().catch(function () { return {}; }).then(function (data) {
                 if (!response.ok || data.status !== "ok") {
                     var mensaje = data.mensaje || (response.status === 403
@@ -4796,18 +4809,52 @@ function eliminarOpinion(opinionId, url) {
             if (d.status !== 'ok' || !d.cuentas || typeof d.cuentas !== 'object')
                 throw new Error('La copia de mesas no es válida');
             respaldoVersion = Number(d.version || 0);
-            if (respaldoVersion > 0) {
+            if (sf12dWeb) {
+                // En el primer arranque, nunca importar antiguas mesas web sin preguntar.
+                var habiaCuentas = Object.keys(cuentas).some(function (k) {
+                    var c = cuentas[k];
+                    return c && Array.isArray(c.items) && c.items.some(function(i){return Number(i.cantidad)>0;});
+                });
+                if (respaldoVersion === 0 && habiaCuentas) {
+                    try { localStorage.setItem('sf12d_respaldo_navegador_previo', JSON.stringify(cuentas)); } catch(e) {}
+                    if (window.confirm('Neon todavía no tiene mesas web. ¿Importar las mesas que estaban guardadas EN ESTE NAVEGADOR? Rechazá si ya las cobraste.')) {
+                        respaldoPendiente = true;
+                    } else { cuentas = d.cuentas; }
+                } else { cuentas = d.cuentas; }
+                ultimaFirmaGuardada = JSON.stringify(cuentas);
+                try { localStorage.setItem(storageKey, ultimaFirmaGuardada); }catch(e){}
+            } else if (respaldoVersion > 0) {
                 cuentas = d.cuentas;
                 try { localStorage.setItem(storageKey,JSON.stringify(cuentas)); }catch(e){}
             }
             respaldoPreparado = true;
             root.style.pointerEvents = '';
-            indicarRespaldo(respaldoVersion ? 'Mesas recuperadas de esta PC' : 'Caja local lista');
+            indicarRespaldo(sf12dWeb ? 'Mesas compartidas en Neon · versión ' + respaldoVersion : (respaldoVersion ? 'Mesas recuperadas de esta PC' : 'Caja local lista'));
+            if (sf12dWeb && respaldoPendiente) enviarRespaldo();
+            if (sf12dWeb) ultimaFirmaPedidosWebSalon = null; // rehidratar pedidos QR en la copia Neon
             sincronizarPedidosWebSalon(pedidosWebIniciales);
             if (mesaActual) render();
             else actualizarMesas();
         }).catch(function(err){ bloquearRespaldo(err.message); });
     }
+    // SF_6F12D_WEB_SHARED: refrescar otras cajas, SIN pisar ediciones locales.
+    if (sf12dWeb) window.setInterval(function () {
+        if (!respaldoPreparado || respaldoBloqueado || respaldoGuardando ||
+            respaldoPendiente || enviando || modalEstaAbierto() || document.hidden) return;
+        fetch(respaldoUrl, {credentials:'same-origin',cache:'no-store'})
+        .then(function (res) { if (!res.ok) throw new Error('No disponible'); return res.json(); })
+        .then(function (d) {
+            if (d.status !== 'ok' || Number(d.version) === respaldoVersion) return;
+            // Un cambio remoto mientras el operador miraba una mesa: solo refresco si no hay edicion activa.
+            if (respaldoGuardando || respaldoPendiente || enviando || modalEstaAbierto()) return;
+            cuentas = d.cuentas;
+            respaldoVersion = Number(d.version);
+            ultimaFirmaGuardada = JSON.stringify(cuentas);
+            try { localStorage.setItem(storageKey, ultimaFirmaGuardada); }catch(e){}
+            actualizarMesas();
+            indicarRespaldo('Mesas actualizadas desde Neon · versión ' + respaldoVersion);
+        }).catch(function () { /* sin red: conservar estado, el CAS bloqueara el proximo cambio obsoleto */ });
+    }, 9000);
     enfocarMesaRapida();
 })();
 

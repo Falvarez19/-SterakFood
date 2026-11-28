@@ -52,7 +52,7 @@
     data-fiscal-emit-url="{% url 'pedidos:fiscal_emitir_manual' %}"
     data-fiscal-emission-enabled="{{ fiscal_emision_activa|yesno:'1,0' }}"
     data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"
-    {% if sm_local_mode %}data-backup-url="{% url 'pedidos:respaldo_mesas_local_api' %}"{% endif %}
+    {% if sm_local_mode %}data-backup-url="{% url 'pedidos:respaldo_mesas_local_api' %}"{% elif sf12d_web_shared %}data-backup-url="{% url 'pedidos:sf12d_mesas_compartidas' %}" data-sf12-web-shared="1"{% endif %}
 
 >
 
@@ -64,7 +64,7 @@
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             <a class="sf5j-link" href="{% url 'pedidos:fiscal_historial_5j' %}" style="font-size:.85rem;color:inherit;text-decoration:underline">Ver historial fiscal / CAE</a>
-            {% if sm_local_mode %}<span id="sm-local-save-state" class="sm-local-save">Cargando respaldo de mesas...</span>{% endif %}
+            {% if sm_local_mode or sf12d_web_shared %}<span id="sm-local-save-state" class="sm-local-save">Cargando mesas...</span>{% endif %}
 
         </div>
 
@@ -929,5 +929,5 @@
 <script src="{% static 'script/para_llevar_pos.js' %}?v=sterak-3a-20261121"></script>
 <script src="{% static 'script/salon_cuentas_modal.js' %}?v=20261029-cuentas-inline-2"></script>
 <script src="{% static 'script/salon_profesional.js' %}?v=sf2a-20261120-v2"></script>
-<script src="{% static 'script/mesas_remotas_6f12.js' %}?v=6f12a"></script>
+<script src="{% static 'script/mesas_remotas_6f12.js' %}?v=6f12d"></script>
 {% endblock %}

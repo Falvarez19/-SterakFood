@@ -35,6 +35,7 @@ from .models import CorteHistorialVentas, BorradorFiscal, ConfiguracionFiscal, O
 from uuid import UUID
 from django.db import IntegrityError
 from .models import RespaldoMesasLocal  # SterakFood 6D.7 - respaldo de mesas local
+from desktop6e.web_shared_salon_6f12d import (activo as _sf12d_activo, preparar_cobro as _sf12d_preparar, confirmar_cobro as _sf12d_confirmar, ConflictoWeb as _Sf12dConflicto)
 
 # ==========================================================================
 # CONFIGURACIÓN GLOBAL DEL SISTEMA
@@ -1894,6 +1895,7 @@ def salon(request):
         'cuentas_corrientes_pos': cuentas_credito_js,
         'fiscal_emision_activa': _fiscal_5j_lista(),
         'sm_local_mode': bool(getattr(settings, 'SM_LOCAL_MODE', False)),
+        'sf12d_web_shared': _sf12d_activo(),
     })
 
 
@@ -2018,6 +2020,11 @@ def cobrar_mesa_salon(request):
                         return JsonResponse({**operacion_cobro.respuesta, 'reintento': True})
                     return JsonResponse({'status': 'error', 'mensaje':
                         'El cobro está en proceso. Consultá Ventas antes de volver a intentarlo.'}, status=409)
+            # SF_6F12D_WEB_SHARED: una sola caja cobra cada version de la mesa.
+            estado_compartido = None
+            cobrado_compartido = None
+            if _sf12d_activo():
+                estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items)
             filas_pos = []
             snapshot_items = []
             web_solicitados = {}
@@ -2202,6 +2209,11 @@ def cobrar_mesa_salon(request):
                     saldo_posterior=saldo_credito,
                 )
 
+            # El descuento de la mesa y la venta se confirman atomicos.
+            version_cobro_compartido = None
+            if estado_compartido is not None:
+                version_cobro_compartido = _sf12d_confirmar(
+                    estado_compartido, mesa, cobrado_compartido)
             respuesta = {
                 'status': 'ok',
                 'pedido_id': pedido_pos.pk if pedido_pos else (cerrados[0] if cerrados else None),
@@ -2211,6 +2223,8 @@ def cobrar_mesa_salon(request):
                 'modo_fiscal': fiscal,
                 'mensaje': 'Consumo cargado en cuenta corriente.' if es_cuenta_corriente else 'Cobro registrado y mesa actualizada.',
             }
+            if version_cobro_compartido is not None:
+                respuesta['web_shared_version'] = version_cobro_compartido
             if es_cuenta_corriente:
                 respuesta.update({
                     'cuenta_corriente_id': cuenta_credito.pk,
@@ -2222,6 +2236,8 @@ def cobrar_mesa_salon(request):
                 operacion_cobro.respuesta = respuesta
                 operacion_cobro.save(update_fields=['respuesta'])
 
+    except _Sf12dConflicto as exc:
+        return JsonResponse({'status': 'error', 'mensaje': str(exc)}, status=409)
     except ValueError as exc:
         return JsonResponse({'status':'error','mensaje':str(exc)},status=400)
     except Exception:

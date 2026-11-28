@@ -63,3 +63,14 @@ class Desktop6f12MesaMirror(models.Model):
     class Meta:
         verbose_name = 'Replica de mesas Desktop (solo lectura)'
 
+
+
+# SF_6F12D_WEB_SHARED — Solo Neon WEB; Desktop mantiene su SQLite local.
+class WebSharedSalon(models.Model):
+    """Snapshot versionado del Salón WEB; siempre CAS antes de escribir."""
+    version = models.PositiveBigIntegerField(default=0)
+    datos = models.JSONField(default=dict)
+    modificado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Mesas compartidas del Salón web'
