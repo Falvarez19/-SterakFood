@@ -44,3 +44,10 @@ urlpatterns += [
     path('salon/api/mesas-desktop-6f12/', _sf12_mesas.estado_mesas_web, name='sf12_estado_web'),
 ]
 
+# SF_NEON_MEDIA_R4_START
+# Prioridad sobre la ruta /media/ por archivos: en web Neon las fotos del
+# catálogo salen de PostgreSQL. Desktop conserva su sistema original.
+if 'sf_neon_media.apps.SfNeonMediaConfig' in settings.INSTALLED_APPS:
+    from sf_neon_media.views import serve_catalogo as _sf_neon_media
+    urlpatterns.insert(0, re_path(r'^media/(?P<path>.*)$', _sf_neon_media, name='sf_neon_media'))
+# SF_NEON_MEDIA_R4_END

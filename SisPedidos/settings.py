@@ -150,3 +150,16 @@ STERAK_DESKTOP_MODE = False
 # STERAKFOOD_6E_SETTINGS
 if not any(app == 'desktop6e' or app.startswith('desktop6e.') for app in INSTALLED_APPS):
     INSTALLED_APPS += ['desktop6e.apps.Desktop6eConfig']
+
+# SF_NEON_MEDIA_R4_START
+# Solo web Django + PostgreSQL. En Desktop settings_desktop se mantiene el
+# almacenamiento original por archivos y SQLite local.
+if (os.environ.get('DJANGO_SETTINGS_MODULE', 'SisPedidos.settings') == 'SisPedidos.settings'
+        and os.environ.get('DATABASE_URL', '').startswith(('postgresql://', 'postgres://'))):
+    if 'sf_neon_media.apps.SfNeonMediaConfig' not in INSTALLED_APPS:
+        INSTALLED_APPS.append('sf_neon_media.apps.SfNeonMediaConfig')
+    STORAGES = {
+        'default': {'BACKEND': 'sf_neon_media.storage.NeonCatalogStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+# SF_NEON_MEDIA_R4_END
