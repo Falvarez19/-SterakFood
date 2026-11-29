@@ -2592,6 +2592,7 @@ function eliminarOpinion(opinionId, url) {
     var respaldoPendiente = false;
     var respaldoGuardando = false;
     var respaldoTimer = null;
+    var sf12eAplicandoRefrescoRemoto = false;
     var estadoGuardado = document.getElementById('sm-local-save-state');
     if (respaldoUrl) root.style.pointerEvents = 'none';
     function indicarRespaldo(mensaje, fallo) {
@@ -2766,7 +2767,10 @@ function eliminarOpinion(opinionId, url) {
     function guardar() {
         // El respaldo al servidor se agenda INDEPENDIENTEMENTE de localStorage.
         var firmaActual = JSON.stringify(cuentas);
-        if (ultimaFirmaGuardada !== firmaActual) {
+        if (sf12eAplicandoRefrescoRemoto) {
+            // Refresco desde SQLite: vista solamente, no generar una nueva escritura.
+            ultimaFirmaGuardada = firmaActual;
+        } else if (ultimaFirmaGuardada !== firmaActual) {
             ultimaFirmaGuardada = firmaActual;
             programarRespaldo();
         }
@@ -4859,24 +4863,67 @@ function eliminarOpinion(opinionId, url) {
             indicarRespaldo('Mesas actualizadas desde Neon · versión ' + respaldoVersion);
         }).catch(function () { /* sin red: conservar estado, el CAS bloqueara el proximo cambio obsoleto */ });
     }, 9000);
-    // SF_6F12E_PILOTO_DESKTOP_POLL: los cambios Neon llegan por SQLite.
-    if (root.getAttribute('data-sf12e-desktop') === '1') window.setInterval(function () {
-        if (!respaldoPreparado || respaldoBloqueado || respaldoGuardando ||
-            respaldoPendiente || enviando || modalEstaAbierto() || document.hidden) return;
-        fetch(respaldoUrl,{credentials:'same-origin',cache:'no-store'})
-        .then(function(r){ if (!r.ok) throw Error('Offline'); return r.json(); })
-        .then(function(d){
-            if (d.sync_conflict) { bloquearRespaldo(d.sync_error || 'Conflicto de mesas'); return; }
-            if (d.status !== 'ok' || Number(d.version) === respaldoVersion) return;
-            if (respaldoGuardando || respaldoPendiente || enviando || modalEstaAbierto()) return;
-            cuentas = d.cuentas;
-            respaldoVersion = Number(d.version);
-            ultimaFirmaGuardada = JSON.stringify(cuentas);
-            try { localStorage.setItem(storageKey, ultimaFirmaGuardada); }catch(e){}
-            actualizarMesas();
-            indicarRespaldo('Mesas actualizadas desde Neon · SQLite versión ' + respaldoVersion);
-        }).catch(function() { /* Offline: nunca borrar datos locales. */ });
-    }, 9000);
+    // SF_6F12E_R2_DESKTOP_LIVE_POLL: actualizar la vista sin publicar ni cobrar.
+    // Neon -> proceso Desktop (15 s) -> SQLite -> vista (4,5 s). Sin WebSocket.
+    if (root.getAttribute('data-sf12e-desktop') === '1') {
+        var sf12eConsultaEnCurso = false;
+        function sf12eRefrescarDesdeSQLite() {
+            if (sf12eConsultaEnCurso || !respaldoPreparado || respaldoBloqueado ||
+                respaldoGuardando || respaldoPendiente || respaldoReintentoTimer ||
+                enviando || modoParcial || document.hidden ||
+                (window.Swal && typeof Swal.isVisible === 'function' && Swal.isVisible())) return;
+            sf12eConsultaEnCurso = true;
+            fetch(respaldoUrl, {credentials:'same-origin', cache:'no-store'})
+            .then(function (resp) {
+                if (!resp.ok) throw new Error('SQLite no disponible');
+                return resp.json();
+            })
+            .then(function (d) {
+                if (d.sync_conflict) {
+                    bloquearRespaldo(d.sync_error || 'Conflicto de mesas: no se sobreescribió SQLite');
+                    return;
+                }
+                if (d.status !== 'ok' || !d.cuentas || typeof d.cuentas !== 'object' ||
+                    Array.isArray(d.cuentas) || !Number.isSafeInteger(d.version) ||
+                    d.version <= respaldoVersion) return;
+                // Revalidar al llegar la respuesta: el operador podría haber editado
+                // mientras la petición estaba en vuelo.
+                if (respaldoBloqueado || respaldoGuardando || respaldoPendiente ||
+                    respaldoReintentoTimer || enviando || modoParcial ||
+                    (window.Swal && typeof Swal.isVisible === 'function' && Swal.isVisible())) return;
+
+                // Renderizar NO es una operación: render() llama a guardar().
+                // El flag impide POST provocados solamente por la hidratación de UI.
+                sf12eAplicandoRefrescoRemoto = true;
+                try {
+                    cuentas = d.cuentas;
+                    respaldoVersion = d.version;
+                    if (modalEstaAbierto() && mesaActual) {
+                        var remota = cuentas[String(mesaActual)];
+                        if (remota) {
+                            if (estadoMesa) estadoMesa.textContent = remota.mozo_nombre ?
+                                'MESA ' + mesaActual + ' · ' + remota.mozo_nombre : 'MESA ' + mesaActual;
+                            actualizarSelectorMozo(remota);
+                        }
+                        render(); // Refresca cantidades y totales sin cerrar la comanda.
+                    } else {
+                        actualizarMesas();
+                    }
+                    ultimaFirmaGuardada = JSON.stringify(cuentas);
+                    try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (e) {}
+                } finally {
+                    sf12eAplicandoRefrescoRemoto = false;
+                }
+                indicarRespaldo('Mesas actualizadas automáticamente · SQLite versión ' + respaldoVersion);
+            })
+            .catch(function () { /* Offline: conservar la pantalla y las cuentas. */ })
+            .finally(function () { sf12eConsultaEnCurso = false; });
+        }
+        window.setInterval(sf12eRefrescarDesdeSQLite, 4500);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) sf12eRefrescarDesdeSQLite();
+        });
+    }
     enfocarMesaRapida();
 })();
 

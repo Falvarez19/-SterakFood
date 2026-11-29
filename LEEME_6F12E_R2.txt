@@ -1,0 +1,36 @@
+SterakFood 6F.12E R2 - Refresco automático de mesas Desktop
+=============================================================
+
+ALCANCE
+- Corrige la pantalla Desktop: al recibir cambios de Web en SQLite,
+  la comanda visible se vuelve a dibujar sin F5 y la grilla cambia sola.
+- Actualiza cada 4,5 segundos desde SQLite LOCAL (no consulta Render
+  directamente); el proceso bidireccional continúa usando su ciclo de ~15 s.
+- Si hay cambios pendientes de guardar, cobros, selección de pago parcial o
+  una alerta activa, aplaza el refresco para no pisar lo que trabaja la caja.
+- No se hace POST a SQLite solo por pintar un estado remoto.
+- El piloto 6F.12E debe estar activado; no habilita cobros cruzados.
+
+INSTALACIÓN EN PC DE ESCRITORIO
+1. Guardar comandas pendientes y cerrar SterakFood Desktop.
+2. Extraer los dos archivos sf12e_live_r2_patch.py y
+   18_ACTUALIZAR_DESKTOP_EN_VIVO.cmd JUNTO A manage.py
+   (por ejemplo F:\Python cositas\-SterakFood).
+3. Ejecutar 18_ACTUALIZAR_DESKTOP_EN_VIVO.cmd.
+4. Debe terminar en 6F12E_R2_DESKTOP_LISTO.
+5. Iniciar Desktop y refrescar la página UNA VEZ con Ctrl+F5 para cargar
+   el JavaScript nuevo. Las siguientes actualizaciones no requieren F5.
+6. Probar con una mesa ficticia, SIN COBRAR: producto desde Web; esperar
+   15-25 s con la ventana de comanda Desktop abierta. Verificar que
+   se vean la nueva cantidad y el total sin F5.
+
+NOTAS
+- Este paquete NO toca Render, Neon, ni las bases de datos.
+- Los dos archivos viejos se respaldan en .sf_patch_backups dentro de
+  la raíz del proyecto (NO son respaldos de SQLite).
+- Si en el CMD aparece 6F12E_R2_ERROR, no publiques ni continúes;
+  mostrale el resultado al asistente.
+- Si una mesa entra en conflicto de dos cajas, el piloto bloquea la
+  sincronización intencionalmente. No es un fallo del refresco.
+- Para futuras instalaciones de Desktop, estos cambios deben publicarse
+  al repositorio después de probarlos en esta PC.
