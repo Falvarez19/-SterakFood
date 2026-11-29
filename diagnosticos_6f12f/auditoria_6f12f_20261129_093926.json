@@ -1,0 +1,57 @@
+{
+  "fase": "6F12F_R1_AUDITORIA",
+  "fecha_local": "2026-11-29T09:39:24",
+  "recomendacion": "NO HABILITAR COBROS CRUZADOS TODAVIA",
+  "revisiones": {
+    "desktop": true,
+    "6f12e_piloto": true,
+    "sqlite_local": true,
+    "respaldo_sqlite": {
+      "ok": true,
+      "archivo": "pre_cobros_20261129_093924_92761ccf.sqlite3",
+      "bytes": 593920,
+      "integridad": "ok",
+      "ubicacion": "C:\\Users\\cajit\\AppData\\Local\\SterakFood\\Desktop\\2a79e264d9e15c03\\respaldos_6f12f"
+    },
+    "bloqueo_cobro_piloto_desktop": true,
+    "bloqueo_cobro_desktop_en_web": true,
+    "vinculo_unico": true,
+    "dispositivo_unico": true,
+    "checkpoint": {
+      "existe": true,
+      "inicializado": true,
+      "conflicto": false,
+      "ultima_sync": "2026-11-29T12:39:18.768951+00:00",
+      "version_remota": 26
+    },
+    "snapshot_local": {
+      "version": 19,
+      "mesas_ocupadas": 4
+    },
+    "items_sin_mapeo_producto": 0,
+    "pagos_locales": {
+      "operaciones_idempotentes": 0,
+      "pedidos_salon": 0,
+      "movimientos_cuenta_corriente": 0
+    },
+    "cola_6e_resumen": [],
+    "eventos_venta_salon_en_cola": 0,
+    "neon": {
+      "receptor_6e": {
+        "ok": true,
+        "postgresql_persistente": true,
+        "receptor_eventos_6e": true,
+        "restaurante_coincide": true,
+        "advertencia": "6E almacena eventos espejo; NO ventas contables"
+      },
+      "mesas_6f12e": {
+        "ok": true,
+        "version": 26,
+        "mesas_ocupadas": 4,
+        "restaurante_coincide": true
+      }
+    },
+    "apto_para_desarrollar_fase_r2": true
+  },
+  "alertas": []
+}

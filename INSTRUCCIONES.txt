@@ -1,0 +1,30 @@
+STERAKFOOD 6F.12F R3 - Preflight de cobros (SOLO LECTURA)
+
+PARA QUÉ SIRVE
+- Comprueba que la misma mesa tenga las mismas líneas y totales en SQLite/Neon.
+- Verifica identidad del equipo y el vínculo con el receptor R2.
+- Verifica que el receptor continúe BLOQUEADO. NO COBRA.
+- Rechaza versiones atrasadas, operaciones no conciliadas y mesas de otra PC.
+
+INSTALACION (PC principal):
+1. Cerrar Desktop.
+2. Extraer la carpeta Sterak_6F12F_R3 al lado de manage.py:
+   F:\Python cositas\-SterakFood\Sterak_6F12F_R3\
+3. Ejecutar 23_INSTALAR_R3_PREFLIGHT.cmd dentro de esa carpeta.
+4. El instalador realiza Django check y tests en base temporal Django.
+5. Resultado esperado: 6F12F_R3_PREFLIGHT_INSTALADO
+
+PRECHECK CON MESA ABIERTA 7 (sin cobro):
+ cd "F:\Python cositas\-SterakFood"
+ python manage.py preflight_cobro_6f12f --mesa 7 --settings=SisPedidos.settings_desktop
+
+Puede resultar NO APTO (sincronización pendiente, otro equipo, versión antigua).
+Esto es un bloqueo de seguridad esperado; no modifica la mesa.
+
+NO publicarlo aún en Render: este módulo solamente lo usa Desktop.
+NO activar STERAK_6F12F_COBROS_SERVIDOR.
+NO se instalan migraciones ni se cambian pantallas de cobro.
+
+IMPORTANTE: no implementa cobro offline. La siguiente fase construye una cola
+persistente de intentos con UUID, resolución de estados inciertos, pruebas
+concurrentes en PostgreSQL y habilitación gradual bajo controles explícitos.

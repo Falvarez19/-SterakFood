@@ -1,0 +1,9 @@
+{
+  "version": "6F.12F-R1",
+  "tipo": "auditoria preparatoria sin activar cobros",
+  "hashes": {
+    "20_AUDITAR_COBROS_6F12F.cmd": "9b19c34f7c04746e6ce77e50fc417e98bdf5ac1112375204f2d853edf1feffd0",
+    "auditar_cobros_6f12f.py": "2722b432a33b010e5bda4dd4aaa96c641d67ed48e2e6fcea5b3cc9836c23800b",
+    "README_6F12F.txt": "72eb82e191af2406981580b2213c8448d0fb5ee6c3aa01b5d76c2408643c7648"
+  }
+}

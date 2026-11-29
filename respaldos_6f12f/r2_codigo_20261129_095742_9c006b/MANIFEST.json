@@ -1,0 +1,14 @@
+{
+  "version": "6F12F_R2",
+  "archivo_original": [
+    {
+      "ruta": "desktop6c\\urls.py",
+      "sha256": "143c2fa85fc3073a570865b25ded6eed3ad8be0d0bae027d7c52e849a68a28e5"
+    },
+    {
+      "ruta": "SisPedidos\\settings.py",
+      "sha256": "49205eb1d8e183aad1c74a8e03a9cc79692b01ce45d32c9494acf9fdf81abe60"
+    }
+  ],
+  "cobros_habilitados": false
+}
