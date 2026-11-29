@@ -63,3 +63,11 @@ try:
         bool(json.loads(LOCAL_CONFIG.read_text(encoding='utf-8')).get('mesas_bidireccionales_piloto', False)))
 except (ValueError, OSError):
     STERAK_6F12E_PILOTO = False
+
+# SF_6F12F_R52_ONLINE: OFF por defecto. No habilitar en este instalador.
+# Activación requiere decisión explícita y receptor Neon listo.
+try:
+    STERAK_6F12F_R52_DESKTOP = (LOCAL_CONFIG.is_file() and
+        json.loads(LOCAL_CONFIG.read_text(encoding='utf-8')).get('cobros_online_r52', False) is True)
+except (ValueError, OSError):
+    STERAK_6F12F_R52_DESKTOP = False

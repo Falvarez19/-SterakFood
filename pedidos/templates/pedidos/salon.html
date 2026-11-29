@@ -58,6 +58,8 @@
     data-fiscal-emission-enabled="{{ fiscal_emision_activa|yesno:'1,0' }}"
     data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"
     {% if sf12e_desktop %}data-sf12e-desktop="1"{% endif %}
+    {# SF_6F12F_R52_ONLINE: el navegador muestra si el puente está preparado #}
+    data-r52-cobros-online="{{ sf12f_r52_desktop_ready|yesno:'1,0' }}"
     {% if sm_local_mode %}data-backup-url="{% url 'pedidos:respaldo_mesas_local_api' %}"{% elif sf12d_web_shared %}data-backup-url="{% url 'pedidos:sf12d_mesas_compartidas' %}" data-sf12-web-shared="1"{% endif %}
 
 >

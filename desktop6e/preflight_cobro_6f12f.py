@@ -60,7 +60,8 @@ def _consultar_json(url, headers):
     return data
 
 
-def revisar_mesa(numero):
+def revisar_mesa(numero, *, exigir_cobros_habilitados=False):
+    # SF_6F12F_R52_ONLINE: el diagnóstico R3 sigue esperando False por defecto.
     """Lee únicamente SQLite local y las dos API GET protegidas de Render."""
     if not getattr(settings, 'STERAK_DESKTOP_MODE', False):
         raise PreflightNoListo('Este diagnóstico se ejecuta solo en Desktop.')
@@ -91,8 +92,8 @@ def revisar_mesa(numero):
             or status.get('device_id') != str(device.uid)
             or status.get('postgresql') is not True):
         raise PreflightNoListo('El receptor R2 no verificó identidad o PostgreSQL.')
-    if status.get('cobros_habilitados') is not False:
-        raise PreflightNoListo('El receptor R2 no está bloqueado; detener pruebas y revisar configuración.')
+    if status.get('cobros_habilitados') is not bool(exigir_cobros_habilitados):
+        raise PreflightNoListo('La activación del receptor de cobros no coincide con el modo requerido.')
 
     remoto = _consultar_json(server + '/desktop/api/v1/mesas-sync-6f12e/', cabeceras)
     if (remoto.get('status') != 'ok' or remoto.get('installation_id') != str(link.web_instance_id)
@@ -123,4 +124,4 @@ def revisar_mesa(numero):
         raise PreflightNoListo('Se modificó SQLite durante el diagnóstico. Reintentá.')
     return {'mesa': mesa, 'cantidad_renglones': len(lineas), 'total': format(total, '.2f'),
             'version_neon': remoto['version'], 'version_sqlite': registro.version,
-            'cobros_habilitados': False, 'ventas_creadas': 0}
+            'cobros_habilitados': bool(exigir_cobros_habilitados), 'ventas_creadas': 0}

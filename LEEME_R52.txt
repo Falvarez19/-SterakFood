@@ -1,0 +1,81 @@
+STERAKFOOD 6F12F R5.2 — REVISIÓN CORREGIDA (29/11/2026)
+===========================================================
+Esta versión repara el test EstadoRemoto.test_consulta_requiere_identidad_y_no_hace_cobros,
+que simulaba un HTTP 403 con SimpleNamespace. Ahora usa un JsonResponse real,
+compatible con el decorador Django @never_cache. No cambia el flujo de cobros.
+
+El instalador original restauró el código al fallar 1 de 44 pruebas.
+No hace falta reinstalar R4.2 ni repetir R5.1.
+
+IMPORTANTE: EXTRAER REEMPLAZANDO LA CARPETA R5.2 ANTERIOR
+- Cerrá SterakFood Desktop.
+- Extraé Sterak_6F12F_R52_CobrosOnline dentro de
+  F:\Python cositas\-SterakFood\
+- Si Windows pregunta si querés reemplazar archivos de la carpeta anterior, elegí Sí.
+- Ejecutá 31_INSTALAR_R52_ONLINE.cmd de la carpeta EXTRAÍDA.
+- Si sale R52_INSTALADO_BLOQUEADO y 44 tests OK, pasá el resultado.
+- Si sale [REVERTIDO], NO PUBLICAR NI ACTIVAR COBROS.
+
+El instalador valida anclas, realiza copia de seguridad de código, corre Django check,
+44 pruebas en base de prueba aislada, collectstatic, y revierte ante falla.
+No realiza migraciones, no publica nada, no crea ventas ni habilita cobros.
+Receptor online y bandera Desktop permanecen deshabilitados.
+
+====== INSTRUCCIONES ORIGINALES ======
+STERAKFOOD 6F12F R5.2 — PUENTE ONLINE DE COBROS (PREPARACION BLOQUEADA)
+=======================================================================
+Base: main Falvarez19/-SterakFood (29/11/2026) despues de R4.2.
+Se requiere: R5.1 AUDITORIA_OK, R4.2 y piloto de comandas R3.
+
+OBJETIVO DE ESTA ENTREGA
+- Preparar ruta de pagos completos desde el Desktop que posee la mesa.
+- El cobro REAL se registrara exclusivamente en Neon mediante receptor R2.
+- Identificador UUID idempotente y GET de recuperacion de acuse remoto.
+- Proteger contrasenias: bearer cifrado nunca se expone al navegador.
+- Comparar lo seleccionado en el navegador contra SQLite, checkpoint y Neon.
+- Evitar liberar una mesa si Neon no responde con confirmacion valida.
+- Nunca duplicar Pedido/venta en SQLite.
+
+CONTINUA BLOQUEADO AL INSTALAR
+- No activa 'cobros_online_r52' en config.json de Desktop.
+- No activa la variable de Render STERAK_6F12F_COBROS_SERVIDOR.
+- No cobra nada durante instalacion ni tests; no migra bases.
+- Pago parcial, cuenta corriente, pedidos QR, fiscal y offline NO habilitados.
+- El cobro desde otra PC que no tenga asignada la mesa sigue bloqueado.
+- No cambies los flags por tu cuenta: primero hay que verificar R5.2 en ambas partes.
+
+INSTALACION EN WINDOWS
+1) Cerrar SterakFood Desktop.
+2) Extraer Sterak_6F12F_R52_CobrosOnline en
+   F:\Python cositas\-SterakFood\Sterak_6F12F_R52_CobrosOnline\
+3) Doble clic en 31_INSTALAR_R52_ONLINE.cmd.
+4) Esperado: system check OK, pruebas de R2/R3/R4/R4.2/R5.2 OK,
+   collectstatic OK y 6F12F_R52_INSTALADO_BLOQUEADO.
+5) Copiar en el chat el resultado ANTES de publicar o activar.
+6) 32_PROBAR_R52_ONLINE.cmd repite las pruebas (solo si hace falta).
+
+El instalador respalda los archivos en respaldos_6f12f/r52_online_FECHA.
+Si Django check o test falla, restituye los archivos originales y retira
+los archivos nuevos. No utiliza git reset, ni toca ventas reales.
+
+ARCHIVOS MODIFICADOS (y respaldados)
+- pedidos/views.py (delegacion de pago/estado con sesion validada)
+- pedidos/static/script/script.js (mensajes y bloqueo parcial)
+- pedidos/templates/pedidos/base.html (cache buster)
+- pedidos/templates/pedidos/salon.html (atributo visual de activacion)
+- desktop6e/preflight_cobro_6f12f.py (parametro optativo, R3 intacto)
+- desktop6c/urls.py (GET de acuse remoto)
+- SisPedidos/settings_desktop.py (flag seguro apagado)
+ARCHIVOS NUEVOS
+- desktop6e/cobros_online_r52.py
+- desktop6e/estado_cobro_servidor_r52.py
+- desktop6e/tests_cobros_online_r52.py
+
+PUBLICACION EN RENDER SOLO DESPUES DE REVISAR TESTS
+El instalador no realiza git add/commit/push ni configura variables.
+Si las pruebas pasan: enviame el resultado para darte los comandos exactos
+para publicar SOLO estos cambios. Luego verificaremos el endpoint de estado
+mediante GET antes de activar el cobro central con un piloto controlado.
+
+IMPORTANTE: la auditoria R5.1 exige el flag Render apagado. Repetirla
+ANTES de activar; cuando se active, usar diagnostico para modo activo.

@@ -3958,7 +3958,7 @@ function eliminarOpinion(opinionId, url) {
             mercadopago: '\uD83D\uDCF1 Mercado Pago',
             debito: '\uD83D\uDCB3 Débito'
         };
-        if (!modoFiscal) opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
+        if (!modoFiscal && root.getAttribute('data-sf12e-desktop') !== '1') opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
         return Swal.fire({
             title: titulo || 'Registrar cobro',
             html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
@@ -4204,7 +4204,13 @@ function eliminarOpinion(opinionId, url) {
         }
         return enviar();
     }
+    // SF_6F12F_R52_ONLINE: parcial aún fuera de alcance en Desktop.
     function cobrarParcial() {
+        if (root.getAttribute('data-sf12e-desktop') === '1') {
+            return Swal.fire({icon:'info',title:'Pago parcial todavía no habilitado',
+                text:'R5.2 admite únicamente el cobro completo online de una mesa conciliada.',
+                background:'var(--card-bg)',color:'var(--text-color)'});
+        }
         if (enviando) return;
         var cuenta = cuentaActual();
         if (!cuenta)
@@ -4271,6 +4277,12 @@ function eliminarOpinion(opinionId, url) {
         modoFiscal = Boolean(modoFiscal);
         if (!cuenta || !cuenta.items.length)
             return;
+        if (root.getAttribute('data-sf12e-desktop') === '1'
+                && root.getAttribute('data-r52-cobros-online') !== '1') {
+            return Swal.fire({icon:'info',title:'Cobros online en preparación',
+                text:'R5.2 está instalado para pruebas, pero todavía no se activó el cobro de Neon. No se modificó la mesa.',
+                background:'var(--card-bg)',color:'var(--text-color)'});
+        }
         var numeroMesa = mesaActual;
         var items = obtenerItemsTicket(cuenta, false);
         var titulo = modoFiscal ? "Cierre fiscal · Mesa " + numeroMesa : "Cobrar Mesa " + numeroMesa;
@@ -4278,6 +4290,14 @@ function eliminarOpinion(opinionId, url) {
             if (!resultado.isConfirmed)
                 return;
             registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (root.getAttribute('data-sf12e-desktop') === '1') {
+                    Swal.fire({icon:'success',title:'Mesa cobrada en Neon',
+                        text:'Venta confirmada en la caja central. No se agrega una segunda venta en SQLite.',
+                        timer:1600,showConfirmButton:false,
+                        background:'var(--card-bg)',color:'var(--text-color)'});
+                    liberarMesaActual();
+                    return;
+                }
                 if (resultado.value === 'cuenta_corriente') {
                     liberarMesaActual();
                     preguntarTicketCuenta(datosCobro);

@@ -1,0 +1,56 @@
+from django.urls import path
+from . import views, api
+
+app_name = 'desktop6c'
+urlpatterns = [
+    path('', views.home, name='home'),
+    path('web/claves/', views.web_keys, name='web_keys'),
+    path('vincular/', views.pair, name='pair'),
+    path('sincronizar/', views.sync_now, name='sync_now'),
+    path('api/v1/catalogo/', api.catalog, name='catalog'),
+    path('api/v1/archivo/<str:kind>/<int:remote_id>/', api.asset, name='image'),
+    path('api/v1/archivo/<str:kind>/', api.asset, name='asset'),
+]
+
+# STERAKFOOD_DESKTOP_6D_ROUTES
+from django.conf import settings
+from django.urls import include
+if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+    urlpatterns += [path('operaciones/', include('desktop6d.urls'))]
+
+# STERAKFOOD_6E_ROUTES
+from desktop6e import api as _sf6e_api, views as _sf6e_views
+urlpatterns += [
+    path('api/v1/operaciones/', _sf6e_api.operaciones, name='api6e_operaciones'),
+    path('sync-6e/', _sf6e_views.estado, name='sync6e_status'),
+    path('sync-6e/accion/', _sf6e_views.accion, name='sync6e_action'),
+    path('web/operaciones-6e/', _sf6e_views.recibidos, name='sync6e_inbox'),
+]
+
+# SF_6F12E_PILOTO_ROUTES
+from desktop6e.bidirectional_6f12e import api as _sf12e_api
+urlpatterns.append(path('api/v1/mesas-sync-6f12e/', _sf12e_api, name='mesas_sync_6f12e'))
+
+# SF_6F12B_ENLACE_SIMPLE
+from . import pairing_6f12 as _sf12b_pair
+urlpatterns += [
+    path('web/equipos/', _sf12b_pair.equipos, name='equipos'),
+    path('api/v1/vincular-codigo/', _sf12b_pair.canjear, name='canjear_codigo'),
+    path('vincular-codigo/', _sf12b_pair.vincular, name='vincular_codigo'),
+]
+
+
+
+# SF_6F12F_R2_COBROS_ENDPOINT
+from desktop6e.cobros_6f12f import api as _sf12f_cobros_api
+urlpatterns.append(path('api/v1/cobros-6f12f/', _sf12f_cobros_api, name='cobros_6f12f'))
+
+
+# SF_6F12F_R4_HISTORY: consulta autenticada desde Desktop vinculado.
+from desktop6e.historial_ventas_6f12f import historial_desktop_api as _sf12f_historial_api
+urlpatterns.append(path('api/v1/historial-ventas-6f12f/', _sf12f_historial_api, name='historial_ventas_6f12f'))
+
+
+# SF_6F12F_R42_TICKET: ticket central GET, solo equipos vinculados.
+from desktop6e.historial_ticket_r42 import historial_ticket_desktop_api as _sf12f_ticket_api
+urlpatterns.append(path('api/v1/historial-ticket-6f12f/<int:pedido_id>/', _sf12f_ticket_api, name='historial_ticket_r42'))

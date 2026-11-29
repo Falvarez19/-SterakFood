@@ -1898,6 +1898,7 @@ def salon(request):
         'sf12d_web_shared': _sf12d_activo(),
         'sf12e_desktop': bool(getattr(settings, 'STERAK_DESKTOP_MODE', False)
                                and getattr(settings, 'STERAK_6F12E_PILOTO', False)),
+        'sf12f_r52_desktop_ready': bool(getattr(settings, 'STERAK_6F12F_R52_DESKTOP', False)),
     })
 
 
@@ -1921,6 +1922,10 @@ def estado_cobro_salon(request):
     operacion_id = str(request.GET.get('operacion_id') or '').strip()
     if not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
         return JsonResponse({'status': 'error', 'mensaje': 'Identificador inválido'}, status=400)
+    if (getattr(settings, 'STERAK_DESKTOP_MODE', False)
+            and getattr(settings, 'STERAK_6F12E_PILOTO', False)):
+        from desktop6e.cobros_online_r52 import estado_cobro_desktop_r52
+        return estado_cobro_desktop_r52(operacion_id)
     operacion = (OperacionCobroSalon.objects.filter(operacion_id=operacion_id)
                  .values('respuesta').first())
     if operacion and operacion['respuesta'] and operacion['respuesta'].get('status') == 'ok':
@@ -1932,17 +1937,17 @@ def estado_cobro_salon(request):
 
 
 def cobrar_mesa_salon(request):
-    # SF_6F12E_PILOTO_COBROS_BLOQUEADOS: solo pruebas de comandas.
-    if (getattr(settings, 'STERAK_DESKTOP_MODE', False)
-            and getattr(settings, 'STERAK_6F12E_PILOTO', False)):
-        return JsonResponse({'status': 'error', 'mensaje':
-            'Piloto 6F.12E: cobros locales deshabilitados hasta conciliación 6F.12F.'}, status=409)
+    # SF_6F12F_R52_ONLINE: cobro Desktop sólo tras validar sesión y método.
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if not obtener_configuracion().salon_habilitado:
         return JsonResponse({'status':'error','mensaje':'Salón desactivado'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    if (getattr(settings, 'STERAK_DESKTOP_MODE', False)
+            and getattr(settings, 'STERAK_6F12E_PILOTO', False)):
+        from desktop6e.cobros_online_r52 import cobrar_desktop_r52
+        return cobrar_desktop_r52(request)
     try:
         data = json.loads(request.body.decode('utf-8') or '{}')
         mesa = str(data.get('mesa','')).strip()

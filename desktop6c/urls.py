@@ -54,3 +54,8 @@ urlpatterns.append(path('api/v1/historial-ventas-6f12f/', _sf12f_historial_api, 
 # SF_6F12F_R42_TICKET: ticket central GET, solo equipos vinculados.
 from desktop6e.historial_ticket_r42 import historial_ticket_desktop_api as _sf12f_ticket_api
 urlpatterns.append(path('api/v1/historial-ticket-6f12f/<int:pedido_id>/', _sf12f_ticket_api, name='historial_ticket_r42'))
+
+# SF_6F12F_R52_ONLINE: consultar acuse de pago sin repetir POST.
+from desktop6e.estado_cobro_servidor_r52 import estado_cobro_desktop_api_r52 as _r52_estado
+urlpatterns.append(path('api/v1/cobros-6f12f/estado/<uuid:operacion_id>/',
+                        _r52_estado, name='cobros_estado_r52'))
