@@ -1,0 +1,26 @@
+SterakFood 6F12E - Correccion de migraciones R1
+=================================================
+
+El chequeo de makemigrations proponia modificar el id de:
+- Desktop6eDevice
+- Desktop6eSettings
+- WebSharedSalon
+
+Causa: 0001_initial y 0003_web_shared_salon_6f12d definieron la PK
+BigAutoField explicitamente. Los modelos actuales dependen de la PK
+implicita de Django y el autodetector ve una diferencia en sus atributos.
+
+Este parche declara el id explicitamente en los tres modelos con el tipo
+que ya constaba en las migraciones antiguas. No modifica las migraciones
+historicas, ninguna tabla SQLite/Neon ni datos de ventas.
+
+1. Extrae los tres archivos de este ZIP en la misma carpeta donde esta manage.py.
+2. Ejecuta 17_CORREGIR_IDS_6F12E.cmd.
+3. Si indica 6F12E_IDS_COMPROBADOS_OK, repeti 13_COMPROBAR_6F12E.cmd.
+4. Solo si sale 6F12E_CHECK_OK, usa 14_PUBLICAR_6F12E.cmd.
+
+Si aparece cualquier otro cambio de migracion NO publiques ni ejecutes
+'makemigrations' a mano. Manda la salida para revisar.
+
+6F12E sigue siendo un piloto de sincronizacion de comandas, NO cobros.
+No habilites el piloto en un restaurante con ventas reales.
