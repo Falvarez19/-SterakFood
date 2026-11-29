@@ -161,7 +161,15 @@ def estado_mesas_web(request):
     now = timezone.now()
     dispositivos = []
     rows = Desktop6f12MesaMirror.objects.order_by('-updated_at')[:15]
+    # SF_6F12E_PILOTO_SKIP_LEGACY: una mesa ya compartida NO aparece duplicada.
+    activos = set()
+    if getattr(settings, 'STERAK_6F12E_PILOTO', False):
+        from desktop6e.models import Desktop6f12ManagedDevice
+        activos = set(Desktop6f12ManagedDevice.objects.filter(
+            activated=True).values_list('device_id', flat=True))
     for row in rows:
+        if row.device_id in activos:
+            continue
         antiguedad = int(max(0, (now - row.updated_at).total_seconds()))
         dispositivos.append({
             'device_id': str(row.device_id),

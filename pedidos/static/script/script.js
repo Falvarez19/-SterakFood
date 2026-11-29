@@ -4808,6 +4808,10 @@ function eliminarOpinion(opinionId, url) {
         .then(function(d){
             if (d.status !== 'ok' || !d.cuentas || typeof d.cuentas !== 'object')
                 throw new Error('La copia de mesas no es válida');
+            // SF_6F12E_PILOTO_INITIAL_CONFLICT
+            if (root.getAttribute('data-sf12e-desktop') === '1' && d.sync_conflict) {
+                bloquearRespaldo(d.sync_error || 'Conflicto de mesas, revisar'); return;
+            }
             respaldoVersion = Number(d.version || 0);
             if (sf12dWeb) {
                 // En el primer arranque, nunca importar antiguas mesas web sin preguntar.
@@ -4854,6 +4858,24 @@ function eliminarOpinion(opinionId, url) {
             actualizarMesas();
             indicarRespaldo('Mesas actualizadas desde Neon · versión ' + respaldoVersion);
         }).catch(function () { /* sin red: conservar estado, el CAS bloqueara el proximo cambio obsoleto */ });
+    }, 9000);
+    // SF_6F12E_PILOTO_DESKTOP_POLL: los cambios Neon llegan por SQLite.
+    if (root.getAttribute('data-sf12e-desktop') === '1') window.setInterval(function () {
+        if (!respaldoPreparado || respaldoBloqueado || respaldoGuardando ||
+            respaldoPendiente || enviando || modalEstaAbierto() || document.hidden) return;
+        fetch(respaldoUrl,{credentials:'same-origin',cache:'no-store'})
+        .then(function(r){ if (!r.ok) throw Error('Offline'); return r.json(); })
+        .then(function(d){
+            if (d.sync_conflict) { bloquearRespaldo(d.sync_error || 'Conflicto de mesas'); return; }
+            if (d.status !== 'ok' || Number(d.version) === respaldoVersion) return;
+            if (respaldoGuardando || respaldoPendiente || enviando || modalEstaAbierto()) return;
+            cuentas = d.cuentas;
+            respaldoVersion = Number(d.version);
+            ultimaFirmaGuardada = JSON.stringify(cuentas);
+            try { localStorage.setItem(storageKey, ultimaFirmaGuardada); }catch(e){}
+            actualizarMesas();
+            indicarRespaldo('Mesas actualizadas desde Neon · SQLite versión ' + respaldoVersion);
+        }).catch(function() { /* Offline: nunca borrar datos locales. */ });
     }, 9000);
     enfocarMesaRapida();
 })();

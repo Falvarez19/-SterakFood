@@ -27,6 +27,10 @@ urlpatterns += [
     path('web/operaciones-6e/', _sf6e_views.recibidos, name='sync6e_inbox'),
 ]
 
+# SF_6F12E_PILOTO_ROUTES
+from desktop6e.bidirectional_6f12e import api as _sf12e_api
+urlpatterns.append(path('api/v1/mesas-sync-6f12e/', _sf12e_api, name='mesas_sync_6f12e'))
+
 # SF_6F12B_ENLACE_SIMPLE
 from . import pairing_6f12 as _sf12b_pair
 urlpatterns += [

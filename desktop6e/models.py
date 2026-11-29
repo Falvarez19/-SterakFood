@@ -4,12 +4,14 @@ from django.db import models
 
 
 class Desktop6eDevice(models.Model):
+    id = models.BigAutoField(primary_key=True, serialize=False)
     # UUID de esta terminal, no del restaurante web; permanece en SQLite.
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
 class Desktop6eSettings(models.Model):
+    id = models.BigAutoField(primary_key=True, serialize=False)
     # Desactivado hasta desplegar servidor y aprobar prueba manual.
     created_at = models.DateTimeField(auto_now_add=True)
     enviar_automaticamente = models.BooleanField(default=False)
@@ -68,9 +70,38 @@ class Desktop6f12MesaMirror(models.Model):
 # SF_6F12D_WEB_SHARED — Solo Neon WEB; Desktop mantiene su SQLite local.
 class WebSharedSalon(models.Model):
     """Snapshot versionado del Salón WEB; siempre CAS antes de escribir."""
+    id = models.BigAutoField(primary_key=True, serialize=False)
     version = models.PositiveBigIntegerField(default=0)
     datos = models.JSONField(default=dict)
     modificado = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = 'Mesas compartidas del Salón web'
+
+
+# SF_6F12E_PILOTO_MODELS
+class Desktop6f12SyncCheckpoint(models.Model):
+    """Copia de referencia para merge 3 vías, local en SQLite."""
+    inicializado = models.BooleanField(default=False)
+    remote_version = models.PositiveBigIntegerField(default=0)
+    base_snapshot = models.JSONField(default=dict)
+    local_version = models.PositiveBigIntegerField(default=0)
+    conflict = models.BooleanField(default=False)
+    last_error = models.CharField(max_length=250, blank=True, default='')
+    last_success = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Punto de sincronización 6F.12E'
+
+
+class Desktop6f12ManagedDevice(models.Model):
+    """Terminal ya importada al estado compartido Neon."""
+    device_id = models.UUIDField(primary_key=True)
+    installation_id = models.UUIDField()
+    token_label = models.CharField(max_length=80)
+    activated = models.BooleanField(default=False)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Terminal bajo piloto 6F.12E'

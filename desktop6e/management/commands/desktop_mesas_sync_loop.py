@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from desktop6e.mesas_sender_6f12 import enviar_estado
+from desktop6e.bidirectional_client_6f12e import sincronizar_una_vez  # SF_6F12E_PILOTO_LOOP
 
 
 class Command(BaseCommand):
@@ -19,11 +20,12 @@ class Command(BaseCommand):
         while True:
             close_old_connections()
             try:
-                estado = enviar_estado()
+                estado = (sincronizar_una_vez() if getattr(settings, 'STERAK_6F12E_PILOTO', False)
+                          else enviar_estado())
                 if estado != anterior and not estado.startswith('Estado de mesas sincronizado'):
                     self.stdout.write('6F.12A: ' + estado)
                 anterior = estado
-            except (ValueError, requests.RequestException) as exc:
+            except (ValueError, requests.RequestException, RuntimeError) as exc:
                 # Registrar sin exponer token, URL ni contenido de comandas.
                 if time.monotonic() - ultimo_error >= 120:
                     self.stderr.write('6F.12A: conexión pendiente (' + exc.__class__.__name__ + ').')

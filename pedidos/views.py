@@ -1896,6 +1896,8 @@ def salon(request):
         'fiscal_emision_activa': _fiscal_5j_lista(),
         'sm_local_mode': bool(getattr(settings, 'SM_LOCAL_MODE', False)),
         'sf12d_web_shared': _sf12d_activo(),
+        'sf12e_desktop': bool(getattr(settings, 'STERAK_DESKTOP_MODE', False)
+                               and getattr(settings, 'STERAK_6F12E_PILOTO', False)),
     })
 
 
@@ -1930,6 +1932,11 @@ def estado_cobro_salon(request):
 
 
 def cobrar_mesa_salon(request):
+    # SF_6F12E_PILOTO_COBROS_BLOQUEADOS: solo pruebas de comandas.
+    if (getattr(settings, 'STERAK_DESKTOP_MODE', False)
+            and getattr(settings, 'STERAK_6F12E_PILOTO', False)):
+        return JsonResponse({'status': 'error', 'mensaje':
+            'Piloto 6F.12E: cobros locales deshabilitados hasta conciliación 6F.12F.'}, status=409)
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if not obtener_configuracion().salon_habilitado:
@@ -2674,8 +2681,15 @@ def respaldo_mesas_local_api(request):
         for intento in range(3):
             try:
                 registro = RespaldoMesasLocal.objects.filter(pk=1).first()
+                # SF_6F12E_PILOTO_LOCAL_STATUS
+                problema = None
+                if getattr(settings, 'STERAK_6F12E_PILOTO', False):
+                    from desktop6e.models import Desktop6f12SyncCheckpoint
+                    problema = Desktop6f12SyncCheckpoint.objects.filter(pk=1).first()
                 return JsonResponse({'status': 'ok', 'version': registro.version if registro else 0,
-                                     'cuentas': registro.datos if registro else {}})
+                                     'cuentas': registro.datos if registro else {},
+                                     'sync_conflict': bool(problema and problema.conflict),
+                                     'sync_error': problema.last_error if problema and problema.conflict else ''})
             except _SQLiteOperationalError as exc:
                 if not _bloqueada(exc):
                     _log.exception('Respaldo de mesas GET: error de base')

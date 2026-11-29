@@ -107,8 +107,16 @@ def _comprobar_espejos_desktop(cuentas, mesa_especifica=None):
     duda es mas seguro que tener dos POS cobrando una mesa homonima.
     """
     instalacion, _ = WebInstallation.objects.get_or_create(pk=1)
+    # SF_6F12E_PILOTO_SKIP_MIRRORS
+    activos = set()
+    if getattr(settings, 'STERAK_6F12E_PILOTO', False):
+        from .models import Desktop6f12ManagedDevice
+        activos = set(Desktop6f12ManagedDevice.objects.filter(
+            activated=True).values_list('device_id', flat=True))
     for espejo in Desktop6f12MesaMirror.objects.filter(
             installation_id=instalacion.instance_id).only('snapshot'):
+        if espejo.device_id in activos:
+            continue
         if not isinstance(espejo.snapshot, dict):
             continue
         for numero, escritorio in espejo.snapshot.items():
@@ -164,6 +172,10 @@ def preparar_cobro(datos, mesa, items):
     estado = registro.datos or {}
     _comprobar_espejos_desktop(estado, mesa_especifica=mesa)
     cuenta = estado.get(mesa)
+    # SF_6F12E_PILOTO_BLOCK_WEB_CHARGE: no hay confirmación fiscal multi-caja todavía.
+    if (getattr(settings, 'STERAK_6F12E_PILOTO', False)
+            and isinstance(cuenta, dict) and cuenta.get('_sf12e_device')):
+        raise ConflictoWeb('Mesa de Desktop en piloto: edición permitida, cobro cruzado deshabilitado por seguridad.')
     if not isinstance(cuenta, dict):
         raise ConflictoWeb('Esa mesa ya no está abierta en Neon.')
     disponibles = {}

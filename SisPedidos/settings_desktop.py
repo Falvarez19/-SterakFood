@@ -55,3 +55,11 @@ if LOCAL_CONFIG.is_file():
         PANEL_PIN = ''
 else:
     PANEL_PIN = ''
+
+
+# SF_6F12E_PILOTO_DESKTOP_FLAG
+try:
+    STERAK_6F12E_PILOTO = (LOCAL_CONFIG.is_file() and
+        bool(json.loads(LOCAL_CONFIG.read_text(encoding='utf-8')).get('mesas_bidireccionales_piloto', False)))
+except (ValueError, OSError):
+    STERAK_6F12E_PILOTO = False

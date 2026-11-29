@@ -169,3 +169,7 @@ if (os.environ.get('DJANGO_SETTINGS_MODULE', 'SisPedidos.settings') == 'SisPedid
 STERAK_WEB_MESAS_COMPARTIDAS = (
     os.environ.get('STERAK_WEB_MESAS_COMPARTIDAS', '0').strip() == '1'
 )
+
+
+# SF_6F12E_PILOTO_WEB_FLAG
+STERAK_6F12E_PILOTO = os.environ.get('STERAK_6F12E_PILOTO', '0').strip() == '1'
