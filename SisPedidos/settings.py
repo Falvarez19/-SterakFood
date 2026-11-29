@@ -173,3 +173,8 @@ STERAK_WEB_MESAS_COMPARTIDAS = (
 
 # SF_6F12E_PILOTO_WEB_FLAG
 STERAK_6F12E_PILOTO = os.environ.get('STERAK_6F12E_PILOTO', '0').strip() == '1'
+
+
+# SF_6F12F_R2_COBROS_FLAGS
+# Predeterminado: SIEMPRE desactivado. No habilitar durante pruebas de R2.
+STERAK_6F12F_COBROS_SERVIDOR = os.environ.get('STERAK_6F12F_COBROS_SERVIDOR', '0').strip() == '1'

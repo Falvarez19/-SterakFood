@@ -39,3 +39,8 @@ urlpatterns += [
     path('vincular-codigo/', _sf12b_pair.vincular, name='vincular_codigo'),
 ]
 
+
+
+# SF_6F12F_R2_COBROS_ENDPOINT
+from desktop6e.cobros_6f12f import api as _sf12f_cobros_api
+urlpatterns.append(path('api/v1/cobros-6f12f/', _sf12f_cobros_api, name='cobros_6f12f'))
