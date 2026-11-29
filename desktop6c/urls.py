@@ -49,3 +49,8 @@ urlpatterns.append(path('api/v1/cobros-6f12f/', _sf12f_cobros_api, name='cobros_
 # SF_6F12F_R4_HISTORY: consulta autenticada desde Desktop vinculado.
 from desktop6e.historial_ventas_6f12f import historial_desktop_api as _sf12f_historial_api
 urlpatterns.append(path('api/v1/historial-ventas-6f12f/', _sf12f_historial_api, name='historial_ventas_6f12f'))
+
+
+# SF_6F12F_R42_TICKET: ticket central GET, solo equipos vinculados.
+from desktop6e.historial_ticket_r42 import historial_ticket_desktop_api as _sf12f_ticket_api
+urlpatterns.append(path('api/v1/historial-ticket-6f12f/<int:pedido_id>/', _sf12f_ticket_api, name='historial_ticket_r42'))

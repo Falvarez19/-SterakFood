@@ -136,3 +136,8 @@ urlpatterns.append(path('salon/api/mesas-compartidas-6f12d/', _sf12d_salon_api, 
 # SF_6F12F_R4_HISTORY: listado central, sin operaciones comerciales.
 from desktop6e.historial_ventas_6f12f import historial_salon as _sf12f_historial
 urlpatterns.append(path('salon/api/historial-ventas-6f12f/', _sf12f_historial, name='historial_ventas_6f12f'))
+
+
+# SF_6F12F_R42_TICKET: ticket histórico web/Desktop, GET autenticado.
+from desktop6e.historial_ticket_r42 import historial_ticket_salon as _sf12f_ticket_salon
+urlpatterns.append(path('salon/api/historial-ticket-6f12f/<int:pedido_id>/', _sf12f_ticket_salon, name='historial_ticket_r42'))

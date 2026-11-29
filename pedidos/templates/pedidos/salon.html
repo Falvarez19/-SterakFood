@@ -32,7 +32,7 @@
 {# SF_6F12A_STYLE_SCRIPTS #}
 <link rel="stylesheet" href="{% static 'css/mesas_remotas_6f12.css' %}?v=6f12a">
 {# SF_6F12F_R4_HISTORY #}
-<link rel="stylesheet" href="{% static 'css/historial_ventas_6f12f.css' %}?v=r41">
+<link rel="stylesheet" href="{% static 'css/historial_ventas_6f12f.css' %}?v=r42">
 {% endblock %}
 
 {% block content %}
@@ -50,6 +50,8 @@
     data-charge-status-url="{% url 'pedidos:estado_cobro_salon' %}"
     data-sales-url="{% url 'pedidos:salon_resumen_ventas_api' %}"
     data-shared-history-url="{% url 'pedidos:historial_ventas_6f12f' %}"
+    {# SF_6F12F_R42_TICKET #}
+    data-shared-history-ticket-url="{% url 'pedidos:historial_ticket_r42' 0 %}"
     data-reset-sales-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
     data-fiscal-draft-url="{% url 'pedidos:fiscal_guardar_borrador' %}"
     data-fiscal-emit-url="{% url 'pedidos:fiscal_emitir_manual' %}"
