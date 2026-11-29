@@ -131,3 +131,8 @@ urlpatterns += [
 # SF_6F12D_WEB_SHARED
 from desktop6e.web_shared_salon_6f12d import api as _sf12d_salon_api
 urlpatterns.append(path('salon/api/mesas-compartidas-6f12d/', _sf12d_salon_api, name='sf12d_mesas_compartidas'))
+
+
+# SF_6F12F_R4_HISTORY: listado central, sin operaciones comerciales.
+from desktop6e.historial_ventas_6f12f import historial_salon as _sf12f_historial
+urlpatterns.append(path('salon/api/historial-ventas-6f12f/', _sf12f_historial, name='historial_ventas_6f12f'))

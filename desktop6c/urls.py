@@ -44,3 +44,8 @@ urlpatterns += [
 # SF_6F12F_R2_COBROS_ENDPOINT
 from desktop6e.cobros_6f12f import api as _sf12f_cobros_api
 urlpatterns.append(path('api/v1/cobros-6f12f/', _sf12f_cobros_api, name='cobros_6f12f'))
+
+
+# SF_6F12F_R4_HISTORY: consulta autenticada desde Desktop vinculado.
+from desktop6e.historial_ventas_6f12f import historial_desktop_api as _sf12f_historial_api
+urlpatterns.append(path('api/v1/historial-ventas-6f12f/', _sf12f_historial_api, name='historial_ventas_6f12f'))

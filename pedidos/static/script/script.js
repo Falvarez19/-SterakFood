@@ -4633,6 +4633,12 @@ function eliminarOpinion(opinionId, url) {
                 return '<span>Mesa ' + escapar(it.mesa) + ' · <b>' + dinero(it.total) + '</b></span>';
             }).join('') : '<span>No hay mesas pendientes guardadas aquí.</span>') + '</div>' +
             '<p id="sm-venta-nota" class="salon-ventas-nota">Los datos de las ventas se consultan a Render. Las mesas abiertas se leen de este navegador; todavía no están centralizadas.</p>' +
+            // SF_6F12F_R4_HISTORY: vista central solo lectura, independiente de caja local.
+            '<section class="sf12f-history">' +
+            '<h4>Historial compartido de cobros · Neon</h4>' +
+            '<p id="sf12f-history-status" class="sf12f-history-note">Consultando Neon...</p>' +
+            '<div id="sf12f-history-data" class="sf12f-history-scroll"></div>' +
+            '</section>' +
             '<div class="salon-ventas-acciones">' +
             '<button type="button" id="sm-refrescar-ventas" class="salon-pos__atajo">↻ Actualizar</button>' +
             '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro" title="Apartar ventas finalizadas del historial visible; NO elimina documentos ni cuentas de deudores">🧹 Reiniciar historial</button></div>' +
@@ -4641,7 +4647,47 @@ function eliminarOpinion(opinionId, url) {
             confirmButtonText:'Volver al salón',
             background:'var(--card-bg)', color:'var(--text-color)',
             didOpen:function(){
+                function cargarHistorial(){
+                    var status = document.getElementById('sf12f-history-status');
+                    var pane = document.getElementById('sf12f-history-data');
+                    var url = root.getAttribute('data-shared-history-url');
+                    if (!status || !pane || !url) return;
+                    status.classList.remove('sf12f-history-error');
+                    status.textContent = 'Consultando cobros confirmados en Neon...';
+                    fetch(url, {credentials:'same-origin',cache:'no-store'})
+                    .then(function(resp){
+                        return resp.json().catch(function(){return {};}).then(function(data){
+                            if (!resp.ok || data.status !== 'ok')
+                                throw new Error(data.mensaje || 'No disponible');
+                            return data;
+                        });
+                    }).then(function(data){
+                        if (!Array.isArray(data.ventas)) throw new Error('Historial inválido');
+                        status.textContent = 'Cobrado hoy en Neon: ' + dinero(data.total_cobrado_hoy) +
+                            ' · A cuenta: ' + dinero(data.total_a_cuenta_hoy) +
+                            ' (no se suma dos veces a caja local)';
+                        if (!data.ventas.length) {
+                            pane.textContent = 'Todavía no hay cobros POS confirmados en Neon.';
+                            return;
+                        }
+                        var medios = {efectivo:'Efectivo',debito:'Débito',mercadopago:'Mercado Pago',cuenta_corriente:'A cuenta'};
+                        pane.innerHTML = '<table class="sf12f-history-table"><thead><tr>' +
+                            '<th>Fecha</th><th>Mesa</th><th>Medio</th><th>Total</th></tr></thead><tbody>' +
+                            data.ventas.map(function(it){
+                                return '<tr><td>' + escapar(it.fecha) + '</td><td>' +
+                                    escapar(it.mesa) + '</td><td>' +
+                                    escapar(medios[it.medio] || it.medio) + '</td><td>' +
+                                    dinero(it.total) + '</td></tr>';
+                            }).join('') + '</tbody></table>';
+                    }).catch(function(err){
+                        status.textContent = 'Neon no disponible: ' + err.message +
+                            '. No se modificó ninguna venta local.';
+                        status.classList.add('sf12f-history-error');
+                        pane.textContent = '';
+                    });
+                }
                 function cargar(){
+                    cargarHistorial();
                     var url = root.getAttribute('data-sales-url');
                     fetch(url, {credentials:'same-origin',cache:'no-store'})
                     .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'No se pudieron leer las ventas');return d;});})

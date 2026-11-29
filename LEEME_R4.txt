@@ -1,0 +1,60 @@
+STERAKFOOD 6F.12F R4 · HISTORIAL COMPARTIDO DE COBROS (SOLO LECTURA)
+=========================================================================
+
+CORRECCIÓN R4 PARA 6F.12E R3 (29/11/2026)
+- Corregida detección en base.html: acepta v=sterak-6f12e-fast-r3 y live-r2.
+- Si viste "esperado 1 marcador, encontré 0", el instalador anterior NO cambió archivos.
+- Extraé este ZIP actualizado REEMPLAZANDO la carpeta anterior y ejecutá CMD 24.
+- No tenés que reinstalar R3 ni ejecutar migraciones.
+
+OBJETIVO
+- Mostrar en Ventas del Salón de Desktop los cobros realizados en la web de Render.
+- Leer exclusivamente los Pedido POS SALON confirmados en Neon (incluye pagos parciales).
+- Incluir fecha, mesa, medio y total; efectivo, débito, Mercado Pago y a cuenta.
+- Identificar deuda a cuenta separadamente: no se suma a dinero cobrado hoy.
+- No duplicar Pedido en SQLite. No modificar mesas, cobros, caja ni ARCA.
+- Esta etapa no habilita cobros cruzados, cobros offline ni conciliación fiscal.
+- El historial muestra hasta 60 ventas recientes NO archivadas, y total del día.
+  «Reiniciar historial» puede ocultar ventas archivadas del listado.
+
+INSTALACIÓN LOCAL (NO PUBLICA RENDER)
+1) Cerrar completamente Desktop.
+2) Extraer esta carpeta Sterak_6F12F_R4_Historial junto a manage.py.
+   Ejemplo: F:\Python cositas\-SterakFood\Sterak_6F12F_R4_Historial\
+3) Ejecutar 24_INSTALAR_R4_HISTORIAL.cmd.
+   Esperado: 6F12F_R4_HISTORIAL_INSTALADO
+4) Ejecutar 25_PROBAR_R4_HISTORIAL.cmd.
+   Esperado: 6F12F_R4_PRUEBAS_OK
+5) Hacer git status --short. No se modificó ninguna base de datos.
+
+PUBLICAR RENDER SOLO SI LAS PRUEBAS PASAN
+  cd "F:\Python cositas\-SterakFood"
+  git add pedidos/urls.py desktop6c/urls.py ^
+    desktop6e/historial_ventas_6f12f.py desktop6e/tests_historial_6f12f.py ^
+    pedidos/templates/pedidos/base.html pedidos/templates/pedidos/salon.html ^
+    pedidos/static/script/script.js pedidos/static/css/historial_ventas_6f12f.css
+  git commit -m "6F12F R4: historial central de cobros solo lectura"
+  git push origin main
+NOTA: las líneas con ^ son para CMD. En PowerShell usar git add en una sola línea
+(o git add -A tras revisar git status, evitando respaldos y paquetes de instalación).
+
+DESPUÉS DE RENDER LIVE
+- Abrir Web /salon, botón Ventas: debe verse "Historial compartido de cobros · Neon".
+- Abrir Desktop, botón Ventas, Ctrl+F5 una vez: debe aparecer el mismo historial.
+- La venta de $21.000 cobrada desde la web debería verse SI sigue sin archivar.
+- Si Desktop está sin Internet mostrará un aviso, pero NO perderá ventas locales.
+- La caja local y los cobros centralizados no se suman todavía: son fuentes separadas.
+- El botón Cobrar Desktop sigue bloqueado y STERAK_6F12F_COBROS_SERVIDOR debe permanecer en 0.
+
+RESPALDO Y SEGURIDAD
+- El instalador crea una carpeta respaldos_6f12f/r4_historial_YYYYMMDD_HHMMSS
+  con todos los archivos originales reemplazados.
+- Si falla check/test/collectstatic, restaura los archivos originales.
+- R4 no realiza migraciones ni escrituras en Neon, ni cambia credenciales.
+- Si un desarrollo reciente cambió los archivos y falta algún marcador, R4 se detiene.
+
+PENDIENTE PARA ETAPAS SIGUIENTES
+- Historial completo de ventas sin límite y filtros de fecha.
+- Sincronización y consolidación contable de ventas Desktop offline.
+- Recibos con idempotencia, conciliación y cobros desde Desktop.
+- Historial de movimientos de cuentas corrientes es un módulo separado.

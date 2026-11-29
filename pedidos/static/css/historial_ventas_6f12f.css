@@ -1,0 +1,10 @@
+/* 6F.12F R4: historial de cobros central en modal de Salon. */
+.sf12f-history { margin: 14px 0 10px; text-align: left; }
+.sf12f-history h4 { margin: 0 0 7px; font-size: 0.96rem; }
+.sf12f-history-note { font-size: .79rem; line-height: 1.5; opacity: .85; margin: 4px 0 8px; }
+.sf12f-history-scroll { max-height: 230px; overflow: auto; border: 1px solid var(--borde, #36383d); border-radius: 6px; }
+.sf12f-history-table { width: 100%; border-collapse: collapse; font-size: .79rem; }
+.sf12f-history-table th, .sf12f-history-table td { padding: 8px 7px; border-bottom: 1px solid var(--borde, #34373b); text-align: left; }
+.sf12f-history-table th { position: sticky; top: 0; background: var(--card-bg, #17191c); }
+.sf12f-history-table td:last-child, .sf12f-history-table th:last-child { text-align: right; white-space: nowrap; }
+.sf12f-history-error { color: #e99a80; }
