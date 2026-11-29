@@ -1,0 +1,43 @@
+NOTA R3 WINDOWS - INSTALADOR CMD CORREGIDO
+
+Esta versión corrige los saltos de línea de ambos CMD al formato Windows CRLF.
+Si antes viste errores como "ho", "thon", "errorlevel" o "xit"
+no reconocidos, descartá el ZIP anterior y usá este.
+
+No borra ni modifica la base de datos. Si ya aplicaste el parche
+por otro método, el instalador impedirá volver a aplicar R3.
+
+STERAKFOOD 6F.12E R3 - REFRESCO MAS RAPIDO (PILOTO)
+
+INSTALACION
+1. Cerrá por completo SterakFood Desktop (también su ventana CMD).
+2. Extraé la carpeta Sterak_6F12E_R3_Updater dentro de:
+   F:\Python cositas\-SterakFood\
+   Debe quedar al lado de manage.py (no dentro de pedidos).
+3. Ejecutá Sterak_6F12E_R3_Updater\18_APLICAR_R3_DELAY_5S.cmd
+4. El resultado esperado es 6F12E_R3_DELAY_LISTO.
+5. Iniciá Desktop. En cada navegador, Ctrl+F5 una sola vez.
+6. Probá una mesa de prueba desde Web y Desktop, SIN cobrar.
+
+CAMBIOS
+- Desktop <-> Render: sincronización cada 5 s durante piloto 6F.12E.
+- Frente a error de conexión: pausa 30 s para no insistir sin Internet.
+- Pantalla Desktop: comprobación cada 2 s.
+- Web (mesas compartidas): comprobación cada 5 s.
+- Se elimina el sondeo antiguo duplicado de Desktop, si está presente.
+- Se actualiza la versión del JavaScript y se ejecuta collectstatic.
+
+IMPORTANTE
+- No altera bases SQLite/Neon, migraciones ni lógica de cobro.
+- No habilita cobrar en una caja una cuenta creada desde otra.
+- No garantiza un máximo fijo de demora: depende de Render y conexión.
+- Consultas más frecuentes consumen más recursos; no es la estrategia final
+  recomendada para decenas de cajas. A futuro evaluar eventos/push.
+- Antes de usar en producción real: backup validado de SQLite y Neon.
+
+RESPALDOS Y REVERSION
+- Los archivos fuente anteriores se guardan en esta carpeta, en respaldos/.
+- Para volver atrás, cerrá Desktop y ejecutá 19_REVERTIR_R3.cmd.
+- No subas la carpeta Sterak_6F12E_R3_Updater ni sus respaldos a GitHub.
+- Los cambios en archivos del proyecto se verán en git diff. Revisalos
+  antes de publicar y jamás hagas git add . sin comprobar qué agregás.

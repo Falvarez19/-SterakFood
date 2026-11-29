@@ -4862,9 +4862,10 @@ function eliminarOpinion(opinionId, url) {
             actualizarMesas();
             indicarRespaldo('Mesas actualizadas desde Neon · versión ' + respaldoVersion);
         }).catch(function () { /* sin red: conservar estado, el CAS bloqueara el proximo cambio obsoleto */ });
-    }, 9000);
+    }, 5000);
+    // SF_6F12E_R3_LATENCIA_5S: sondeo R2 exclusivo de Desktop; no se agregó otro.
     // SF_6F12E_R2_DESKTOP_LIVE_POLL: actualizar la vista sin publicar ni cobrar.
-    // Neon -> proceso Desktop (15 s) -> SQLite -> vista (4,5 s). Sin WebSocket.
+    // Neon -> proceso Desktop (5 s) -> SQLite -> vista (2 s). Sin WebSocket.
     if (root.getAttribute('data-sf12e-desktop') === '1') {
         var sf12eConsultaEnCurso = false;
         function sf12eRefrescarDesdeSQLite() {
@@ -4919,7 +4920,7 @@ function eliminarOpinion(opinionId, url) {
             .catch(function () { /* Offline: conservar la pantalla y las cuentas. */ })
             .finally(function () { sf12eConsultaEnCurso = false; });
         }
-        window.setInterval(sf12eRefrescarDesdeSQLite, 4500);
+        window.setInterval(sf12eRefrescarDesdeSQLite, 2000);
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) sf12eRefrescarDesdeSQLite();
         });

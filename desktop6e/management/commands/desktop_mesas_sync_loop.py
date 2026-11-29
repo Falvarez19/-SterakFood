@@ -18,6 +18,8 @@ class Command(BaseCommand):
         anterior = ''
         ultimo_error = 0.0
         while True:
+            # SF_6F12E_R3_LATENCIA_5S: 5 s en piloto; 15 s para espejo legado.
+            intervalo = 5 if getattr(settings, 'STERAK_6F12E_PILOTO', False) else 15
             close_old_connections()
             try:
                 estado = (sincronizar_una_vez() if getattr(settings, 'STERAK_6F12E_PILOTO', False)
@@ -26,14 +28,16 @@ class Command(BaseCommand):
                     self.stdout.write('6F.12A: ' + estado)
                 anterior = estado
             except (ValueError, requests.RequestException, RuntimeError) as exc:
+                intervalo = 30  # Sin red: backoff, no golpear Render cada 5 s.
                 # Registrar sin exponer token, URL ni contenido de comandas.
                 if time.monotonic() - ultimo_error >= 120:
                     self.stderr.write('6F.12A: conexión pendiente (' + exc.__class__.__name__ + ').')
                     ultimo_error = time.monotonic()
             except Exception as exc:
+                intervalo = 30  # Error inesperado: bajar la frecuencia.
                 if time.monotonic() - ultimo_error >= 120:
                     self.stderr.write('6F.12A: error local (' + exc.__class__.__name__ + ').')
                     ultimo_error = time.monotonic()
             finally:
                 close_old_connections()
-            time.sleep(15)
+            time.sleep(intervalo)
