@@ -57,6 +57,27 @@ def _disponible():
             and bool(getattr(settings, 'STERAK_6F12F_COBROS_SERVIDOR', False)))
 
 
+# SF_6F12F_R53_GUARDAS: permite cobros SOLO para un equipo y mesa piloto.
+def _piloto_r53():
+    equipo = str(getattr(settings, 'STERAK_6F12F_R53_PILOTO_EQUIPO', '') or '').strip().lower()
+    mesa = str(getattr(settings, 'STERAK_6F12F_R53_PILOTO_MESA', '') or '').strip()
+    try:
+        if str(UUID(equipo)) != equipo:
+            return None
+    except (TypeError, AttributeError, ValueError):
+        return None
+    if (not mesa.isascii() or not mesa.isdecimal() or
+            str(int(mesa)) != mesa or not 1 <= int(mesa) <= 100):
+        return None
+    return equipo, mesa
+
+
+def _disponible_r53(equipo, mesa=None):
+    piloto = _piloto_r53()
+    return bool(_disponible() and piloto and str(equipo) == piloto[0] and
+                (mesa is None or str(mesa) == piloto[1]))
+
+
 def _uuid(valor):
     if not isinstance(valor, str):
         raise RechazoCobro('Identificador UUID inválido.', 400)
@@ -242,22 +263,28 @@ def api(request):
     except RechazoCobro as exc:
         return _respuesta({'status': 'error', 'mensaje': str(exc)}, exc.status)
 
+    # SF_6F12F_R53_GUARDAS: un solo equipo y una sola mesa autorizados.
+    habilitado = _disponible_r53(equipo)
     if request.method == 'GET':
-        # Diagnóstico sin cobros; permite validar despliegue antes de activar.
+        # Diagnóstico sin cobros; indica disponibilidad efectiva PARA este equipo.
         return _respuesta({'status': 'ok', 'schema': SCHEMA,
                           'installation_id': str(instalacion),
                           'device_id': str(equipo),
                           'postgresql': connection.vendor == 'postgresql',
-                          'cobros_habilitados': _disponible(),
-                          'modo': 'HABILITADO' if _disponible() else 'R2 - BLOQUEADO POR DEFECTO'})
+                          'r53_guardas': 'equipo_y_mesa',
+                          'cobros_habilitados': bool(habilitado),
+                          'modo': 'R5.3 PILOTO AUTORIZADO' if habilitado else 'BLOQUEADO R5.3'})
 
-    if not _disponible():
+    if not habilitado:
         return _respuesta({'status': 'error', 'mensaje':
-                          'Cobros 6F.12F R2 DESHABILITADOS. Sin ventas ni cambios.'}, 409)
+                          'Cobros R5.3 deshabilitados o equipo fuera del piloto.'}, 409)
     if request.content_type != 'application/json' or len(request.body) > MAX_BODY:
         return _respuesta({'status': 'error', 'mensaje': 'Tipo o tamaño de solicitud inválido.'}, 400)
     try:
         data = json.loads(request.body.decode('utf-8'))
+        if not _disponible_r53(equipo, data.get('mesa') if isinstance(data, dict) else ''):
+            return _respuesta({'status': 'error', 'mensaje':
+                              'Solo se autoriza la mesa piloto R5.3; no se realizó cobro.'}, 409)
         resultado = _cobrar(data, instalacion, equipo)
     except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         if isinstance(exc, RechazoCobro):

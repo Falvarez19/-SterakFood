@@ -178,3 +178,9 @@ STERAK_6F12E_PILOTO = os.environ.get('STERAK_6F12E_PILOTO', '0').strip() == '1'
 # SF_6F12F_R2_COBROS_FLAGS
 # Predeterminado: SIEMPRE desactivado. No habilitar durante pruebas de R2.
 STERAK_6F12F_COBROS_SERVIDOR = os.environ.get('STERAK_6F12F_COBROS_SERVIDOR', '0').strip() == '1'
+
+# SF_6F12F_R53_GUARDAS: restricciones obligatorias del piloto central.
+# Sin UUID de equipo y numero de mesa expresamente configurados, no hay POST.
+STERAK_6F12F_R53_PILOTO_EQUIPO = os.environ.get('STERAK_6F12F_R53_PILOTO_EQUIPO', '').strip().lower()
+STERAK_6F12F_R53_PILOTO_MESA = os.environ.get('STERAK_6F12F_R53_PILOTO_MESA', '').strip()
+
