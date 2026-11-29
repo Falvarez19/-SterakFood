@@ -1,43 +1,32 @@
-NOTA R3 WINDOWS - INSTALADOR CMD CORREGIDO
+STERAKFOOD 6F12F R4.1 - HISTORIAL FLOTANTE Y FILTROS
+====================================================
+REQUISITO: tener R4 HISTORIAL instalado, comprobado con los 6 tests.
 
-Esta versión corrige los saltos de línea de ambos CMD al formato Windows CRLF.
-Si antes viste errores como "ho", "thon", "errorlevel" o "xit"
-no reconocidos, descartá el ZIP anterior y usá este.
+1) Cerrá SterakFood Desktop.
+2) Extraé la carpeta Sterak_6F12F_R41_Filtros dentro del proyecto,
+   al mismo nivel que manage.py (sin sacar el script Python de su carpeta).
+3) Ejecutá 26_INSTALAR_R41_FILTROS.cmd. Si hay errores, el instalador
+   restaura archivos desde respaldos_6f12f/r41_filtros_...
+4) Verificá que aparezca 6F12F_R41_FILTROS_INSTALADOS.
+5) Abrí Desktop y hacé Ctrl+F5 una sola vez.
 
-No borra ni modifica la base de datos. Si ya aplicaste el parche
-por otro método, el instalador impedirá volver a aplicar R3.
+Al lado de Ventas habrá otro botón llamado Historial.
+Abre un modal separado con filtros combinables por medio de pago
+(Todos, Efectivo, Débito, Mercado Pago, A cuenta) y por mozo.
+Muestra fecha, mesa, mozo, medio, importe y total filtrado.
 
-STERAKFOOD 6F.12E R3 - REFRESCO MAS RAPIDO (PILOTO)
+IMPORTANTE:
+- La fuente es la API Neon de R4; no se duplican ventas en SQLite.
+- Se filtran las últimas 60 ventas POS de salón no archivadas que trae R4.
+- Las ventas cargadas a cuenta NO se suman al cobrado efectivo.
+- No hay cambios de BD, migraciones, cobros, CAE o cuentas corrientes.
+- No se debe habilitar STERAK_6F12F_COBROS_SERVIDOR.
+- El proyecto necesita luego git commit/push a Render para ver el botón en Web.
 
-INSTALACION
-1. Cerrá por completo SterakFood Desktop (también su ventana CMD).
-2. Extraé la carpeta Sterak_6F12E_R3_Updater dentro de:
-   F:\Python cositas\-SterakFood\
-   Debe quedar al lado de manage.py (no dentro de pedidos).
-3. Ejecutá Sterak_6F12E_R3_Updater\18_APLICAR_R3_DELAY_5S.cmd
-4. El resultado esperado es 6F12E_R3_DELAY_LISTO.
-5. Iniciá Desktop. En cada navegador, Ctrl+F5 una sola vez.
-6. Probá una mesa de prueba desde Web y Desktop, SIN cobrar.
+Archivos modificados:
+  pedidos/templates/pedidos/salon.html
+  pedidos/templates/pedidos/base.html
+  pedidos/static/script/script.js
+  pedidos/static/css/historial_ventas_6f12f.css
 
-CAMBIOS
-- Desktop <-> Render: sincronización cada 5 s durante piloto 6F.12E.
-- Frente a error de conexión: pausa 30 s para no insistir sin Internet.
-- Pantalla Desktop: comprobación cada 2 s.
-- Web (mesas compartidas): comprobación cada 5 s.
-- Se elimina el sondeo antiguo duplicado de Desktop, si está presente.
-- Se actualiza la versión del JavaScript y se ejecuta collectstatic.
-
-IMPORTANTE
-- No altera bases SQLite/Neon, migraciones ni lógica de cobro.
-- No habilita cobrar en una caja una cuenta creada desde otra.
-- No garantiza un máximo fijo de demora: depende de Render y conexión.
-- Consultas más frecuentes consumen más recursos; no es la estrategia final
-  recomendada para decenas de cajas. A futuro evaluar eventos/push.
-- Antes de usar en producción real: backup validado de SQLite y Neon.
-
-RESPALDOS Y REVERSION
-- Los archivos fuente anteriores se guardan en esta carpeta, en respaldos/.
-- Para volver atrás, cerrá Desktop y ejecutá 19_REVERTIR_R3.cmd.
-- No subas la carpeta Sterak_6F12E_R3_Updater ni sus respaldos a GitHub.
-- Los cambios en archivos del proyecto se verán en git diff. Revisalos
-  antes de publicar y jamás hagas git add . sin comprobar qué agregás.
+El CMD usa %%~dp0 para localizar el script, evitando errores de ruta.

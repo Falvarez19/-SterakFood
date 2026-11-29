@@ -32,7 +32,7 @@
 {# SF_6F12A_STYLE_SCRIPTS #}
 <link rel="stylesheet" href="{% static 'css/mesas_remotas_6f12.css' %}?v=6f12a">
 {# SF_6F12F_R4_HISTORY #}
-<link rel="stylesheet" href="{% static 'css/historial_ventas_6f12f.css' %}?v=r4">
+<link rel="stylesheet" href="{% static 'css/historial_ventas_6f12f.css' %}?v=r41">
 {% endblock %}
 
 {% block content %}
@@ -109,6 +109,8 @@
         <div class="salon-pos__atajos">
             <a href="#grilla-mesas" class="salon-pos__atajo salon-pos__atajo--mesas">🍽 Mesas</a>
             <button type="button" id="salon-ver-ventas" class="salon-pos__atajo salon-pos__atajo--ventas" title="Ver ventas y mesas pendientes">📊 Ventas</button>
+            <!-- SF_6F12F_R41_FILTROS -->
+            <button type="button" id="sf12f-ver-historial" class="salon-pos__atajo sf12f-history-open" title="Ver cobros confirmados y filtrar por medio o mozo">🧾 Historial</button>
             <button type="button" id="pl-abrir" class="salon-pos__atajo salon-pos__atajo--llevar" aria-haspopup="dialog" aria-controls="pl-dialog">🥡 Para llevar</button>
             <button type="button" id="salon-abrir-cuentas" class="salon-pos__atajo salon-pos__atajo--cuentas"
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog"
