@@ -15,7 +15,7 @@ from desktop6c.models import DesktopLink, RemoteObjectMap
 from desktop6c.security import clean_server_url, decrypt_token
 from desktop6e.models import Desktop6eDevice, Desktop6f12SyncCheckpoint
 from desktop6e.bidirectional_client_6f12e import _ocupadas, ConflictoSync
-from desktop6e.cobros_6f12f import _lineas_mesa, RechazoCobro
+from desktop6e.cobros_6f12f import _lineas_mesa, _mesa_cobrable_por_dispositivo, RechazoCobro
 from pedidos.models import RespaldoMesasLocal
 
 
@@ -102,8 +102,16 @@ def revisar_mesa(numero, *, exigir_cobros_habilitados=False):
     if remoto['version'] != checkpoint.remote_version:
         raise PreflightNoListo('Neon cambió; esperá la siguiente sincronización de comandas.')
     remota = remoto['cuentas'].get(mesa)
-    if not isinstance(remota, dict) or str(remota.get('_sf12e_device') or '') != str(device.uid):
-        raise PreflightNoListo('Mesa no asignada a esta PC o ya cerrada en Neon.')
+    # SF_R7_COBROS_MESA_COMPARTIDA_SIN_DUENO
+    # El servidor debe anunciar explicitamente el modo directo. Una mesa
+    # sin duenio NO es cobrable en el piloto anterior.
+    aceptar_sin_dueno = (
+        exigir_cobros_habilitados is True
+        and status.get('cobros_directos') is True
+    )
+    if not _mesa_cobrable_por_dispositivo(
+            remota, device.uid, admitir_sin_dueno=aceptar_sin_dueno):
+        raise PreflightNoListo('Mesa asignada a otra PC, cerrada o sin cobros directos.')
 
     mapeo = dict(RemoteObjectMap.objects.filter(kind='producto').values_list('local_id', 'remote_id'))
     cuenta_local = _snapshot_mesa(mesa, registro.datos[mesa], mapeo)

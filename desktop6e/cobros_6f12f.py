@@ -88,6 +88,18 @@ def _disponible_r53(equipo, mesa=None):
                 (mesa is None or str(mesa) == piloto[1]))
 
 
+# SF_R7_COBROS_MESA_COMPARTIDA_SIN_DUENO
+# Una mesa compartida sin titular puede cobrarse desde una PC autorizada SOLO
+# con cobros directos activos. Mesas de otra PC siguen protegidas siempre.
+def _mesa_cobrable_por_dispositivo(cuenta, equipo, *, admitir_sin_dueno=False):
+    if not isinstance(cuenta, dict):
+        return False
+    titular = cuenta.get('_sf12e_device')
+    if titular == str(equipo):
+        return True
+    return admitir_sin_dueno is True and titular in (None, '')
+
+
 def _uuid(valor):
     if not isinstance(valor, str):
         raise RechazoCobro('Identificador UUID inválido.', 400)
@@ -218,8 +230,15 @@ def _cobrar(data, instalacion, equipo):
             raise RechazoCobro('Otra caja modificó la comanda. No se realizó el cobro.')
         snapshot = estado.datos or {}
         cuenta = snapshot.get(mesa)
-        if not isinstance(cuenta, dict) or str(cuenta.get('_sf12e_device') or '') != str(equipo):
-            raise RechazoCobro('Mesa no asignada a esta PC o ya cerrada.')
+        # Propiedad con guarda: el cobro de mesa sin dueno es atomico.
+        # Nunca permite cobrar una mesa asignada a otra PC.
+        aceptar_sin_dueno = (
+            bool(getattr(settings, 'STERAK_6F12F_COBROS_DIRECTOS', False))
+            and _disponible_r53(equipo, mesa)
+        )
+        if not _mesa_cobrable_por_dispositivo(
+                cuenta, equipo, admitir_sin_dueno=aceptar_sin_dueno):
+            raise RechazoCobro('Mesa de otra PC, cerrada o sin autorizacion de cobro directo.')
         lineas, total = _lineas_mesa(cuenta)
         if total != total_esperado:
             raise RechazoCobro('El total cambió. Comprobá los productos antes de cobrar.')
