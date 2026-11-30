@@ -11118,3 +11118,243 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 #salon-pos.salon-pos--inspiracion .sf-estado-enlace[data-estado="pendiente"] {
   color:#ffd09b;border-color:#816044;background:#34291d;
 }
+
+/* STERAK_FIX_SALON_RESPONSIVE_20261130_R3_INICIO */
+/*
+ * SterakFood: el navegador no puede desbordar por sumar el margen
+ * de la barra de accesos (178px) a un panel de ancho 100%.
+ * Solo modifica el Salon; no toca pedidos, atajos, impresión o cobros.
+ */
+#salon-pos.salon-pos--inspiracion {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header,
+#salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header {
+    flex-wrap: wrap !important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-mesas-tools,
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa,
+#salon-pos.salon-pos--inspiracion .salon-pos__section-header {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+}
+/* La grilla mantiene entre 3 y 12 columnas, incluso a zoom reducido. */
+#salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
+    display: grid !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden;
+}
+@media (min-width: 1850px) {
+    #salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
+        grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    }
+}
+@media (min-width: 1100px) {
+    /* El sidebar es float: izquierda 178px; resto = 100% - 178px. */
+    #salon-pos.salon-pos--inspiracion .salon-pos__header,
+    #salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+        width: calc(100% - 178px) !important;
+        max-width: calc(100% - 178px) !important;
+        margin-left: 178px !important;
+        margin-right: 0 !important;
+    }
+    /* Las 200 mesas usan scroll interno vertical, no desborde horizontal. */
+    #salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+        max-height: calc(100dvh - 160px);
+        min-height: min(560px, calc(100dvh - 210px));
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior-y: contain;
+        scrollbar-width: thin;
+    }
+}
+@media (min-width: 1100px) and (max-width: 1499px) {
+    #salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
+        grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    }
+}
+@media (max-width: 1099px) {
+    #salon-pos.salon-pos--inspiracion .salon-pos__header,
+    #salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+    #salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
+        grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    }
+}
+@media (max-width: 850px) {
+    #salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+    }
+}
+@media (max-width: 570px) {
+    #salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+}
+@media (max-width: 340px) {
+    #salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+}
+/* El plano visual puede desplazar SU contenido, sin ensanchar la página. */
+#salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel:has(#grilla-mesas.sf-salon-plano) {
+    overflow-x: auto !important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano {
+    max-width: none !important;
+}
+
+/*
+ * Salón / comanda: dar prioridad al NOMBRE COMPLETO del producto.
+ * No cambiar estructura HTML, IDs ni handlers JS.
+ * La lista puede crecer verticalmente sin recortar el último carácter.
+ */
+#salon-pos #salon-comanda-modal.salon-pos__comanda-modal {
+    box-sizing: border-box !important;
+    width: min(1000px, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px) !important;
+}
+#salon-pos #salon-comanda-modal .salon-pos__tabla-wrap,
+#salon-pos #salon-comanda-modal #lista-comanda,
+#salon-pos #salon-comanda-modal .salon-pos__fila-pos,
+#salon-pos #salon-comanda-modal .salon-pos__fila-descripcion {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+/* Distribución 5 columnas: cantidad / código / producto / unitario / total. */
+#salon-pos #salon-comanda-modal .salon-pos__lista-head,
+#salon-pos #salon-comanda-modal .salon-pos__fila-pos {
+    grid-template-columns: 92px 46px minmax(0, 1fr) 91px 101px !important;
+    gap: 6px !important;
+}
+#salon-pos #salon-comanda-modal .salon-pos__fila-descripcion {
+    padding-right: 0 !important;
+    overflow: visible !important;
+}
+#salon-pos #salon-comanda-modal .salon-pos__fila-descripcion > strong {
+    display: block !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    line-height: 1.35 !important;
+    font-size: .85rem !important;
+}
+#salon-pos #salon-comanda-modal .salon-pos__fila-pos {
+    height: auto !important;
+    min-height: 45px !important;
+    align-items: center !important;
+}
+/* Los cinco botones siguen presentes, sin ancho mínimo que corte Pagar. */
+#salon-pos #salon-comanda-modal .salon-pos__actionbar--pos {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    min-width: 0 !important;
+    width: auto !important;
+    gap: 6px !important;
+}
+#salon-pos #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    line-height: 1.2 !important;
+    padding: 7px 5px !important;
+}
+@media (max-width: 900px) {
+    /* En ventanas medianas, ocultar precio unitario, no el nombre. */
+    #salon-pos #salon-comanda-modal .salon-pos__lista-head,
+    #salon-pos #salon-comanda-modal .salon-pos__fila-pos {
+        grid-template-columns: 90px 46px minmax(0, 1fr) 102px !important;
+        gap: 6px !important;
+    }
+    #salon-pos #salon-comanda-modal .salon-pos__fila-unitario,
+    #salon-pos #salon-comanda-modal .salon-pos__lista-head .col-unitario {
+        display: none !important;
+    }
+}
+@media (max-width: 610px) {
+    #salon-pos #salon-comanda-modal .salon-pos__lista-head {display: none !important;}
+    #salon-pos #salon-comanda-modal .salon-pos__fila-pos {
+        grid-template-columns: 72px 39px minmax(0, 1fr) 85px !important;
+        gap: 4px !important;
+        padding: 7px 5px !important;
+    }
+    #salon-pos #salon-comanda-modal .salon-pos__fila-descripcion > strong {
+        font-size: .79rem !important;
+        line-height: 1.35 !important;
+    }
+    #salon-pos #salon-comanda-modal .salon-pos__actionbar--pos {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 5px !important;
+    }
+    #salon-pos #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
+        grid-column: 2 / -1 !important;
+    }
+}
+@media (max-width: 390px) {
+    #salon-pos #salon-comanda-modal .salon-pos__fila-pos {
+        grid-template-columns: 62px minmax(0, 1fr) 79px !important;
+    }
+    #salon-pos #salon-comanda-modal .salon-pos__fila-codigo {display: none !important;}
+    #salon-pos #salon-comanda-modal .salon-pos__actionbar--pos {
+        grid-template-columns: repeat(2, minmax(0,1fr)) !important;
+    }
+    #salon-pos #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
+        grid-column: 1 / -1 !important;
+    }
+}
+
+
+/* La vista de inspector a la derecha tiene 405–560px propios:
+   se muestran código y total, se reserva ancho para el nombre completo. */
+@media (min-width: 1180px) {
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head {
+        display: none !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-pos {
+        grid-template-columns: 76px 39px minmax(0, 1fr) 89px !important;
+        gap: 5px !important;
+        padding: 8px 8px !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-unitario {
+        display: none !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-descripcion > strong {
+        font-size: .82rem !important;
+        line-height: 1.35 !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
+        grid-column: 2 / -1 !important;
+    }
+}
+
+/* STERAK_FIX_SALON_RESPONSIVE_20261130_R3_FIN */
