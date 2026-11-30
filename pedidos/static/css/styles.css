@@ -11358,3 +11358,155 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 }
 
 /* STERAK_FIX_SALON_RESPONSIVE_20261130_R3_FIN */
+
+/* STERAK_COMANDA_CENTRADA_20261130_R5_INICIO */
+/*
+ * Comanda flotante, ANCHA, RECTANGULAR y CENTRADA, tanto en la web como en Desktop.
+ * Reutiliza el mismo diálogo, sus IDs y handlers; no modifica cobros ni atajos.
+ * La hoja anterior puso un inspector fijo a la derecha en anchos >=1180px.
+ * Anulamos únicamente esa posición y recuperamos el overlay del modal.
+ * La ventana mide hasta 1120 x 525 px, evitando un panel alto y angosto.
+ */
+#salon-pos.salon-pos--inspiracion:has(#salon-comanda-modal.is-open) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__modal-overlay.is-open {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    background: rgba(4, 7, 11, .72) !important;
+    backdrop-filter: blur(3px) !important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal,
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal.is-open {
+    position: fixed !important;
+    inset: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    box-sizing: border-box !important;
+    width: min(1120px, calc(100vw - 44px)) !important;
+    max-width: calc(100vw - 44px) !important;
+    height: min(525px, calc(100dvh - 46px)) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 46px) !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border: 1px solid #43505b !important;
+    border-radius: 8px !important;
+    background: #191f26 !important;
+    color: #f2f4f7 !important;
+    box-shadow: 0 26px 85px rgba(0, 0, 0, .62) !important;
+    z-index: 5010 !important;
+}
+/* El contenido del cuadro nunca debe desbordar ni cortar los botones. */
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__area-comanda:not([hidden]) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__tabla-wrap {
+    flex: 1 1 0 !important;
+    min-height: 96px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal #lista-comanda {
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+/* 5 columnas a partir de 781px: cantidad, codigo, nombre, unitario y total. */
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head,
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-pos {
+    grid-template-columns: 85px 45px minmax(0, 1fr) 81px 99px !important;
+    gap: 7px !important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-descripcion,
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-descripcion > strong {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    text-overflow: clip !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere !important;
+    line-height: 1.32 !important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: auto !important;
+    min-width: 0 !important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    line-height: 1.2 !important;
+    padding: 7px 6px !important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
+    grid-column: auto !important;
+}
+/* No comprimir la comanda en ventanas medianas: quitar unitario antes que nombre. */
+@media (max-width: 780px) {
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal,
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal.is-open {
+        width: calc(100vw - 24px) !important;
+        max-width: calc(100vw - 24px) !important;
+        height: min(560px, calc(100dvh - 26px)) !important;
+        max-height: calc(100dvh - 26px) !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head,
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-pos {
+        grid-template-columns: 77px 39px minmax(0, 1fr) 94px !important;
+        gap: 5px !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-unitario,
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head .col-unitario {
+        display: none !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
+        grid-column: 2 / -1 !important;
+    }
+}
+@media (max-width: 480px) {
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal,
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal.is-open {
+        width: calc(100vw - 12px) !important;
+        max-width: calc(100vw - 12px) !important;
+        height: calc(100dvh - 12px) !important;
+        max-height: calc(100dvh - 12px) !important;
+        border-radius: 7px !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head {display: none !important;}
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-pos {
+        grid-template-columns: 67px minmax(0, 1fr) 85px !important;
+        gap: 4px !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-codigo {display: none !important;}
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
+        grid-column: 1 / -1 !important;
+    }
+}
+/* STERAK_COMANDA_CENTRADA_20261130_R5_FIN */
