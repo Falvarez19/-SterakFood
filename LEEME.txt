@@ -1,23 +1,21 @@
-STERAKFOOD 6F12F - DIAGNOSTICO POST CONFLICTOSYNC
-=================================================
-Alcance: verificar si el CMD 43 logro escribir parte del cambio en Neon
-antes del conflicto, comprobar si el checkpoint SQLite siguio desfasado,
-y calcular una simulacion de fusion de 3 vias, SIN ESCRIBIR datos.
+STERAKFOOD R5.3B - Diagnóstico seguro de catálogo Mesa 99
+===========================================================
 
-1. No repetir 43 ni cobrar/cancelar/editar mesas.
-2. Extraer esta carpeta al lado del manage.py en
-   F:\Python cositas\-SterakFood\Sterak_6F12F_Diagnostico_PostConflicto
-3. Ejecutar 45_DIAGNOSTICAR_POST_CONFLICTO.cmd
-4. Copiar al chat solamente el texto resultante.
+1. No volver a pulsar Pagar. No cancelar ni borrar la mesa 99.
+2. Extraer esta carpeta dentro de F:\Python cositas\-SterakFood,
+   que debe contener manage.py y SisPedidos.
+3. Cerrar SterakFood Desktop en ambas computadoras.
+4. En la PC principal, ejecutar 63_DIAGNOSTICAR_CATALOGO_MESA99.cmd.
+5. Copiar el resultado completo para analizar la causa.
 
-Usa SQLite copia en modo solo lectura y 2 solicitudes GET autenticadas.
-No hace POST a Neon, no cambia checkpoint ni importes, ni restaura ninguna BD.
-El GET puede actualizar metadata de ultima conexion del equipo en Render,
-pero no modifica la tabla de mesas.
+Este paquete no modifica código, no migra BD, no envía POST y no activa pagos.
+Consulta por GET el catálogo y el estado compartido de Neon. La autenticación
+puede actualizar el registro técnico de último acceso en el servidor.
+No imprime URL, contraseña ni token. La salida contiene nombres de productos,
+identificadores internos y códigos comerciales para explicar incompatibilidades.
+Si se observa un conflicto o error de servidor, el diagnóstico se bloquea.
+No hacer la prueba de pago hasta que el CMD 56 sea satisfactorio.
 
-La carpeta 'resguardos_conflicto_6f12f' contiene copias con datos privados:
-NO enviar la carpeta de backup, secret.key, token ni archivos SQLite.
-
-Si Neon cambia durante el diagnostico, detener: hay otra caja o proceso
-escribiendo. La solucion final necesita detener el proceso de sincronizacion
-por una ventana controlada, revalidar snapshots y aplicar CAS versionado.
+Nota: el chequeo compara IDs, mapeos, códigos de SQLite/Neon y ventas visibles recientes.
+La prueba de $30.000 NO corrige un código de producto incompatible.
+El diagnóstico termina BLOQUEADO si detecta cualquier diferencia o venta 99 reciente.

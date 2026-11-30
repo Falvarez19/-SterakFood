@@ -216,10 +216,28 @@ def _cobrar(data, instalacion, equipo):
 
         # Validar que los ID son del catálogo WEB (no los ID SQLite Desktop).
         productos = Producto.objects.in_bulk([pid for pid, _, _, _ in lineas])
-        for pid, codigo, _, _ in lineas:
+        # SF_R53C_VALIDAR_CODIGO_FALLBACK_NEON
+        # Salón usa str(PK local) si el producto no tiene codigo_rapido. Cuando
+        # Neon tampoco tiene codigo, el PK local NO debe compararse como si
+        # fuese un código oficial: el ID Neon ya fue traducido por 6F.12E.
+        # Para aceptar este caso exigimos ademas código numérico canónico y
+        # el mismo nombre que el producto oficial; códigos definidos en Neon
+        # siempre siguen requiriendo coincidencia exacta.
+        for (pid, codigo, _, _), item in zip(lineas, cuenta['items']):
             producto = productos.get(pid)
-            if not producto or (codigo and str(producto.codigo_rapido or '') != codigo):
+            if not producto:
                 raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
+            codigo_web = str(producto.codigo_rapido or '')
+            if codigo_web and codigo and codigo_web != codigo:
+                raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
+            if not codigo_web and codigo:
+                # Sin código en Neon, solo tolerar el fallback numérico local.
+                # El nombre protege frente a un mapeo de ID accidentalmente errado.
+                mismo_nombre = (str(item.get('nombre') or '').strip().casefold() ==
+                                str(producto.nombre or '').strip().casefold())
+                if not (codigo.isascii() and codigo.isdecimal() and
+                        str(int(codigo)) == codigo and mismo_nombre):
+                    raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
         # Si una fila falla, no se crean ni Pedido ni acuse.
         op = OperacionCobroSalon.objects.create(
             operacion_id=str(op_id), mesa=mesa, tipo_pago=medio, firma=firma)

@@ -1,0 +1,46 @@
+STERAKFOOD 6F12F R5.3C - RECHAZO DEL CODIGO LOCAL EN NEON
+=========================================================
+Causa confirmada por CMD 63:
+  MESA 99 / BIFE DE CHORIZO GUARNICION
+  PK local 11  ->  PK Neon 194
+  codigo en mesa y Desktop = '11'
+  codigo_rapido en catalogo Neon = ''
+
+El servidor rechazaba toda linea con codigo no vacio si el catalogo
+central no tenia codigo rapido, aunque el ID remoto existiera.
+
+CAMBIO MUY ACOTADO:
+- Si Neon define codigo rapido: continua exigiendo coincidencia exacta.
+- Si Neon NO define codigo rapido: permite el codigo numerico canonico
+  generado por el POS a partir del ID local, solo si coincide el nombre
+  de la comanda con el nombre del producto de Neon (sin distincion de
+  mayusculas y espacios externos). En todos los casos, valida el ID Neon.
+- No cambia precios existentes ni el total congelado de la comanda.
+- No cambia UI, mesa 99, QR, cuentas corrientes, fiscal ni otros cobros.
+- Pruebas nuevas confirman un solo Pedido/Detalle/Operacion, no duplicados
+  ante el mismo UUID, y rechazo en caso de codigo/nombre/producto errados.
+
+PRERREQUISITOS:
+- PC principal Windows; ejecutar desde el proyecto donde esta manage.py.
+- R5.4 instalada y publicada en GitHub/Render al finalizar el CMD.
+- Cerrar completamente SterakFood Desktop; segunda PC cerrada.
+- No pulsar Pagar mientras se instala o hasta haber validado nuevamente el
+  receptor actualizado, sincronizacion y el CMD 56.
+- No desactivar el flag local mediante CMD 58 si se quiere conservar el
+  piloto abierto; CMD 55 exige todas las mesas vacias para reactivar.
+
+PASOS:
+1) Extraer este ZIP dentro de la carpeta del proyecto. Conservar subcarpeta.
+2) Ejecutar 64_INSTALAR_FIX_CATALOGO_R53C.cmd.
+3) NO publicar si check/tests/collectstatic fallan; el instalador revierte
+   el archivo del servidor y remueve el test si falla.
+4) Pasar el resultado para verificar antes de PUSH/Deploy.
+5) Una vez publicado y Render LIVE, comprobar GET protegido de R5.3 y
+   usar CMD 56_VALIDAR_MESA99_ANTES_COBRO.cmd. No saltear este paso.
+6) Solo si CMD 56 OK, evaluar UNA operacion de prueba y CMD 57 auditoria.
+
+El error "Comanda local todavia no sincronizada con Neon" es otro control:
+la version de SQLite/checkpoint debe conciliarse; R5.3C NO lo fuerza.
+
+NOTA: Se crean copias del archivo fuente antes de modificarlo. Las pruebas
+Django usan su base de TEST aislada; no borran ni migran la base operativa.
