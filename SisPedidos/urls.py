@@ -51,3 +51,13 @@ if 'sf_neon_media.apps.SfNeonMediaConfig' in settings.INSTALLED_APPS:
     from sf_neon_media.views import serve_catalogo as _sf_neon_media
     urlpatterns.insert(0, re_path(r'^media/(?P<path>.*)$', _sf_neon_media, name='sf_neon_media'))
 # SF_NEON_MEDIA_R4_END
+
+
+# STERAK_DESKTOP_ASSETS_URL_FALLBACK_R1
+# Ruta de recuperación de recursos SOLO para el servidor local Desktop.
+# Django sirve únicamente los archivos de STATIC_ROOT; las URL de Render no cambian.
+if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+    urlpatterns.append(re_path(
+        r'^desktop-assets/(?P<path>.*)$', serve,
+        {'document_root': settings.STATIC_ROOT, 'show_indexes': False},
+    ))

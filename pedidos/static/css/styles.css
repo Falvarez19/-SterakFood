@@ -10958,3 +10958,163 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
   #salon-pos.salon-pos--inspiracion {padding:10px!important;}
   #salon-pos.salon-pos--inspiracion .salon-pos__grilla-mesas {grid-template-columns:repeat(auto-fill,minmax(75px,1fr))!important;}
 }
+
+/* =====================================================================
+   STERAKFOOD · SALÓN NUEVO 2026 · DOS MODOS, MISMA LÓGICA ORIGINAL
+   No se reemplazan botones de cobro, atajos, impresoras o módulos del POS.
+   ===================================================================== */
+#salon-pos.salon-pos--inspiracion { --sf-new-border:#343f4a; --sf-new-panel:#181f28; --sf-new-accent:#ef852d; }
+#salon-pos.salon-pos--inspiracion .salon-pos__header {
+  border:0!important; background:#141a22!important; padding:16px 18px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header h1 {
+  font-size:clamp(1.4rem,2vw,1.9rem)!important; letter-spacing:-.035em; margin-bottom:5px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {
+  border:1px solid var(--sf-new-border)!important; background:#151c24!important;
+  border-radius:9px!important; padding:9px!important; box-shadow:none!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+  background:#161d26!important; border-color:var(--sf-new-border)!important;
+  padding:14px!important; min-width:0!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa {
+  display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:9px 0 13px;
+  border-bottom:1px solid #343f4a; margin-bottom:9px;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa__kicker {font-size:.75rem;color:#bdc6d1;margin-right:8px;}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa button,
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa a {
+  border:1px solid #394550; background:#242d37; color:#e5edf7; border-radius:5px;
+  font-weight:600;font-size:.79rem;line-height:1.25;font-family:inherit;padding:9px 12px; text-decoration:none; cursor:pointer;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa button[aria-pressed="true"] {
+  background:#58341f; border-color:#f08b38; color:#ffb26e;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa a {margin-left:auto;}
+#salon-pos.salon-pos--inspiracion .sf-salon-atajos {
+  margin:5px 0 12px; font-size:.72rem; color:#adb9c6; letter-spacing:.01em;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-atajos kbd {
+  display:inline-block; background:#29333f; border:1px solid #495766; border-radius:3px;
+  font:700 .76rem monospace; padding:1px 5px; color:#f3a85f;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano {
+  display:block!important; position:relative!important; min-height:var(--sf-altura-plano,700px);
+  height:var(--sf-altura-plano,700px); width:100%; border:2px solid #3b4a58;
+  border-radius:9px; background-color:#1d2731!important;
+  background-image:linear-gradient(to right,rgba(135,154,168,.065) 1px,transparent 1px),
+                   linear-gradient(to bottom,rgba(135,154,168,.065) 1px,transparent 1px)!important;
+  background-size:55px 55px!important; padding:0!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano::before {
+  content:'SALÓN PRINCIPAL'; position:absolute; left:18px; top:12px;
+  color:#7f93a5; letter-spacing:.12em; font-weight:700; font-size:.65rem;
+  pointer-events:none;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa {
+  position:absolute!important; left:var(--sf-plano-x,0%)!important;
+  top:var(--sf-plano-y,0%)!important; width:7.6%!important; min-width:49px!important;
+  max-width:84px!important; height:54px!important; min-height:54px!important;
+  padding:6px 2px!important; border:2px solid #566475!important;
+  background:#34404c!important; color:#f7f9fc!important;
+  transform:none!important; z-index:1!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[data-sf-forma="redonda"] {
+  border-radius:999px!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[data-sf-forma="rectangular"] {
+  border-radius:7px!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa.mesa-ocupada {
+  background:#563824!important; border-color:#da8a42!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa.is-actual,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa.mesa-seleccionada {
+  border-color:#ff9f4f!important; box-shadow:0 0 0 3px rgba(255,145,44,.28)!important;
+  background:#684124!important; z-index:4!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-numero {
+  font-size:.82rem!important; line-height:1.1!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-total,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-libre,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-items,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-mozo {
+  font-size:.58rem!important; line-height:1.1!important; white-space:nowrap;
+  max-width:100%; overflow:hidden; text-overflow:ellipsis;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[hidden] {display:none!important;}
+@media(min-width:1100px) {
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {
+    float:left!important; position:sticky!important; top:75px!important;
+    width:167px!important; max-width:167px!important; display:block!important;
+    height:max-content!important; z-index:6;
+  }
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__atajos {
+    display:flex!important; flex-direction:column!important; gap:5px!important;
+  }
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__atajo {
+    display:block!important; text-align:left!important; padding:11px 10px!important;
+    font-size:.77rem!important; width:100%!important; border-radius:5px!important;
+  }
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__menu-herramientas {
+    display:block!important; margin-top:7px!important;
+  }
+  #salon-pos.salon-pos--inspiracion .salon-pos__header,
+  #salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+    margin-left:178px!important;
+  }
+  #salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {min-height:480px;}
+}
+@media(max-width:1099px) {
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {
+    width:auto!important; float:none!important; position:relative!important;
+  }
+  #salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano {overflow-x:auto;min-width:600px;}
+  #salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel:has(.sf-salon-plano) {overflow-x:auto;}
+}
+/* Editable floor map — restricted to configuration page, separate from POS state. */
+#sf-operacion .sf-op__seccion--layout {grid-column:1 / -1;}
+#sf-operacion .sf-plano-config__controles,
+#sf-operacion .sf-plano-config__acciones {display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:14px 0;}
+#sf-operacion .sf-plano-config__controles label {font-size:.81rem;font-weight:650;color:var(--text-color);}
+#sf-operacion .sf-plano-config__controles select {
+  display:block;margin-top:6px;border:1px solid #4d5c6e;border-radius:5px;
+  background:#222d37;color:#eef3f8;padding:10px 12px;min-width:145px;
+}
+#sf-operacion .sf-plano-config__marco {overflow:auto;max-height:650px;background:#111821;border:1px solid #435264;border-radius:7px;}
+#sf-operacion .sf-plano-config__mapa {
+  --sf-layout-altura:750px;position:relative;width:100%;height:var(--sf-layout-altura);
+  min-width:790px;background:#202a35;
+  background-image:linear-gradient(to right,rgba(132,155,172,.11) 1px,transparent 1px),
+                   linear-gradient(to bottom,rgba(132,155,172,.11) 1px,transparent 1px);
+  background-size:50px 50px;touch-action:none;
+}
+#sf-operacion .sf-plano-config__mapa::before {
+  content:'SALÓN PRINCIPAL';position:absolute;left:20px;top:14px;
+  font:700 .7rem sans-serif;letter-spacing:.11em;color:#8d9eae;pointer-events:none;
+}
+#sf-operacion .sf-plano-config__mesa {
+  left:var(--sf-plano-x);top:var(--sf-plano-y);position:absolute;
+  width:6.6%;min-width:50px;max-width:65px;height:53px;border:2px solid #5a6876;
+  background:#35414d;color:#f3f6fb;font-weight:750;cursor:grab;
+  user-select:none;touch-action:none;box-shadow:none;
+}
+#sf-operacion .sf-plano-config__mesa[data-sf-forma="redonda"] {border-radius:50%;}
+#sf-operacion .sf-plano-config__mesa[data-sf-forma="rectangular"] {border-radius:7px;}
+#sf-operacion .sf-plano-config__mesa.is-selected {border-color:#ff9b42;background:#5b3825;box-shadow:0 0 0 4px #f68b3430;z-index:3;}
+#sf-operacion .sf-plano-config__mesa:active {cursor:grabbing;}
+
+/* Estado diagnóstico real del puente Desktop ↔ Neon. */
+#salon-pos.salon-pos--inspiracion .sf-estado-enlace {
+  display:inline-flex;max-width:100%;font-size:.72rem;font-weight:700;
+  margin:6px 0;padding:6px 10px;border:1px solid #596332;
+  border-radius:5px;color:#c6dcbc;background:#1b2e24;
+}
+#salon-pos.salon-pos--inspiracion .sf-estado-enlace[data-estado="offline"] {
+  color:#ffb3a2;border-color:#7e413c;background:#321d20;
+}
+#salon-pos.salon-pos--inspiracion .sf-estado-enlace[data-estado="pendiente"] {
+  color:#ffd09b;border-color:#816044;background:#34291d;
+}

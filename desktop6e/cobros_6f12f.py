@@ -73,8 +73,18 @@ def _piloto_r53():
 
 
 def _disponible_r53(equipo, mesa=None):
+    """Only authenticated, registered and managed Desktop identities reach here.
+
+    Direct mode is explicitly enabled in Render; the original single-table
+    pilot remains the default until deployment and health checks succeed.
+    """
+    if not _disponible():
+        return False
+    if getattr(settings, 'STERAK_6F12F_COBROS_DIRECTOS', False):
+        return mesa is None or (isinstance(mesa, str) and mesa.isascii() and
+            mesa.isdecimal() and str(int(mesa)) == mesa and 1 <= int(mesa) <= 200)
     piloto = _piloto_r53()
-    return bool(_disponible() and piloto and str(equipo) == piloto[0] and
+    return bool(piloto and str(equipo) == piloto[0] and
                 (mesa is None or str(mesa) == piloto[1]))
 
 
@@ -258,7 +268,14 @@ def _cobrar(data, instalacion, equipo):
         estado.datos = nuevo_estado
         estado.version += 1
         estado.save(update_fields=['datos', 'version', 'modificado'])
+        # The GET sync publishes a signed-by-server closure marker (only hash).
+        # Stale Desktop snapshots matching this exact paid bill cannot reopen it.
+        from desktop6e.bidirectional_client_6f12e import _ocupadas
+        cuenta_normalizada = _ocupadas({mesa: cuenta}).get(mesa)
+        hash_cuenta = hashlib.sha256(json.dumps(cuenta_normalizada, sort_keys=True,
+                            ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
         respuesta = {'status': 'ok', 'operacion_id': str(op_id),
+                     'device_id': str(equipo), 'cuenta_hash': hash_cuenta,
                      'pedido_id': pedido.pk, 'mesa': mesa, 'total': str(total),
                      'tipo_pago': medio, 'web_shared_version': estado.version,
                      'contabilizado_en_neon': True, 'reintento': False}
@@ -285,13 +302,16 @@ def api(request):
     habilitado = _disponible_r53(equipo)
     if request.method == 'GET':
         # Diagnóstico sin cobros; indica disponibilidad efectiva PARA este equipo.
+        directos = bool(getattr(settings, 'STERAK_6F12F_COBROS_DIRECTOS', False))
         return _respuesta({'status': 'ok', 'schema': SCHEMA,
                           'installation_id': str(instalacion),
                           'device_id': str(equipo),
                           'postgresql': connection.vendor == 'postgresql',
-                          'r53_guardas': 'equipo_y_mesa',
+                          'r53_guardas': 'equipos_vinculados' if directos else 'equipo_y_mesa',
+                          'cobros_directos': bool(habilitado and directos),
                           'cobros_habilitados': bool(habilitado),
-                          'modo': 'R5.3 PILOTO AUTORIZADO' if habilitado else 'BLOQUEADO R5.3'})
+                          'modo': 'COBROS DIRECTOS ONLINE' if habilitado and directos else
+                                  ('R5.3 PILOTO AUTORIZADO' if habilitado else 'COBROS BLOQUEADOS')})
 
     if not habilitado:
         return _respuesta({'status': 'error', 'mensaje':
@@ -302,7 +322,7 @@ def api(request):
         data = json.loads(request.body.decode('utf-8'))
         if not _disponible_r53(equipo, data.get('mesa') if isinstance(data, dict) else ''):
             return _respuesta({'status': 'error', 'mensaje':
-                              'Solo se autoriza la mesa piloto R5.3; no se realizó cobro.'}, 409)
+                              'Esta mesa o equipo no está autorizado para cobros online.'}, 409)
         resultado = _cobrar(data, instalacion, equipo)
     except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         if isinstance(exc, RechazoCobro):

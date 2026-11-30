@@ -15,6 +15,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from desktop6c.api import _authenticate, _denied
 from desktop6c.models import WebInstallation, DesktopRegisteredDevice
+from pedidos.models import OperacionCobroSalon
 from .models import WebSharedSalon, Desktop6f12ManagedDevice, Desktop6f12MesaMirror
 from .web_shared_salon_6f12d import _validar_cuentas
 
@@ -68,8 +69,21 @@ def api(request):
 
     if request.method == 'GET':
         current = WebSharedSalon.objects.filter(pk=1).first()
+        # Only authenticated device's recent completed sales, no tickets, tokens,
+        # personal data or other device's bill content. Old records lack hash.
+        cierres = []
+        for item in OperacionCobroSalon.objects.order_by('-fecha')[:120]:
+            ack = item.respuesta if isinstance(item.respuesta, dict) else {}
+            if (ack.get('contabilizado_en_neon') is True and
+                    ack.get('device_id') == str(ident) and
+                    isinstance(ack.get('cuenta_hash'), str) and
+                    len(ack['cuenta_hash']) == 64 and
+                    type(ack.get('web_shared_version')) is int):
+                cierres.append({'mesa': str(item.mesa), 'cuenta_hash': ack['cuenta_hash'],
+                                'version': ack['web_shared_version']})
         return responder({'status': 'ok', 'version': current.version if current else 0,
                           'cuentas': current.datos if current else {},
+                          'cierres_confirmados': cierres,
                           'installation_id': str(web.instance_id)})
     if len(request.body) > 800_000:
         return responder({'status': 'error', 'mensaje': 'Estado demasiado grande'}, 413)

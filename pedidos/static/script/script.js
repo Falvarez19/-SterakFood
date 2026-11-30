@@ -8897,3 +8897,253 @@ window.addEventListener('message', function(event){
  const logoImg=document.querySelector('.hero-logo-flotante');
  if(logoImg && logo)logoImg.src=logo;
 })();
+
+/* =============================================================
+   STERAKFOOD · SALÓN 2026 · VISTAS CUADROS / PLANO VISUAL
+   Misma grilla real y mismos eventos, cobros y atajos de Salón.
+   Nunca crea ni borra comandas. No duplica botones ni listeners POS.
+   ============================================================= */
+(function () {
+  'use strict';
+  function iniciar() {
+    const root = document.getElementById('salon-pos');
+    const grilla = document.getElementById('grilla-mesas');
+    if (!root || !grilla) return;
+    const botones = Array.from(grilla.querySelectorAll('button.salon-pos__mesa[data-mesa]'));
+    const alternar = Array.from(root.querySelectorAll('[data-sf-vista]'));
+    if (!botones.length || alternar.length !== 2) return;
+    let configurado = 'cuadros';
+    let posiciones = {};
+    const modoKey = 'sf2026_salon_vista_local';
+    let preferenciaLocal = null;
+    try { preferenciaLocal = window.localStorage.getItem(modoKey); } catch (_) {}
+
+    function posicionPorDefecto(n) {
+      const cantidad = botones.length;
+      const filas = Math.ceil(cantidad / 10);
+      const columna = (n - 1) % 10;
+      const fila = Math.floor((n - 1) / 10);
+      return {x: Math.round(2 + columna * 9),
+        y: Math.round(3 + (filas > 1 ? fila * 85 / (filas - 1) : 0)),
+        forma: (n % 4 === 0 ? 'rectangular' : 'redonda')};
+    }
+    function aplicarModo(valor, guardar) {
+      const modo = valor === 'plano' ? 'plano' : 'cuadros';
+      grilla.classList.toggle('sf-salon-plano', modo === 'plano');
+      root.dataset.sfVistaActual = modo;
+      alternar.forEach(b => b.setAttribute('aria-pressed', b.dataset.sfVista === modo ? 'true' : 'false'));
+      if (guardar) {
+        try { window.localStorage.setItem(modoKey, modo); } catch (_) {}
+      }
+    }
+    function aplicarPosiciones() {
+      const filas = Math.max(1, Math.ceil(botones.length / 10));
+      grilla.style.setProperty('--sf-altura-plano', Math.max(560, filas * 80 + 80) + 'px');
+      botones.forEach(b => {
+        const numero = Number(b.dataset.mesa);
+        const p = posiciones[String(numero)] || posicionPorDefecto(numero);
+        b.style.setProperty('--sf-plano-x', p.x + '%');
+        b.style.setProperty('--sf-plano-y', p.y + '%');
+        b.dataset.sfForma = p.forma;
+      });
+    }
+    alternar.forEach(b => b.addEventListener('click', () => aplicarModo(b.dataset.sfVista, true)));
+    aplicarModo(preferenciaLocal || 'cuadros', false);
+    aplicarPosiciones();
+    const url = root.dataset.layoutUrl;
+    if (!url) return;
+    fetch(url, {credentials:'same-origin', cache:'no-store'})
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('Plano no disponible')))
+      .then(data => {
+        if (data.status !== 'ok' || !data.mesas || typeof data.mesas !== 'object') return;
+        posiciones = data.mesas;
+        configurado = data.modo === 'plano' ? 'plano' : 'cuadros';
+        aplicarPosiciones();
+        if (!preferenciaLocal) aplicarModo(configurado, false);
+      })
+      .catch(() => { /* Sin Neon: usar grilla y posiciones locales seguras. */ });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  else iniciar();
+})();
+
+/* =============================================================
+   STERAKFOOD · EDITOR DEL PLANO · SOLO DISTRIBUCIÓN VISUAL
+   Guarda formas/coordenadas en Neon. No toca mesas abiertas ni ventas.
+   ============================================================= */
+(function () {
+  'use strict';
+  function iniciar() {
+    const seccion = document.getElementById('editor-salon');
+    const mapa = document.getElementById('sf-plano-config-mapa');
+    if (!seccion || !mapa) return;
+    const modo = document.getElementById('sf-plano-modo');
+    const numeroSelect = document.getElementById('sf-plano-mesa');
+    const forma = document.getElementById('sf-plano-forma');
+    const estado = document.getElementById('sf-plano-estado');
+    const visibles = document.getElementById('op-cantidad-mesas');
+    const guardar = document.getElementById('sf-plano-guardar');
+    const centrar = document.getElementById('sf-plano-centrar');
+    let version = 0, posiciones = {}, activo = '1';
+    const limitar = (n, mi, ma) => Math.max(mi, Math.min(ma, n));
+    const maxMesas = () => limitar(Number(visibles?.value) || 100, 1, 200);
+    const mensaje = (txt, error) => { estado.textContent = txt; estado.dataset.error = error ? '1' : '0'; };
+    function predeterminado(n, cantidad) {
+      const filas = Math.ceil(cantidad / 10);
+      const fila = Math.floor((n - 1) / 10), col = (n - 1) % 10;
+      return {x: 2 + col * 9, y: Math.round(3 + (filas > 1 ? fila * 85 / (filas - 1) : 0)),
+        forma: n % 4 === 0 ? 'rectangular' : 'redonda'};
+    }
+    function posicion(n) {
+      const key = String(n);
+      if (!posiciones[key]) posiciones[key] = predeterminado(n, maxMesas());
+      return posiciones[key];
+    }
+    function seleccionar(n) {
+      activo = String(n); numeroSelect.value = activo;
+      forma.value = posicion(n).forma;
+      mapa.querySelectorAll('[data-sf-plano-num]').forEach(el => {
+        el.classList.toggle('is-selected', el.dataset.sfPlanoNum === activo);
+      });
+    }
+    function pintar() {
+      const cantidad = maxMesas();
+      mapa.style.setProperty('--sf-layout-altura', Math.max(560, Math.ceil(cantidad / 10) * 80 + 80) + 'px');
+      numeroSelect.replaceChildren(); mapa.replaceChildren();
+      for (let i=1; i<=cantidad; i++) {
+        const op = document.createElement('option'); op.value=String(i); op.textContent='Mesa '+i;
+        numeroSelect.appendChild(op);
+        const p = posicion(i), btn = document.createElement('button');
+        btn.type='button'; btn.className='sf-plano-config__mesa';
+        btn.dataset.sfPlanoNum=String(i); btn.dataset.sfForma=p.forma;
+        btn.style.setProperty('--sf-plano-x', p.x+'%');
+        btn.style.setProperty('--sf-plano-y', p.y+'%');
+        btn.setAttribute('aria-label', 'Seleccionar y mover mesa '+i);
+        btn.textContent=String(i); mapa.appendChild(btn);
+      }
+      if (Number(activo) > cantidad) activo = '1';
+      seleccionar(Number(activo));
+    }
+    let dragging = null;
+    mapa.addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-sf-plano-num]');
+      if (!b || !mapa.contains(b)) return;
+      e.preventDefault(); seleccionar(Number(b.dataset.sfPlanoNum));
+      dragging = b; b.setPointerCapture(e.pointerId);
+    });
+    mapa.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const rect=mapa.getBoundingClientRect();
+      const p=posicion(Number(activo));
+      p.x=limitar(Math.round((e.clientX-rect.left)/rect.width*100),0,90);
+      p.y=limitar(Math.round((e.clientY-rect.top)/rect.height*100),0,90);
+      dragging.style.setProperty('--sf-plano-x',p.x+'%');
+      dragging.style.setProperty('--sf-plano-y',p.y+'%');
+    });
+    mapa.addEventListener('pointerup', () => { dragging=null; });
+    mapa.addEventListener('pointercancel', () => { dragging=null; });
+    numeroSelect.addEventListener('change', () => seleccionar(Number(numeroSelect.value)));
+    forma.addEventListener('change', () => {
+      posicion(Number(activo)).forma=forma.value;
+      const b=mapa.querySelector('[data-sf-plano-num="'+activo+'"]');
+      if (b) b.dataset.sfForma=forma.value;
+    });
+    visibles?.addEventListener('change', pintar);
+    centrar.addEventListener('click', () => {
+      if (!window.confirm('¿Volver a acomodar las mesas del plano? Todavía no se guardarán cambios.')) return;
+      posiciones={}; pintar(); mensaje('Distribución inicial lista. Presioná Guardar distribución.',false);
+    });
+    guardar.addEventListener('click', async () => {
+      guardar.disabled=true;
+      const token=document.querySelector('#sf-op-csrf input[name="csrfmiddlewaretoken"]')?.value || '';
+      try {
+        const r = await fetch(seccion.dataset.layoutUrl, {method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json','X-CSRFToken':token},
+          body:JSON.stringify({version:version,modo:modo.value,mesas:posiciones})});
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || data.status !== 'ok') throw Error(data.mensaje || 'No se pudo guardar el plano.');
+        version=data.version;
+        mensaje('Distribución guardada. Se verá en Salón de la web y Desktop al consultar Neon.',false);
+      } catch(err) { mensaje(err.message,true); }
+      finally {guardar.disabled=false;}
+    });
+    pintar();
+    fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'})
+      .then(r => r.ok ? r.json() : Promise.reject(Error('No se pudo leer el plano de Neon.')))
+      .then(data => {
+        if (data.status!=='ok' || !data.mesas || typeof data.mesas!=='object') throw Error('Plano incompatible.');
+        posiciones=data.mesas; version=data.version;
+        modo.value=data.modo==='plano'?'plano':'cuadros';
+        pintar();
+        if (data.sincronizacion==='offline') mensaje('Neon no responde: se muestra la última configuración. No se guardará sin conexión.',true);
+      })
+      .catch(err => mensaje(err.message,true));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  else iniciar();
+})();
+
+/* STERAKFOOD · estado de enlace real, GET sin cobros/POST. */
+(function () {
+  'use strict';
+  function iniciar() {
+    const raiz=document.getElementById('salon-pos'), indicador=document.getElementById('sf-estado-enlace');
+    if (!raiz || !indicador || !raiz.dataset.enlaceUrl) return;
+    let ocupado=false;
+    function comprobar() {
+      if (ocupado || document.hidden) return;
+      ocupado=true;
+      fetch(raiz.dataset.enlaceUrl,{credentials:'same-origin',cache:'no-store'})
+        .then(r => r.ok ? r.json() : Promise.reject(Error('No se pudo leer enlace')))
+        .then(d => {
+          indicador.dataset.estado = d.status || 'offline';
+          indicador.textContent = (d.status === 'ok' ? '● ' : '○ ') +
+            (d.mensaje || 'Conexión no disponible') +
+            (d.cobros_directos ? ' · Cobros online' : '');
+        })
+        .catch(() => {indicador.dataset.estado='offline';indicador.textContent='○ Sin conexión confirmada';})
+        .finally(() => {ocupado=false;});
+    }
+    comprobar(); window.setInterval(comprobar,45000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)comprobar();});
+  }
+  if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',iniciar);
+  else iniciar();
+})();
+
+/* STERAKFOOD · activar/desactivar cobros online de esta PC sin CMD. */
+(function () {
+  'use strict';
+  function iniciar() {
+    const raiz=document.getElementById('sf-cobros-pc');
+    if (!raiz) return;
+    const url=raiz.dataset.cobrosUrl;
+    const texto=document.getElementById('sf-cobros-pc-estado');
+    const encender=document.getElementById('sf-cobros-pc-activar');
+    const apagar=document.getElementById('sf-cobros-pc-apagar');
+    function estado(v, error) {texto.textContent=v;texto.dataset.error=error?'1':'0';}
+    fetch(url,{credentials:'same-origin',cache:'no-store'})
+      .then(r=>r.json()).then(d=>{
+        estado(d.status==='ok'?('Esta PC: '+(d.activo?'cobros activados':'cobros desactivados')+
+          (d.requiere_reinicio?' · Reiniciá Desktop':'')):d.mensaje, d.status!=='ok');
+      }).catch(()=>estado('No se pudo consultar la configuración local.',true));
+    async function cambiar(valor) {
+      const pregunta=valor?'¿Habilitar cobros ONLINE en esta computadora? Neon debe estar sincronizado.':'¿Deshabilitar cobros ONLINE en esta computadora?';
+      if(!window.confirm(pregunta))return;
+      encender.disabled=true;apagar.disabled=true;
+      const csrf=document.querySelector('#sf-op-csrf input[name="csrfmiddlewaretoken"]')?.value || '';
+      try {
+        const r=await fetch(url,{method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
+          body:JSON.stringify({activar:valor,confirmacion:'COBROS ONLINE'})});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo actualizar.');
+        estado(d.mensaje||'Guardado. Cerrá y reiniciá Desktop.',false);
+      }catch(e){estado(e.message,true);}finally{encender.disabled=false;apagar.disabled=false;}
+    }
+    encender.addEventListener('click',()=>cambiar(true));
+    apagar.addEventListener('click',()=>cambiar(false));
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
+  else iniciar();
+})();

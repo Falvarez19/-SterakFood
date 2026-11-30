@@ -2,7 +2,7 @@
 from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
-from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j
+from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
 app_name = 'pedidos'
 urlpatterns = [
     path('salon/fiscal/historial-5j/', fiscal_integral_5j.historial_5j, name='fiscal_historial_5j'),
@@ -59,6 +59,10 @@ urlpatterns = [
     # Paso 4A: ajustes por negocio sin repetir los modelos de mozos/impresoras.
     path('dashboard/configuracion-operativa/', configuracion_operativa.configuracion_operativa, name='configuracion_operativa'),
     path('dashboard/configuracion-operativa/mesas/', configuracion_operativa.guardar_mesas_visibles, name='guardar_mesas_visibles'),
+    path('salon/api/distribucion-visual/', salon_layout.salon_layout_api, name='salon_layout_api'),
+    path('salon/api/estado-enlace/', salon_layout.estado_enlace_salon, name='estado_enlace_salon'),
+    path('salon/api/cobros-directos-pc/', salon_layout.cobros_directos_pc, name='cobros_directos_pc'),
+    path('desktop/api/v1/distribucion-salon/', salon_layout.desktop_layout_api, name='desktop_layout_api'),
     path('dashboard/', views.panel_control, name='panel_control'),
     path('dashboard/configuracion/actualizar/', views.actualizar_configuracion, name='actualizar_configuracion'),
     path('dashboard/popup-bienvenida/subir/', views.subir_popup_bienvenida, name='subir_popup_bienvenida'),

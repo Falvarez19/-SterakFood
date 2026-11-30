@@ -4,6 +4,7 @@ No administra ventas ni cambia el motor de impresion. Reutiliza los modelos
 Mozo y ConfiguracionImpresorasPOS para evitar listas duplicadas por cliente.
 """
 import json
+from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.urls import reverse
@@ -23,6 +24,7 @@ def configuracion_operativa(request):
     config = _configuracion()
     return render(request, 'pedidos/configuracion_operativa.html', {
         'cantidad_mesas_visibles': config.numero_mesas_visibles,
+        'escritorio_desktop': bool(getattr(settings,'STERAK_DESKTOP_MODE',False)),
         'mozos_operativos': Mozo.objects.all().order_by('nombre'),
     })
 

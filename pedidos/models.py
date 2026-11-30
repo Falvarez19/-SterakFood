@@ -493,3 +493,16 @@ class OperacionCobroSalon(models.Model):
     class Meta:
         verbose_name = 'Cobro idempotente de salón'
         verbose_name_plural = 'Cobros idempotentes de salón'
+
+
+# STERAK_2026_SALON_PLANO — distribución visual, NO contiene ventas ni comandas.
+class DistribucionSalon(models.Model):
+    """Coordenadas y forma por número de mesa. La web es la autoridad del plano."""
+    modo = models.CharField(max_length=10, choices=[('cuadros', 'Cuadros'), ('plano', 'Plano')], default='cuadros')
+    mesas = models.JSONField(default=dict)
+    version = models.PositiveBigIntegerField(default=0)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Distribución visual del salón'
+        verbose_name_plural = 'Distribución visual del salón'

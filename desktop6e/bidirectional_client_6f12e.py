@@ -5,6 +5,8 @@ mesa cambiada en Desktop y Neon requiere conciliación manual; nunca se pisa.
 """
 from __future__ import annotations
 import copy
+import hashlib
+import json
 from decimal import Decimal, InvalidOperation
 import requests
 from django.conf import settings
@@ -76,10 +78,28 @@ def _ocupadas(datos, producto_map=None, inverso=False):
     return resultado
 
 
-def _merge(base, local, remoto, device_uid):
+def _merge(base, local, remoto, device_uid, cierres=None, version_base=None,
+           local_sin_ediciones=True):
     elegido, conflictos = {}, []
+    # Closes validated by Neon for this exact device and exact normalized bill.
+    # Never discard a newly edited local comanda or an unrelated table.
+    validos = {}
+    if isinstance(cierres, list) and type(version_base) is int and local_sin_ediciones:
+        for cierre in cierres[:120]:
+            if not isinstance(cierre, dict):
+                continue
+            num, digest, version = cierre.get('mesa'), cierre.get('cuenta_hash'), cierre.get('version')
+            if (isinstance(num, str) and num.isdecimal() and type(version) is int and
+                    version > version_base and isinstance(digest, str) and len(digest) == 64):
+                validos.setdefault(num, set()).add(digest)
     for mesa in sorted(set(base) | set(local) | set(remoto), key=int):
         b, l, r = base.get(mesa), local.get(mesa), remoto.get(mesa)
+        if l is not None and r is None and validos.get(mesa):
+            digest = hashlib.sha256(json.dumps(l, sort_keys=True, ensure_ascii=False,
+                               separators=(',', ':')).encode('utf-8')).hexdigest()
+            if digest in validos[mesa]:
+                # Server confirmed an atomic paid close; no stale re-opening POST.
+                continue
         if l == r:
             final = l
         elif l == b:
@@ -153,7 +173,10 @@ def sincronizar_una_vez():
             raise ConflictoSync('La identidad Neon no coincide con este restaurante')
         remote = _ocupadas(answer['cuentas'])
         base = checkpoint.base_snapshot if checkpoint.inicializado else {}
-        candidate = _merge(base, local, remote, str(device.uid))
+        candidate = _merge(base, local, remote, str(device.uid),
+                       cierres=answer.get('cierres_confirmados'),
+                       version_base=checkpoint.remote_version,
+                       local_sin_ediciones=(checkpoint.local_version == row.version))
         version = answer['version']
         if candidate != remote or not checkpoint.inicializado:
             version = _post(url, token, headers, version, candidate)

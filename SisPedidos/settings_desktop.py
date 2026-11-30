@@ -31,6 +31,10 @@ CSRF_TRUSTED_ORIGINS = ['http://127.0.0.1:8765', 'http://localhost:8765']
 DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': DATA_DIR / 'desktop.sqlite3', 'OPTIONS': {'timeout': 20}}}
 MEDIA_ROOT = str(DATA_DIR / 'media')
 STATIC_ROOT = str(DATA_DIR / 'staticfiles')
+# STERAK_DESKTOP_ASSETS_LOCAL_FALLBACK_R1
+# Ruta distinta a /static/ para evitar caché de recursos viejos en Desktop.
+# No cambia Render, no afecta SQLite ni las ventas.
+STATIC_URL = '/desktop-assets/'
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 SECURE_SSL_REDIRECT = False

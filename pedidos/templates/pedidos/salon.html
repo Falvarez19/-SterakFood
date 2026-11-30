@@ -32,6 +32,8 @@
 
     class="salon-pos salon-pos--clasico salon-pos--inspiracion"
 
+    data-layout-url="{% url 'pedidos:salon_layout_api' %}"
+    data-enlace-url="{% url 'pedidos:estado_enlace_salon' %}"
     data-print-url="{% url 'pedidos:imprimir_ticket_salon' %}"
     data-print-status-url="{% url 'pedidos:estado_ticket_salon' %}"
 
@@ -57,7 +59,8 @@
 
         <div>
 
-            <h1>Control de Salón 🍽️</h1>
+            <h1>Control de Salón</h1>
+            <span id="sf-estado-enlace" class="sf-estado-enlace" role="status" aria-live="polite">● Consultando enlace...</span>
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             {% if sf12e_desktop %}<p style="color:#ff9b43;font-weight:700">MESAS COMPARTIDAS · Cobros segun autorizacion de esta caja</p>{% endif %}
@@ -446,6 +449,13 @@
 
         </div>
 
+        <div class="sf-vistas-mesa" role="group" aria-label="Vista de las mesas">
+            <span class="sf-vistas-mesa__kicker">Visualización</span>
+            <button type="button" data-sf-vista="cuadros" aria-pressed="true">▦ Cuadros numerados</button>
+            <button type="button" data-sf-vista="plano" aria-pressed="false">◉ Plano visual</button>
+            <a href="{% url 'pedidos:configuracion_operativa' %}#editor-salon" title="Editar posiciones, formas y cantidad de mesas">⚙ Editar plano</a>
+        </div>
+        <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Cobrar · <kbd>**</kbd> Fiscal manual · <kbd>F2</kbd> Dividir</p>
         <!-- STERAKFOOD_PASO2A_FILTROS_V2: filtros VISUALES, nunca modifican cuentas. -->
 <div class="sf-salon-mesas-tools" aria-label="Estado y filtros de mesas">
   <div class="sf-salon-mesas-stats" aria-label="Resumen del salón">

@@ -26,3 +26,10 @@ Thumbs.db
 .sterak_refactor_backups/
 _Sterak_Update/
 APLICAR_STERAKFOOD_LIMPIO.cmd
+
+# Paquete temporal de actualizacion SterakFood (no publicar en GitHub).
+/payload/
+/manifest.json
+/instalar_sterak_2026.py
+/APLICAR_STERAKFOOD_VISTAS_COBROS.cmd
+/LEEME_ANTES.txt

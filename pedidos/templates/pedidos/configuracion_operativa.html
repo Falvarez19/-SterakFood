@@ -37,6 +37,43 @@
       <p class="sf-op__respuesta" id="op-mesas-estado" aria-live="polite"></p>
     </section>
 
+    {% if escritorio_desktop %}
+    <section class="sf-op__seccion" id="sf-cobros-pc" data-cobros-url="{% url 'pedidos:cobros_directos_pc' %}">
+      <div class="sf-op__titulo"><h2>Cobros directos en esta PC</h2><span>Online · Neon</span></div>
+      <p>Habilitá los cobros de Salón únicamente cuando Neon confirme identidad, permisos y sincronización. No permite cobros offline, parciales ni emisión fiscal.</p>
+      <p id="sf-cobros-pc-estado" class="sf-op__respuesta" aria-live="polite">Comprobando...</p>
+      <button type="button" class="sf-op__btn sf-op__btn--principal" id="sf-cobros-pc-activar">Habilitar cobros online</button>
+      <button type="button" class="sf-op__btn sf-op__btn--discreto" id="sf-cobros-pc-apagar">Deshabilitar cobros</button>
+      <p class="sf-op__nota">Los cambios se aplican al reiniciar Desktop. Render también debe tener autorizado el modo directo.</p>
+    </section>
+    {% endif %}
+
+    <section class="sf-op__seccion sf-op__seccion--layout" id="editor-salon" aria-labelledby="op-plano-titulo"
+             data-layout-url="{% url 'pedidos:salon_layout_api' %}">
+      <div class="sf-op__titulo"><h2 id="op-plano-titulo">Distribución del salón</h2><span>Plano visual o cuadros</span></div>
+      <p>Elegí el modo predeterminado. Mové las mesas con el mouse para dibujar el salón; los cobros, mozos y pedidos no cambian.</p>
+      <div class="sf-plano-config__controles">
+        <label>Modo predeterminado
+          <select id="sf-plano-modo"><option value="cuadros">Cuadros numerados</option><option value="plano">Plano visual</option></select>
+        </label>
+        <label>Mesa seleccionada
+          <select id="sf-plano-mesa"></select>
+        </label>
+        <label>Forma
+          <select id="sf-plano-forma"><option value="redonda">Mesa redonda</option><option value="rectangular">Mesa rectangular</option></select>
+        </label>
+      </div>
+      <div class="sf-plano-config__marco">
+        <div class="sf-plano-config__mapa" id="sf-plano-config-mapa" aria-label="Editor visual de posiciones de mesas"></div>
+      </div>
+      <div class="sf-plano-config__acciones">
+        <button type="button" id="sf-plano-centrar" class="sf-op__btn sf-op__btn--discreto">Distribución inicial</button>
+        <button type="button" id="sf-plano-guardar" class="sf-op__btn sf-op__btn--principal">Guardar distribución</button>
+      </div>
+      <p class="sf-op__nota">Se guarda en Neon y se consulta desde Desktop. Sin conexión, el último plano guardado queda disponible para ver, pero no se modifica.</p>
+      <p class="sf-op__respuesta" id="sf-plano-estado" aria-live="polite"></p>
+    </section>
+
     <section class="sf-op__seccion" aria-labelledby="op-mozos-titulo">
       <div class="sf-op__titulo"><h2 id="op-mozos-titulo">Mozos</h2><span id="op-mozos-total">{{ mozos_operativos|length }} registrados</span></div>
       <p>El número es el identificador con el que podés seleccionarlo al abrir una mesa.</p>
