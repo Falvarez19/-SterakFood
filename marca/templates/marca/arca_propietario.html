@@ -3,12 +3,8 @@
 {% block title %}Configuración fiscal | SterakFood{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'marca:configurar' %}">← Mi negocio</a>{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/arca_propietario.css' %}">
 <!-- STERAKFOOD_5E_TABS_FISCALES -->
-<link rel="stylesheet" href="{% static 'css/arca_panel_5e.css' %}">
-<link rel="stylesheet" href="{% static 'css/arca_ensayo_5h.css' %}">
 <!-- STERAKFOOD_5H1_PRUEBAS_COMPACTAS -->
-<link rel="stylesheet" href="{% static 'css/arca_pruebas_compactas_5h1.css' %}">
 <main class="sf-arca sf-arca--5e" data-condicion-iva="{{ fiscal.condicion_iva }}">
   <header class="sf-arca__header">
     <div>
@@ -64,9 +60,7 @@
         <p class="sf-arca__hint">La prueba de servidores funciona sin certificado; WSAA, WSFEv1 y el punto de venta requieren credenciales autorizadas.</p>
       </section>
       <!-- STERAKFOOD_4F_DIAGNOSTICO_FIN -->
-      <script src="{% static 'script/arca_diagnostico_4f.js' %}" defer></script>
-
-      <p class="sf-arca__warning"><strong>Protección de credenciales.</strong> Los certificados y contraseñas nunca se muestran en pantalla. El alta fiscal 5A permite cargarlos cifrados si el servidor tiene una clave de bóveda persistente y respaldada.</p>
+<p class="sf-arca__warning"><strong>Protección de credenciales.</strong> Los certificados y contraseñas nunca se muestran en pantalla. El alta fiscal 5A permite cargarlos cifrados si el servidor tiene una clave de bóveda persistente y respaldada.</p>
       <p class="sf-arca__hint">La facturación real permanece sujeta a la validación técnica y fiscal del negocio. Guardar estos datos no solicita CAE.</p>
     </aside>
   </div>
@@ -211,7 +205,5 @@
     </div>
   </section>
 
-<script src="{% static 'script/arca_panel_5e.js' %}" defer></script>
-<script src="{% static 'script/arca_pruebas_compactas_5h1.js' %}" defer></script>
 </main>
 {% endblock %}

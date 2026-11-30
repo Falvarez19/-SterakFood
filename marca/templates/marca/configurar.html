@@ -12,11 +12,8 @@
     <span class="sf-brand__owner">Configuración del propietario</span>
   </header>
   {% for message in messages %}<p class="sf-brand__message" role="status">{{ message }}</p>{% endfor %}
-  <link rel="stylesheet" href="{% static 'css/arca_propietario.css' %}">
 <!-- STERAKFOOD_5F_MI_NEGOCIO_TABS -->
-<link rel="stylesheet" href="{% static 'css/marca_panel_5f.css' %}">
-<link rel="stylesheet" href="{% static 'css/marca_visual_6a.css' %}">
-  <div class="sf-brand__5f-summary" aria-label="Resumen del negocio">
+<div class="sf-brand__5f-summary" aria-label="Resumen del negocio">
     <div class="sf-brand__5f-tile"><small>Nombre comercial</small><strong>{{ marca_actual.nombre }}</strong></div>
     <div class="sf-brand__5f-tile"><small>Nombre corto</small><strong>{{ marca_actual.nombre_corto }}</strong></div>
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><small>Solo propietario</small><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
@@ -175,7 +172,4 @@
     </div>
   </form>
 </div>
-<script src="{% static 'script/marca_rapida.js' %}" defer></script>
-<script src="{% static 'script/marca_panel_5f.js' %}" defer></script>
-<script src="{% static 'script/marca_visual_6a.js' %}" defer></script>
 {% endblock %}

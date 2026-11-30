@@ -14,25 +14,14 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/salon_profesional.css' %}?v=sf2a-20261120-v2">
 {# STERAKFOOD_PASO_2B_CUENTA_MANUAL_V1: UI manual; no cambia operaciones. #}
-<link rel="stylesheet" href="{% static 'css/salon_comanda_profesional.css' %}?v=sterak-2b-20261120">
 {# STERAKFOOD_PASO_2C_CAJA_MANUAL_20261120: composición visual, sin cambios en la lógica. #}
-<link rel="stylesheet" href="{% static 'css/salon_caja_profesional.css' %}?v=sterak-paso2c-1">
 {# STERAKFOOD_PASO_2D_COMANDA_CANCELACION_V1: ajustes de tamaño y claridad de mesa; sin órdenes a cocina. #}
-<link rel="stylesheet" href="{% static 'css/salon_comanda_compacta.css' %}?v=sterak-paso2d-1">
 {# STERAKFOOD_PASO_2E_3A_TEMPLATE_V1: mozos al abrir y búsqueda de Para llevar. #}
-<link rel="stylesheet" href="{% static 'css/salon_mozo_apertura.css' %}?v=sterak-2e-1">
 {# Paso 2F: orden de capas de navbar y atajos del teclado. #}
-<link rel="stylesheet" href="{% static 'css/salon_foco_y_nav.css' %}?v=sterak-2f-20261121">
-<link rel="stylesheet" href="{% static 'css/para_llevar_busqueda_rapida.css' %}?v=sterak-3a-1">
 {# Paso 3B: catálogo y carrito compactos, sin tocar impresión ni cobros. #}
-<link rel="stylesheet" href="{% static 'css/para_llevar_compacto_3b.css' %}?v=sterak-3b-20261123">
-<link rel="stylesheet" href="{% static 'css/para_llevar_tarjetas_3c.css' %}?v=sterak-3c-20261123">
 {# SF_6F12A_STYLE_SCRIPTS #}
-<link rel="stylesheet" href="{% static 'css/mesas_remotas_6f12.css' %}?v=6f12a">
 {# SF_6F12F_R4_HISTORY #}
-<link rel="stylesheet" href="{% static 'css/historial_ventas_6f12f.css' %}?v=r42">
 {% endblock %}
 
 {% block content %}
@@ -41,7 +30,7 @@
 
     id="salon-pos"
 
-    class="salon-pos salon-pos--clasico"
+    class="salon-pos salon-pos--clasico salon-pos--inspiracion"
 
     data-print-url="{% url 'pedidos:imprimir_ticket_salon' %}"
     data-print-status-url="{% url 'pedidos:estado_ticket_salon' %}"
@@ -71,7 +60,7 @@
             <h1>Control de Salón 🍽️</h1>
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
-            {% if sf12e_desktop %}<p style="color:#ff9b43;font-weight:700">PILOTO 6F.12E · Comandas sincronizadas; cobros deshabilitados</p>{% endif %}
+            {% if sf12e_desktop %}<p style="color:#ff9b43;font-weight:700">MESAS COMPARTIDAS · Cobros segun autorizacion de esta caja</p>{% endif %}
             <a class="sf5j-link" href="{% url 'pedidos:fiscal_historial_5j' %}" style="font-size:.85rem;color:inherit;text-decoration:underline">Ver historial fiscal / CAE</a>
             {% if sm_local_mode or sf12d_web_shared %}<span id="sm-local-save-state" class="sm-local-save">Cargando mesas...</span>{% endif %}
 
@@ -936,9 +925,4 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'script/fiscal_comercial_5j.js' %}?v=sf5j-1"></script>
-<script src="{% static 'script/para_llevar_pos.js' %}?v=sterak-3a-20261121"></script>
-<script src="{% static 'script/salon_cuentas_modal.js' %}?v=20261029-cuentas-inline-2"></script>
-<script src="{% static 'script/salon_profesional.js' %}?v=sf2a-20261120-v2"></script>
-<script src="{% static 'script/mesas_remotas_6f12.js' %}?v=6f12d"></script>
 {% endblock %}

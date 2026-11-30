@@ -21,3 +21,8 @@ __pycache__/
 staticfiles/
 .DS_Store
 Thumbs.db
+
+# Respaldos locales de refactor: no se publican ni reemplazan bases
+.sterak_refactor_backups/
+_Sterak_Update/
+APLICAR_STERAKFOOD_LIMPIO.cmd

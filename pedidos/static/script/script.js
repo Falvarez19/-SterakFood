@@ -2585,6 +2585,7 @@ function eliminarOpinion(opinionId, url) {
     // si se borra el almacenamiento del navegador. Una sola terminal de edición.
     var respaldoUrl = root.getAttribute('data-backup-url') || '';
     var sf12dWeb = root.getAttribute('data-sf12-web-shared') === '1';
+    var sf12eDesktop = root.getAttribute('data-sf12e-desktop') === '1';
     var ultimaFirmaGuardada = null; // no enviar guardados si solo se re-renderizo
     var respaldoPreparado = !respaldoUrl;
     var respaldoBloqueado = false;
@@ -2765,6 +2766,9 @@ function eliminarOpinion(opinionId, url) {
         return null;
     }
     function guardar() {
+        // No restaurar datos del navegador mientras SQLite todavia no fue leido.
+        // En Desktop, SQLite es la autoridad; un reload nunca reabre una venta.
+        if (sf12eDesktop && !respaldoPreparado) return;
         // El respaldo al servidor se agenda INDEPENDIENTEMENTE de localStorage.
         var firmaActual = JSON.stringify(cuentas);
         if (sf12eAplicandoRefrescoRemoto) {
@@ -3414,6 +3418,62 @@ function eliminarOpinion(opinionId, url) {
         }).finally(function () {
             cancelandoMesa = false;
         });
+    }
+    // Despues de un cobro aceptado por Neon, borrar la vista local SIN POST.
+    // El sincronizador 6F.12E cerrara la mesa SQLite con su propia version CAS.
+    // Un POST de 'mesa vacia' desde el navegador crearia versiones en carrera.
+    function liberarMesaCobradaSinReescribir() {
+        cancelarFocoInicialCantidad();
+        var numeroCerrado = String(mesaActual || '');
+        // No dejar un POST de respaldo programado antes del acuse central.
+        if (respaldoTimer) { window.clearTimeout(respaldoTimer); respaldoTimer = null; }
+        if (respaldoReintentoTimer) { window.clearTimeout(respaldoReintentoTimer); respaldoReintentoTimer = null; }
+        respaldoPendiente = false;
+        if (numeroCerrado) delete cuentas[numeroCerrado];
+        modoParcial = false;
+        filaTeclado = 0;
+        mesaActual = null;
+        borrarMesaActualGuardada();
+        ultimaFirmaGuardada = JSON.stringify(cuentas);
+        try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (_) {}
+        if (modalComanda) { modalComanda.classList.remove('is-open'); modalComanda.setAttribute('aria-hidden','true'); }
+        if (modalOverlay) { modalOverlay.classList.remove('is-open'); modalOverlay.setAttribute('aria-hidden','true'); }
+        restaurarFondoComanda();
+        document.body.style.overflow = '';
+        actualizarMesas();
+        // Bloquear edicion hasta que la base local confirme la desaparicion.
+        respaldoPreparado = false;
+        root.style.pointerEvents = 'none';
+        indicarRespaldo('Cobro confirmado en Neon; esperando cierre en SQLite...');
+        var intentos = 0;
+        function esperarCierreLocal() {
+            fetch(respaldoUrl, {credentials:'same-origin', cache:'no-store'})
+            .then(function(r) { if (!r.ok) throw Error('SQLite no disponible'); return r.json(); })
+            .then(function(d) {
+                if (d.sync_conflict || d.status !== 'ok' || !d.cuentas ||
+                    typeof d.cuentas !== 'object' || !Number.isSafeInteger(d.version) ||
+                    Object.prototype.hasOwnProperty.call(d.cuentas, numeroCerrado))
+                    throw Error('Cierre de mesa pendiente o conflicto');
+                cuentas = d.cuentas;
+                respaldoVersion = d.version;
+                ultimaFirmaGuardada = JSON.stringify(cuentas);
+                try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (_) {}
+                respaldoPreparado = true;
+                root.style.pointerEvents = '';
+                indicarRespaldo('Venta confirmada en Neon · Mesa liberada en SQLite');
+                actualizarMesas();
+                enfocarMesaRapida();
+            })
+            .catch(function() {
+                if (++intentos < 35) {
+                    window.setTimeout(esperarCierreLocal, 1000);
+                } else {
+                    indicarRespaldo('Venta confirmada; cierre SQLite pendiente. Cerrá y reabrí el POS.', true);
+                    // Mantener bloqueada la edicion: NO recrear mesa ni cobrar de nuevo.
+                }
+            });
+        }
+        esperarCierreLocal();
     }
     function liberarMesaActual() {
         cancelarFocoInicialCantidad();
@@ -4295,7 +4355,7 @@ function eliminarOpinion(opinionId, url) {
                         text:'Venta confirmada en la caja central. No se agrega una segunda venta en SQLite.',
                         timer:1600,showConfirmButton:false,
                         background:'var(--card-bg)',color:'var(--text-color)'});
-                    liberarMesaActual();
+                    liberarMesaCobradaSinReescribir();
                     return;
                 }
                 if (resultado.value === 'cuenta_corriente') {
@@ -5026,6 +5086,12 @@ function eliminarOpinion(opinionId, url) {
     document.addEventListener('visibilitychange',function () { if (!document.hidden) refrescarPedidosWebSalon(); });
     window.addEventListener("pagehide", guardar);
     window.addEventListener("beforeunload", guardar);
+    if (sf12eDesktop && respaldoUrl) {
+        // La cache solo es un backup: no renderizar ni escribir un cobro antiguo.
+        cuentas = {};
+        mesaActual = null;
+        borrarMesaActualGuardada();
+    }
     if (mesaActual && document.querySelector(".salon-pos__mesa[data-mesa=\"" + mesaActual + "\"]")) {
         normalizarCuenta(mesaActual);
         tituloMesa.textContent = "Mesa " + mesaActual;
@@ -5068,6 +5134,11 @@ function eliminarOpinion(opinionId, url) {
                 } else { cuentas = d.cuentas; }
                 ultimaFirmaGuardada = JSON.stringify(cuentas);
                 try { localStorage.setItem(storageKey, ultimaFirmaGuardada); }catch(e){}
+            } else if (sf12eDesktop) {
+                // Siempre prevalece SQLite, incluso version 0 y mesas vacias.
+                cuentas = d.cuentas;
+                ultimaFirmaGuardada = JSON.stringify(cuentas);
+                try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (_) {}
             } else if (respaldoVersion > 0) {
                 cuentas = d.cuentas;
                 try { localStorage.setItem(storageKey,JSON.stringify(cuentas)); }catch(e){}
@@ -5136,6 +5207,15 @@ function eliminarOpinion(opinionId, url) {
                 try {
                     cuentas = d.cuentas;
                     respaldoVersion = d.version;
+                    if (mesaActual && !Object.prototype.hasOwnProperty.call(cuentas, String(mesaActual))) {
+                        // Neon confirmo cierre en otra caja: no reconstruir la mesa de cache.
+                        mesaActual = null;
+                        borrarMesaActualGuardada();
+                        if (modalComanda) { modalComanda.classList.remove('is-open'); modalComanda.setAttribute('aria-hidden','true'); }
+                        if (modalOverlay) { modalOverlay.classList.remove('is-open'); modalOverlay.setAttribute('aria-hidden','true'); }
+                        restaurarFondoComanda();
+                        document.body.style.overflow = '';
+                    }
                     if (modalEstaAbierto() && mesaActual) {
                         var remota = cuentas[String(mesaActual)];
                         if (remota) {
@@ -6919,3 +6999,1901 @@ window.addEventListener('message', function(event){
     var actualizar=document.getElementById('salon-catalogo-recargar');
     if (actualizar) actualizar.click();
 });
+
+
+/* =====================================================
+   STERAKFOOD · fiscal_comercial_5j.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+(function(){'use strict';
+  async function pedirReceptor(){
+    if(!window.Swal){alert('Falta el componente de confirmación fiscal.');return null;}
+    const html='<div class="sf5j-form" style="text-align:left;display:grid;gap:10px">'
+      +'<label>Receptor<select id="sf5j-cond" class="swal2-input" style="margin:4px 0;width:100%"><option value="consumidor_final">Consumidor Final</option><option value="responsable_inscripto">Responsable inscripto</option><option value="monotributo">Monotributista</option></select></label>'
+      +'<label>DNI o CUIT (obligatorio para empresa)<input id="sf5j-doc" class="swal2-input" style="margin:4px 0;width:100%" placeholder="Sin guiones" autocomplete="off"></label>'
+      +'<label>Nombre / razón social<input id="sf5j-nombre" class="swal2-input" style="margin:4px 0;width:100%" autocomplete="off" maxlength="150"></label>'
+      +'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="sf5j-iva"> Confirmo que todos los ítems gravados llevan IVA 21 % (si emisor RI)</label>'
+      +'</div>';
+    const result=await Swal.fire({title:'Datos del comprobante',html,showCancelButton:true,
+      confirmButtonText:'Continuar con ARCA',cancelButtonText:'Cancelar',
+      background:'var(--card-bg)',color:'var(--text-color)',
+      preConfirm:()=>({condicion_receptor:document.getElementById('sf5j-cond').value,
+        numero_documento:document.getElementById('sf5j-doc').value.trim(),
+        nombre_receptor:document.getElementById('sf5j-nombre').value.trim(),
+        iva_21_confirmado:document.getElementById('sf5j-iva').checked})});
+    return result.isConfirmed?result.value:null;
+  }
+  window.SterakFiscal5J={pedirReceptor};
+})();
+
+
+/* =====================================================
+   STERAKFOOD · para_llevar_pos.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood · "Para llevar" desde el MISMO catálogo y las opciones del menú público. */
+(function () {
+  'use strict';
+  const panel = document.getElementById('pl-dialog');
+  const abrir = document.getElementById('pl-abrir');
+  if (!panel || !abrir) return;
+  const $ = (id) => document.getElementById(id);
+  const catalogo = $('pl-catalogo'), carrito = $('pl-carrito'), historial = $('pl-pedidos');
+  const submit = $('pl-enviar'), aviso = $('pl-aviso'), totalElemento = $('pl-total');
+  const configurador = $('pl-configurador'), grupos = $('pl-config-grupos');
+  const pedidoCeliaco = $('pl-celiaco-pedido');
+  const categorias = $('pl-categorias');
+  const buscador = $('pl-buscar');
+  const limpiarBusqueda = $('pl-buscar-limpiar');
+  const contadorBusqueda = $('pl-resultados');
+  let categoriaActual = 'Todas';
+  const vistaNueva = $('pl-contenido-nuevo'), vistaHistorial = $('pl-vista-historial');
+  function cambiarVista(vista) {
+    const historia = vista === 'historial';
+    vistaNueva.hidden = historia;
+    vistaHistorial.hidden = !historia;
+    $('pl-tab-nuevo').classList.toggle('is-active', !historia);
+    $('pl-tab-historial').classList.toggle('is-active', historia);
+    $('pl-tab-nuevo').setAttribute('aria-pressed', String(!historia));
+    $('pl-tab-historial').setAttribute('aria-pressed', String(historia));
+    if (!historia) $('pl-buscar').focus();
+  }
+  const csrf = document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]')?.value || '';
+  const NOMBRES = [
+    ['variante', 'Variante'], ['guarnicion', 'Guarnición'],
+    ['punto', 'Punto de cocción'], ['relleno', 'Relleno'],
+    ['salsa', 'Salsa'], ['hielo', 'Hielo'], ['adicional', 'Adicionales']
+  ];
+  let productos = [], elegido = null, busy = false, focoAnterior = null;
+  const cart = new Map();
+  let solicitud = nuevaSolicitud();
+  const money = (v) => new Intl.NumberFormat('es-AR', {style: 'currency', currency: 'ARS'}).format(v || 0);
+  // STERAKFOOD_PASO_3A_BUSQUEDA_RAPIDA_V1
+  // Ignorar acentos ayuda a encontrar CAFE aunque el producto sea CAFÉ.
+  const lower = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-AR');
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = String(text);
+    if (cls) node.className = cls;
+    return node;
+  };
+  function nuevaSolicitud() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    if (window.crypto?.getRandomValues) {
+      const b = new Uint8Array(16); window.crypto.getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+      return [...b].map((v,i) => v.toString(16).padStart(2,'0') + ([3,5,7,9].includes(i) ? '-' : '')).join('');
+    }
+    throw new Error('Abrí el sistema desde HTTPS para crear pedidos con seguridad.');
+  }
+  function notify(txt, error=false) {
+    aviso.textContent = txt;
+    aviso.className = 'pl-aviso ' + (error ? 'is-error' : 'is-success');
+  }
+  function costoExtra(opcion) {
+    let total = 0;
+    for (const m of String(opcion).matchAll(/\(([+-])(\d+(?:\.\d+)?)\)/g)) {
+      total += (m[1] === '+' ? 1 : -1) * Number(m[2]);
+    }
+    return total;
+  }
+  function precioFinal(producto, opciones) {
+    let n = Number(producto.precio);
+    for (const [clave] of NOMBRES) {
+      const valores = clave === 'adicional' ? (opciones[clave] || []) : [opciones[clave] || ''];
+      valores.forEach(v => n += costoExtra(v));
+    }
+    return n;
+  }
+  function tieneOpciones(p) {
+    return NOMBRES.some(([clave]) => (p.opciones?.[clave] || []).length);
+  }
+  function renderCategorias() {
+    const lista = ['Todas', ...new Set(productos.map(p => p.categoria || 'Menú'))];
+    if (!lista.includes(categoriaActual)) categoriaActual = 'Todas';
+    categorias.replaceChildren();
+    lista.forEach(cat => {
+      const boton = el('button', cat, 'pl-categoria' + (cat===categoriaActual ? ' is-active' : ''));
+      boton.type='button'; boton.setAttribute('aria-pressed', String(cat===categoriaActual));
+      boton.onclick=()=>{categoriaActual=cat;renderCategorias();renderCatalogo();};
+      categorias.append(boton);
+    });
+  }
+  function productosFiltrados() {
+    const q = lower(buscador.value.trim());
+    return productos.filter(p => (categoriaActual==='Todas' || (p.categoria||'Menú')===categoriaActual)
+      && (!q || [p.nombre,p.codigo,p.categoria].some(x => lower(x).includes(q))));
+  }
+  function renderCatalogo() {
+    const q = lower(buscador.value.trim());
+    const lista = productosFiltrados();
+    catalogo.replaceChildren();
+    if (contadorBusqueda) contadorBusqueda.textContent = lista.length + (lista.length===1 ? ' resultado' : ' resultados')
+      + ' · ' + productos.length + ' productos en el menú' + (lista.length > 200 ? ' · mostrando los primeros 200' : '');
+    if (limpiarBusqueda) limpiarBusqueda.hidden = !buscador.value;
+    if (!lista.length) {
+      catalogo.append(el('p', q ? 'No encontramos ese producto. Probá otro nombre.' : 'No hay productos en esta categoría.', 'pl-empty'));
+      return;
+    }
+    for (const p of lista.slice(0,200)) {
+      const btn = el('button',undefined,'pl-producto'); btn.type = 'button';
+      if (p.imagen) {
+        const foto = el('img'); foto.src = p.imagen; foto.alt = ''; foto.loading = 'lazy';
+        foto.className = 'pl-miniatura'; btn.append(foto);
+      } else {
+        btn.append(el('span','🍽️','pl-miniatura pl-miniatura-vacia'));
+      }
+      const info = el('span',undefined,'pl-producto-info');
+      info.append(el('strong',p.nombre),el('small',`${p.categoria || 'Menú'} · ${tieneOpciones(p) ? 'Elegir variante' : 'Agregar directo'}`));
+      btn.append(info);
+      const accion=el('span',undefined,'pl-producto-accion');
+      accion.append(el('span',money(Number(p.precio)),'pl-precio-producto'),el('span',tieneOpciones(p)?'Elegir ›':'+ Agregar','pl-boton-sumar'));
+      btn.append(accion);
+      btn.onclick = () => {
+        if (tieneOpciones(p)) mostrarConfigurador(p);
+        else agregarItem(p,Object.fromEntries(NOMBRES.map(([clave])=>[clave, clave==='adicional'?[]:''])),false);
+      };
+      catalogo.append(btn);
+    }
+  }
+  function cerrarConfigurador() {
+    configurador.hidden = true; elegido = null;
+  }
+  function opcionesElegidas() {
+    const seleccion = {};
+    let faltante = null;
+    for (const [clave,label] of NOMBRES) {
+      const disponibles = elegido.opciones?.[clave] || [];
+      if (clave === 'adicional') {
+        seleccion[clave] = [...grupos.querySelectorAll('input[data-tipo="adicional"]:checked')].map(e=>e.value);
+      } else {
+        const marcado = [...grupos.querySelectorAll('input[data-tipo="' + clave + '"]:checked')][0];
+        seleccion[clave] = marcado?.value || '';
+        if (disponibles.length && !marcado && !faltante) faltante = label;
+      }
+    }
+    return {seleccion, faltante};
+  }
+  function actualizarPrecioConfiguracion() {
+    if (!elegido) return;
+    $('pl-config-precio').textContent = money(precioFinal(elegido,opcionesElegidas().seleccion));
+  }
+  function mostrarConfigurador(producto) {
+    elegido = producto;
+    $('pl-aviso-celiaco').checked = false;
+    configurador.hidden = false;
+    $('pl-config-titulo').textContent = 'Elegí cómo querés ' + producto.nombre;
+    grupos.replaceChildren();
+    for (const [clave, label] of NOMBRES) {
+      const opciones = producto.opciones?.[clave] || [];
+      if (!opciones.length) continue;
+      const grupo = el('fieldset',undefined,'pl-opciones-grupo');
+      grupo.append(el('legend',label + (clave==='adicional' ? ' (opcionales)' : ' *')));
+      for (const opcion of opciones) {
+        const fila = el('label',undefined,'pl-opcion');
+        const control = el('input'); control.type = clave==='adicional' ? 'checkbox' : 'radio';
+        control.name = 'pl-option-' + clave; control.dataset.tipo = clave; control.value = opcion;
+        control.onchange = actualizarPrecioConfiguracion;
+        fila.append(control,el('span',opcion));grupo.append(fila);
+      }
+      grupos.append(grupo);
+    }
+    actualizarPrecioConfiguracion();
+    $('pl-config-cancelar').focus();
+  }
+  function agregarItem(producto, opciones, avisoCeliaco=false) {
+    // Una misma milanesa puede salir normal y otra con alerta de celiaquía.
+    const clave = JSON.stringify([producto.id, NOMBRES.map(([c])=>opciones[c] || (c==='adicional'?[]:'')), avisoCeliaco]);
+    const item = cart.get(clave) || {producto, opciones, avisoCeliaco, cantidad:0};
+    if (item.cantidad >= 99) return notify('Máximo 99 unidades por combinación.',true);
+    item.cantidad += 1; cart.set(clave,item);
+    cerrarConfigurador();renderCart();notify('✓ Producto agregado al pedido.');
+  }
+  function detalles(item) {
+    return NOMBRES.flatMap(([clave]) => clave==='adicional' ? (item.opciones[clave]||[]) : (item.opciones[clave] ? [item.opciones[clave]] : []));
+  }
+  // La casilla del pedido completo tiene prioridad; la selección individual se conserva.
+  function tieneAlertaCeliaco(item) {
+    return !!(pedidoCeliaco.checked || item.avisoCeliaco);
+  }
+  function marcarCeliaco(clave,item) {
+    cart.delete(clave);
+    item.avisoCeliaco = !item.avisoCeliaco;
+    const nuevaClave=JSON.stringify([item.producto.id, NOMBRES.map(([c])=>item.opciones[c] || (c==='adicional'?[]:'')),item.avisoCeliaco]);
+    const existente=cart.get(nuevaClave);
+    if(existente) existente.cantidad=Math.min(99,existente.cantidad+item.cantidad);
+    else cart.set(nuevaClave,item);
+    renderCart();
+  }
+  function renderCart() {
+    carrito.replaceChildren();let total=0, unidades=0;
+    for (const [clave,item] of cart) {
+      const unitario=precioFinal(item.producto,item.opciones),subtotal=unitario*item.cantidad;
+      total += subtotal;unidades += item.cantidad;
+      const fila=el('div',undefined,'pl-item');
+      const info=el('div',undefined,'pl-item-info');info.append(el('strong',item.producto.nombre));
+      if (detalles(item).length) info.append(el('small',detalles(item).join(' · '),'pl-item-opciones'));
+      const alertaBtn=el('button',item.avisoCeliaco?'⚠️ Celíaco: sí':'⚠️ Marcar celíaco','pl-alergia-item');
+      alertaBtn.type='button';alertaBtn.setAttribute('aria-pressed',String(!!item.avisoCeliaco));
+      alertaBtn.title='Avisar a cocina solamente para este plato';
+      alertaBtn.onclick=()=>marcarCeliaco(clave,item);
+      info.append(alertaBtn);
+      if (tieneAlertaCeliaco(item)) info.append(el('strong','⚠️ Revisar preparación sin gluten','pl-celiaco-chip'));
+      info.append(el('small',`${money(unitario)} c/u · ${money(subtotal)}`));
+      const ctr=el('div',undefined,'pl-controles');
+      const menos=el('button','−'),cantidad=el('span',item.cantidad),mas=el('button','+'),quitar=el('button','✕');
+      [menos,mas,quitar].forEach(b=>b.type='button');
+      menos.onclick=()=>{if(item.cantidad===1)cart.delete(clave);else item.cantidad--;renderCart();};
+      mas.onclick=()=>{if(item.cantidad<99)item.cantidad++;renderCart();};
+      quitar.onclick=()=>{cart.delete(clave);renderCart();};
+      ctr.append(menos,cantidad,mas);fila.append(info,ctr,quitar);carrito.append(fila);
+    }
+    if (!cart.size) carrito.append(el('p','Todavía no hay productos. Elegí uno del menú de la izquierda.','pl-empty-cart'));
+    $('pl-contador').textContent=unidades+' '+(unidades===1?'unidad':'unidades');
+    totalElemento.textContent=money(total);submit.disabled=busy||cart.size===0;
+  }
+  async function api(url,payload) {
+    const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify(payload)});
+    const data=await response.json();
+    if (!response.ok || data.status!=='ok') throw new Error(data.mensaje||'No se pudo completar la operación.');
+    return data;
+  }
+  async function loadHistory() {
+    try {
+      const response=await fetch(panel.dataset.listUrl,{credentials:'same-origin',cache:'no-store'});
+      const data=await response.json();
+      if (!response.ok || data.status!=='ok') throw new Error(data.mensaje||'No se pudo consultar pedidos.');
+      productos=data.catalogo||[];
+      renderCategorias();renderCatalogo();
+      historial.replaceChildren();
+      if (!data.pedidos.length) {historial.append(el('p','Todavía no hay pedidos.'));return;}
+      data.pedidos.forEach(p=>{
+        const card=el('article',undefined,'pl-pedido');
+        card.append(el('h4',`#${p.id} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
+        if (p.aviso_celiaco) card.append(el('strong','⚠️ Contiene plato con aviso de celiaquía','pl-celiaco-chip'));
+        if (p.notas) card.append(el('small',`Indicaciones: ${p.notas}`));
+        card.append(el('div',money(Number(p.total))+(p.cobrado?` · ${p.pago}`:' · PENDIENTE'),'pl-pedido-total'));
+        const actions=el('div',undefined,'pl-pedido-actions');
+        if (!p.cobrado && p.estado!=='cancelado') {
+          const select=el('select');
+          [['efectivo','Efectivo'],['debito','Débito'],['mercadopago','Mercado Pago']].forEach(([value,name])=>{const opt=el('option',name);opt.value=value;select.append(opt);});
+          const btn=el('button','Registrar cobro');btn.type='button';
+          btn.onclick=async()=>{if(!confirm(`¿Registrar el cobro del pedido #${p.id} por ${select.options[select.selectedIndex].text}?`))return;
+            btn.disabled=true;try{await api(panel.dataset.chargeTemplate.replace('999999',p.id),{pago:select.value});notify('Cobro registrado sin facturación automática.');await loadHistory();}
+            catch(e){notify(e.message,true);btn.disabled=false;}};
+          actions.append(select,btn);
+        }
+        if(p.estado==='preparacion'){
+          const btn=el('button','✓ Listo');btn.type='button';
+          btn.onclick=async()=>{btn.disabled=true;try{await api(panel.dataset.statusTemplate.replace('999999',p.id),{estado:'listo'});await loadHistory();}catch(e){notify(e.message,true);btn.disabled=false;}};
+          actions.append(btn);
+        }
+        if (p.cobrado && p.estado !== 'cancelado' && panel.dataset.fiscalTemplate) {
+          const fiscalBtn=el('button','Facturar * (ARCA)');fiscalBtn.type='button';
+          fiscalBtn.onclick=async()=>{
+            if (!window.SterakFiscal5J) return notify('Falta el módulo fiscal 5J.',true);
+            const receptor=await window.SterakFiscal5J.pedirReceptor();
+            if(!receptor) return;
+            if(!confirm(`¿Confirmás solicitar un CAE de HOMOLOGACIÓN para el pedido #${p.id}?`)) return;
+            fiscalBtn.disabled=true;
+            try {
+              const respuesta=await api(panel.dataset.fiscalTemplate.replace('999999',p.id),
+                {...receptor,confirmacion:'FACTURAR_CON_ASTERISCO'});
+              notify(`Factura ${respuesta.tipo} de HOMOLOGACIÓN autorizada. CAE ${respuesta.cae}.`);
+              await loadHistory();
+            }catch(e){notify(e.message+' Revisá el historial fiscal antes de reintentar.',true);fiscalBtn.disabled=false;}
+          };
+          actions.append(fiscalBtn);
+        }
+        if(p.estado==='listo'&&p.cobrado&&p.impreso){
+          const btn=el('button','Entregado');btn.type='button';
+          btn.onclick=async()=>{btn.disabled=true;try{await api(panel.dataset.statusTemplate.replace('999999',p.id),{estado:'entregado'});await loadHistory();}catch(e){notify(e.message,true);btn.disabled=false;}};
+          actions.append(btn);
+        }
+        card.append(actions);historial.append(card);
+      });
+    } catch(e) {historial.replaceChildren(el('p',e.message));catalogo.replaceChildren(el('p','No pudimos cargar el menú. Revisá la conexión.'));}
+  }
+  function open(){focoAnterior=document.activeElement;panel.hidden=false;panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';categoriaActual='Todas';$('pl-buscar').value='';cambiarVista('nuevo');catalogo.replaceChildren(el('p','Cargando menú…'));renderCart();loadHistory();}
+  $('pl-tab-nuevo').addEventListener('click',()=>cambiarVista('nuevo'));
+  $('pl-tab-historial').addEventListener('click',()=>{cambiarVista('historial');loadHistory();});
+  function close(){panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';cerrarConfigurador();focoAnterior?.focus?.();}
+  abrir.addEventListener('click',open);
+  panel.querySelectorAll('[data-pl-close]').forEach(b=>b.addEventListener('click',close));
+  document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape'){
+    if (!configurador.hidden) cerrarConfigurador();
+    else if (document.activeElement===buscador && buscador.value) {buscador.value='';renderCatalogo();}
+    else close();
+  }});
+  pedidoCeliaco.addEventListener('change', renderCart);
+  // Buscar sin sacar la mano del teclado. No interceptar teclas al cobrar
+  // ni al escribir indicaciones para cocina.
+  buscador.addEventListener('input', () => {
+    if (buscador.value.trim() && categoriaActual !== 'Todas') {
+      categoriaActual = 'Todas'; renderCategorias();
+    }
+    renderCatalogo();
+  });
+  if (limpiarBusqueda) limpiarBusqueda.addEventListener('click', (event) => {
+    event.preventDefault(); buscador.value=''; renderCatalogo(); buscador.focus();
+  });
+  buscador.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing || !configurador.hidden) return;
+    // Enter agrega directamente solo si no hay ninguna ambigüedad.
+    const coincidencias = productosFiltrados();
+    if (buscador.value.trim() && coincidencias.length === 1) {
+      event.preventDefault();
+      const producto = catalogo.querySelector('button.pl-producto');
+      if (producto) producto.click();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (panel.hidden || vistaNueva.hidden || !configurador.hidden) return;
+    if (event.key !== '/' && !(event.ctrlKey && event.key.toLowerCase() === 'k')) return;
+    const activo = document.activeElement;
+    if (activo && activo.matches('input, textarea, select, [contenteditable="true"]')) return;
+    event.preventDefault(); buscador.focus(); buscador.select();
+  });
+  $('pl-actualizar').addEventListener('click',loadHistory);
+  $('pl-config-cancelar').addEventListener('click',cerrarConfigurador);
+  $('pl-config-agregar').addEventListener('click',()=>{
+    if(!elegido)return;
+    const {seleccion,faltante}=opcionesElegidas();
+    if(faltante)return notify('Elegí: '+faltante+' para '+elegido.nombre+'.',true);
+    if(precioFinal(elegido,seleccion)<=0)return notify('El precio del producto no es válido.',true);
+    agregarItem(elegido,seleccion,$('pl-aviso-celiaco').checked);
+  });
+  submit.addEventListener('click',async()=>{
+    if(busy||!cart.size)return;
+    busy=true;submit.disabled=true;notify('Guardando pedido y preparando comanda…');
+    const data={solicitud_id:solicitud,cliente:$('pl-cliente').value,telefono:$('pl-telefono').value,
+      notas:$('pl-notas').value,pago:$('pl-pago').value,
+      items:[...cart.values()].map(i=>({producto_id:i.producto.id,cantidad:i.cantidad,
+        opciones:i.opciones,aviso_celiaco:tieneAlertaCeliaco(i)}))};
+    try {
+      const result=await api(panel.dataset.createUrl,data);
+      notify(`Pedido #${result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':'Enviado a la cola de cocina.'}`);
+      cart.clear();$('pl-cliente').value='';$('pl-telefono').value='';$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
+      solicitud=nuevaSolicitud();renderCart();await loadHistory();cambiarVista('historial');
+    } catch(e){notify(e.message+' Podés reintentar sin duplicar el pedido.',true);}
+    finally{busy=false;renderCart();}
+  });
+  // Después de editar un producto en el panel, refrescamos nombres, opciones y precios desde DB.
+  window.addEventListener('salon-catalogo-actualizado',()=>{if(!panel.hidden)loadHistory();});
+})();
+
+
+/* =====================================================
+   STERAKFOOD · salon_cuentas_modal.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood · Cuentas corrientes dentro de Salón POS, sin iframe ni pestaña externa. */
+(function () {
+  'use strict';
+  const abrir = document.getElementById('salon-abrir-cuentas');
+  const modal = document.getElementById('salon-cuentas-dialog');
+  const contenido = document.getElementById('sc-dialog-content');
+  if (!abrir || !modal || !contenido) return;
+  const cerrarBtn = modal.querySelector('.sc-dialog__close');
+  let focoPrevio = null;
+  let peticion = null;
+  let secuencia = 0;
+
+  function cerrar() {
+    if (modal.hidden) return;
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    if (peticion) { peticion.abort(); peticion = null; }
+    secuencia++;
+    if (focoPrevio && focoPrevio.isConnected) focoPrevio.focus();
+  }
+
+  function estado(mensaje, error) {
+    contenido.replaceChildren();
+    const aviso = document.createElement('div');
+    aviso.className = 'sc-dialog__status' + (error ? ' is-error' : '');
+    aviso.setAttribute('role', error ? 'alert' : 'status');
+    aviso.textContent = mensaje;
+    contenido.appendChild(aviso);
+    if (error) {
+      const intentar = document.createElement('button');
+      intentar.type = 'button';
+      intentar.className = 'sc-dialog__retry';
+      intentar.textContent = 'Reintentar';
+      intentar.addEventListener('click', cargar);
+      contenido.appendChild(intentar);
+    }
+  }
+
+  async function cargar() {
+    if (peticion) peticion.abort();
+    const actual = ++secuencia;
+    peticion = new AbortController();
+    const controlador = peticion;
+    estado('Cargando cuentas corrientes…', false);
+    try {
+      const respuesta = await fetch(contenido.dataset.src, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {'X-Requested-With': 'XMLHttpRequest'},
+        signal: controlador.signal,
+        cache: 'no-store'
+      });
+      if (respuesta.redirected || respuesta.status === 401 || respuesta.status === 403) {
+        throw new Error('Tu sesión venció. Volvé a iniciar sesión desde el panel.');
+      }
+      if (!respuesta.ok) throw new Error('No se pudieron cargar las cuentas (HTTP ' + respuesta.status + ').');
+      const documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+      const panel = documento.getElementById('tab-cuentas');
+      if (!panel) throw new Error('No se recibió la sección de Cuentas. Revisá tu sesión.');
+      if (actual !== secuencia || modal.hidden) return;
+      contenido.replaceChildren(panel);
+      panel.style.display = 'block';
+      if (typeof window.sterakInitBuscadorCuentas === 'function') window.sterakInitBuscadorCuentas();
+      if (typeof window.sterakInitAjaxCuentas === 'function') window.sterakInitAjaxCuentas();
+    } catch (error) {
+      if (error.name !== 'AbortError' && actual === secuencia && !modal.hidden) {
+        estado(error.message || 'No se pudieron cargar las cuentas.', true);
+      }
+    } finally {
+      if (peticion === controlador) peticion = null;
+    }
+  }
+
+  function mostrar() {
+    if (!modal.hidden) return;
+    focoPrevio = document.activeElement;
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    cerrarBtn.focus();
+    cargar(); // obtener siempre saldos recientes, no cargar cuentas durante el inicio del Salón
+  }
+
+  abrir.addEventListener('click', mostrar);
+  modal.querySelectorAll('[data-sc-cerrar]').forEach(function (elemento) {
+    elemento.addEventListener('click', cerrar);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (modal.hidden) return;
+    if (event.key === 'Escape') { event.preventDefault(); cerrar(); return; }
+    if (event.key !== 'Tab') return;
+    const visibles = Array.from(modal.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'))
+      .filter(function (elemento) { return elemento.getClientRects().length > 0 && elemento.tabIndex !== -1; });
+    if (!visibles.length) return;
+    if (event.shiftKey && document.activeElement === visibles[0]) { event.preventDefault(); visibles[visibles.length-1].focus(); }
+    else if (!event.shiftKey && document.activeElement === visibles[visibles.length-1]) { event.preventDefault(); visibles[0].focus(); }
+  });
+})();
+
+
+/* =====================================================
+   STERAKFOOD · salon_profesional.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood | Paso 2A — Filtros y estado del Salón.
+   Este módulo SOLO consulta los botones que actualiza script.js.
+   No interpreta importes, no guarda cuentas, no imprime ni realiza cobros.
+   Se carga después del script.js original: sus listeners de mesa permanecen intactos.
+*/
+(function () {
+  'use strict';
+
+  var salon = document.getElementById('salon-pos');
+  var grilla = document.getElementById('grilla-mesas');
+  if (!salon || !grilla) return;
+
+  var filtros = Array.prototype.slice.call(salon.querySelectorAll('[data-sf-filtro-mesa]'));
+  var total = document.getElementById('sf-salon-total-mesas');
+  var ocupadas = document.getElementById('sf-salon-mesas-ocupadas');
+  var libres = document.getElementById('sf-salon-mesas-libres');
+  var visibles = document.getElementById('sf-salon-mesas-visibles');
+  var sinResultados = document.getElementById('sf-salon-sin-resultados');
+  var filtroActual = 'todas';
+  var redibujoPendiente = false;
+
+  function estaOcupada(mesa) {
+    // script.js agrega estas clases cuando la cuenta tiene productos.
+    return mesa.classList.contains('is-ocupada') || mesa.classList.contains('mesa-ocupada');
+  }
+
+  function actualizarVista() {
+    redibujoPendiente = false;
+    var mesas = grilla.querySelectorAll('button[data-mesa]');
+    var totalOcupadas = 0;
+    var totalVisibles = 0;
+    Array.prototype.forEach.call(mesas, function (mesa) {
+      var ocupada = estaOcupada(mesa);
+      if (ocupada) totalOcupadas += 1;
+      var mostrar = filtroActual === 'todas' ||
+        (filtroActual === 'ocupadas' && ocupada) ||
+        (filtroActual === 'libres' && !ocupada);
+      // hidden no modifica los eventos ni el contenido de ninguna mesa.
+      mesa.hidden = !mostrar;
+      if (mostrar) totalVisibles += 1;
+    });
+    if (total) total.textContent = String(mesas.length);
+    if (ocupadas) ocupadas.textContent = String(totalOcupadas);
+    if (libres) libres.textContent = String(mesas.length - totalOcupadas);
+    if (visibles) visibles.textContent = 'Mostrando ' + totalVisibles + ' de ' + mesas.length + ' mesas';
+    if (sinResultados) sinResultados.hidden = totalVisibles !== 0;
+  }
+
+  function programarVista() {
+    // script.js actualiza varias clases y contenidos en la misma operación.
+    // Un solo render evita cálculos redundantes y conserva la velocidad del POS.
+    if (redibujoPendiente) return;
+    redibujoPendiente = true;
+    window.requestAnimationFrame(actualizarVista);
+  }
+
+  filtros.forEach(function (boton) {
+    boton.addEventListener('click', function () {
+      filtroActual = boton.getAttribute('data-sf-filtro-mesa') || 'todas';
+      filtros.forEach(function (otro) {
+        otro.setAttribute('aria-pressed', otro === boton ? 'true' : 'false');
+      });
+      programarVista();
+    });
+  });
+
+  // Detecta actualizaciones provenientes del POS o de nuevos pedidos online.
+  // No observa el atributo hidden para evitar bucles con nuestro filtrado.
+  if (window.MutationObserver) {
+    var observador = new MutationObserver(programarVista);
+    observador.observe(grilla, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class']
+    });
+  }
+  actualizarVista();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · mesas_remotas_6f12.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 6F.12A - mostrar mesas espejo de Desktop en Web SIN copiarlas
+   al estado localStorage del POS. Bloquear clicks en mesas del espejo. */
+(function () {
+  'use strict';
+  var salon = document.getElementById('salon-pos');
+  if (!salon || (salon.hasAttribute('data-backup-url') && salon.getAttribute('data-sf12-web-shared') !== '1')) return; // solo web; Desktop nunca
+  var header = salon.querySelector('.salon-pos__header');
+  if (!header) return;
+  var aviso = document.createElement('div');
+  aviso.className = 'sf12-mensaje';
+  aviso.setAttribute('role', 'status');
+  aviso.textContent = 'Consultando mesas de Desktop…';
+  header.appendChild(aviso);
+  var remotas = Object.create(null);
+  var storageKey = 'sistemasm_salon_cuentas_v2';
+  var modalAbierto = false;
+
+  function abiertaEnWeb(numero) {
+    try {
+      var c = JSON.parse(localStorage.getItem(storageKey) || '{}')[numero];
+      return !!(c && Array.isArray(c.items) && c.items.some(function (i) { return Number(i.cantidad) > 0; }));
+    } catch (_) { return false; }
+  }
+
+  function dinero(n) {
+    var a = Number(n);
+    if (!Number.isFinite(a)) return String(n);
+    return '$' + a.toLocaleString('es-AR', {maximumFractionDigits: 2});
+  }
+
+  function detalle(numero) {
+    if (modalAbierto || !remotas[numero]) return;
+    var datos = remotas[numero];
+    var mesa = datos.mesa;
+    var lineas = [
+      'Equipo: ' + datos.etiqueta,
+      'Conexión: ' + (datos.conectada ? 'En línea' : 'Sin conexión / estado anterior'),
+      'Última actualización: ' + datos.actualizado,
+      'Mozo: ' + (mesa.mozo || 'Sin asignar'),
+      ''
+    ];
+    (mesa.items || []).forEach(function (item) {
+      lineas.push(String(item.cantidad) + 'x ' + String(item.nombre) + ' — ' + dinero(Number(item.cantidad) * Number(item.precio)));
+    });
+    lineas.push('', 'TOTAL DE REFERENCIA: ' + dinero(mesa.total),
+      '', 'SOLO CONSULTA: cobrala o modificala desde Desktop.');
+    if (abiertaEnWeb(numero)) lineas.unshift('ATENCIÓN: esta mesa también tiene datos locales en Web. No operes ambas versiones a la vez.', '');
+    if (window.Swal && window.Swal.fire) {
+      modalAbierto = true;
+      window.Swal.fire({title: 'Mesa ' + numero + ' · Desktop', text: lineas.join('\n'),
+        confirmButtonText: 'Cerrar', width: '480px',
+        background: 'var(--card-bg)', color: 'var(--text-color)'}).finally(function () {modalAbierto = false;});
+    } else window.alert(lineas.join('\n'));
+  }
+
+  function marcar() {
+    Array.prototype.forEach.call(salon.querySelectorAll('button[data-mesa]'), function (boton) {
+      var numero = String(boton.getAttribute('data-mesa'));
+      var info = remotas[numero];
+      boton.classList.toggle('sf12-desktop', !!info);
+      boton.classList.toggle('sf12-conflicto', !!info && abiertaEnWeb(numero));
+      if (info) {
+        boton.setAttribute('data-sf12-etiqueta', (info.conectada ? 'DESKTOP' : 'DESKTOP SIN CONEXIÓN') + ' · ' + dinero(info.mesa.total));
+        boton.setAttribute('title', 'Mesa ocupada en Desktop: solo consulta; abrir para ver detalle');
+      } else if (boton.hasAttribute('data-sf12-etiqueta')) {
+        boton.removeAttribute('data-sf12-etiqueta');
+        boton.removeAttribute('title');
+      }
+    });
+  }
+
+  function actualizar(data) {
+    if (!data || data.status !== 'ok' || !Array.isArray(data.dispositivos)) throw Error('Datos de sincronización inválidos');
+    var entradas = Object.create(null), repetidas = 0, stale = 0;
+    data.dispositivos.forEach(function (d) {
+      if (!d || !d.mesas) return;
+      Object.keys(d.mesas).forEach(function (numero) {
+        var mesa = d.mesas[numero];
+        if (!mesa || !Array.isArray(mesa.items) || mesa.items.length === 0) return;
+        if (entradas[numero]) {repetidas++; return;}
+        entradas[numero] = {mesa: mesa, etiqueta: d.etiqueta || 'PC', conectado: !!d.conectada,
+          conectada: !!d.conectada, actualizado: d.actualizado || '?'};
+        if (!d.conectada) stale++;
+      });
+    });
+    remotas = entradas;
+    marcar();
+    var cantidad = Object.keys(entradas).length;
+    var conflictosWeb = Object.keys(entradas).filter(abiertaEnWeb).length;
+    aviso.textContent = cantidad ? 'Desktop: ' + cantidad + ' mesa(s) · solo consulta' +
+      (stale ? ' · ' + stale + ' sin conexión' : '') +
+      (conflictosWeb || repetidas ? ' · ATENCIÓN: ' + (conflictosWeb + repetidas) + ' conflicto(s)' : '')
+      : 'Desktop: sin mesas abiertas sincronizadas';
+    aviso.classList.toggle('sf12-alerta', !!(conflictosWeb || repetidas || stale));
+  }
+
+  function consultar() {
+    if (document.hidden) return;
+    fetch('/salon/api/mesas-desktop-6f12/', {credentials:'same-origin', cache:'no-store'})
+      .then(function (res) {return res.json().catch(function(){return {};}).then(function(d) {
+        if (!res.ok) throw Error(d.error || 'HTTP ' + res.status);
+        return d;
+      });})
+      .then(actualizar)
+      .catch(function(error) {aviso.textContent = 'Desktop: sincronización no disponible (' + error.message + ')';
+        aviso.classList.add('sf12-alerta');});
+  }
+
+  salon.addEventListener('click', function (e) {
+    var boton = e.target.closest && e.target.closest('button[data-mesa]');
+    if (!boton) return;
+    var numero = String(boton.getAttribute('data-mesa'));
+    if (!remotas[numero]) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    detalle(numero);
+  }, true);
+
+  var rapida = document.getElementById('input-mesa-rapida');
+  if (rapida) rapida.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var numero = String(Number(rapida.value));
+    if (!remotas[numero]) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    detalle(numero);
+  }, true);
+  var observer;
+  if (window.MutationObserver) {
+    var grid = document.getElementById('grilla-mesas');
+    if (grid) {
+      observer = new MutationObserver(function() { marcar(); });
+      observer.observe(grid, {childList:true, subtree:true});
+    }
+  }
+  consultar();
+  setInterval(consultar, 15000);
+})();
+
+
+/* =====================================================
+   STERAKFOOD · dashboard_navegacion.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/*
+ * STERAKFOOD / Dashboard: navegación de secciones.
+ *
+ * Por qué existe: los accesos administrativos antes ocupaban la misma barra que
+ * Salón, Pedidos y Cuentas. Este módulo mantiene los IDs históricos y la función
+ * global abrirTab(), pero aísla la navegación del script del menú público.
+ * No hace llamadas al servidor ni interviene en ventas, pagos o pedidos.
+ */
+(function () {
+    'use strict';
+
+    var nav = document.getElementById('sf-panel-nav');
+    if (!nav) return;
+
+    var panel = document.querySelector('.sf-dash-panel');
+    var more = document.getElementById('sf-panel-nav-more');
+    var toggle = document.getElementById('sf-panel-nav-toggle');
+    var menu = document.getElementById('sf-panel-nav-menu');
+    var STORAGE_KEY = 'tabDashboardActiva';  // Compatibilidad con enlaces de Salón.
+
+    function cerrarMenu(devolverFoco) {
+        menu.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+        if (devolverFoco) toggle.focus();
+    }
+
+    function abrirMenu() {
+        menu.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+    }
+
+    function existeTab(nombre) {
+        var tab = document.getElementById('tab-' + nombre);
+        return Boolean(tab && panel.contains(tab));
+    }
+
+    // Es público porque los enlaces y acciones existentes llaman a abrirTab().
+    // Si un parámetro ?tab= está mal, no escondemos todas las secciones.
+    window.sterakPanelNavAbrir = function (nombre) {
+        if (!existeTab(nombre)) return false;
+
+        panel.querySelectorAll('.tab-content').forEach(function (tab) {
+            tab.style.display = tab.id === 'tab-' + nombre ? 'block' : 'none';
+        });
+        nav.querySelectorAll('.panel-tab-btn, .sf-panel-nav__subitem').forEach(function (item) {
+            var activa = item.id === 'btn-tab-' + nombre;
+            item.classList.toggle('active', activa);
+            if (item.tagName === 'BUTTON') item.setAttribute('aria-current', activa ? 'page' : 'false');
+        });
+
+        var actual = document.getElementById('btn-tab-' + nombre);
+        toggle.classList.toggle('is-section-active', Boolean(actual && menu.contains(actual)));
+        cerrarMenu(false);
+        try { window.localStorage.setItem(STORAGE_KEY, nombre); }
+        catch (error) { /* Navegar debe seguir funcionando con almacenamiento bloqueado. */ }
+        return true;
+    };
+
+    toggle.addEventListener('click', function () {
+        if (menu.hidden) abrirMenu();
+        else cerrarMenu(false);
+    });
+
+    document.addEventListener('click', function (event) {
+        if (!more.contains(event.target)) cerrarMenu(false);
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !menu.hidden) cerrarMenu(true);
+    });
+
+    // Prioridades: enlace ?tab= (desde Salón) > pestaña recordada > Inicio.
+    var urlTab = new URLSearchParams(window.location.search).get('tab');
+    var recordada = null;
+    try { recordada = window.localStorage.getItem(STORAGE_KEY); }
+    catch (error) { /* Navegación normal sin almacenamiento. */ }
+    var inicial = existeTab(urlTab) ? urlTab : (existeTab(recordada) ? recordada : 'inicio');
+    // Reutilizamos el nombre usado por los accesos existentes sin modificar
+    // el script global de la web pública (miles de líneas con otras funciones).
+    // Solo se reemplaza en la página del Dashboard.
+    window.abrirTab = window.sterakPanelNavAbrir;
+    window.sterakPanelNavAbrir(inicial);
+})();
+
+
+/* =====================================================
+   STERAKFOOD · herramientas_6f4.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 6F.8 — Configuración directa, sin pestañas ni botones repetidos.
+ * Reubica los nodos EXISTENTES: sus eventos, datos, CSRF y guardado se conservan.
+ * No crea formularios alternativos ni cambia endpoints.
+ */
+(function () {
+  'use strict';
+  function iniciar() {
+    const tab = document.getElementById('tab-config');
+    if (!tab || tab.dataset.sf68Listo === '1') return;
+    const central = document.getElementById('sm-herramientas-central');
+    const grid = central && central.querySelector('.sm-herramientas-central__grid');
+    const config = document.getElementById('sm-ajustes-sistema');
+    const operaciones = tab.querySelector('.sm-herramientas-operaciones');
+    const impresoras = document.getElementById('sm-impresoras-panel');
+    const ayuda = config && config.querySelector('.config-ayuda-v2');
+    const cabecera = central && central.querySelector('.sm-herramientas-central__titulo');
+    if (!central || !grid || !config || !operaciones || !impresoras || !ayuda || !cabecera) return;
+    const acciones = Array.from(grid.children);
+    const grupos = Array.from(config.children).filter(el => el.classList.contains('config-grupo'));
+    if (acciones.length !== 9 || grupos.length !== 5 ||
+        !acciones[0].matches('[data-salon-tool-open="catalogo"]') ||
+        !acciones[1].matches('[data-salon-tool-open="mozos"]') ||
+        !acciones[2].matches('[data-salon-tool-open="importar"]')) {
+      console.warn('SterakFood 6F8: estructura desconocida. No se altera Configuración.');
+      return;
+    }
+    const titulo = cabecera.querySelector('h2');
+    if (titulo) titulo.textContent = 'Configuración';
+    const descripcion = cabecera.querySelector('p');
+    if (descripcion) descripcion.textContent = 'Los ajustes de tu restaurante, sin pasos de más.';
+    const kicker = cabecera.querySelector('.categoria-kicker');
+    if (kicker) kicker.textContent = 'STERAKFOOD';
+
+    // Un solo recorrido de lectura. No hay una barra con cinco pestañas que
+    // luego obligue a presionar otros botones para acceder a las funciones.
+    let contenedor = config.querySelector('.sf65-paneles');
+    const navAnterior = config.querySelector('.sf65-nav');
+    if (navAnterior) navAnterior.remove();
+    if (!contenedor) {
+      contenedor = document.createElement('div');
+      config.prepend(contenedor);
+    }
+    contenedor.className = 'sf68-grupos';
+    contenedor.replaceChildren();
+    const headerSistema = config.querySelector('.config-sistema__header');
+    if (headerSistema) headerSistema.hidden = true;
+    const estadoGuardado = document.getElementById('config-estado-guardado');
+    if (estadoGuardado) {
+      let estado = config.querySelector('.sf65-estado');
+      if (!estado) { estado = document.createElement('div'); estado.className = 'sf65-estado'; }
+      estado.appendChild(estadoGuardado);
+      contenedor.before(estado);
+    }
+    function grupo(id, nombre, descripcion, plegado) {
+      const sección = document.createElement(plegado ? 'details' : 'section');
+      sección.className = 'sf68-grupo';
+      sección.id = id;
+      if (plegado) {
+        const summary = document.createElement('summary');
+        summary.className = 'sf68-encabezado';
+        summary.textContent = nombre + ' · ' + descripcion;
+        sección.appendChild(summary);
+      } else {
+        const head = document.createElement('div'); head.className = 'sf68-encabezado';
+        const h = document.createElement('h3'); h.textContent = nombre;
+        const p = document.createElement('p'); p.textContent = descripcion;
+        head.append(h, p);
+        sección.appendChild(head);
+      }
+      contenedor.appendChild(sección);
+      return sección;
+    }
+    function accesos(destino, items) {
+      const fila = document.createElement('div'); fila.className = 'sf68-accesos';
+      items.filter(Boolean).forEach(el => fila.appendChild(el));
+      if (fila.children.length) destino.appendChild(fila);
+    }
+    const operacion = grupo('sf68-operacion', 'Operación', 'Pedidos, caja, mesas y precios', false);
+    accesos(operacion, [acciones[0], acciones[6]]);
+    operacion.append(grupos[0], grupos[4]);
+    const aviso = document.createElement('details'); aviso.className = 'sf68-ayuda';
+    const avisoTexto = document.createElement('summary'); avisoTexto.textContent = 'Pedidos web sin Internet';
+    aviso.append(avisoTexto, grupos[1], ayuda); operacion.appendChild(aviso);
+
+    const menu = grupo('sf68-menu', 'Menú y apariencia', 'Productos QR, promociones y marca', false);
+    accesos(menu, [acciones[4], acciones[7]]);
+    menu.append(grupos[2], grupos[3]);
+
+    const impresion = grupo('sf68-impresoras', 'Impresoras', 'Caja, cocina y barra', false);
+    impresion.appendChild(impresoras); // Único acceso a la configuración existente.
+
+    const avanzado = grupo('sf68-avanzado', 'Avanzado', 'Respaldos, importación y fiscal', true);
+    const backup = operaciones.querySelector('a[href*="backup"]');
+    accesos(avanzado, [acciones[2], acciones[5], backup]);
+    if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+      const sync = document.createElement('a');
+      sync.href = '/desktop/sync-6e/';
+      sync.className = 'sf68-link-extra';
+      sync.textContent = 'Sincronización offline';
+      avanzado.appendChild(sync);
+    }
+    // El control de cierre de caja se encuentra en Salón: no se duplica aquí.
+    grid.hidden = true;
+    operaciones.hidden = true;
+    tab.dataset.sf68Listo = '1';
+    tab.classList.add('sf64-herramientas','sf65-ajustes','sf68-ajustes');
+    // Compatibilidad con enlaces anteriores: abrir sección específica sin tabs.
+    function abrirHash() {
+      const id = location.hash;
+      const target = id === '#sm-impresoras-panel' || id === '#sf65-impresion' ? impresion :
+                     id === '#sf65-avanzado' ? avanzado : null;
+      if (target === avanzado) avanzado.open = true;
+      if (target && tab.offsetParent !== null) target.scrollIntoView({block:'nearest'});
+    }
+    window.addEventListener('hashchange', abrirHash);
+    abrirHash();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  else iniciar();
+}());
+
+
+/* =====================================================
+   STERAKFOOD · impresoras_6f3.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 6F3. Detecta colas de Windows SOLO en el equipo que abre el navegador.
+ * La web de Render no puede consultar el hardware del servidor.
+ * Sin agente local, se pueden escribir nombres Windows o IP manualmente.
+ */
+(function () {
+  'use strict';
+  const MODOS = ['caja', 'cocina', 'barra'];
+  const URL = 'http://127.0.0.1:8765/desktop/operaciones/impresoras/detectadas/';
+  function actualizar(form) {
+    MODOS.forEach((sector) => {
+      const modo = form.elements[sector + '_modo'];
+      if (!modo) return;
+      form.querySelectorAll('[data-sf6f3-sector="' + sector + '"]').forEach((el) => {
+        el.hidden = el.dataset.sf6f3Mostrar !== modo.value;
+      });
+    });
+  }
+  function detectadas(form, impresoras) {
+    MODOS.forEach((sector) => {
+      const select = form.querySelector('[data-sf6f3-select="' + sector + '"]');
+      if (!select) return;
+      const input = form.elements[sector + '_windows'];
+      const actual = input ? input.value : '';
+      select.replaceChildren();
+      const vacio = new Option(impresoras.length ? 'Seleccionar impresora instalada…' : 'No se encontraron impresoras', '');
+      select.add(vacio);
+      let encontrado = false;
+      impresoras.forEach((p) => {
+        const nombre = String(p.nombre || '').slice(0, 120);
+        if (!nombre) return;
+        const texto = nombre + ' · ' + (p.conexion || 'Windows');
+        const opcion = new Option(texto, nombre);
+        select.add(opcion);
+        if (nombre === actual) encontrado = true;
+      });
+      if (actual && !encontrado) select.add(new Option(actual + ' (configurada)', actual));
+      if (actual) select.value = actual;
+      select.onchange = () => { if (input && select.value) input.value = select.value; };
+    });
+  }
+  window.SterakPrinter6F3 = {refresh: actualizar};
+  function init() {
+    document.querySelectorAll('#sm-impresoras-form, #op-impresoras-form, #sf6f3-desktop-form').forEach((form) => {
+      MODOS.forEach((s) => form.elements[s + '_modo']?.addEventListener('change', () => actualizar(form)));
+      actualizar(form);
+      const btn = form.querySelector('[data-sf6f3-buscar]');
+      const aviso = form.querySelector('[data-sf6f3-estado]');
+      if (!btn) return;
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        if (aviso) aviso.textContent = 'Buscando impresoras instaladas en esta PC…';
+        try {
+          const resp = await fetch(URL, {method: 'GET', mode: 'cors', credentials: (location.hostname === '127.0.0.1' || location.hostname === 'localhost') ? 'same-origin' : 'omit', cache: 'no-store'});
+          const info = await resp.json();
+          if (!resp.ok || !info.ok) throw new Error(info.mensaje || 'No se pudo consultar Windows.');
+          detectadas(form, Array.isArray(info.impresoras) ? info.impresoras : []);
+          if (aviso) aviso.textContent = (info.impresoras || []).length + ' impresoras instaladas encontradas. ' + (info.advertencia || '');
+        } catch (err) {
+          if (aviso) aviso.textContent = 'No se pudo conectar con SterakFood Desktop en esta PC. Abrilo o ingresá el nombre / IP manualmente.';
+        } finally { btn.disabled = false; }
+      });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · impresoras_6f6.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 6F.6 — Vista de impresión compacta, sin alterar el guardado ni la API.
+ * Conserva los elementos con name y data-sf6f3-* para compatibilidad 6F.3.
+ */
+(function () {
+  'use strict';
+  const SECTORES = [
+    ['caja', 'Caja', 'Ticket para el cliente'],
+    ['cocina', 'Cocina', 'Comanda sin precios'],
+    ['barra', 'Barra', 'Opcional'],
+  ];
+  function element(tag, cls, contenido) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (contenido) node.textContent = contenido;
+    return node;
+  }
+  function cambiarEtiqueta(label, text) {
+    if (!label) return;
+    for (const node of label.childNodes) {
+      if (node.nodeType === 3 && node.textContent.trim()) {
+        node.textContent = text;
+        return;
+      }
+    }
+  }
+  function preparar(form) {
+    if (!form || form.dataset.sf66Ready === '1') return;
+    // No crear un formulario nuevo: reubicamos los controles que ya guarda Django.
+    if (!SECTORES.every(([sector]) => form.elements[sector + '_modo'])) return;
+    form.dataset.sf66Ready = '1';
+    form.classList.add('sf66-ready');
+    const tools = form.querySelector('.sf6f3-tools');
+    if (tools) {
+      tools.classList.add('sf66-tools');
+      const button = tools.querySelector('[data-sf6f3-buscar]');
+      if (button) button.textContent = 'Detectar impresoras de Windows';
+      const output = tools.querySelector('[data-sf6f3-estado]');
+      if (output) output.textContent = 'USB, red o Wi-Fi instaladas en esta computadora';
+    }
+    const general = form.elements.ancho_ticket?.closest('label');
+    let ultimaTarjeta = null;
+    SECTORES.forEach(([sector, nombre, descripcion]) => {
+      const modo = form.elements[sector + '_modo'];
+      const modoLabel = modo?.closest('label');
+      if (!modoLabel) return;
+      const labels = Array.from(form.querySelectorAll('[data-sf6f3-sector="' + sector + '"]'));
+      const card = element('section', 'sf66-card');
+      card.dataset.sf66Sector = sector;
+      const titulo = element('div', 'sf66-card-title');
+      titulo.append(element('strong', '', nombre), element('small', '', descripcion));
+      const body = element('div', 'sf66-card-body');
+      const target = element('div', 'sf66-card-target');
+      cambiarEtiqueta(modoLabel, 'Conexión');
+      modo.querySelectorAll('option').forEach((opt) => {
+        if (opt.value === 'windows') opt.textContent = 'Impresora de Windows';
+        if (opt.value === 'tcp') opt.textContent = 'Conectar por IP';
+        if (opt.value === 'off') opt.textContent = 'Sin impresora';
+      });
+      body.append(modoLabel, target);
+      labels.forEach((label) => {
+        if (label.dataset.sf6f3Mostrar === 'tcp') cambiarEtiqueta(label, 'Dirección IP · puerto 9100');
+        else if (label.querySelector('select')) cambiarEtiqueta(label, 'Elegí la impresora');
+        else cambiarEtiqueta(label, 'Nombre exacto de Windows');
+        target.append(label);
+      });
+      const manual = labels.find((el) => Boolean(el.querySelector('input[name="' + sector + '_windows"]')));
+      if (manual) {
+        manual.classList.add('sf66-manual');
+        const toggle = element('button', 'sf66-manual-toggle', '¿No aparece? Escribir nombre');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.addEventListener('click', () => {
+          const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+          toggle.setAttribute('aria-expanded', String(expanded));
+          toggle.textContent = expanded ? 'Ocultar nombre manual' : '¿No aparece? Escribir nombre';
+          refrescar(form);
+          if (expanded) manual.querySelector('input')?.focus();
+        });
+        target.append(toggle);
+      }
+      const hint = element('p', 'sf66-off-hint', 'No se enviarán trabajos a este destino.');
+      target.append(hint);
+      card.append(titulo, body);
+      if (ultimaTarjeta) ultimaTarjeta.after(card);
+      else if (tools) tools.after(card);
+      else form.prepend(card);
+      ultimaTarjeta = card;
+      modo.addEventListener('change', () => refrescar(form));
+    });
+    if (general) {
+      general.classList.add('sf66-general');
+      cambiarEtiqueta(general, 'Ancho del ticket');
+    }
+    // Formulario web: el agente SM antiguo queda invisible, pero su elemento
+    // permanece en DOM porque el JS heredado sigue registrando su listener.
+    const modal = form.closest('#sm-impresoras-dialogo');
+    if (modal) {
+      const subtitle = modal.querySelector('.sm-impresoras__cabecera p');
+      if (subtitle) subtitle.textContent = 'Caja, cocina y barra. Elegí cómo se conecta cada impresora.';
+    }
+    refrescar(form);
+  }
+  function refrescar(form) {
+    if (!form || form.dataset.sf66Ready !== '1') return;
+    SECTORES.forEach(([sector]) => {
+      const modo = form.elements[sector + '_modo'];
+      const card = form.querySelector('[data-sf66-sector="' + sector + '"]');
+      if (!modo || !card) return;
+      card.dataset.sf66Mode = modo.value;
+      const manual = card.querySelector('.sf66-manual');
+      const btn = card.querySelector('.sf66-manual-toggle');
+      card.querySelectorAll('[data-sf6f3-sector]').forEach((label) => {
+        let visible = label.dataset.sf6f3Mostrar === modo.value;
+        if (label === manual) visible = visible && btn?.getAttribute('aria-expanded') === 'true';
+        label.hidden = !visible;
+        label.style.display = visible ? '' : 'none';
+        label.querySelectorAll('input,select').forEach((input) => {
+          // Solo afecta a los campos visuales. No deshabilitamos inputs,
+          // para conservar sus valores al cambiar de método de conexión.
+          input.setAttribute('aria-hidden', visible ? 'false' : 'true');
+          input.tabIndex = visible ? 0 : -1;
+        });
+      });
+      if (btn) btn.hidden = modo.value !== 'windows';
+      const hint = card.querySelector('.sf66-off-hint');
+      if (hint) hint.hidden = modo.value !== 'off';
+    });
+    // El detector de Windows no aporta nada si todos usan IP o están apagados.
+    const tools = form.querySelector('.sf66-tools');
+    if (tools) tools.hidden = !SECTORES.some(([sector]) => form.elements[sector + '_modo']?.value === 'windows');
+  }
+  function init() {
+    ['sm-impresoras-form', 'sf6f3-desktop-form'].forEach((id) => preparar(document.getElementById(id)));
+    // 6F.3 llama refresh() después de cargar valores desde la API web.
+    if (window.SterakPrinter6F3 && !window.SterakPrinter6F3.sf66Wrapped) {
+      const anterior = window.SterakPrinter6F3.refresh;
+      window.SterakPrinter6F3.refresh = function(form) {
+        if (typeof anterior === 'function') anterior(form);
+        refrescar(form);
+      };
+      window.SterakPrinter6F3.sf66Wrapped = true;
+    }
+  }
+  window.SterakPrinter6F6 = {refresh:refrescar};
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · impresoras_modal_6f11.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 6F.11 - impresoras en modal compartido (Render y Desktop).
+   Reutiliza la pagina y los endpoints existentes; NO modifica impresion ni ventas.
+*/
+(function () {
+  'use strict';
+  const MODAL_ID = 'sterak-printer-modal-6f11';
+  let modal, frame, closeBtn, lastFocus, oldOverflow;
+
+  function isPrinterLink(anchor) {
+    if (!anchor || !anchor.href) return false;
+    let url;
+    try { url = new URL(anchor.href, location.href); } catch (_) { return false; }
+    if (url.origin !== location.origin) return false;
+    return url.pathname.replace(/\/+$/, '/') === '/dashboard/impresoras/' ||
+           url.pathname.replace(/\/+$/, '/') === '/desktop/operaciones/impresoras/';
+  }
+
+  function ensureModal() {
+    if (modal) return;
+    modal = document.createElement('div');
+    modal.id = MODAL_ID;
+    modal.hidden = true;
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', MODAL_ID + '-title');
+    modal.innerHTML =
+      '<div class="sf11-modal-scrim"></div>' +
+      '<div class="sf11-modal-window">' +
+      ' <header class="sf11-modal-head">' +
+      '  <div id="' + MODAL_ID + '-title"><strong>Impresoras</strong><span>Caja · Cocina · Barra</span></div>' +
+      '  <button type="button" class="sf11-modal-close" aria-label="Cerrar impresoras">Cerrar ×</button>' +
+      ' </header>' +
+      ' <iframe class="sf11-modal-frame" title="Configuración de impresoras" loading="eager"></iframe>' +
+      '</div>';
+    document.body.appendChild(modal);
+    frame = modal.querySelector('iframe');
+    closeBtn = modal.querySelector('.sf11-modal-close');
+    closeBtn.addEventListener('click', closeModal);
+    frame.addEventListener('load', function () {
+      try {
+        frame.contentWindow.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
+        });
+      } catch (_) { /* no-op */ }
+      // Siempre se carga desde el MISMO origen. No accede a ningún servidor ajeno.
+      try {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.head) return;
+        if (doc.getElementById('sf11-embedded-style')) return;
+        const style = doc.createElement('style');
+        style.id = 'sf11-embedded-style';
+        style.textContent =
+          '.sf9-header{display:none!important}' +
+          '.sf9-wrap{max-width:none!important;margin:0!important;padding:10px 14px 20px!important}' +
+          '.sf9-main{margin-top:0!important}' +
+          'body{min-height:0!important}' +
+          '@media(max-width:680px){.sf9-wrap{padding:8px!important}}';
+        doc.head.appendChild(style);
+      } catch (_) { /* El formulario sigue siendo accesible aunque falle la mejora visual. */ }
+    });
+  }
+
+  function openModal(href, opener) {
+    ensureModal();
+    if (!modal.hidden) return;
+    lastFocus = opener || document.activeElement;
+    oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const url = new URL(href, location.href);
+    // El destino es el formulario existente de este mismo servidor.
+    url.searchParams.set('modal', '1');
+    frame.src = url.toString();
+    modal.hidden = false;
+    closeBtn.focus();
+  }
+
+  function closeModal() {
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    document.body.style.overflow = oldOverflow === undefined ? '' : oldOverflow;
+    // Liberar la pagina interna; cerrar el modal no manda ninguna solicitud POST.
+    frame.removeAttribute('src');
+    if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+  }
+
+  document.addEventListener('click', function (event) {
+    const anchor = event.target.closest && event.target.closest('a[href]');
+    if (!isPrinterLink(anchor) || event.defaultPrevented) return;
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+    event.preventDefault();
+    const details = anchor.closest('details[open]');
+    if (details) details.open = false;
+    openModal(anchor.href, anchor);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (!modal || modal.hidden) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
+    // En el contenedor solo existe el boton de cerrar; la navegacion del
+    // formulario queda dentro del iframe sin interferir con Salón.
+  });
+})();
+
+
+/* =====================================================
+   STERAKFOOD · configuracion_operativa_4a.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* Ajustes operativos por restaurante: mesas, mozos e impresoras.
+   Utiliza rutas y validaciones existentes. NO accede a ventas ni tickets. */
+(function () {
+  'use strict';
+  const raiz = document.getElementById('sf-operacion');
+  if (!raiz) return;
+  const csrf = document.querySelector('#sf-op-csrf input[name="csrfmiddlewaretoken"]')?.value || '';
+  const cabeceras = {'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest'};
+  const mensaje = (id, texto, error) => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = texto || ''; el.dataset.error = error ? '1' : '0'; }
+  };
+  const leer = async (res) => {
+    // Un error en servidor nunca debe producir que desaparezcan los datos locales.
+    const info = await res.json().catch(() => ({}));
+    if (!res.ok || info.status !== 'ok') throw new Error(info.mensaje || 'No se pudo completar la operación.');
+    return info;
+  };
+
+  document.getElementById('op-mesas-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const numero = Number(form.elements.numero_mesas_visibles.value);
+      if (!Number.isInteger(numero) || numero < 1 || numero > 200) throw new Error('Elegí entre 1 y 200 mesas.');
+      await leer(await fetch(raiz.dataset.mesasUrl, {method: 'POST', credentials: 'same-origin', headers: {...cabeceras, 'Content-Type': 'application/json'}, body: JSON.stringify({numero_mesas_visibles: numero})}));
+      mensaje('op-mesas-estado', 'Guardado. Volvé a Salón para ver la nueva grilla.', false);
+    } catch(e) { mensaje('op-mesas-estado', e.message, true); }
+    finally {btn.disabled = false;}
+  });
+
+  const lista = document.getElementById('op-mozos-lista');
+  const actualizarTotal = () => {
+    document.getElementById('op-mozos-total').textContent = lista.querySelectorAll('li[data-mozo-id]').length + ' registrados';
+  };
+  document.getElementById('op-mozos-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const nombre = form.elements.nombre.value.trim();
+    if (nombre.length < 2) return mensaje('op-mozos-estado', 'Escribí el nombre completo.', true);
+    const btn = form.querySelector('button[type="submit"]');btn.disabled = true;
+    try {
+      const fd = new FormData(); fd.set('nombre', nombre);
+      const r = await leer(await fetch(raiz.dataset.mozosAgregar, {method:'POST', credentials:'same-origin', headers:cabeceras, body:fd}));
+      const item = document.createElement('li'); item.dataset.mozoId = String(r.mozo.id);
+      const texto = document.createElement('span'); const id = document.createElement('b');id.textContent = r.mozo.id + '. ';texto.append(id,document.createTextNode(r.mozo.nombre));
+      const borrar = document.createElement('button');borrar.type='button';borrar.className='sf-op__btn sf-op__btn--discreto';borrar.dataset.mozoEliminar=r.mozo.id;borrar.textContent='Quitar';
+      item.append(texto,borrar);lista.append(item);form.reset();actualizarTotal();
+      mensaje('op-mozos-estado', 'Mozo agregado. Aparecerá en Salón al volver a abrirlo.',false);
+      form.elements.nombre.focus();
+    } catch(e) {mensaje('op-mozos-estado',e.message,true);}
+    finally {btn.disabled=false;}
+  });
+  lista.addEventListener('click', async (event) => {
+    const btn=event.target.closest('button[data-mozo-eliminar]');if(!btn)return;
+    const id=btn.dataset.mozoEliminar;
+    if(!window.confirm('¿Quitar este mozo de la lista?'))return;
+    btn.disabled=true;
+    try {
+      const url=raiz.dataset.mozosEliminarPatron.replace('999999',encodeURIComponent(id));
+      await leer(await fetch(url,{method:'POST',credentials:'same-origin',headers:cabeceras}));
+      btn.closest('li').remove();actualizarTotal();mensaje('op-mozos-estado','Mozo quitado.',false);
+    }catch(e){btn.disabled=false;mensaje('op-mozos-estado',e.message,true);}
+  });
+
+  const impresoras = document.getElementById('op-impresoras-form');
+  if (!impresoras) return; // 6F8: se usa la configuración unificada de impresoras del panel.
+  async function cargarImpresoras(){
+    try {
+      const info = await leer(await fetch(raiz.dataset.impresorasGet,{credentials:'same-origin'}));
+      const c=info.configuracion;
+      for(const campo of ['caja_modo','caja_windows','caja_ip','cocina_modo','cocina_windows','ip_cocina','barra_modo','barra_windows','ip_barra','ancho_ticket']){
+        if(impresoras.elements[campo]) impresoras.elements[campo].value = c[campo] ?? '';
+      }
+      if(window.SterakPrinter6F3)window.SterakPrinter6F3.refresh(impresoras);
+      document.getElementById('op-impresoras-conexion').textContent = c.vinculada?'PC vinculada':'Sin vincular';
+    }catch(e){mensaje('op-impresoras-estado',e.message,true);document.getElementById('op-impresoras-conexion').textContent='Sin datos';}
+  }
+  impresoras.addEventListener('submit',async(event)=>{
+    event.preventDefault(); const btn=impresoras.querySelector('button[type="submit"]');btn.disabled=true;
+    try{
+      const c={};for(const k of ['caja_modo','caja_windows','caja_ip','cocina_modo','cocina_windows','ip_cocina','barra_modo','barra_windows','ip_barra','ancho_ticket'])c[k]=impresoras.elements[k].value.trim();
+      const info=await leer(await fetch(raiz.dataset.impresorasPost,{method:'POST',credentials:'same-origin',headers:{...cabeceras,'Content-Type':'application/json'},body:JSON.stringify(c)}));
+      mensaje('op-impresoras-estado',info.mensaje||'Guardado.',false);
+    }catch(e){mensaje('op-impresoras-estado',e.message,true);}finally{btn.disabled=false;}
+  });
+  document.getElementById('op-descargar-vinculo').addEventListener('click',async(event)=>{
+    const btn=event.currentTarget;
+    if(!window.confirm('¿Generar una nueva vinculación? La anterior dejará de funcionar.'))return;
+    btn.disabled=true;
+    try{
+      const info=await leer(await fetch(raiz.dataset.impresorasVincular,{method:'POST',credentials:'same-origin',headers:cabeceras}));
+      const texto=JSON.stringify(info.archivo,null,2);
+      const blob=new Blob([texto],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=info.nombre_archivo||'VINCULAR_IMPRESORA_STERAKFOOD.json';document.body.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      mensaje('op-impresoras-estado','Vinculación descargada. Guardá el archivo fuera del repositorio.',false);
+      document.getElementById('op-impresoras-conexion').textContent='Nueva vinculación creada';
+    }catch(e){mensaje('op-impresoras-estado',e.message,true);}finally{btn.disabled=false;}
+  });
+  cargarImpresoras();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · fiscal_historial_5j.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+(function(){'use strict';
+  document.querySelectorAll('form.sf5j-recuperar').forEach(form=>form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(!window.confirm('¿Consultar el comprobante en ARCA SIN reenviar ni emitir?'))return;
+    const boton=form.querySelector('button'); boton.disabled=true;
+    try {
+      const csrf=form.querySelector('[name=csrfmiddlewaretoken]').value;
+      const r=await fetch(form.action,{method:'POST',headers:{'X-CSRFToken':csrf},credentials:'same-origin'});
+      const d=await r.json();
+      alert(d.mensaje||d.estado||'Consulta completada.');
+      if(r.ok)window.location.reload();
+    }catch(_){alert('No se pudo consultar ARCA. No se reenvió el comprobante.');}
+    finally {boton.disabled=false;}
+  }));
+})();
+
+
+/* =====================================================
+   STERAKFOOD · impresoras_unificadas.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 6F.9 R2. Misma experiencia Web y Desktop, sin guardar dos veces. */
+(function(){
+  'use strict';
+  const url='http://127.0.0.1:8765/desktop/operaciones/impresoras/detectadas/';
+  document.querySelectorAll('[data-sf9-row]').forEach(function(row){
+    const mode=row.querySelector('[data-sf9-method]');
+    if(!mode) return;
+    function refresh(){
+      row.querySelectorAll('[data-sf9-kind]').forEach(el=>{el.hidden=el.dataset.sf9Kind!==mode.value;});
+      const test=row.querySelector('.sf9-testbutton');
+      if(test) test.disabled=mode.value==='off';
+    }
+    mode.addEventListener('change',refresh);refresh();
+  });
+  document.querySelectorAll('.sf9-testbutton').forEach(button=>{
+    button.addEventListener('click',e=>{
+      if(!window.confirm('¿Enviar UNA prueba NO FISCAL a la impresora ya guardada de este sector?'))e.preventDefault();
+    });
+  });
+  const btn=document.getElementById('sf9-detect');
+  if(!btn)return;
+  btn.addEventListener('click',async()=>{
+    btn.disabled=true;
+    const status=document.getElementById('sf9-detect-msg');
+    status.textContent='Consultando impresoras instaladas en esta PC...';
+    try{
+      const local=(location.hostname==='127.0.0.1'||location.hostname==='localhost');
+      const resp=await fetch(url,{method:'GET',mode:'cors',credentials:local?'same-origin':'omit',cache:'no-store'});
+      const data=await resp.json();
+      if(!resp.ok||!data.ok)throw new Error('El agente local no respondió.');
+      const list=document.getElementById('sf9-win-printers');
+      list.replaceChildren();
+      (Array.isArray(data.impresoras)?data.impresoras:[]).forEach(p=>{
+        if(!p.nombre)return;
+        const opt=document.createElement('option');opt.value=p.nombre;opt.label=p.conexion||'Windows';list.appendChild(opt);
+      });
+      status.textContent=list.children.length+' impresoras detectadas. Escribí o elegí el nombre en cada fila.';
+    }catch(err){
+      status.textContent='No se pudo acceder a Desktop desde este navegador. Ingresá el nombre Windows o IP manualmente.';
+    }finally{btn.disabled=false;}
+  });
+}());
+
+
+/* =====================================================
+   STERAKFOOD · marca_rapida.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+(() => {
+  'use strict';
+  const get = id => document.getElementById(id);
+  const name = get('sf-nombre');
+  const primary = get('sf-principal');
+  const secondary = get('sf-secundario');
+  const accent = get('sf-acento');
+  const preview = get('sf-preview');
+  const title = get('sf-preview-nombre');
+  if (!name || !primary || !secondary || !accent || !preview || !title) return;
+
+  function refresh() {
+    preview.style.setProperty('--sf-principal', primary.value);
+    preview.style.setProperty('--sf-secundario', secondary.value);
+    preview.style.setProperty('--sf-acento', accent.value);
+    title.textContent = name.value.trim() || 'Mi restaurante';
+  }
+  [name, primary, secondary, accent].forEach(input => input.addEventListener('input', refresh));
+  document.querySelectorAll('[data-sf-palette]').forEach(button => {
+    button.addEventListener('click', () => {
+      const values = (button.getAttribute('data-sf-palette') || '').split(',');
+      if (values.length !== 3) return;
+      [primary.value, secondary.value, accent.value] = values;
+      refresh();
+    });
+  });
+  const fileInput = get('sf-logo-archivo');
+  const image = get('sf-preview-logo');
+  let temporaryUrl;
+  fileInput?.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (!file || !image) return;
+    if (temporaryUrl) URL.revokeObjectURL(temporaryUrl);
+    temporaryUrl = URL.createObjectURL(file);
+    image.src = temporaryUrl;
+  });
+  window.addEventListener('beforeunload', () => {
+    if (temporaryUrl) URL.revokeObjectURL(temporaryUrl);
+  });
+  refresh();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · marca_panel_5f.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 5F: pestañas de Mi negocio sin alterar los campos o el POST. */
+(() => {
+  'use strict';
+  const root = document.querySelector('.sf-brand--5f');
+  if (!root) return;
+  const form = root.querySelector('#sf-marca-form');
+  const tabs = [...root.querySelectorAll('.sf-brand__5f-tab[role="tab"]')];
+  const sections = [...root.querySelectorAll('.sf-brand__settings > .sf-brand__section[data-sf5f-section]')];
+  const preview = root.querySelector('#sf5f-preview');
+  const toggle = root.querySelector('.sf-brand__5f-preview-toggle');
+  if (!form || tabs.length < 3 || tabs.length !== sections.length || !preview) return;
+
+  function showTab(tab, focusTab = false) {
+    const target = tab.dataset.sf5fTarget;
+    if (!sections.some(section => section.dataset.sf5fSection === target)) return;
+    tabs.forEach(button => {
+      const active = button === tab;
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+      button.tabIndex = active ? 0 : -1;
+    });
+    sections.forEach(section => {
+      section.hidden = section.dataset.sf5fSection !== target;
+    });
+    if (focusTab) tab.focus();
+  }
+
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => showTab(tab));
+    tab.addEventListener('keydown', event => {
+      const key = event.key;
+      let next = i;
+      if (key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (key === 'ArrowLeft') next = (i + tabs.length - 1) % tabs.length;
+      else if (key === 'Home') next = 0;
+      else if (key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      showTab(tabs[next], true);
+    });
+  });
+
+  // Si falla la validación nativa, hacer visible el campo requerido antes de que el navegador lo enfoque.
+  form.addEventListener('invalid', event => {
+    const section = event.target.closest('.sf-brand__section[data-sf5f-section]');
+    if (!section) return;
+    const match = tabs.find(tab => tab.dataset.sf5fTarget === section.dataset.sf5fSection);
+    if (match) showTab(match);
+  }, true);
+
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      const opened = preview.classList.toggle('sf-brand__5f-preview-open');
+      toggle.setAttribute('aria-expanded', String(opened));
+    });
+  }
+  root.classList.add('sf-brand--5f-ready');
+  showTab(tabs[0]);
+})();
+
+
+/* =====================================================
+   STERAKFOOD · marca_visual_6a.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* Vista previa en tiempo real: no guarda datos sin pulsar Guardar. */
+(() => {
+ 'use strict';
+ const form=document.getElementById('sf-marca-form');
+ const preview=document.getElementById('sf6a-preview');
+ if(!form||!preview)return;
+ const fonts={original:'inherit',moderna:'"Trebuchet MS", "Segoe UI", Arial, sans-serif',clasica:'Georgia,serif',elegante:'"Palatino Linotype",Georgia,serif',cursiva:'"Segoe Script","Brush Script MT",cursive',suave:'"Segoe UI",sans-serif'};
+ let bgUrl=null,heroUrl=null;
+ const field=(name)=>form.elements.namedItem(name);
+ const setVar=(name,value)=>preview.style.setProperty(name,value);
+ const render=()=>{
+   const font=field('menu_fuente')?.value||'original';
+   setVar('--sf6a-font',fonts[font]||'inherit');
+   for(const [name,variable] of [['menu_titulo_px','--sf6a-title'],['menu_producto_px','--sf6a-product'],['menu_descripcion_px','--sf6a-description'],['menu_precio_px','--sf6a-price'],['menu_borde_px','--sf6a-radius']]){
+     const val=field(name)?.value;
+     if(val)setVar(variable,`${val}px`);
+   }
+   const color=field('menu_color_boton')?.value||'#ff6600';setVar('--sf6a-button',color);
+   const btn=field('menu_boton_estilo')?.value;
+   const radius=btn==='redondo'?'999px':btn==='recto'?'3px':(field('menu_borde_px')?.value||12)+'px';
+   setVar('--sf6a-button-radius',radius);
+   setVar('--sf6a-shadow',field('menu_sombra_tarjetas')?.checked?'0 8px 24px rgba(0,0,0,.25)':'none');
+   const overlay=Number(field('menu_oscurecer')?.value||0)/100;setVar('--sf6a-overlay',Math.min(.85,Math.max(0,overlay)));
+   preview.style.backgroundColor=field('menu_color_fondo')?.value||'#121212';
+   for(const input of form.querySelectorAll('[data-sf6a-output]')){
+     const output=document.getElementById(input.dataset.sf6aOutput);
+     if(output)output.textContent=input.value+(input.name==='menu_oscurecer'?'%':' px');
+   }
+ };
+ for(const e of form.querySelectorAll('[name^="menu_"]'))e.addEventListener('input',render);
+ const currentBackground=preview.dataset.sf6aBackground;
+ if(currentBackground)preview.style.backgroundImage=`url("${currentBackground}")`;
+ const background=field('archivo_fondo_menu');
+ const media=field('archivo_portada_menu');
+ const hero=document.getElementById('sf6a-image-preview');
+ function urlFromFile(input,oldUrl){if(oldUrl)URL.revokeObjectURL(oldUrl);const f=input?.files?.[0];return f?URL.createObjectURL(f):null;}
+ background?.addEventListener('change',()=>{bgUrl=urlFromFile(background,bgUrl);if(bgUrl){preview.style.backgroundImage=`url("${bgUrl}")`;}render();});
+ media?.addEventListener('change',()=>{heroUrl=urlFromFile(media,heroUrl);if(hero&&heroUrl)hero.src=heroUrl;render();});
+ window.addEventListener('beforeunload',()=>{if(bgUrl)URL.revokeObjectURL(bgUrl);if(heroUrl)URL.revokeObjectURL(heroUrl);});
+ render();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · arca_diagnostico_4f.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 4F — Diagnóstico fiscal únicamente de lectura. */
+(function () {
+  'use strict';
+  const form = document.querySelector('#sf-arca-diagnostico-form');
+  const boton = document.querySelector('#sf-arca-diagnostico-boton');
+  const resumen = document.querySelector('#sf-arca-diagnostico-resumen');
+  const filas = document.querySelectorAll('[data-arca-paso]');
+  if (!form || !boton || !resumen) return;
+  const nombres = {ok: 'Correcto', aviso: 'Revisar', pendiente: 'Pendiente', error: 'Error'};
+  form.addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    boton.disabled = true;
+    resumen.textContent = 'Comprobando conexión con ARCA…';
+    resumen.dataset.estado = 'pendiente';
+    filas.forEach((fila) => {
+      fila.querySelector('[data-estado]').textContent = 'Comprobando…';
+      fila.querySelector('[data-detalle]').textContent = '';
+    });
+    try {
+      const res = await fetch(form.action, {
+        method: 'POST', body: new FormData(form),
+        credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json'}
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo completar el diagnóstico.');
+      filas.forEach((fila) => {
+        const paso = data.pasos[fila.dataset.arcaPaso];
+        if (!paso) return;
+        fila.querySelector('[data-estado]').textContent = nombres[paso.estado] || 'Sin estado';
+        fila.querySelector('[data-estado]').dataset.estado = paso.estado;
+        fila.querySelector('[data-detalle]').textContent = paso.detalle;
+      });
+      resumen.textContent = data.mensaje + ' Entorno: ' + data.entorno + '.';
+      resumen.dataset.estado = data.resultado;
+    } catch (err) {
+      resumen.textContent = err && err.message ? err.message : 'No se pudo completar la consulta.';
+      resumen.dataset.estado = 'error';
+    } finally {
+      boton.disabled = false;
+    }
+  });
+})();
+
+
+/* =====================================================
+   STERAKFOOD · arca_panel_5e.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 5E - Presentacion compacta del panel ARCA.
+ * Mejora progresiva sin modificar los formularios, sus destinos o permisos.
+ * Sin AJAX fiscal: el backend sigue siendo la unica fuente de verdad.
+ */
+(function () {
+  'use strict';
+  function start() {
+    var root = document.querySelector('main.sf-arca--5e');
+    if (!root || root.dataset.panel5eInicializado === '1') return;
+    var layout = root.querySelector('.sf-arca__layout');
+    var datos = layout && layout.querySelector(':scope > section.sf-arca__section');
+    var estado = layout && layout.querySelector(':scope > aside.sf-arca__section');
+    var compat = root.querySelector('.sf-arca__section[aria-labelledby="sf-arca-5c-titulo"]');
+    var pruebas = root.querySelector('.sf-arca__section[aria-labelledby="sf-arca-5d-titulo"]');
+    var certificados = root.querySelector('.sf-arca__selfservice');
+    var diagnostico = estado && estado.querySelector('.sf-arca__diag');
+    if (!layout || !datos || !estado || !compat || !pruebas || !certificados || !diagnostico) return;
+
+    var tabs = [
+      { id: 'resumen', label: 'Resumen' },
+      { id: 'datos', label: 'Datos fiscales' },
+      { id: 'certificados', label: 'Certificados' },
+      { id: 'diagnostico', label: 'Diagnóstico' },
+      { id: 'pruebas', label: 'Pruebas' }
+    ];
+    var tabBar = document.createElement('nav');
+    tabBar.className = 'sf-arca5e__tabs';
+    tabBar.setAttribute('role', 'tablist');
+    tabBar.setAttribute('aria-label', 'Secciones de configuración fiscal');
+    var container = document.createElement('div');
+    container.className = 'sf-arca5e__contenedor';
+    var panels = {};
+    var buttons = {};
+    var storeKey = 'sterak-arca-5e-tab';
+
+    tabs.forEach(function (tab) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sf-arca5e__tab';
+      btn.textContent = tab.label;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('id', 'sf-arca5e-tab-' + tab.id);
+      btn.setAttribute('aria-controls', 'sf-arca5e-panel-' + tab.id);
+      btn.setAttribute('aria-selected', 'false');
+      btn.tabIndex = -1;
+      tabBar.appendChild(btn);
+      buttons[tab.id] = btn;
+      var panel = document.createElement('div');
+      panel.className = 'sf-arca5e__panel';
+      panel.id = 'sf-arca5e-panel-' + tab.id;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', btn.id);
+      panel.hidden = true;
+      container.appendChild(panel);
+      panels[tab.id] = panel;
+      btn.addEventListener('click', function () { activate(tab.id, true); });
+      btn.addEventListener('keydown', function (ev) {
+        var current = tabs.findIndex(function (x) { return x.id === tab.id; });
+        var next = current;
+        if (ev.key === 'ArrowRight') next = (current + 1) % tabs.length;
+        else if (ev.key === 'ArrowLeft') next = (current + tabs.length - 1) % tabs.length;
+        else if (ev.key === 'Home') next = 0;
+        else if (ev.key === 'End') next = tabs.length - 1;
+        else return;
+        ev.preventDefault();
+        activate(tabs[next].id, true);
+        buttons[tabs[next].id].focus();
+      });
+    });
+
+    // Mover nodos originales preserva los valores de formularios, CSRF y enlaces.
+    estado.querySelector('.sf-arca__diag').remove();
+    panels.resumen.appendChild(estado);
+    panels.resumen.appendChild(compat);
+    panels.datos.appendChild(datos);
+    panels.certificados.appendChild(certificados);
+    var diagnosticoTarjeta = document.createElement('section');
+    diagnosticoTarjeta.className = 'sf-arca__section sf-arca5e__diag-card';
+    diagnosticoTarjeta.appendChild(diagnostico);
+    panels.diagnostico.appendChild(diagnosticoTarjeta);
+    panels.pruebas.appendChild(pruebas);
+
+    // Avisar que la simulacion es independiente de la condicion fiscal del emisor.
+    if (root.dataset.condicionIva !== 'monotributo') {
+      var aviso = document.createElement('p');
+      aviso.className = 'sf-arca5e__aviso-pruebas';
+      aviso.textContent = 'La simulación de Factura C es una herramienta de prueba. No corresponde al régimen fiscal actualmente seleccionado y nunca habilita emitir.';
+      panels.pruebas.insertBefore(aviso, pruebas);
+    }
+    // En el resumen, atajos verdaderos a las otras secciones.
+    var shortcut = document.createElement('div');
+    shortcut.className = 'sf-arca5e__atajos';
+    [
+      ['datos', 'Editar datos fiscales'],
+      ['certificados', 'Cargar certificado'],
+      ['diagnostico', 'Comprobar ARCA']
+    ].forEach(function (item) {
+      var a = document.createElement('button');
+      a.type = 'button';
+      a.textContent = item[1];
+      a.addEventListener('click', function () { activate(item[0], true); buttons[item[0]].focus(); });
+      shortcut.appendChild(a);
+    });
+    panels.resumen.insertBefore(shortcut, estado);
+
+    // Restaurar la misma pestana tras los POST tradicionales de Django.
+    tabs.forEach(function (tab) {
+      panels[tab.id].querySelectorAll('form').forEach(function (form) {
+        form.addEventListener('submit', function () {
+          try { window.sessionStorage.setItem(storeKey, tab.id); } catch (_ignored) {}
+        });
+      });
+    });
+
+    function activate(id, save) {
+      if (!panels[id]) id = 'resumen';
+      tabs.forEach(function (tab) {
+        var selected = tab.id === id;
+        panels[tab.id].hidden = !selected;
+        buttons[tab.id].setAttribute('aria-selected', String(selected));
+        buttons[tab.id].tabIndex = selected ? 0 : -1;
+      });
+      if (save) {
+        try { window.sessionStorage.setItem(storeKey, id); } catch (_ignored) {}
+      }
+    }
+    layout.replaceWith(tabBar, container);
+    root.dataset.panel5eInicializado = '1';
+    var last = 'resumen';
+    try { last = window.sessionStorage.getItem(storeKey) || last; } catch (_ignored) {}
+    activate(last, false);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · arca_pruebas_compactas_5h1.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* SterakFood 5H.1: solo presentacion. No cambia action, method, tokens CSRF ni comportamiento fiscal. */
+(function () {
+  'use strict';
+  function start() {
+    var root = document.querySelector('main.sf-arca--5e');
+    if (!root || root.dataset.pruebas5h1 === '1') return;
+    var section = root.querySelector('.sf-arca__section[aria-labelledby="sf-arca-5d-titulo"]');
+    if (!section) return;
+    var simTitle = section.querySelector(':scope > #sf-arca-5d-titulo');
+    var intro = section.querySelector(':scope > p.sf-arca__hint');
+    var simForm = section.querySelector(':scope > form');
+    var simHelp = section.querySelector(':scope > #sf-arca-5d-ayuda');
+    var simWarn = section.querySelector(':scope > p.sf-arca__warning');
+    var preflight = section.querySelector(':scope > .sf-arca__entorno:not(.sf5h-box)');
+    var cae = section.querySelector(':scope > .sf5h-box');
+    if (!simTitle || !intro || !simForm || !simHelp || !simWarn || !preflight || !cae) return;
+    if (!preflight.querySelector('form') || !cae.querySelector('a[href]')) return;
+
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    }
+    function details(card, nodes, title) {
+      var disclosure = el('details', 'sf5h1-disclosure');
+      var summary = el('summary', '', title || 'Ver detalles');
+      disclosure.appendChild(summary);
+      var content = el('div', 'sf5h1-disclosure__body');
+      nodes.forEach(function (node) { if (node) content.appendChild(node); });
+      disclosure.appendChild(content);
+      card.appendChild(disclosure);
+    }
+    function status(card, text) {
+      card.insertBefore(el('p', 'sf5h1-status', text), card.firstChild.nextSibling);
+    }
+
+    var heading = el('div', 'sf5h1-heading');
+    heading.appendChild(simTitle);
+    simTitle.textContent = 'Pruebas de Factura C';
+    heading.appendChild(el('span', 'sf5h1-heading__badge', 'Sin emisión comercial'));
+
+    var grid = el('div', 'sf5h1-grid');
+    var sim = el('section', 'sf5h1-card sf5h1-card--sim');
+    sim.setAttribute('aria-label', 'Simulación sin emitir');
+    sim.appendChild(el('h3', '', 'Simulación de importes'));
+    sim.appendChild(el('p', 'sf5h1-status', 'Ficticia · no solicita CAE'));
+    simForm.classList.add('sf5h1-simular-form');
+    sim.appendChild(simForm);
+    details(sim, [intro, simHelp, simWarn], 'Ver límites de la simulación');
+
+    preflight.classList.add('sf5h1-card', 'sf5h1-card--consulta');
+    var preIntro = preflight.querySelector(':scope > p.sf-arca__hint');
+    var preExtra = preflight.querySelectorAll(':scope > p.sf-arca__hint');
+    var preTitle = preflight.querySelector(':scope > h3');
+    if (preTitle) preTitle.textContent = 'Consultar autorización';
+    if (preIntro) {
+      preIntro.insertAdjacentElement('afterend', el('p', 'sf5h1-status', 'Solo lectura · sin CAE'));
+    }
+    details(preflight, Array.prototype.slice.call(preExtra), 'Requisitos para consultar');
+
+    cae.classList.add('sf5h1-card', 'sf5h1-card--cae');
+    var caeTitle = cae.querySelector(':scope > h3');
+    if (caeTitle) caeTitle.textContent = 'CAE de homologación';
+    var caeHint = cae.querySelector(':scope > p.sf-arca__hint');
+    var caeForm = cae.querySelector(':scope > form');
+    var caeMsg = cae.querySelector(':scope > p.sf5h-hint');
+    if (caeTitle) caeTitle.insertAdjacentElement('afterend', el('p', 'sf5h1-status sf5h1-status--cuidado', 'Prueba con CAE · consume numeración de homologación'));
+    if (caeForm) caeForm.classList.add('sf5h1-cae-form');
+    // Nunca ocultar los consentimientos explícitos ni la advertencia de reenvío ante incertidumbre.
+    if (caeHint) details(cae, [caeHint], 'Condiciones del CAE de prueba');
+    if (caeMsg) caeMsg.classList.add('sf5h1-incierto');
+
+    grid.appendChild(sim);
+    grid.appendChild(preflight);
+    grid.appendChild(cae);
+    section.appendChild(heading);
+    section.appendChild(grid);
+    section.classList.add('sf5h1-pruebas');
+    root.dataset.pruebas5h1 = '1';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
+
+/* =====================================================
+   STERAKFOOD · menu_visual_6a.js · seccion de script.js
+   Mantenido en su propio IIFE; sin alterar handlers.
+   ===================================================== */
+/* Solo menú público: foto o GIF de portada elegido desde Mi negocio. */
+(() => {
+ 'use strict';
+ document.body.classList.add('sf6a-menu');
+ const script=document.getElementById('sf-menu-visual-config');
+ if(!script)return;
+ const portada=script?.getAttribute('data-portada');
+ const logo=script?.getAttribute('data-logo');
+ if (!portada) return;
+ const img=document.querySelector('.hero-foto-principal, .hero-foto-side img:not(.hero-logo-flotante), .portada-menu img, .hero-image img, img.hero-foto, img.hero-imagen');
+ if(img){img.src=portada;img.decoding='async';}
+ const logoImg=document.querySelector('.hero-logo-flotante');
+ if(logoImg && logo)logoImg.src=logo;
+})();
