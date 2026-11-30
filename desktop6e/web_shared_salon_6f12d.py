@@ -18,7 +18,7 @@ from .models import WebSharedSalon, Desktop6f12MesaMirror
 from desktop6c.models import WebInstallation
 
 MAX_JSON_BYTES = 800_000
-MAX_MESAS = 100
+MAX_MESAS = 200
 MAX_ITEMS = 250
 
 
@@ -39,7 +39,7 @@ def _validar_cuentas(cuentas):
     if not isinstance(cuentas, dict) or len(cuentas) > MAX_MESAS:
         raise ValueError('Estado de mesas inválido')
     for mesa, cuenta in cuentas.items():
-        if not isinstance(mesa, str) or not mesa.isdecimal() or not 1 <= int(mesa) <= 100 or str(int(mesa)) != mesa:
+        if not isinstance(mesa, str) or not mesa.isdecimal() or not 1 <= int(mesa) <= 200 or str(int(mesa)) != mesa:
             raise ValueError('Número de mesa inválido')
         if not isinstance(cuenta, dict):
             raise ValueError('Cuenta inválida')

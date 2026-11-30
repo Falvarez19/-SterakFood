@@ -91,7 +91,7 @@ def _datos_pago(request):
     if not isinstance(data, dict):
         raise CobroR52Bloqueado('Datos de cobro inválidos.', 400)
     mesa = data.get('mesa')
-    if not isinstance(mesa, str) or not mesa.isascii() or not mesa.isdecimal() or str(int(mesa)) != mesa or not 1 <= int(mesa) <= 100:
+    if not isinstance(mesa, str) or not mesa.isascii() or not mesa.isdecimal() or str(int(mesa)) != mesa or not 1 <= int(mesa) <= 200:
         raise CobroR52Bloqueado('Mesa inválida.', 400)
     medio = data.get('tipo_pago')
     if medio not in MEDIOS:

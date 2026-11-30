@@ -2840,7 +2840,7 @@ function eliminarOpinion(opinionId, url) {
         return cuentas[clave];
     }
     // Pedidos del menú público se fusionan por ID: NO se crean ventas POS duplicadas.
-    // Evitar redibujar las 100 mesas y escribir localStorage si el servidor devolvió
+    // Evitar redibujar las 200 mesas y escribir localStorage si el servidor devolvió
     // exactamente las mismas cantidades, productos y precios que en la consulta previa.
     var ultimaFirmaPedidosWebSalon = null;
     function sincronizarPedidosWebSalon(itemsWeb) {
@@ -3303,11 +3303,11 @@ function eliminarOpinion(opinionId, url) {
     function seleccionarMesa(numero) {
         var numeroStr = String(numero || "").trim();
         var numeroInt = parseInt(numeroStr, 10);
-        if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 100) {
+        if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 200) {
             Swal.fire({
                 icon: "warning",
                 title: "Mesa inv\u00E1lida",
-                text: "Ingres\u00E1 una mesa del 1 al 100.",
+                text: "Ingres\u00E1 una mesa del 1 al 200.",
                 confirmButtonColor: "var(--azul-sanmartin)",
                 background: "var(--card-bg)",
                 color: "var(--text-color)"

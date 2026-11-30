@@ -26,11 +26,11 @@
   <form class="sf-op__hidden" id="sf-op-csrf">{% csrf_token %}</form>
   <div class="sf-op__columnas">
     <section class="sf-op__seccion" aria-labelledby="op-mesas-titulo">
-      <div class="sf-op__titulo"><h2 id="op-mesas-titulo">Mesas</h2><span>1—100</span></div>
+      <div class="sf-op__titulo"><h2 id="op-mesas-titulo">Mesas</h2><span>1—200</span></div>
       <p>Elegí cuántas mesas aparecen en la grilla de Salón.</p>
       <form id="op-mesas-form" class="sf-op__form-inline">
         <label for="op-cantidad-mesas">Mesas visibles
-          <input id="op-cantidad-mesas" name="numero_mesas_visibles" type="number" min="1" max="100" step="1" value="{{ cantidad_mesas_visibles }}" required>
+          <input id="op-cantidad-mesas" name="numero_mesas_visibles" type="number" min="1" max="200" step="1" value="{{ cantidad_mesas_visibles }}" required>
         </label>
         <button type="submit" class="sf-op__btn sf-op__btn--principal">Guardar</button>
       </form>
@@ -60,7 +60,7 @@
 </div>
 {% endblock %}
 {% block extra_js %}
-<script src="{% static 'script/configuracion_operativa_4a.js' %}?v=4a-1" defer></script>
+<script src="{% static 'script/configuracion_operativa_4a.js' %}?v=r54-mesas200" defer></script>
 <link rel="stylesheet" href="{% static 'css/impresoras_6f3.css' %}">
 <script src="{% static 'script/impresoras_6f3.js' %}?v=6f3" defer></script>
 {% endblock %}

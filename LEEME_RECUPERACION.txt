@@ -1,0 +1,36 @@
+STERAKFOOD 6F12F — RECUPERACION CONTROLADA DE LA MESA 2
+===========================================================
+ESTADO CONFIRMADO EN 41 (29/11/2026):
+SQLite version 29; checkpoint local 27; checkpoint Neon 42; Neon 44.
+Mesas SQLite 1,2,3,4,7; Neon 1,3,4,7. SOLO mesa 2 pendiente.
+
+NO HACE CAMBIOS DE CODIGO, NO REQUIERE MIGRACIONES.
+No usar mientras se procesen cobros, otras cajas esten editando mesas,
+o el Salón tenga consumos ingresados sin respaldo.
+
+OBJETIVO: incorporar la mesa 2 a Neon preservando todas las demas mesas;
+conciliar el checkpoint local sin modificar ventas, caja, deuda, fiscal.
+Respaldo SQLite y snapshot Neon ANTES del intento en el perfil del usuario.
+Los snapshots Neon contienen comandas: NO compartirlos por chat.
+
+USO:
+1) Mantener cerradas las operaciones de caja y pedir que las otras PC no editen mesas.
+   No limpiar datos de navegador ni borrar SQLite. Mantener comandas sin editar.
+2) Extraer Sterak_6F12F_Recuperar_Mesa2 junto a manage.py:
+   F:\Python cositas\-SterakFood\Sterak_6F12F_Recuperar_Mesa2
+3) Ejecutar 42_REVALIDAR_RECUPERACION.cmd. No hace POST ni escribe la BD operativa.
+   Si muestra 6F12F_MESA2_APTA_PARA_RECUPERACION_SIN_ESCRIBIR, seguir.
+4) Ejecutar 43_RECUPERAR_MESA_2.cmd y leer el resumen.
+   Para aceptar la escritura, tipear RECUPERAR. Cualquier otro texto cancela.
+   Si algo cambia mientras tanto, se cancela por control de versiones.
+5) Si termina con 6F12F_RECUPERACION_MESA2_VALIDADA, abrir o recargar salon
+   y comprobar visualmente las mesas 1,2,3,4,7 ANTES de agregar productos.
+6) Se puede ejecutar 44_VERIFICAR_MESAS_RECUPERADAS.cmd para solo lectura.
+
+IMPORTANTE: 43 SI modifica el ESTADO DE MESAS en Neon y la copia de mesas
+SQLite, y actualiza el checkpoint de sincronizacion. NO modifica ventas.
+NO ejecutar 43 dos veces por tu cuenta si hubo error o timeout.
+No activar las ventas/cobros R5.3 hasta comprobar que todo este conciliado.
+
+Si 42 no muestra el mismo escenario de Mesa 2, NO usar 43: pasar el log.
+Si 43 arroja conflicto, pedir nueva comparacion, NO forzar versiones.

@@ -9,10 +9,10 @@ from desktop6e.preflight_cobro_6f12f import (
 class ContratoPreflight(SimpleTestCase):
     def test_mesa_valida(self):
         self.assertEqual(_mesa(7), '7')
-        self.assertEqual(_mesa('100'), '100')
+        self.assertEqual(_mesa('200'), '200')
 
     def test_mesas_invalidas(self):
-        for mesa in ('', '0', '101', '07', 'a', '-1', '1.0', ' 7 ', True):
+        for mesa in ('', '0', '201', '07', 'a', '-1', '1.0', ' 7 ', True):
             with self.subTest(mesa=mesa), self.assertRaises(PreflightNoListo):
                 _mesa(mesa)
 

@@ -1688,7 +1688,7 @@ def _salon_items_pedidos_web():
     salida = []
     for fila in filas.iterator(chunk_size=500):
         mesa = str(fila['pedido__numero_mesa'] or '').strip()
-        if not mesa.isdigit() or not 1 <= int(mesa) <= 100:
+        if not mesa.isdigit() or not 1 <= int(mesa) <= 200:
             continue
         pid_producto = fila['producto_id']
         salida.append({
@@ -1888,7 +1888,7 @@ def salon(request):
             .order_by('nombre', 'id')
     ]
     # Paso 4A: solo cambia la cantidad de botones, no los datos de las cuentas.
-    numero_mesas_visibles = max(1, min(100, int(getattr(obtener_configuracion(), 'numero_mesas_visibles', 100))))
+    numero_mesas_visibles = max(1, min(200, int(getattr(obtener_configuracion(), 'numero_mesas_visibles', 100))))
     return render(request, 'pedidos/salon.html', {
         'mesas': range(1, numero_mesas_visibles + 1), 'productos': productos_js,
         'mozos': mozos_js, 'pedidos_web_salon': _salon_items_pedidos_web(),
@@ -1959,7 +1959,7 @@ def cobrar_mesa_salon(request):
             return JsonResponse({'status':'error', 'mensaje':
                 'La emisión fiscal todavía está en preparación. La mesa sigue abierta. '                 'Usá * o ** para guardar un borrador NO fiscal.'}, status=409)
         items = data.get('items', [])
-        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+        if not mesa.isdigit() or not (1 <= int(mesa) <= 200):
             raise ValueError('Mesa inválida.')
         mesa = str(int(mesa))
         if medio not in ('efectivo', 'mercadopago', 'debito', 'cuenta_corriente'):
@@ -2596,7 +2596,7 @@ def fiscal_guardar_borrador(request):
         data = json.loads(request.body.decode('utf-8'))
         identificador = UUID(str(data.get('operacion_id') or ''))
         mesa = str(data.get('mesa') or '').strip()
-        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+        if not mesa.isdigit() or not (1 <= int(mesa) <= 200):
             raise ValueError('Mesa inválida.')
         mesa = str(int(mesa))
         items = data.get('items')
@@ -2715,8 +2715,8 @@ def respaldo_mesas_local_api(request):
         version=payload['version']
         if not isinstance(cuentas,dict) or not isinstance(version,int) or isinstance(version,bool) or version<0:
             raise ValueError()
-        if len(cuentas)>110 or any(
-            not str(m).isdigit() or not 1<=int(m)<=100 or
+        if len(cuentas)>200 or any(
+            not str(m).isdigit() or not 1<=int(m)<=200 or
             not isinstance(c,dict) or not isinstance(c.get('items',[]),list) or
             len(c.get('items',[]))>250
             for m,c in cuentas.items()

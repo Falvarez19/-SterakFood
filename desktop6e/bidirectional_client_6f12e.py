@@ -23,12 +23,12 @@ class ConflictoSync(RuntimeError):
 
 def _ocupadas(datos, producto_map=None, inverso=False):
     """Proyección operativa; nunca compartir ticket, pago, CAE o deuda."""
-    if not isinstance(datos, dict) or len(datos) > 110:
+    if not isinstance(datos, dict) or len(datos) > 200:
         raise ValueError('Respaldo de mesas local inválido')
     resultado = {}
     for num, cuenta in datos.items():
         num = str(num)
-        if not num.isdecimal() or not 1 <= int(num) <= 100 or not isinstance(cuenta, dict):
+        if not num.isdecimal() or not 1 <= int(num) <= 200 or not isinstance(cuenta, dict):
             raise ValueError('Mesa no válida')
         salientes = []
         for item in cuenta.get('items', []):

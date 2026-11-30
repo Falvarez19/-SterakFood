@@ -26,7 +26,7 @@ class GuardasR53(SimpleTestCase):
 
     def test_uuid_invalido_y_mesa_fuera_de_rango(self):
         for equipo, mesa in [('no-es-uuid','3'), (str(self.dev),'0'),
-                             (str(self.dev),'101'), (str(self.dev),'03'),
+                             (str(self.dev),'201'), (str(self.dev),'03'),
                              (str(self.dev),'tres'), (str(self.dev),'')]:
             with self.subTest(equipo=equipo,mesa=mesa), override_settings(
                 STERAK_6F12F_R53_PILOTO_EQUIPO=equipo,

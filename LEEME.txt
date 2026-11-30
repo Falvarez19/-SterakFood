@@ -1,32 +1,23 @@
-STERAKFOOD 6F12F R4.1 - HISTORIAL FLOTANTE Y FILTROS
-====================================================
-REQUISITO: tener R4 HISTORIAL instalado, comprobado con los 6 tests.
+STERAKFOOD 6F12F - DIAGNOSTICO POST CONFLICTOSYNC
+=================================================
+Alcance: verificar si el CMD 43 logro escribir parte del cambio en Neon
+antes del conflicto, comprobar si el checkpoint SQLite siguio desfasado,
+y calcular una simulacion de fusion de 3 vias, SIN ESCRIBIR datos.
 
-1) Cerrá SterakFood Desktop.
-2) Extraé la carpeta Sterak_6F12F_R41_Filtros dentro del proyecto,
-   al mismo nivel que manage.py (sin sacar el script Python de su carpeta).
-3) Ejecutá 26_INSTALAR_R41_FILTROS.cmd. Si hay errores, el instalador
-   restaura archivos desde respaldos_6f12f/r41_filtros_...
-4) Verificá que aparezca 6F12F_R41_FILTROS_INSTALADOS.
-5) Abrí Desktop y hacé Ctrl+F5 una sola vez.
+1. No repetir 43 ni cobrar/cancelar/editar mesas.
+2. Extraer esta carpeta al lado del manage.py en
+   F:\Python cositas\-SterakFood\Sterak_6F12F_Diagnostico_PostConflicto
+3. Ejecutar 45_DIAGNOSTICAR_POST_CONFLICTO.cmd
+4. Copiar al chat solamente el texto resultante.
 
-Al lado de Ventas habrá otro botón llamado Historial.
-Abre un modal separado con filtros combinables por medio de pago
-(Todos, Efectivo, Débito, Mercado Pago, A cuenta) y por mozo.
-Muestra fecha, mesa, mozo, medio, importe y total filtrado.
+Usa SQLite copia en modo solo lectura y 2 solicitudes GET autenticadas.
+No hace POST a Neon, no cambia checkpoint ni importes, ni restaura ninguna BD.
+El GET puede actualizar metadata de ultima conexion del equipo en Render,
+pero no modifica la tabla de mesas.
 
-IMPORTANTE:
-- La fuente es la API Neon de R4; no se duplican ventas en SQLite.
-- Se filtran las últimas 60 ventas POS de salón no archivadas que trae R4.
-- Las ventas cargadas a cuenta NO se suman al cobrado efectivo.
-- No hay cambios de BD, migraciones, cobros, CAE o cuentas corrientes.
-- No se debe habilitar STERAK_6F12F_COBROS_SERVIDOR.
-- El proyecto necesita luego git commit/push a Render para ver el botón en Web.
+La carpeta 'resguardos_conflicto_6f12f' contiene copias con datos privados:
+NO enviar la carpeta de backup, secret.key, token ni archivos SQLite.
 
-Archivos modificados:
-  pedidos/templates/pedidos/salon.html
-  pedidos/templates/pedidos/base.html
-  pedidos/static/script/script.js
-  pedidos/static/css/historial_ventas_6f12f.css
-
-El CMD usa %%~dp0 para localizar el script, evitando errores de ruta.
+Si Neon cambia durante el diagnostico, detener: hay otra caja o proceso
+escribiendo. La solucion final necesita detener el proceso de sincronizacion
+por una ventana controlada, revalidar snapshots y aplicar CAS versionado.

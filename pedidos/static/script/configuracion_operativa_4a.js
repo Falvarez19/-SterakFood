@@ -24,7 +24,7 @@
     btn.disabled = true;
     try {
       const numero = Number(form.elements.numero_mesas_visibles.value);
-      if (!Number.isInteger(numero) || numero < 1 || numero > 100) throw new Error('Elegí entre 1 y 100 mesas.');
+      if (!Number.isInteger(numero) || numero < 1 || numero > 200) throw new Error('Elegí entre 1 y 200 mesas.');
       await leer(await fetch(raiz.dataset.mesasUrl, {method: 'POST', credentials: 'same-origin', headers: {...cabeceras, 'Content-Type': 'application/json'}, body: JSON.stringify({numero_mesas_visibles: numero})}));
       mensaje('op-mesas-estado', 'Guardado. Volvé a Salón para ver la nueva grilla.', false);
     } catch(e) { mensaje('op-mesas-estado', e.message, true); }

@@ -1,0 +1,95 @@
+CORRECCION CMD 53 — R5.3B (30/11/2026)
+======================================
+Causa probable del bloqueo del CMD 53 original: GET a Render con 18 segundos
+para lectura; Render Free puede tardar mas al reactivarse despues de inactividad.
+La causa especifica anterior no se puede recuperar del mensaje generico.
+
+Este paquete NO activa cobros ni modifica Django, SQLite o Neon.
+Solo cambia piloto_r53b.py: GET timeout de lectura 65 segundos, hasta 3 intentos
+para errores temporales, y diagnosticos HTTP/ReadTimeout/ConnectionError seguros.
+Nunca reintenta POST ni imprime URL, PIN, token o datos de comandas.
+
+INSTALACION DEL ARREGLO
+1. Mantener Desktop completamente cerrado en TODAS las PCs.
+2. Extraer la misma carpeta Sterak_6F12F_R53B_Primer_Cobro dentro del proyecto
+   reemplazando la carpeta R5.3B anterior (no tocar otro codigo).
+3. Ejecutar SOLO 53_PREPARAR_PILOTO_SIN_COBROS.cmd de la carpeta reemplazada.
+4. Si sale 6F12F_R53B_PREPARACION_GET_OK_SIN_COBROS, enviar el log a ChatGPT.
+5. Ante cualquier BLOQUEADO, no cambiar flags ni usar CMD 54/55.
+La conexion sigue validando certificado TLS y no admite redireccion HTTP.
+
+==== INSTRUCCIONES ORIGINALES ====
+STERAKFOOD 6F12F — R5.3B / PRIMER COBRO ONLINE CONTROLADO
+=============================================================
+Prerequisito confirmado en esta conversacion:
+- R5.3A con 51 tests OK y 39_VALIDAR_R53_RENDER_GET OK.
+- SQLite / Neon sin mesas ficticias, checkpoint conciliado en ambas PCs.
+- PC principal autorizada (UUID): ba87c282-db35-451b-a0df-a9e54ca50fec.
+
+ALCANCE: SOLO la mesa 99, SOLO esta PC y SOLO un cobro completo online
+por EFECTIVO de UNA UNIDAD, total > $0 y <= ARS 30.000. El tope y el
+producto son VALIDADOS por el CMD 56, no son una barrera del receptor
+servidor (la guarda central R5.3A restringe PC y mesa, no importe).
+
+IMPORTANTE: El cobro de prueba crea un Pedido REAL en Neon y el historial
+real. NO es un simulacro contable. NO representa dinero efectivamente
+cobrado ni una factura. No borrar esta venta manualmente sin conciliarla.
+NO se emite ninguna factura ARCA. NO se habilita QR, parcial, offline,
+cuenta corriente ni cobros de otras mesas.
+
+1. CERRAR COMPLETAMENTE DESKTOP EN TODAS LAS PCs y detener sus bucles.
+   NO borrar navegador ni archivos de datos. Cerrar POS de Render.
+2. Extraer esta carpeta R5.3B dentro de la carpeta que contiene manage.py.
+3. En PC principal ejecutar 53_PREPARAR_PILOTO_SIN_COBROS.cmd.
+   SOLO GET y lecturas, ninguna venta.
+4. SOLO SI el CMD 53 esta OK, configurar 3 variables en Render
+   (Dashboard > servicio SterakFood > Environment):
+     STERAK_6F12F_COBROS_SERVIDOR = 1
+     STERAK_6F12F_R53_PILOTO_EQUIPO = ba87c282-db35-451b-a0df-a9e54ca50fec
+     STERAK_6F12F_R53_PILOTO_MESA = 99
+   NO cambiar STERAK_WEB_MESAS_COMPARTIDAS ni STERAK_6F12E_PILOTO.
+   Esperar deploy LIVE. Si el UUID/mESA no coinciden, NO seguir.
+   NOTA: el GET de R5.3 confirma autorizacion de esta PC, pero NO muestra
+   la mesa; comprobar manualmente el numero 99 en Render.
+5. Ejecutar 54_VALIDAR_RENDER_AUTORIZADO.cmd: GET debe autorizar esta PC,
+   sin activar Desktop local ni generar ventas.
+6. Ejecutar 55_ACTIVAR_SOLO_PC_PRINCIPAL.cmd CON DESKTOP CERRADO.
+   Repite GET+checkpoint y solicita escribir ACTIVAR PILOTO MESA 99.
+   Solo modifica config.json local (copia de seguridad fuera del repositorio).
+   NO toca Neon/SQLite operativa ni la config de otras PCs.
+7. Abrir Desktop SOLO en esta PC. Dejar la segunda PC cerrada.
+   Abrir la mesa 99 y agregar exactamente 1 unidad de 1 producto barato.
+   NO abrir otras mesas y NO cobrar todavia. Esperar a que sincronice Neon.
+8. Ejecutar 56_VALIDAR_MESA99_ANTES_COBRO.cmd. Requiere misma cuenta en
+   SQLite/Neon, checkpoint sin conflicto, 1 renglon, 1 unidad y <= ARS 30.000.
+   Guarda referencia del historial antes de cobrar para comprobar duplicados.
+9. Solo si CMD 56 da OK: cobrar la mesa 99 COMPLETA, metodo EFECTIVO,
+   desde la pantalla de Desktop, UNA SOLA VEZ. No mandar otro POST ni reintentar
+   con otro UUID ante cualquier timeout/aviso: consultar historial primero.
+10. Esperar 10-15 s. Ejecutar 57_AUDITAR_COBRO_Y_SINCRONIZACION.cmd.
+    Solo GET: espera EXACTAMENTE 1 venta nueva, su ticket, mesa libre y sync OK.
+    Si falla, NO repetir el cobro; compartir el registro para diagnosticar.
+11. PARA FINALIZAR: cerrar Desktop. En Render configurar
+      STERAK_6F12F_COBROS_SERVIDOR = 0
+    esperar LIVE; despues ejecutar 58_DESACTIVAR_PC_PRINCIPAL.cmd
+    y luego 59_VERIFICAR_PILOTO_APAGADO.cmd. La venta de prueba sigue en Neon.
+
+SI APARECE CUALQUIER ERROR:
+- No continuar a pasos posteriores.
+- No borrar ni reiniciar mesas, bases de datos ni checkpoints.
+- No repetir ni realizar otro pago con otro UUID.
+- Compartir en el chat la salida textual del CMD, NO subir config.json,
+  secret.key, bases SQLite ni credenciales de Render.
+- Si hay necesidad urgente de cortar el piloto, poner inmediatamente
+  STERAK_6F12F_COBROS_SERVIDOR=0 en Render, cerrar Desktop y ejecutar CMD 58.
+
+CODIGO DEL PAQUETE:
+- No modifica archivos del repositorio Django ni ejecuta migraciones.
+- No realiza POST por red. El cobro exclusivamente desde el POS original.
+- No puede verificar por GET cual es la mesa configurada en Render; se debe
+  revisar en la pagina Environment.
+- El CMD 57 comprueba venta unica en las ultimas 60 ventas visibles, y ticket.
+  No sustituye una auditoria contable global.
+
+RECOMENDACION: Ejecutar SOLO CMD 53 y pegar el resultado en el chat
+antes de configurar las variables de Render.

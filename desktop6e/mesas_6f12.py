@@ -26,7 +26,7 @@ from desktop6e.models import Desktop6f12MesaMirror
 
 VERSION = 1
 MAX_BODY = 480_000
-MAX_MESAS = 100
+MAX_MESAS = 200
 MAX_ITEMS = 250
 
 
@@ -54,7 +54,7 @@ def _validar_mesitas(mesas):
         raise ValueError('Cantidad de mesas inválida')
     out = {}
     for key, mesa in mesas.items():
-        if not isinstance(key, str) or not re.fullmatch(r'[1-9][0-9]{0,2}', key) or int(key) > 100:
+        if not isinstance(key, str) or not re.fullmatch(r'[1-9][0-9]{0,2}', key) or int(key) > 200:
             raise ValueError('Número de mesa inválido')
         if not isinstance(mesa, dict):
             raise ValueError('Mesa inválida')

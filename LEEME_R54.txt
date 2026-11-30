@@ -1,0 +1,39 @@
+STERAKFOOD R5.4 - GRILLA DE 1 A 200 MESAS
+=======================================
+
+OBJETIVO
+- Configuración operativa > Mesas: elegir cualquier número de 1 a 200.
+- Mesas 101 a 200 funcionan en Salón / Mesa rápida, SQLite, Neon,
+  respaldo, sincronización y receptor central de cobro de mesas.
+- No cambia automáticamente la cantidad elegida en cada instalación:
+  el valor anterior se conserva. Por defecto continúan 100 mesas.
+- Reducir mesas visibles no borra comandas ni ventas.
+- Configuración operativa sigue guardándose en la BD de CADA instalación;
+  para mostrar el mismo número en web y cada PC, configurarlo en cada una.
+
+INSTALACION EN WINDOWS (PRIMERO SOLO PC PRINCIPAL)
+1) Cerrar SterakFood Desktop y evitar actividad en Salón durante actualización.
+2) Extraer Sterak_6F12F_R54_Mesas200 dentro de F:\Python cositas\-SterakFood.
+3) Ejecutar 60_INSTALAR_MESAS_200.cmd.
+4) El CMD respalda el código en respaldos_6f12f/r54_mesas200_FECHA y
+   corre manage.py check, tests Django AISLADOS y collectstatic.
+5) Si falla, revierte fuente. No activar ni publicar el parche fallido.
+6) Pegá el registro completo en ChatGPT antes de la publicación en GitHub/Render.
+7) Una vez validada la instalación local, actualizar la segunda PC con
+   los mismos cambios de código y publicar Neon en un paso controlado.
+
+VERIFICACION MANUAL DESPUES DE PUBLICAR EN TODAS LAS CAJAS
+- En Herramientas > Configurar restaurante > Mesas elegir 200 y Guardar.
+- Abrir Salón: deben mostrarse 200 botones (sin cambios a productos/mozos).
+- Probar Mesa rápida 200 y 201 (esta última debe rechazarse).
+- Poner 50 y volver: solo 50 botones sin borrar mesa 200 abierta.
+- Restaurar número de mesas que se quiera para ese cliente.
+- No realizar cobros de prueba hasta completar el piloto R5.3B.
+
+ALCANCE Y SEGURIDAD
+- No hay migraciones de base: el campo existente admite hasta 200.
+- Este ZIP no cambia variables de Render ni inicia pagos/ventas/FACTURAS.
+- No fuerza Git push, no altera Neon, no edita config.json de Desktop.
+- Los tests usan una BD temporal. collectstatic actualiza los estáticos locales.
+- El receptor R5.3 conserva la restricción piloto por UUID y UNA mesa.
+- Mantener el piloto de cobros PAUSADO hasta desplegar R5.4 en TODAS las cajas.

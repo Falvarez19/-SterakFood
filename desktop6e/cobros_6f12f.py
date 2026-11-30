@@ -67,7 +67,7 @@ def _piloto_r53():
     except (TypeError, AttributeError, ValueError):
         return None
     if (not mesa.isascii() or not mesa.isdecimal() or
-            str(int(mesa)) != mesa or not 1 <= int(mesa) <= 100):
+            str(int(mesa)) != mesa or not 1 <= int(mesa) <= 200):
         return None
     return equipo, mesa
 
@@ -113,7 +113,7 @@ def _validar_solicitud(data):
     op_id = _uuid(data['operacion_id'])
     mesa = data['mesa']
     if (not isinstance(mesa, str) or not mesa.isdecimal() or
-            not 1 <= int(mesa) <= 100 or mesa != str(int(mesa))):
+            not 1 <= int(mesa) <= 200 or mesa != str(int(mesa))):
         raise RechazoCobro('Mesa inválida.', 400)
     version = data['expected_version']
     if type(version) is not int or version < 0 or version >= 2**63 - 1:

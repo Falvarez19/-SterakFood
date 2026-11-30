@@ -31,7 +31,7 @@ def configuracion_operativa(request):
 def guardar_mesas_visibles(request):
     """Cambiar SOLO la grilla de mesas; nunca elimina cuentas locales ni QR.
 
-    Se mantiene el rango 1..100 del motor original. Una mesa fuera de la grilla
+    Se mantiene el rango 1..200 del motor actual. Una mesa fuera de la grilla
     sigue accesible mediante Mesa rapida, por ejemplo ante consumos previos.
     """
     if not request.session.get('dashboard_auth'):
@@ -42,8 +42,8 @@ def guardar_mesas_visibles(request):
         if isinstance(valor, bool) or not str(valor).isdigit():
             raise ValueError('Ingresá una cantidad entera de mesas.')
         numero = int(valor)
-        if numero < 1 or numero > 100:
-            raise ValueError('Elegí entre 1 y 100 mesas.')
+        if numero < 1 or numero > 200:
+            raise ValueError('Elegí entre 1 y 200 mesas.')
     except (ValueError, TypeError, UnicodeError) as exc:
         return JsonResponse({'status': 'error', 'mensaje': str(exc) or 'Dato inválido'}, status=400)
     config = _configuracion()

@@ -26,12 +26,12 @@ def _importe(value):
 
 def _resumen_cuentas(datos):
     """Solo lo indispensable para consulta; nunca copia IDs de cobro ni estado de caja."""
-    if not isinstance(datos, dict) or len(datos) > 110:
+    if not isinstance(datos, dict) or len(datos) > 200:
         raise ValueError('Respaldo local de mesas inválido')
     mesas = {}
     for numero, cuenta in datos.items():
         num = str(numero)
-        if not num.isdecimal() or not 1 <= int(num) <= 100 or not isinstance(cuenta, dict):
+        if not num.isdecimal() or not 1 <= int(num) <= 200 or not isinstance(cuenta, dict):
             raise ValueError('Mesa local inválida')
         lista = cuenta.get('items', [])
         if not isinstance(lista, list) or len(lista) > 250:

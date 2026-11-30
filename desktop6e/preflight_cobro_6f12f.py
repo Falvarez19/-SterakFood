@@ -25,8 +25,8 @@ class PreflightNoListo(RuntimeError):
 
 def _mesa(numero):
     numero = str(numero)
-    if not numero.isascii() or not numero.isdecimal() or numero != str(int(numero)) or not 1 <= int(numero) <= 100:
-        raise PreflightNoListo('Ingresá una mesa entre 1 y 100, sin ceros iniciales.')
+    if not numero.isascii() or not numero.isdecimal() or numero != str(int(numero)) or not 1 <= int(numero) <= 200:
+        raise PreflightNoListo('Ingresá una mesa entre 1 y 200, sin ceros iniciales.')
     return numero
 
 
