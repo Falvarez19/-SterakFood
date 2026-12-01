@@ -19,7 +19,7 @@
     </div>
     <nav class="sf-op__nav" aria-label="Accesos rápidos">
       <a href="{% url 'pedidos:salon' %}">Ir a Salón</a>
-      <a href="{% url 'marca:configurar' %}">Mi negocio</a>
+      <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
     </nav>
   </header>
   <form class="sf-op__hidden" id="sf-op-csrf">{% csrf_token %}</form>
@@ -50,27 +50,47 @@
 
     <section class="sf-op__seccion sf-op__seccion--layout" id="editor-salon" aria-labelledby="op-plano-titulo"
              data-layout-url="{% url 'pedidos:salon_layout_api' %}">
-      <div class="sf-op__titulo"><h2 id="op-plano-titulo">Distribución del salón</h2><span>Plano visual o cuadros</span></div>
-      <p>Elegí el modo predeterminado. Mové las mesas con el mouse para dibujar el salón; los cobros, mozos y pedidos no cambian.</p>
+      <div class="sf-op__titulo"><h2 id="op-plano-titulo">Editor de salón</h2><span>Diseño de mesas y carta QR</span></div>
+      <p>Elegí una sola vista para el Salón. En el plano arrastrá las mesas. Hacé clic en una mesa para cambiar su forma; también podés editarla desde los campos.</p>
       <div class="sf-plano-config__controles">
-        <label>Modo predeterminado
+        <label>Vista del Salón
           <select id="sf-plano-modo"><option value="cuadros">Cuadros numerados</option><option value="plano">Plano visual</option></select>
         </label>
-        <label>Mesa seleccionada
+        <label>ID operativo (fijo)
           <select id="sf-plano-mesa"></select>
         </label>
+        <label>Número visible
+          <input id="sf-plano-numero-visible" type="number" min="1" max="99999" step="1" value="1">
+        </label>
+        <label>Nombre opcional
+          <input id="sf-plano-alias" type="text" maxlength="40" placeholder="Ej.: VIP / Ventana">
+        </label>
         <label>Forma
-          <select id="sf-plano-forma"><option value="redonda">Mesa redonda</option><option value="rectangular">Mesa rectangular</option></select>
+          <select id="sf-plano-forma"><option value="redonda">Redonda</option><option value="rectangular">Rectangular</option></select>
+        </label>
+        <label>Ancho
+          <input id="sf-plano-ancho" type="range" min="48" max="180" value="68">
+        </label>
+        <label>Alto
+          <input id="sf-plano-alto" type="range" min="45" max="120" value="60">
+        </label>
+        <label>Sillas
+          <select id="sf-plano-sillas"><option value="0">Sin sillas</option><option value="2">2 sillas</option><option value="4" selected>4 sillas</option><option value="6">6 sillas</option><option value="8">8 sillas</option><option value="10">10 sillas</option><option value="12">12 sillas</option></select>
+        </label>
+        <label>Menú QR (clientes)
+          <select id="sf-menu-tema"><option value="oscuro">Oscuro · estilo Salón</option><option value="crema">Crema cálido</option></select>
         </label>
       </div>
       <div class="sf-plano-config__marco">
-        <div class="sf-plano-config__mapa" id="sf-plano-config-mapa" aria-label="Editor visual de posiciones de mesas"></div>
+        <div class="sf-plano-config__mapa" id="sf-plano-config-mapa" aria-label="Editor de mesas, nombres, formas y posiciones"></div>
       </div>
       <div class="sf-plano-config__acciones">
-        <button type="button" id="sf-plano-centrar" class="sf-op__btn sf-op__btn--discreto">Distribución inicial</button>
+        <button type="button" id="sf-plano-agregar" class="sf-op__btn">+ Agregar mesa</button>
+        <button type="button" id="sf-plano-centrar" class="sf-op__btn sf-op__btn--discreto">Reacomodar posiciones</button>
         <button type="button" id="sf-plano-guardar" class="sf-op__btn sf-op__btn--principal">Guardar distribución</button>
       </div>
-      <p class="sf-op__nota">Se guarda en Neon y se consulta desde Desktop. Sin conexión, el último plano guardado queda disponible para ver, pero no se modifica.</p>
+      <p class="sf-op__nota">Podés tener 30 mesas con números 1, 15, 50, 80… y nombres como VIP o Terraza. El ID interno permanece fijo para proteger comandas, QR, cobros e historial. Para reducir mesas, comprobá antes que no tengan comandas abiertas: quedan accesibles por Mesa rápida.</p>
+      <p class="sf-op__nota">El diseño se comparte mediante Neon entre web y Desktop; sin conexión, Desktop usa la última copia disponible.</p>
       <p class="sf-op__respuesta" id="sf-plano-estado" aria-live="polite"></p>
     </section>
 

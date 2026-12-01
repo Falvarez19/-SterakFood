@@ -11510,3 +11510,602 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
     }
 }
 /* STERAK_COMANDA_CENTRADA_20261130_R5_FIN */
+
+/* STERAK_UI_FINAL_20261201_START
+ * SterakFood · Salón y configuración, Web + Desktop.
+ * Exclusivamente presentación. Conserva el DOM, IDs, atajos y handlers POS.
+ * No cambia sincronización, modelos, cobros ni el menú público.
+ */
+:root { --sfui-bg:#0f151e; --sfui-surface:#171f29; --sfui-raised:#202b38;
+  --sfui-line:#344253; --sfui-muted:#a7b4c2; --sfui-text:#eef2f7;
+  --sfui-orange:#ff8b24; --sfui-orange-soft:#f4b46d; --sfui-green:#55c998; }
+body:has(#salon-pos.salon-pos--inspiracion),
+body:has(#sf-operacion) { background:#0e141d; color:var(--sfui-text); }
+body:has(#salon-pos.salon-pos--inspiracion) main,
+body:has(#sf-operacion) main {box-sizing:border-box; min-width:0; width:100%; max-width:none; overflow-x:clip;}
+body:has(#salon-pos.salon-pos--inspiracion) .navbar {
+  background:#111821!important; border-bottom:1px solid #303d4c!important;
+  box-shadow:none!important;
+}
+body:has(#salon-pos.salon-pos--inspiracion) .navbar .nav-container {
+  min-height:54px!important; max-width:none!important; padding-inline:clamp(12px,1.5vw,24px)!important;
+}
+body:has(#salon-pos.salon-pos--inspiracion) .navbar .nav-logo {
+  width:34px!important;height:34px!important;object-fit:contain!important;
+}
+body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
+  color:#f3f5f8!important; font-weight:800!important; letter-spacing:-.025em;
+}
+#salon-pos.salon-pos--inspiracion {
+  box-sizing:border-box!important; isolation:isolate; width:100%!important;max-width:100%!important;
+  margin:0!important; padding:14px clamp(10px,1.3vw,20px) 24px!important;
+  border:0!important; border-radius:0!important; background:#0f151e!important;
+  color:var(--sfui-text)!important; min-width:0!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header {
+  width:100%!important; max-width:100%!important; min-width:0!important;
+  box-sizing:border-box!important; display:flex!important; flex-wrap:wrap!important;
+  gap:12px!important; align-items:center!important; justify-content:space-between!important;
+  margin:0 0 12px!important; padding:15px 19px!important;
+  border:1px solid #293746!important; border-radius:10px!important;
+  background:#171f29!important; box-shadow:none!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header h1 {
+  margin:0 0 7px!important; color:#f5f7fa!important;
+  font-size:clamp(1.35rem,1.8vw,1.75rem)!important;line-height:1.16!important;
+  font-weight:800!important;letter-spacing:-.03em!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header > div:first-child {min-width:0;}
+#salon-pos.salon-pos--inspiracion .salon-pos__header .sf-estado-enlace,
+#salon-pos.salon-pos--inspiracion .salon-pos__header .sm-local-save {
+  display:inline-flex;align-items:center;gap:5px;min-height:25px;
+  margin:2px 6px 2px 0;padding:4px 9px;border:1px solid #365346;
+  border-radius:6px;background:#19291f;color:#9be1b7;line-height:1.2;font-size:.76rem;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header .sm-local-save.is-error {
+  color:#ff999a!important; background:#382327!important;border-color:#a54f55!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header .sf5j-link {
+  display:inline-flex;min-height:26px;align-items:center;margin:3px 8px 3px 0;
+  color:#bac9da!important;text-decoration:none!important;font-weight:600;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header .sf5j-link:hover {color:#fff!important;text-decoration:underline!important;}
+#salon-pos.salon-pos--inspiracion .salon-pos__leyenda {
+  display:flex!important;flex-wrap:wrap!important;gap:8px 14px!important;
+  color:var(--sfui-muted)!important;font-size:.69rem!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__leyenda > span {display:inline-flex;align-items:center;gap:5px;}
+/* La navegación ORIGINAL queda igual: solo se estiliza el rail. */
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {
+  box-sizing:border-box!important; min-width:0; border:1px solid #303f4e!important;
+  border-radius:11px!important; background:#151d27!important;
+  padding:10px!important; box-shadow:none!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__atajos {gap:6px!important;}
+#salon-pos.salon-pos--inspiracion .salon-pos__atajo {
+  box-sizing:border-box!important;min-width:0;border-radius:7px!important;
+  border:1px solid #334251!important;background:#1a2430!important;
+  color:#dce4ec!important;font-size:.83rem!important;font-weight:680!important;
+  text-align:left!important;white-space:normal!important;line-height:1.3!important;
+  transition:background .13s,border-color .13s;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__atajo:hover,
+#salon-pos.salon-pos--inspiracion .salon-pos__atajo:focus-visible {
+  border-color:#c77d36!important;background:#30251e!important;color:#fff!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__atajo--mesas {
+  background:#3b291c!important;border-color:#a76b2f!important;color:#ffc083!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__menu-herramientas > summary {
+  padding:10px!important;border:1px solid #384656!important;border-radius:7px!important;
+  background:#1b2531!important;color:#f2f4f6!important;min-height:38px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__menu-herramientas[open] > summary {
+  border-color:#d88938!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__herramientas-grid {
+  border-color:#465365!important;background:#18212b!important;color:#ecf0f4!important;
+}
+/* PANEL CENTRAL */
+#salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+  box-sizing:border-box!important; min-width:0!important;width:100%!important;max-width:100%!important;
+  margin-top:0!important;padding:18px!important;
+  border:1px solid #334252!important;border-radius:11px!important;
+  background:#171f29!important;box-shadow:none!important;overflow:hidden;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__section-header {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  flex-wrap:wrap!important;gap:12px!important;margin:0 0 12px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__section-header h2 {
+  margin:0 0 4px!important; font-weight:760!important; font-size:1.08rem!important;
+  color:#edf2f7!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__section-header p {
+  margin:0!important;color:#9eafc0!important;font-size:.76rem!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__mesa-rapida {flex:0 0 178px;width:178px!important;}
+#salon-pos.salon-pos--inspiracion .salon-pos__mesa-rapida > label {
+  font-size:.67rem!important;font-weight:730!important;color:#a9b7c6!important;
+}
+#salon-pos.salon-pos--inspiracion #input-mesa-rapida {
+  min-width:0!important;box-sizing:border-box!important;height:38px!important;
+  background:#101822!important;color:#f8f9fb!important;
+  border:1px solid #566374!important;border-radius:7px!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa {
+  display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important;
+  margin:8px 0 10px!important;padding:8px 0 12px!important;
+  border-bottom:1px solid #344152!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa__kicker {
+  color:#a6b5c6!important;letter-spacing:.01em;font-size:.78rem!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa button,
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa a {
+  min-height:38px!important;display:inline-flex!important;align-items:center;justify-content:center;
+  background:#222c38!important;color:#d9e4ed!important;border:1px solid #435366!important;
+  border-radius:7px!important;padding:9px 14px!important;box-shadow:none!important;
+  font-size:.81rem!important; font-weight:730!important;text-decoration:none!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa button[aria-pressed="true"] {
+  color:#ffb679!important;background:#3b291d!important;border-color:var(--sfui-orange)!important;
+  box-shadow:inset 0 -2px 0 #e48228!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa button:hover,
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa a:hover {border-color:#e89949!important;color:white!important;}
+#salon-pos.salon-pos--inspiracion .sf-salon-atajos {
+  display:flex!important;gap:6px!important;align-items:center!important;flex-wrap:wrap!important;
+  margin:4px 0 13px!important;color:#a3b4c5!important;font-size:.75rem!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-atajos kbd {
+  border:1px solid #4e5d6d!important;border-radius:4px!important;
+  background:#2a3440!important;color:#ffbe7a!important;font-family:monospace!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-mesas-tools {
+  width:100%!important;min-width:0!important;display:flex!important;
+  flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;
+  border-bottom:1px solid #384757!important;padding:4px 0 10px!important;gap:14px!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-mesas-stats {
+  display:flex!important;gap:8px!important;align-items:center!important;flex-wrap:wrap!important;
+  color:#b4c0cc!important;font-size:.8rem!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-mesas-stats strong {
+  color:#fff!important;font-size:.87rem!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-mesas-filtros {display:flex!important;gap:6px!important;}
+#salon-pos.salon-pos--inspiracion .sf-salon-mesas-filtros button {
+  min-height:32px!important;border-radius:6px!important;border:1px solid transparent!important;
+  padding:6px 12px!important;color:#aebaca!important;background:transparent!important;
+  font-size:.75rem!important;font-weight:700!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-mesas-filtros button[aria-pressed="true"] {
+  border-color:#f58b2d!important;color:#ffb876!important;background:#382719!important;
+}
+#salon-pos.salon-pos--inspiracion .sf-salon-resultado {
+  margin:10px 0!important;color:#93a6b8!important;font-size:.73rem!important;
+}
+/* CUADROS NUMERADOS: pocas columnas legibles, scroll solo dentro de mesas. */
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) {
+  display:grid!important;grid-template-columns:repeat(10,minmax(0,1fr))!important;
+  gap:9px!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;max-height:min(690px,65dvh)!important;
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;
+  padding:3px 4px 9px 2px!important;scrollbar-color:#536375 #16212d;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa {
+  box-sizing:border-box!important;min-width:0!important;max-width:none!important;
+  width:100%!important;min-height:79px!important;height:auto!important;
+  border:1px solid #415062!important;border-radius:9px!important;
+  background:#283442!important;box-shadow:none!important;
+  color:#e6edf5!important;display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;gap:4px!important;
+  padding:8px 5px!important;line-height:1.18!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa:hover {
+  background:#354454!important;border-color:#8295a6!important;transform:none!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa-numero {
+  font-size:1.15rem!important;font-weight:800!important;color:#f7f9fc!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa-libre {
+  color:#a8b8c7!important;font-size:.65rem!important;text-transform:uppercase;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa.mesa-ocupada,
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa.is-ocupada {
+  background:#39291d!important;border-color:#b67b3b!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa.mesa-ocupada .salon-pos__mesa-numero {color:#ffcf96!important;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa.is-actual,
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa.mesa-seleccionada {
+  background:#493320!important;outline:2px solid #ff992f!important;outline-offset:-2px!important;
+  border-color:#ffa13b!important;box-shadow:0 0 0 2px rgba(255,152,46,.10)!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa-total {
+  color:#ffc17c!important;font-size:.78rem!important;font-weight:800!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa-mozo,
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa-items {
+  max-width:100%!important;min-width:0!important;color:#afbbc7!important;
+  font-size:.64rem!important;overflow-wrap:anywhere!important;line-height:1.25!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa.ticket-impreso {
+  border-color:#45b992!important;background:#193a34!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa.ticket-impreso .salon-pos__mesa-total {color:#b9f1d6!important;}
+/* PLANO VISUAL: soporta forma y posición guardadas sin alterar los botones. */
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano {
+  position:relative!important;display:block!important;box-sizing:border-box!important;
+  height:var(--sf-altura-plano,700px)!important;min-height:560px!important;
+  width:100%!important;min-width:640px!important;max-width:none!important;
+  overflow:visible!important;border:3px solid #586b7e!important;
+  border-radius:9px!important;background-color:#1a2530!important;
+  background-image:linear-gradient(to right,rgba(132,159,178,.045) 1px,transparent 1px),linear-gradient(to bottom,rgba(132,159,178,.045) 1px,transparent 1px)!important;
+  background-size:60px 60px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel:has(.sf-salon-plano) {
+  overflow-x:auto!important;max-width:100%!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa {
+  border-radius:8px!important;background:#384a5c!important;
+  border:2px solid #8b9daf!important;color:#fff!important;
+  height:68px!important;min-height:68px!important;min-width:51px!important;
+  width:7.4%!important;max-width:98px!important;z-index:2!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.30)!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[data-sf-forma="redonda"] {
+  border-radius:999px!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa.mesa-ocupada {
+  background:#5d3c24!important;border-color:#e99c4b!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa.is-actual,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa.mesa-seleccionada {
+  background:#634020!important;outline:2px solid #ffa52f!important;
+  outline-offset:3px!important;box-shadow:0 0 16px rgba(255,153,36,.35)!important;z-index:5!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-numero {
+  font-size:.93rem!important;
+}
+/* COMANDA: ventana horizontal y centrada, con tabla que no trunca descripciones. */
+#salon-pos.salon-pos--inspiracion .salon-pos__modal-overlay.is-open {
+  display:block!important;opacity:1!important;visibility:visible!important;
+  pointer-events:auto!important;background:rgba(2,7,12,.76)!important;
+  backdrop-filter:blur(3px)!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal,
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal.is-open {
+  position:fixed!important;top:50%!important;left:50%!important;right:auto!important;
+  bottom:auto!important;transform:translate(-50%,-50%)!important;
+  width:min(1120px,calc(100vw - 36px))!important;
+  max-width:calc(100vw - 36px)!important;height:min(560px,calc(100dvh - 44px))!important;
+  max-height:calc(100dvh - 44px)!important;min-height:0!important;
+  box-sizing:border-box!important;border-radius:11px!important;
+  border:1px solid #526073!important;background:#17202a!important;
+  color:#f1f5f8!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;
+  box-shadow:0 20px 80px rgba(0,0,0,.65)!important;z-index:5010!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__comanda-header--pos {
+  background:#1c2632!important;border-bottom:1px solid #344455!important;
+  padding:12px 18px!important;gap:10px!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__area-comanda:not([hidden]) {
+  display:flex!important;flex-direction:column!important;min-height:0!important;
+  flex:1 1 auto!important;overflow:hidden!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__tabla-wrap {
+  min-height:70px!important;min-width:0!important;overflow:hidden!important;
+  flex:1 1 0!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal #lista-comanda {
+  min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head,
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-pos {
+  grid-template-columns:90px 60px minmax(0,1fr) 112px 112px!important;gap:9px!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-descripcion > strong {
+  white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  overflow-wrap:anywhere!important;line-height:1.32!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos {
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  gap:7px!important;width:100%!important;box-sizing:border-box!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn {
+  min-width:0!important;max-width:none!important;width:100%!important;
+  padding:9px 7px!important;border-radius:7px!important;white-space:normal!important;
+  overflow-wrap:break-word!important;font-size:.8rem!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {
+  grid-column:auto!important;background:#f17613!important;color:#161b21!important;
+  font-weight:800!important;
+}
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__input:focus,
+#salon-pos.salon-pos--inspiracion #salon-comanda-modal input:focus-visible {
+  border-color:#ff9b35!important;outline:2px solid #fa8a2f!important;outline-offset:1px;
+}
+/* CONFIGURACIÓN: editor y controles coherentes con el Salón. */
+#sf-operacion.sf-op {max-width:1500px!important;width:calc(100% - 30px)!important;margin:18px auto 28px!important;
+  color:var(--sfui-text)!important;min-width:0!important;}
+#sf-operacion .sf-op__cabecera {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:14px!important;flex-wrap:wrap!important;
+  border-bottom:1px solid #394757!important;padding:0 0 18px!important;margin-bottom:18px!important;
+}
+#sf-operacion .sf-op__cabecera h1 {color:#fff!important;font-size:clamp(1.45rem,2vw,1.9rem)!important;}
+#sf-operacion .sf-op__columnas {gap:14px!important;min-width:0!important;}
+#sf-operacion .sf-op__seccion {
+  border:1px solid #354455!important;border-radius:11px!important;
+  background:#19222d!important;color:#edf3f9!important;
+  padding:18px!important;min-width:0!important;
+}
+#sf-operacion .sf-op__titulo {border-bottom:1px solid #354354!important;padding-bottom:11px!important;}
+#sf-operacion .sf-op__titulo h2 {color:#f5f7fa!important;font-size:1rem!important;}
+#sf-operacion .sf-op__seccion p {color:#acb9c7!important;}
+#sf-operacion .sf-op__btn {border-radius:7px!important;min-height:38px!important;}
+#sf-operacion .sf-op__btn--principal {color:#171b20!important;background:#fa8b2c!important;border-color:#fa8b2c!important;font-weight:800!important;}
+#sf-operacion input,#sf-operacion select {box-sizing:border-box!important;min-width:0;color:#eef3f8;}
+#sf-operacion .sf-plano-config__controles {
+  display:grid!important;grid-template-columns:repeat(3,minmax(130px,1fr))!important;
+  gap:12px!important;margin:16px 0!important;
+}
+#sf-operacion .sf-plano-config__controles label {color:#c4cfda!important;min-width:0!important;}
+#sf-operacion .sf-plano-config__controles select {
+  width:100%!important;min-width:0!important;border-radius:7px!important;
+  border:1px solid #576678!important;background:#111923!important;
+  min-height:42px!important;color:#f4f8fb!important;
+}
+#sf-operacion .sf-plano-config__marco {
+  box-sizing:border-box!important;border:2px solid #516174!important;
+  border-radius:9px!important;background:#0f1822!important;
+  overflow:auto!important;max-height:min(70dvh,700px)!important;
+}
+#sf-operacion .sf-plano-config__mapa {
+  min-width:690px!important;background-color:#18232f!important;
+  background-image:linear-gradient(to right,rgba(148,177,194,.06) 1px,transparent 1px),
+   linear-gradient(to bottom,rgba(148,177,194,.06) 1px,transparent 1px)!important;
+  background-size:60px 60px!important;
+}
+#sf-operacion .sf-plano-config__mesa {
+  background:#435568!important;color:#f6f8fa!important;
+  border:2px solid #a4b3c1!important;min-height:53px!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.28)!important;
+}
+#sf-operacion .sf-plano-config__mesa.is-selected {
+  border-color:#ff992e!important;background:#6a4327!important;
+  box-shadow:0 0 0 4px rgba(255,142,31,.17)!important;
+}
+#sf-operacion .sf-plano-config__acciones {display:flex!important;justify-content:flex-end!important;gap:10px!important;}
+#sf-operacion .sf-op__respuesta[data-error="1"] {color:#ff9b9b!important;}
+/* NAVEGACION SUPERIOR: mismos enlaces/handlers, sin sidebar flotante. */
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {
+  box-sizing:border-box!important;
+  position:relative!important;float:none!important;top:auto!important;
+  left:auto!important;right:auto!important;
+  display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;
+  justify-content:space-between!important;align-items:center!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  height:auto!important;margin:0 0 12px!important;padding:8px 12px!important;
+  gap:8px!important;overflow:visible!important;z-index:10!important;
+  background:#151d27!important;border:1px solid #344354!important;
+  border-radius:9px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__atajos {
+  display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;
+  flex:1 1 auto!important;min-width:0!important;width:auto!important;
+  align-items:center!important;justify-content:flex-start!important;
+  gap:6px!important;margin:0!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__atajo {
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 auto!important;width:auto!important;min-width:0!important;
+  min-height:38px!important;padding:8px 13px!important;
+  font-size:.8rem!important;white-space:nowrap!important;text-align:center!important;
+  text-decoration:none!important;border-radius:7px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__menu-herramientas {
+  position:relative!important;display:block!important;flex:0 0 auto!important;
+  order:2!important;margin:0!important;min-width:0!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__menu-herramientas > summary {
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-height:38px!important;padding:8px 13px!important;
+  line-height:1.2!important;white-space:nowrap!important;
+  border-radius:7px!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__herramientas-grid {
+  position:absolute!important;left:auto!important;right:0!important;
+  top:calc(100% + 8px)!important;z-index:100!important;
+  width:min(750px,calc(100vw - 28px))!important;
+  max-width:calc(100vw - 28px)!important;
+}
+#salon-pos.salon-pos--inspiracion .salon-pos__header,
+#salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {
+  box-sizing:border-box!important;float:none!important;
+  width:100%!important;max-width:100%!important;margin-left:0!important;
+  margin-right:0!important;min-width:0!important;
+}
+@media(max-width:1399px) {
+  #salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) {
+    grid-template-columns:repeat(8,minmax(0,1fr))!important;
+  }
+}
+@media(max-width:1099px) {
+  #salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) {
+    grid-template-columns:repeat(7,minmax(0,1fr))!important;
+  }
+}
+@media(max-width:760px) {
+  #salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel {padding:12px!important;}
+  #salon-pos.salon-pos--inspiracion .salon-pos__header {padding:12px!important;}
+  #salon-pos.salon-pos--inspiracion .sf-vistas-mesa a {margin-left:0!important;}
+  #salon-pos.salon-pos--inspiracion .salon-pos__mesa-rapida {flex:1 1 160px;width:auto!important;}
+  #salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) {
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  }
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head,
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-pos {
+    grid-template-columns:77px 39px minmax(0,1fr) 92px!important;gap:5px!important;
+  }
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-unitario,
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head .col-unitario {display:none!important;}
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos {
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  }
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {grid-column:2/-1!important;}
+  #sf-operacion .sf-plano-config__controles {grid-template-columns:1fr!important;}
+}
+@media(max-width:480px) {
+  #salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) {
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  }
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal,
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal.salon-pos__comanda-modal.is-open {
+    width:calc(100vw - 12px)!important;height:calc(100dvh - 12px)!important;
+    max-width:calc(100vw - 12px)!important;max-height:calc(100dvh - 12px)!important;
+  }
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__lista-head {display:none!important;}
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-pos {
+    grid-template-columns:66px minmax(0,1fr) 81px!important;
+  }
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__fila-codigo {display:none!important;}
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos {grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {grid-column:1/-1!important;}
+}
+/* Los filtros de mesa se basan en [hidden]; nunca volver a mostrar una mesa filtrada. */
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa[hidden] { display:none!important; }
+
+@media(max-width:760px) {
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {padding:8px!important;gap:6px!important;}
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__atajos {
+    flex:1 1 100%!important;gap:5px!important;
+  }
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__atajo {
+    flex:1 1 auto!important;font-size:.74rem!important;padding:8px 9px!important;
+  }
+  #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta .salon-pos__menu-herramientas {
+    margin-left:auto!important;
+  }
+}
+/* STERAK_UI_FINAL_20261201_END */
+
+/* STERAK_PERSONALIZACION_PREMIUM_20261201_START
+   Solo presentacion; ningun cambio de listener POS, cobros, impresion o sync. */
+/* El modo se elige en Configuracion. El operador no tiene selector de vistas. */
+#salon-pos.salon-pos--inspiracion .sf-vistas-mesa {display:none!important;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa[data-sf-fuera-configuracion="1"]:not(.mesa-ocupada):not(.is-ocupada) {display:none!important;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa {
+  min-width:0!important;max-width:none!important;
+  width:var(--sf-ancho-mesa,68px)!important;height:var(--sf-alto-mesa,60px)!important;
+  min-height:0!important;overflow:visible!important;isolation:isolate;
+  padding:5px!important;box-shadow:inset 0 3px 8px #05090e33;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa::before,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa::after {
+  content:"";position:absolute;left:24%;width:52%;height:7px;
+  background:#657687;border:1px solid #899cac;border-radius:3px;pointer-events:none;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa::before {top:-12px;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa::after {bottom:-12px;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[data-sf-sillas="0"]::before,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[data-sf-sillas="0"]::after {display:none;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-numero {
+  overflow:hidden;white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:.72rem!important;line-height:1.05!important;
+}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa-total {font-size:.58rem!important;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa-numero {font-size:.88rem;overflow-wrap:anywhere;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[data-sf-sillas="6"]::before,
+#salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa[data-sf-sillas="8"]::before {box-shadow:-18px 20px 0 -1px #657687,18px 20px 0 -1px #657687;}
+/* Editor rapido, con la misma estetica del salon */
+#sf-operacion .sf-plano-config__controles {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px!important;}
+#sf-operacion .sf-plano-config__controles input,
+#sf-operacion .sf-plano-config__controles select {width:100%;min-width:0;border:1px solid #4b5a68;border-radius:5px;
+  background:#202a35;color:#edf2f7;font:inherit;padding:9px 10px;margin-top:6px;}
+#sf-operacion #sf-plano-agregar {background:#ec842d;color:#101922;border:0;font-weight:800;}
+#sf-operacion .sf-plano-config__mapa {min-width:0;width:100%;background:#1b242e;}
+#sf-operacion .sf-plano-config__mesa {
+  width:var(--sf-ancho-mesa,68px)!important;max-width:none!important;min-width:0!important;
+  height:var(--sf-alto-mesa,60px)!important;min-height:0!important;
+  display:flex;align-items:center;justify-content:center;padding:5px;z-index:2;
+  overflow:visible;overflow-wrap:anywhere;line-height:1.05;text-align:center;
+}
+#sf-operacion .sf-plano-config__mesa::before,#sf-operacion .sf-plano-config__mesa::after {
+  content:"";position:absolute;left:25%;width:50%;height:7px;background:#617488;border:1px solid #8499ac;border-radius:3px;
+}
+#sf-operacion .sf-plano-config__mesa::before {top:-13px;}#sf-operacion .sf-plano-config__mesa::after {bottom:-13px;}
+#sf-operacion .sf-plano-config__mesa[data-sf-sillas="0"]::before,#sf-operacion .sf-plano-config__mesa[data-sf-sillas="0"]::after {display:none;}
+#sf-operacion .sf-plano-config__mesa.is-selected {outline:2px solid #eb882f;outline-offset:5px;}
+@media(max-width:700px){#sf-operacion .sf-plano-config__marco{overflow:auto;}#sf-operacion .sf-plano-config__mapa{min-width:700px;}}
+/* Menú QR cliente: grafito / crema. Se aplica solo a la página pública. */
+body.sf-menu-qr-premium {
+  --sf-qr-acento:#f18b2d;--sf-qr-surface:#202832;--sf-qr-border:#3b4653;
+  --sf-qr-muted:#b8c0c8;--sf-qr-foreground:#f3f6f8;
+  background:#151b22!important;color:var(--sf-qr-foreground)!important;
+}
+body.sf-menu-qr-premium[data-theme="light"] {
+  --sf-qr-acento:#b56a31;--sf-qr-surface:#fffaf2;--sf-qr-border:#d9ccba;
+  --sf-qr-muted:#776e61;--sf-qr-foreground:#342c24;
+  --bg-color:#f5efe4;--card-bg:#fffaf2;--text-color:#342c24;--borde:#d9ccba;--texto-mutado:#776e61;
+  background:#f5efe4!important;color:#342c24!important;
+}
+body.sf-menu-qr-premium[data-theme="dark"] {--bg-color:#151b22;--card-bg:#202832;--text-color:#f3f6f8;--borde:#3b4653;--texto-mutado:#b8c0c8;}
+body.sf-menu-qr-premium .navbar {background:var(--sf-qr-surface)!important;border-bottom:1px solid var(--sf-qr-border)!important;}
+body.sf-menu-qr-premium .hero-menu-moderno {max-width:1050px;margin:0 auto;border-radius:0!important;}
+body.sf-menu-qr-premium .menu-principal-moderno {max-width:1050px;margin:0 auto;padding:10px 16px 100px!important;}
+body.sf-menu-qr-premium .sf-qr-categorias {display:flex;gap:6px;overflow-x:auto;position:sticky;top:56px;z-index:10;
+  background:var(--bg-color);padding:10px 0;border-bottom:1px solid var(--sf-qr-border);scrollbar-width:thin;}
+body.sf-menu-qr-premium .sf-qr-categorias button {flex:0 0 auto;white-space:nowrap;border:0;border-radius:5px;
+  background:transparent;color:var(--sf-qr-foreground);font-family:inherit;font-size:.86rem;font-weight:600;padding:8px 11px;cursor:pointer;}
+body.sf-menu-qr-premium .sf-qr-categorias button.is-active {color:var(--sf-qr-acento);border-bottom:2px solid var(--sf-qr-acento);}
+body.sf-menu-qr-premium .sf-qr-buscador {padding:12px 0;}
+body.sf-menu-qr-premium .sf-qr-buscador input {width:100%;border:1px solid var(--sf-qr-border);background:var(--sf-qr-surface);
+  border-radius:8px;color:var(--sf-qr-foreground);padding:12px;font:inherit;}
+body.sf-menu-qr-premium .seccion-categoria {scroll-margin-top:140px;}
+body.sf-menu-qr-premium .menu-grid {display:grid!important;grid-template-columns:1fr!important;gap:10px!important;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) {display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(100px,32%)!important;grid-template-rows:auto auto!important;
+  background:var(--sf-qr-surface)!important;border:1px solid var(--sf-qr-border)!important;
+  border-radius:10px!important;gap:0!important;box-shadow:none!important;max-width:100%;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card):not(:has(.tarjeta-imagen)) {grid-template-columns:1fr!important;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) .tarjeta-imagen {grid-column:2;grid-row:1/span 2;
+  align-self:stretch;min-width:0;max-height:180px;overflow:hidden;margin:8px;border-radius:8px;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) .tarjeta-imagen img {height:100%!important;min-height:115px!important;
+  max-height:180px!important;object-fit:cover!important;border:0!important;border-radius:8px;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) .tarjeta-cuerpo {grid-column:1;grid-row:1;padding:12px 10px 4px!important;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) .tarjeta-cuerpo h3 {font-size:1rem!important;color:var(--sf-qr-foreground)!important;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) .tarjeta-pie {grid-column:1;grid-row:2;
+  padding:4px 10px 12px!important;gap:7px!important;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) .tarjeta-pie .precio {color:var(--sf-qr-acento)!important;font-size:1.12rem!important;}
+body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card) .btn-agregar {width:max-content!important;
+  max-width:100%;padding:8px 17px!important;border-radius:6px!important;background:var(--sf-qr-acento)!important;
+  color:#111!important;font-size:.77rem!important;text-transform:none!important;}
+body.sf-menu-qr-premium .tarjeta-producto[hidden] {display:none!important;}
+body.sf-menu-qr-premium .sf-qr-pedido-fijo {position:fixed;bottom:0;left:0;right:0;z-index:110;
+  background:var(--sf-qr-surface);border-top:1px solid var(--sf-qr-border);padding:10px max(12px,calc((100vw - 950px)/2));}
+body.sf-menu-qr-premium .sf-qr-pedido-fijo__abrir {display:block;width:100%;border:0;border-radius:8px;background:var(--sf-qr-acento);
+  color:#131920;font-family:inherit;font-size:.97rem;font-weight:700;cursor:pointer;padding:12px 16px;}
+@media(min-width:900px){body.sf-menu-qr-premium .menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}}
+@media(max-width:430px){body.sf-menu-qr-premium .tarjeta-producto:not(.horizontal-card){grid-template-columns:minmax(0,1fr) 100px!important;}}
+/* STERAK_PERSONALIZACION_PREMIUM_20261201_END */
+
+/* STERAK_ADMIN_FLOTANTE_20261201_START — sin duplicar componentes del POS */
+#sf-admin-flotante[hidden]{display:none!important}
+#sf-admin-flotante{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;font-family:inherit}
+#sf-admin-flotante .sf-admin-flotante__velo{position:absolute;inset:0;background:rgba(3,6,10,.83)}
+#sf-admin-flotante .sf-admin-flotante__panel{position:relative;display:flex;flex-direction:column;min-width:0;width:min(1060px,calc(100vw - 30px));height:min(770px,calc(100dvh - 30px));border:1px solid #536071;border-radius:9px;background:#171d25;color:#f4f4f4;box-shadow:0 25px 65px #000b;overflow:hidden}
+#sf-admin-flotante .sf-admin-flotante__cabecera{flex:0 0 auto;min-height:63px;background:#222a35;border-bottom:1px solid #465363;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 16px;box-sizing:border-box}
+#sf-admin-flotante .sf-admin-flotante__mini{font-size:10px;letter-spacing:.1em;color:#ee943d;font-weight:700}
+#sf-admin-flotante h2{margin:2px 0 0;font-size:19px;line-height:1.2;color:#f5f5f5}
+#sf-admin-flotante p{margin:2px 0 0;color:#b9c2cf;font-size:11px}
+#sf-admin-flotante .sf-admin-flotante__botones{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#sf-admin-flotante .sf-admin-flotante__completa,#sf-admin-flotante .sf-admin-flotante__cerrar{font:inherit;font-size:12px;color:#f1f2f4;background:#303b49;border:1px solid #5a6879;border-radius:5px;padding:9px 12px;cursor:pointer;text-decoration:none;white-space:nowrap}
+#sf-admin-flotante .sf-admin-flotante__cerrar{background:#c26b28;border-color:#d6853c;color:#fff;font-weight:650}
+#sf-admin-flotante .sf-admin-flotante__iframe{flex:1 1 auto;min-height:0;width:100%;border:0;background:#11151b}
+#salon-menu-herramientas .salon-pos__herramientas-grid{gap:7px!important;max-height:min(65dvh,520px);overflow-y:auto;padding:9px!important}
+#salon-menu-herramientas .salon-pos__herramienta-boton{min-width:0!important;padding:9px 10px!important;gap:9px!important}
+#salon-menu-herramientas .salon-pos__herramienta-boton small{font-size:11px;line-height:1.3}
+#sterak-printer-modal-6f11 .sf11-modal-window{max-width:950px!important;border-radius:9px!important}
+@media(max-width:680px){#sf-admin-flotante .sf-admin-flotante__panel{width:calc(100vw - 10px);height:calc(100dvh - 10px);border-radius:4px}#sf-admin-flotante .sf-admin-flotante__cabecera{align-items:flex-start;flex-direction:column;padding:8px 12px}#sf-admin-flotante .sf-admin-flotante__botones{width:100%;justify-content:flex-end}#sf-admin-flotante h2{font-size:16px}}
+/* STERAK_ADMIN_FLOTANTE_20261201_END */

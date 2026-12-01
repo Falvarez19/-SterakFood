@@ -1,3 +1,4 @@
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 # SISTEMA SM: rutas de la aplicación Pedidos
 from django.views.generic import TemplateView
 from django.contrib import admin
@@ -57,7 +58,7 @@ urlpatterns = [
     # 4. RUTAS DEL DASHBOARD (PANEL DE CONTROL)
     # ==========================================
     # Paso 4A: ajustes por negocio sin repetir los modelos de mozos/impresoras.
-    path('dashboard/configuracion-operativa/', configuracion_operativa.configuracion_operativa, name='configuracion_operativa'),
+    path('dashboard/configuracion-operativa/', xframe_options_sameorigin(configuracion_operativa.configuracion_operativa), name='configuracion_operativa'),
     path('dashboard/configuracion-operativa/mesas/', configuracion_operativa.guardar_mesas_visibles, name='guardar_mesas_visibles'),
     path('salon/api/distribucion-visual/', salon_layout.salon_layout_api, name='salon_layout_api'),
     path('salon/api/estado-enlace/', salon_layout.estado_enlace_salon, name='estado_enlace_salon'),
@@ -127,7 +128,7 @@ urlpatterns = [
 # STERAKFOOD_6F9_R2_WEB_DESKTOP - mismas rutas en Web y Desktop
 from . import impresoras_unificadas as _sf_unifica_impresoras
 urlpatterns += [
-    path('dashboard/impresoras/', _sf_unifica_impresoras.impresoras_unificadas, name='impresoras_unificadas'),
+    path('dashboard/impresoras/', xframe_options_sameorigin(_sf_unifica_impresoras.impresoras_unificadas), name='impresoras_unificadas'),
     path('dashboard/impresoras/probar/<str:sector>/', _sf_unifica_impresoras.prueba_local, name='impresoras_prueba_local'),
 ]
 

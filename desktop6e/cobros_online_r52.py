@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 import requests
+import time
 from django.conf import settings
 from django.http import JsonResponse
 
@@ -134,18 +135,49 @@ def _respuesta_remota(resp):
 
 
 def _estado(base, headers, op_id):
-    """GET protegido y no destructivo. Sin confirmar NO significa no cobrado."""
-    try:
-        with requests.get(base + '/desktop/api/v1/cobros-6f12f/estado/' + op_id + '/',
-                          headers=headers, timeout=(5, 12), allow_redirects=False) as resp:
-            if resp.status_code != 200:
-                raise CobroR52Bloqueado('Consulta de acuse remoto no disponible. No se cobró.', 503)
-            estado = _respuesta_remota(resp)
-    except requests.RequestException as exc:
-        raise CobroR52Bloqueado('Sin conexión para verificar cobros en Neon.', 503) from exc
-    if estado.get('status') != 'ok' or type(estado.get('confirmado')) is not bool:
-        raise CobroR52Bloqueado('Acuse remoto incompatible.', 503)
-    return estado
+    """GET de confirmacion idempotente. Nunca realiza POST ni genera otra venta.
+
+    # SF_R8_ESTADO_COBRO_GET_RESILIENTE
+    Un timeout no demuestra cobro ausente. Intentar de nuevo el MISMO UUID
+    (solo GET) ayuda si Render arranco tras un periodo de inactividad.
+    """
+    url = base + '/desktop/api/v1/cobros-6f12f/estado/' + op_id + '/'
+    ultimo_fallo = None
+    # Estos plazos son exclusivamente para el GET protegido de solo lectura.
+    for intento, timeout in enumerate(((8, 35), (8, 45))):
+        try:
+            with requests.get(url, headers=headers, timeout=timeout,
+                              allow_redirects=False) as resp:
+                if resp.status_code == 200:
+                    estado = _respuesta_remota(resp)
+                    if estado.get('status') != 'ok' or type(estado.get('confirmado')) is not bool:
+                        raise CobroR52Bloqueado('Acuse remoto incompatible.', 503)
+                    return estado
+                # Solo respuestas temporales del servidor justifican repetir un GET.
+                if resp.status_code in (502, 503, 504):
+                    ultimo_fallo = 'HTTP %s' % resp.status_code
+                else:
+                    raise CobroR52Bloqueado(
+                        'Render rechazo la consulta de cobro (HTTP %s). '
+                        'Revisa autorizacion, version web e historial.' % resp.status_code, 503)
+        except requests.exceptions.SSLError as exc:
+            LOG.warning('R8: fallo de certificado TLS al consultar acuse: %s', type(exc).__name__)
+            raise CobroR52Bloqueado(
+                'Error de certificado HTTPS con Neon. Revisar historial antes de reintentar.', 503) from exc
+        except requests.exceptions.ProxyError as exc:
+            LOG.warning('R8: error de proxy consultando acuse: %s', type(exc).__name__)
+            raise CobroR52Bloqueado(
+                'El proxy impide consultar Neon. Revisa proxy, VPN o antivirus.', 503) from exc
+        except requests.exceptions.RequestException as exc:
+            ultimo_fallo = type(exc).__name__
+            LOG.warning('R8: GET estado de cobro fallido: %s (intento %d/2)',
+                        ultimo_fallo, intento + 1)
+        if intento == 0:
+            # Solo lectura. Nunca se repite un POST ni cambia el UUID.
+            time.sleep(1)
+    raise CobroR52Bloqueado(
+        'No se pudo verificar el estado del cobro en Neon (%s). '
+        'Podria estar registrado: revisa historial antes de reintentar.' % (ultimo_fallo or 'sin respuesta'), 503)
 
 
 def _validar_ack(ack, op_id, mesa, medio, total):

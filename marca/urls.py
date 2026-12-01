@@ -1,3 +1,4 @@
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.urls import path
 from . import views
 from .arca_diagnostico_4f import diagnosticar_arca
@@ -32,7 +33,7 @@ urlpatterns = [
     path('arca/comprobar-boveda/', comprobar_boveda_5b, name='arca_comprobar_boveda_5b'),
     path('arca/', views.arca_propietario, name='arca_propietario'),
     path('acceso/', views.acceso, name='acceso'),
-    path('', views.configurar, name='configurar'),
+    path('', xframe_options_sameorigin(views.configurar), name='configurar'),
     path('tema.css', views.tema_css, name='tema_css'),
     path('logo.png', views.logo, name='logo'),
     path('logo-claro.png', views.logo_claro, name='logo_claro'),

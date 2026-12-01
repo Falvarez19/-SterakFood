@@ -33,6 +33,7 @@
     class="salon-pos salon-pos--clasico salon-pos--inspiracion"
 
     data-layout-url="{% url 'pedidos:salon_layout_api' %}"
+    data-sf-mesas-inicial="{{ cantidad_mesas_inicial }}"
     data-enlace-url="{% url 'pedidos:estado_enlace_salon' %}"
     data-print-url="{% url 'pedidos:imprimir_ticket_salon' %}"
     data-print-status-url="{% url 'pedidos:estado_ticket_salon' %}"
@@ -146,9 +147,13 @@
                     <span class="salon-pos__herramienta-textos"><strong>Impresoras</strong><small>Caja, cocina y barra.</small></span>
                 </a>
                 {# Paso 4A: configuración operativa en una sola pantalla. #}
-                <a href="{% url 'pedidos:configuracion_operativa' %}" class="salon-pos__herramienta-boton">
+                <a href="{% url 'pedidos:configuracion_operativa' %}" class="salon-pos__herramienta-boton" data-sf-admin-modal="configuracion">
                     <span class="salon-pos__herramienta-icono" aria-hidden="true">⚙</span>
                     <span class="salon-pos__herramienta-textos"><strong>Configurar restaurante</strong><small>Mesas, mozos e impresoras</small></span>
+                </a>
+                <a href="{% url 'marca:configurar' %}" class="salon-pos__herramienta-boton" data-sf-admin-modal="mi_negocio" title="Ajustes de Mi negocio sin salir de Mesas">
+                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🏪</span>
+                    <span class="salon-pos__herramienta-textos"><strong>Mi negocio</strong><small>Logo, datos y apariencia.</small></span>
                 </a>
                 <a href="{% url 'pedidos:fiscal_preparacion' %}"
                    class="salon-pos__herramienta-boton" title="Facturación ARCA: habilitación y datos fiscales">
@@ -417,7 +422,7 @@
 
                     <input
 
-                        type="number"
+                        type="text"
 
                         id="input-mesa-rapida"
 
@@ -425,9 +430,7 @@
 
                         min="1"
 
-                        max="200"
-
-                        step="1"
+                        maxlength="40"
 
                         inputmode="numeric"
 

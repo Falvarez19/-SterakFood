@@ -20,6 +20,12 @@ from pedidos.models import RespaldoMesasLocal
 
 
 class ConflictoSync(RuntimeError):
+    """Cambio incompatible de una misma mesa; requiere conciliacion."""
+    pass
+
+
+class ReintentoSync(RuntimeError):
+    """Carrera CAS remota: volver a leer antes de fusionar, sin bloqueo."""
     pass
 
 
@@ -95,12 +101,35 @@ def _merge(base, local, remoto, device_uid, cierres=None, version_base=None,
     for mesa in sorted(set(base) | set(local) | set(remoto), key=int):
         b, l, r = base.get(mesa), local.get(mesa), remoto.get(mesa)
         if l is not None and r is None and validos.get(mesa):
-            digest = hashlib.sha256(json.dumps(l, sort_keys=True, ensure_ascii=False,
-                               separators=(',', ':')).encode('utf-8')).hexdigest()
-            if digest in validos[mesa]:
-                # Server confirmed an atomic paid close; no stale re-opening POST.
+            posibles = [l]
+            # SF_R12_CIERRE_TITULAR: si el navegador perdio SOLO la marca de
+            # esta PC, comprobar el hash EXACTO que firmo Neon al cobrar.
+            # No se acepta un hash parcial ni se alteran cantidades/precios.
+            if not l.get('_sf12e_device'):
+                con_dueno = copy.deepcopy(l)
+                con_dueno['_sf12e_device'] = device_uid
+                posibles.append(con_dueno)
+            for posible in posibles:
+                digest = hashlib.sha256(json.dumps(posible, sort_keys=True, ensure_ascii=False,
+                                   separators=(',', ':')).encode('utf-8')).hexdigest()
+                if digest in validos[mesa]:
+                    # Acuse de cierre confirmado, nunca volver a abrir la mesa.
+                    break
+            else:
+                digest = None
+            if digest is not None:
                 continue
-        if l == r:
+        # SF_R12_MISMA_COMANDA_TITULAR: un navegador puede perder solo
+        # el campo de propietario. Si productos, mozo y total son EXACTAMENTE
+        # iguales y Neon reconoce ESTA PC, recuperar el titular no es
+        # un conflicto comercial ni autoriza tocar mesas de otra PC.
+        misma_comanda = (isinstance(l, dict) and isinstance(r, dict) and
+            {k: v for k, v in l.items() if k != '_sf12e_device'} ==
+            {k: v for k, v in r.items() if k != '_sf12e_device'})
+        if (misma_comanda and r.get('_sf12e_device') == device_uid and
+                l.get('_sf12e_device') in (None, '', device_uid)):
+            final = copy.deepcopy(r)
+        elif l == r:
             final = l
         elif l == b:
             final = r
@@ -136,7 +165,9 @@ def _post(url, token, headers, version, merged):
     with requests.post(url, json=body, headers={'Authorization': 'Bearer ' + token, **headers},
                        timeout=(6, 27), allow_redirects=False) as resp:
         if resp.status_code == 409:
-            raise ConflictoSync('Neon recibió otros cambios; se conserva la cuenta local y se reintentará')
+            # SF_R12_409_NO_ES_CONFLICTO: version global cambio; la siguiente
+            # consulta debe hacer de nuevo el merge con la nueva base.
+            raise ReintentoSync('Neon cambio de version durante el POST; se releera antes de reintentar')
         if resp.status_code != 200 or len(resp.content) > 16384:
             raise ValueError('Neon no confirmó la escritura de mesas (HTTP %s)' % resp.status_code)
         ack = resp.json()
@@ -177,28 +208,57 @@ def sincronizar_una_vez():
                        cierres=answer.get('cierres_confirmados'),
                        version_base=checkpoint.remote_version,
                        local_sin_ediciones=(checkpoint.local_version == row.version))
+        # SF_R10_CARRERA_LOCAL_NO_ES_CONFLICTO: si hubo otra edición durante
+        # el GET remoto, no publicar todavía una comanda desactualizada.
+        version_vigente = RespaldoMesasLocal.objects.filter(pk=1).values_list(
+            'version', flat=True).first()
+        if version_vigente != row.version:
+            return 'Mesa editada durante la consulta; se reintentará con el estado nuevo'
         version = answer['version']
         if candidate != remote or not checkpoint.inicializado:
             version = _post(url, token, headers, version, candidate)
-        # Descarga local; en ningún caso pisar una modificación concurrente del POS.
+        # Si el POST remoto ya fue confirmado, SIEMPRE avanzar la base de
+        # conciliación al snapshot aceptado por Neon. Una escritura local
+        # concurrente debe quedar pendiente para el siguiente ciclo, sin
+        # bloquear de forma permanente ni sobrescribir la SQLite.
         nuevo_local = _ocupadas(candidate, remote_to_local)
+        edicion_local_en_curso = False
+        version_local_confirmada = row.version
         with transaction.atomic():
             if nuevo_local != local_raw:
                 changed = RespaldoMesasLocal.objects.filter(
                     pk=1, version=row.version).update(
                     datos=nuevo_local, version=F('version') + 1,
                     modificado=timezone.now())
-                if changed != 1:
-                    raise ConflictoSync('El operador cambió las mesas mientras se descargaban: no se pisó SQLite')
+                if changed:
+                    version_local_confirmada += 1
+                else:
+                    edicion_local_en_curso = True
+            else:
+                # También es posible que el operador haya modificado SQLite
+                # aunque no hubiera una descarga que aplicar.
+                vigente = RespaldoMesasLocal.objects.filter(pk=1).values_list(
+                    'version', flat=True).first()
+                if vigente != row.version:
+                    edicion_local_en_curso = True
             checkpoint.base_snapshot = candidate
             checkpoint.remote_version = version
-            checkpoint.local_version = row.version + (1 if nuevo_local != local_raw else 0)
+            checkpoint.local_version = version_local_confirmada
             checkpoint.inicializado = True
             checkpoint.conflict = False
-            checkpoint.last_error = ''
+            checkpoint.last_error = ('Hay una edición local pendiente de enviar; reintentando'
+                                     if edicion_local_en_curso else '')
             checkpoint.last_success = timezone.now()
             checkpoint.save()
+        if edicion_local_en_curso:
+            return 'Comanda modificada durante la descarga; conservada en SQLite, pendiente de enviar'
         return 'Mesas conciliadas con Neon · versión ' + str(version)
+    except ReintentoSync as exc:
+        # No marcar conflicto permanente por una carrera de CAS a nivel global.
+        # Si ya existia un conflicto real, NO lo limpiamos aca.
+        checkpoint.last_error = str(exc)[:250]
+        checkpoint.save(update_fields=['last_error'])
+        return 'Mesas cambiaron en Neon durante el POST; se reintentara con datos nuevos'
     except ConflictoSync as exc:
         checkpoint.conflict = True
         checkpoint.last_error = str(exc)[:250]

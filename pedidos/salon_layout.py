@@ -26,26 +26,76 @@ def _res(d, code=200):
 
 
 def _validar(data):
+    """Verifica únicamente datos de diseño; ningún identificador POS se renumera.
+
+    Las claves numéricas son IDs operativos estables (1..200). "numero_visible" y
+    "etiqueta" son lo que ve el operador, nunca un ID de transacción/cobro.
+    """
     if not isinstance(data, dict):
         raise ValueError('Datos del plano inválidos.')
     modo = data.get('modo')
     mesas = data.get('mesas')
-    if modo not in ('cuadros', 'plano') or not isinstance(mesas, dict) or len(mesas) > 200:
+    if modo not in ('cuadros', 'plano') or not isinstance(mesas, dict) or len(mesas) > 201:
         raise ValueError('Modo o cantidad de mesas inválidos.')
+    meta = mesas.get('__config__')
+    if meta is not None:
+        if not isinstance(meta, dict) or set(meta) - {'cantidad', 'tema_menu', 'modo'}:
+            raise ValueError('Configuración visual inválida.')
+        cantidad = meta.get('cantidad')
+        if type(cantidad) is not int or not 1 <= cantidad <= 200:
+            raise ValueError('Cantidad de mesas inválida.')
+        tema = meta.get('tema_menu', 'oscuro')
+        if tema not in ('oscuro', 'crema'):
+            raise ValueError('Tema del menú inválido.')
+        if meta.get('modo', modo) != modo:
+            raise ValueError('Modo de vista inconsistente.')
+    else:
+        cantidad = 200
+        tema = 'oscuro'
     limpio = {}
+    visibles = set()
+    etiquetas = set()
     for numero, posicion in mesas.items():
+        if numero == '__config__':
+            continue
         if (not isinstance(numero, str) or not numero.isascii() or
                 not numero.isdecimal() or numero != str(int(numero)) or
                 not 1 <= int(numero) <= 200 or not isinstance(posicion, dict)):
             raise ValueError('Número o posición de mesa inválido.')
-        if set(posicion) != {'x', 'y', 'forma'}:
+        permitidos = {'x', 'y', 'forma', 'etiqueta', 'numero_visible', 'ancho', 'alto', 'sillas'}
+        if not {'x', 'y', 'forma'}.issubset(posicion) or set(posicion) - permitidos:
             raise ValueError('Estructura de mesa inválida.')
         x, y, forma = posicion['x'], posicion['y'], posicion['forma']
         if (type(x) is not int or type(y) is not int or
                 not 0 <= x <= 90 or not 0 <= y <= 90 or
                 forma not in ('redonda', 'rectangular')):
             raise ValueError('Coordenadas o forma de mesa fuera del plano.')
-        limpio[numero] = {'x': x, 'y': y, 'forma': forma}
+        etiqueta = posicion.get('etiqueta', '')
+        if not isinstance(etiqueta, str) or len(etiqueta) > 40 or any(ord(c) < 32 for c in etiqueta):
+            raise ValueError('Nombre de mesa inválido.')
+        n_visible = posicion.get('numero_visible', int(numero))
+        if type(n_visible) is not int or not 1 <= n_visible <= 99999:
+            raise ValueError('Número visible de mesa inválido.')
+        if int(numero) <= cantidad:
+            if n_visible in visibles:
+                raise ValueError('Dos mesas activas tienen el mismo número visible.')
+            visibles.add(n_visible)
+            if etiqueta.strip():
+                clave_etiqueta = etiqueta.strip().casefold()
+                if clave_etiqueta in etiquetas:
+                    raise ValueError('Dos mesas activas tienen el mismo nombre.')
+                etiquetas.add(clave_etiqueta)
+        ancho = posicion.get('ancho', 68)
+        alto = posicion.get('alto', 60)
+        sillas = posicion.get('sillas', 4)
+        if (type(ancho) is not int or not 48 <= ancho <= 180 or
+                type(alto) is not int or not 45 <= alto <= 120 or
+                type(sillas) is not int or not 0 <= sillas <= 12):
+            raise ValueError('Tamaño o sillas de mesa inválidos.')
+        limpio[numero] = {'x': x, 'y': y, 'forma': forma, 'ancho': ancho, 'alto': alto,
+                          'sillas': sillas, 'etiqueta': etiqueta.strip(), 'numero_visible': n_visible}
+    if meta is not None:
+        limpio['__config__'] = {'cantidad': cantidad, 'tema_menu': tema, 'modo': modo}
     return modo, limpio
 
 

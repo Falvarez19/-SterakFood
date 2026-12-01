@@ -35,6 +35,7 @@ from .models import CorteHistorialVentas, BorradorFiscal, ConfiguracionFiscal, O
 from uuid import UUID
 from django.db import IntegrityError
 from .models import RespaldoMesasLocal  # SterakFood 6D.7 - respaldo de mesas local
+from .models import DistribucionSalon  # UI salón y tema público: sin efectos en cobros
 from desktop6e.web_shared_salon_6f12d import (activo as _sf12d_activo, preparar_cobro as _sf12d_preparar, confirmar_cobro as _sf12d_confirmar, ConflictoWeb as _Sf12dConflicto)
 
 # ==========================================================================
@@ -328,6 +329,7 @@ def inicio(request):
             'salon_habilitado': getattr(config, 'salon_habilitado', True),
             'cierre_automatico_en_curso': cierre_automatico_en_curso(config),
             'google_review_url': getattr(settings, 'GOOGLE_REVIEW_URL', ''),
+            'tema_menu_publico': ((DistribucionSalon.objects.filter(pk=1).values_list('mesas', flat=True).first() or {}).get('__config__', {}).get('tema_menu', 'oscuro')),
         }
     )
 # ==========================================================================
@@ -1890,7 +1892,7 @@ def salon(request):
     # Paso 4A: solo cambia la cantidad de botones, no los datos de las cuentas.
     numero_mesas_visibles = max(1, min(200, int(getattr(obtener_configuracion(), 'numero_mesas_visibles', 100))))
     return render(request, 'pedidos/salon.html', {
-        'mesas': range(1, numero_mesas_visibles + 1), 'productos': productos_js,
+        'mesas': range(1, 201), 'cantidad_mesas_inicial': numero_mesas_visibles, 'productos': productos_js,
         'mozos': mozos_js, 'pedidos_web_salon': _salon_items_pedidos_web(),
         'cuentas_corrientes_pos': cuentas_credito_js,
         'fiscal_emision_activa': _fiscal_5j_lista(),

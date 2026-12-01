@@ -3279,7 +3279,7 @@ function eliminarOpinion(opinionId, url) {
         modoParcial = false;
         filaTeclado = 0;
         limpiarSeleccion(cuenta);
-        tituloMesa.textContent = "Mesa " + mesaActual;
+        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
         estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
         actualizarSelectorMozo(cuenta);
         mensajeSeleccionar.hidden = true;
@@ -3576,11 +3576,11 @@ function eliminarOpinion(opinionId, url) {
             boton.classList.toggle('ticket-en-cola', estadoTicket === 'pendiente');
             boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
             if (ocupada) {
-                var htmlOcupada = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
+                var htmlOcupada = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
                 if (boton.innerHTML !== htmlOcupada) boton.innerHTML = htmlOcupada;
             }
             else {
-                var htmlLibre = "<span class=\"salon-pos__mesa-numero\">" + escapar(numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
+                var htmlLibre = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
                 if (boton.innerHTML !== htmlLibre) boton.innerHTML = htmlLibre;
             }
         });
@@ -5094,7 +5094,7 @@ function eliminarOpinion(opinionId, url) {
     }
     if (mesaActual && document.querySelector(".salon-pos__mesa[data-mesa=\"" + mesaActual + "\"]")) {
         normalizarCuenta(mesaActual);
-        tituloMesa.textContent = "Mesa " + mesaActual;
+        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
         estadoMesa.textContent = "MESA " + mesaActual;
         mensajeSeleccionar.hidden = true;
         mensajeSeleccionar.classList.add("is-hidden");
@@ -7523,20 +7523,23 @@ window.addEventListener('message', function(event){
     var mesas = grilla.querySelectorAll('button[data-mesa]');
     var totalOcupadas = 0;
     var totalVisibles = 0;
+    var totalConfiguradas = 0;
     Array.prototype.forEach.call(mesas, function (mesa) {
       var ocupada = estaOcupada(mesa);
-      if (ocupada) totalOcupadas += 1;
-      var mostrar = filtroActual === 'todas' ||
+      var habilitada = mesa.dataset.sfFueraConfiguracion !== '1' || ocupada;
+      if (habilitada) totalConfiguradas += 1;
+      if (habilitada && ocupada) totalOcupadas += 1;
+      var mostrar = habilitada && (filtroActual === 'todas' ||
         (filtroActual === 'ocupadas' && ocupada) ||
-        (filtroActual === 'libres' && !ocupada);
+        (filtroActual === 'libres' && !ocupada));
       // hidden no modifica los eventos ni el contenido de ninguna mesa.
       mesa.hidden = !mostrar;
       if (mostrar) totalVisibles += 1;
     });
-    if (total) total.textContent = String(mesas.length);
+    if (total) total.textContent = String(totalConfiguradas);
     if (ocupadas) ocupadas.textContent = String(totalOcupadas);
-    if (libres) libres.textContent = String(mesas.length - totalOcupadas);
-    if (visibles) visibles.textContent = 'Mostrando ' + totalVisibles + ' de ' + mesas.length + ' mesas';
+    if (libres) libres.textContent = String(totalConfiguradas - totalOcupadas);
+    if (visibles) visibles.textContent = 'Mostrando ' + totalVisibles + ' de ' + totalConfiguradas + ' mesas';
     if (sinResultados) sinResultados.hidden = totalVisibles !== 0;
   }
 
@@ -7569,6 +7572,7 @@ window.addEventListener('message', function(event){
       attributeFilter: ['class']
     });
   }
+  document.addEventListener('sf:salon-layout-actualizado', programarVista);
   actualizarVista();
 })();
 
@@ -8898,190 +8902,259 @@ window.addEventListener('message', function(event){
  if(logoImg && logo)logoImg.src=logo;
 })();
 
-/* =============================================================
-   STERAKFOOD · SALÓN 2026 · VISTAS CUADROS / PLANO VISUAL
-   Misma grilla real y mismos eventos, cobros y atajos de Salón.
-   Nunca crea ni borra comandas. No duplica botones ni listeners POS.
-   ============================================================= */
+/* STERAK_MAPA_PERSONALIZABLE_20261201 - UI no financiera */
 (function () {
   'use strict';
   function iniciar() {
     const root = document.getElementById('salon-pos');
     const grilla = document.getElementById('grilla-mesas');
-    if (!root || !grilla) return;
+    if (!root || !grilla || !root.dataset.layoutUrl) return;
     const botones = Array.from(grilla.querySelectorAll('button.salon-pos__mesa[data-mesa]'));
-    const alternar = Array.from(root.querySelectorAll('[data-sf-vista]'));
-    if (!botones.length || alternar.length !== 2) return;
-    let configurado = 'cuadros';
+    const controles = Array.from(root.querySelectorAll('[data-sf-vista]'));
     let posiciones = {};
-    const modoKey = 'sf2026_salon_vista_local';
-    let preferenciaLocal = null;
-    try { preferenciaLocal = window.localStorage.getItem(modoKey); } catch (_) {}
-
-    function posicionPorDefecto(n) {
-      const cantidad = botones.length;
-      const filas = Math.ceil(cantidad / 10);
-      const columna = (n - 1) % 10;
-      const fila = Math.floor((n - 1) / 10);
-      return {x: Math.round(2 + columna * 9),
-        y: Math.round(3 + (filas > 1 ? fila * 85 / (filas - 1) : 0)),
-        forma: (n % 4 === 0 ? 'rectangular' : 'redonda')};
+    const inicial = Math.max(1, Math.min(200, Number(root.dataset.sfMesasInicial || botones.length) || 100));
+    function defaultPos(n) {
+      const i=n-1, cols=10, filas=20;
+      return {x:2+(i%cols)*9,y:Math.round(2+Math.floor(i/cols)*85/(filas-1)),forma:'redonda'};
     }
-    function aplicarModo(valor, guardar) {
-      const modo = valor === 'plano' ? 'plano' : 'cuadros';
-      grilla.classList.toggle('sf-salon-plano', modo === 'plano');
-      root.dataset.sfVistaActual = modo;
-      alternar.forEach(b => b.setAttribute('aria-pressed', b.dataset.sfVista === modo ? 'true' : 'false'));
-      if (guardar) {
-        try { window.localStorage.setItem(modoKey, modo); } catch (_) {}
-      }
+    function titulo(n, p) {
+      const alias = typeof p.etiqueta==='string' ? p.etiqueta.trim() : '';
+      const visible = Number.isInteger(p.numero_visible) ? p.numero_visible : n;
+      return alias || ('Mesa '+visible);
     }
-    function aplicarPosiciones() {
-      const filas = Math.max(1, Math.ceil(botones.length / 10));
-      grilla.style.setProperty('--sf-altura-plano', Math.max(560, filas * 80 + 80) + 'px');
-      botones.forEach(b => {
-        const numero = Number(b.dataset.mesa);
-        const p = posiciones[String(numero)] || posicionPorDefecto(numero);
-        b.style.setProperty('--sf-plano-x', p.x + '%');
-        b.style.setProperty('--sf-plano-y', p.y + '%');
-        b.dataset.sfForma = p.forma;
+    function modo(v) {
+      const tipo = v==='plano' ? 'plano' : 'cuadros';
+      grilla.classList.toggle('sf-salon-plano',tipo==='plano');
+      root.dataset.sfVistaActual=tipo;
+      controles.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sfVista===tipo)));
+    }
+    function aplicar(datos) {
+      posiciones=datos&&typeof datos==='object'?datos:{};
+      const meta=posiciones.__config__||{};
+      const cantidad=Math.max(1,Math.min(200,Number(meta.cantidad)||inicial));
+      // Altura del plano escala con cantidad, nunca con el numero visible personalizado.
+      grilla.style.setProperty('--sf-altura-plano',Math.max(560,Math.ceil(cantidad/10)*80+100)+'px');
+      botones.forEach(b=>{
+        const n=Number(b.dataset.mesa), p=posiciones[String(n)]||defaultPos(n);
+        b.dataset.sfFueraConfiguracion=n>cantidad?'1':'0';
+        b.dataset.sfForma=p.forma==='rectangular'?'rectangular':'redonda';
+        b.dataset.sfSillas=String(p.sillas===0?0:(Number(p.sillas)||4));
+        b.style.setProperty('--sf-plano-x',(Number(p.x)||0)+'%');
+        b.style.setProperty('--sf-plano-y',(Number(p.y)||0)+'%');
+        b.style.setProperty('--sf-ancho-mesa',(Number(p.ancho)||68)+'px');
+        b.style.setProperty('--sf-alto-mesa',(Number(p.alto)||60)+'px');
+        const texto=titulo(n,p);
+        b.dataset.sfTituloMesa=texto;
+        b.title=texto+' · ID operativo '+n;
+        const numero=b.querySelector('.salon-pos__mesa-numero');
+        if(numero && numero.textContent.trim()!==texto) numero.textContent=texto;
       });
+      modo(meta.modo || root.dataset.sfVistaActual || 'cuadros');
+      document.dispatchEvent(new Event('sf:salon-layout-actualizado'));
     }
-    alternar.forEach(b => b.addEventListener('click', () => aplicarModo(b.dataset.sfVista, true)));
-    aplicarModo(preferenciaLocal || 'cuadros', false);
-    aplicarPosiciones();
-    const url = root.dataset.layoutUrl;
-    if (!url) return;
-    fetch(url, {credentials:'same-origin', cache:'no-store'})
-      .then(r => r.ok ? r.json() : Promise.reject(new Error('Plano no disponible')))
-      .then(data => {
-        if (data.status !== 'ok' || !data.mesas || typeof data.mesas !== 'object') return;
-        posiciones = data.mesas;
-        configurado = data.modo === 'plano' ? 'plano' : 'cuadros';
-        aplicarPosiciones();
-        if (!preferenciaLocal) aplicarModo(configurado, false);
-      })
-      .catch(() => { /* Sin Neon: usar grilla y posiciones locales seguras. */ });
+    // Los cambios visuales de nombre no son IDs de cobro ni de comando: data-mesa permanece estable.
+    window.sfSalonEtiquetaMesa=function(n){
+      const key=String(n), p=posiciones[key]||{};
+      return titulo(Number(n),p);
+    };
+    const rapida=document.getElementById('input-mesa-rapida');
+    if(rapida)rapida.addEventListener('keydown',e=>{
+      if(e.key!=='Enter'||!rapida.value.trim())return;
+      const dato=rapida.value.trim().toLocaleLowerCase('es');
+      const match=botones.find(b=>{
+        const id=Number(b.dataset.mesa),p=posiciones[String(id)]||{};
+        return String(p.numero_visible||id)===dato ||
+          (p.etiqueta&&p.etiqueta.trim().toLocaleLowerCase('es')===dato);
+      });
+      if(match)rapida.value=match.dataset.mesa;
+      // El listener original del POS abre la mesa. Este listener no lo reemplaza.
+    },true);
+    aplicar({__config__:{cantidad:inicial,modo:'cuadros'}});
+    fetch(root.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'})
+      .then(r=>r.ok?r.json():Promise.reject(Error('Plano no disponible')))
+      .then(d=>{
+        if(d.status==='ok'&&d.mesas&&typeof d.mesas==='object') {
+          const datos=Object.assign({},d.mesas);
+          // Compatibilidad con el formato anterior al editor personalizable.
+          if(!datos.__config__) datos.__config__={cantidad:inicial};
+          datos.__config__.modo=d.modo;
+          aplicar(datos);
+        }
+      }).catch(()=>{/* El modo local existente sigue utilizable sin Neon. */});
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
   else iniciar();
 })();
 
-/* =============================================================
-   STERAKFOOD · EDITOR DEL PLANO · SOLO DISTRIBUCIÓN VISUAL
-   Guarda formas/coordenadas en Neon. No toca mesas abiertas ni ventas.
-   ============================================================= */
+/* STERAK_EDITOR_PERSONALIZABLE_20261201 - solo configuracion */
 (function () {
   'use strict';
   function iniciar() {
-    const seccion = document.getElementById('editor-salon');
-    const mapa = document.getElementById('sf-plano-config-mapa');
-    if (!seccion || !mapa) return;
-    const modo = document.getElementById('sf-plano-modo');
-    const numeroSelect = document.getElementById('sf-plano-mesa');
-    const forma = document.getElementById('sf-plano-forma');
-    const estado = document.getElementById('sf-plano-estado');
-    const visibles = document.getElementById('op-cantidad-mesas');
-    const guardar = document.getElementById('sf-plano-guardar');
-    const centrar = document.getElementById('sf-plano-centrar');
-    let version = 0, posiciones = {}, activo = '1';
-    const limitar = (n, mi, ma) => Math.max(mi, Math.min(ma, n));
-    const maxMesas = () => limitar(Number(visibles?.value) || 100, 1, 200);
-    const mensaje = (txt, error) => { estado.textContent = txt; estado.dataset.error = error ? '1' : '0'; };
-    function predeterminado(n, cantidad) {
-      const filas = Math.ceil(cantidad / 10);
-      const fila = Math.floor((n - 1) / 10), col = (n - 1) % 10;
-      return {x: 2 + col * 9, y: Math.round(3 + (filas > 1 ? fila * 85 / (filas - 1) : 0)),
-        forma: n % 4 === 0 ? 'rectangular' : 'redonda'};
+    const seccion=document.getElementById('editor-salon');
+    const mapa=document.getElementById('sf-plano-config-mapa');
+    if(!seccion||!mapa)return;
+    const modo=document.getElementById('sf-plano-modo');
+    const numeroSelect=document.getElementById('sf-plano-mesa');
+    const forma=document.getElementById('sf-plano-forma');
+    const alias=document.getElementById('sf-plano-alias');
+    const numeroVisible=document.getElementById('sf-plano-numero-visible');
+    const ancho=document.getElementById('sf-plano-ancho');
+    const alto=document.getElementById('sf-plano-alto');
+    const sillas=document.getElementById('sf-plano-sillas');
+    const tema=document.getElementById('sf-menu-tema');
+    const visibleInput=document.getElementById('op-cantidad-mesas');
+    const estado=document.getElementById('sf-plano-estado');
+    const guardar=document.getElementById('sf-plano-guardar');
+    const centrar=document.getElementById('sf-plano-centrar');
+    const agregar=document.getElementById('sf-plano-agregar');
+    let version=0, posiciones={}, meta={}, activo='1';
+    let gesto=null, suprimirClick=false;
+    const limitar=(n,a,b)=>Math.max(a,Math.min(b,n));
+    const cantidad=()=>limitar(Number(visibleInput?.value)||100,1,200);
+    const informar=(s,error=false)=>{estado.textContent=s;estado.dataset.error=error?'1':'0';};
+    const defaults=n=>({x:2+((n-1)%10)*9,y:Math.round(3+Math.floor((n-1)/10)*4.3),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
+    const pos=n=>{
+      const k=String(n);if(!posiciones[k])posiciones[k]=defaults(n);
+      return posiciones[k];
+    };
+    function editarFormulario() {
+      const p=pos(Number(activo));
+      numeroSelect.value=activo;
+      forma.value=p.forma;
+      alias.value=p.etiqueta||'';
+      numeroVisible.value=p.numero_visible||Number(activo);
+      ancho.value=p.ancho||68;alto.value=p.alto||60;
+      sillas.value=p.sillas===0?0:(p.sillas||4);
+      mapa.querySelectorAll('[data-sf-plano-num]').forEach(b=>b.classList.toggle('is-selected',b.dataset.sfPlanoNum===activo));
     }
-    function posicion(n) {
-      const key = String(n);
-      if (!posiciones[key]) posiciones[key] = predeterminado(n, maxMesas());
-      return posiciones[key];
-    }
-    function seleccionar(n) {
-      activo = String(n); numeroSelect.value = activo;
-      forma.value = posicion(n).forma;
-      mapa.querySelectorAll('[data-sf-plano-num]').forEach(el => {
-        el.classList.toggle('is-selected', el.dataset.sfPlanoNum === activo);
-      });
+    function nombre(n,p) { return (p.etiqueta||'').trim() || String(p.numero_visible||n); }
+    function pintarMesa(n) {
+      const b=mapa.querySelector('[data-sf-plano-num="'+n+'"]');
+      if(!b)return;
+      const p=pos(n);
+      b.dataset.sfForma=p.forma;
+      b.dataset.sfSillas=String(p.sillas===0?0:(p.sillas||4));
+      b.style.setProperty('--sf-plano-x',p.x+'%');b.style.setProperty('--sf-plano-y',p.y+'%');
+      b.style.setProperty('--sf-ancho-mesa',(p.ancho||68)+'px');
+      b.style.setProperty('--sf-alto-mesa',(p.alto||60)+'px');
+      b.textContent=nombre(n,p);
+      b.title='Mesa operativa '+n+' · '+nombre(n,p);
     }
     function pintar() {
-      const cantidad = maxMesas();
-      mapa.style.setProperty('--sf-layout-altura', Math.max(560, Math.ceil(cantidad / 10) * 80 + 80) + 'px');
-      numeroSelect.replaceChildren(); mapa.replaceChildren();
-      for (let i=1; i<=cantidad; i++) {
-        const op = document.createElement('option'); op.value=String(i); op.textContent='Mesa '+i;
-        numeroSelect.appendChild(op);
-        const p = posicion(i), btn = document.createElement('button');
-        btn.type='button'; btn.className='sf-plano-config__mesa';
-        btn.dataset.sfPlanoNum=String(i); btn.dataset.sfForma=p.forma;
-        btn.style.setProperty('--sf-plano-x', p.x+'%');
-        btn.style.setProperty('--sf-plano-y', p.y+'%');
-        btn.setAttribute('aria-label', 'Seleccionar y mover mesa '+i);
-        btn.textContent=String(i); mapa.appendChild(btn);
+      const n=cantidad();
+      mapa.style.setProperty('--sf-layout-altura',Math.max(600,Math.ceil(n/10)*92+110)+'px');
+      numeroSelect.replaceChildren();mapa.replaceChildren();
+      for(let i=1;i<=n;i++){
+        const p=pos(i), opt=document.createElement('option');
+        opt.value=String(i);opt.textContent='ID '+i+' · '+nombre(i,p);numeroSelect.appendChild(opt);
+        const b=document.createElement('button');b.type='button';b.className='sf-plano-config__mesa';
+        b.dataset.sfPlanoNum=String(i);b.setAttribute('aria-label','Editar mesa ID '+i);mapa.appendChild(b);
+        pintarMesa(i);
       }
-      if (Number(activo) > cantidad) activo = '1';
-      seleccionar(Number(activo));
+      if(Number(activo)>n)activo=String(n);
+      editarFormulario();
     }
-    let dragging = null;
-    mapa.addEventListener('pointerdown', e => {
-      const b = e.target.closest('[data-sf-plano-num]');
-      if (!b || !mapa.contains(b)) return;
-      e.preventDefault(); seleccionar(Number(b.dataset.sfPlanoNum));
-      dragging = b; b.setPointerCapture(e.pointerId);
+    function seleccionar(n) {activo=String(n);editarFormulario();}
+    function cambiarForma(n) {const p=pos(n);p.forma=p.forma==='redonda'?'rectangular':'redonda';pintarMesa(n);editarFormulario();}
+    mapa.addEventListener('pointerdown',e=>{
+      const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
+      seleccionar(Number(b.dataset.sfPlanoNum));
+      gesto={b,id:e.pointerId,x:e.clientX,y:e.clientY,movio:false};
+      b.setPointerCapture(e.pointerId);
     });
-    mapa.addEventListener('pointermove', e => {
-      if (!dragging) return;
-      const rect=mapa.getBoundingClientRect();
-      const p=posicion(Number(activo));
+    mapa.addEventListener('pointermove',e=>{
+      if(!gesto||e.pointerId!==gesto.id)return;
+      const g=gesto;
+      if(!g.movio&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<6)return;
+      g.movio=true;const rect=mapa.getBoundingClientRect(),p=pos(Number(activo));
       p.x=limitar(Math.round((e.clientX-rect.left)/rect.width*100),0,90);
       p.y=limitar(Math.round((e.clientY-rect.top)/rect.height*100),0,90);
-      dragging.style.setProperty('--sf-plano-x',p.x+'%');
-      dragging.style.setProperty('--sf-plano-y',p.y+'%');
+      pintarMesa(Number(activo));
     });
-    mapa.addEventListener('pointerup', () => { dragging=null; });
-    mapa.addEventListener('pointercancel', () => { dragging=null; });
-    numeroSelect.addEventListener('change', () => seleccionar(Number(numeroSelect.value)));
-    forma.addEventListener('change', () => {
-      posicion(Number(activo)).forma=forma.value;
-      const b=mapa.querySelector('[data-sf-plano-num="'+activo+'"]');
-      if (b) b.dataset.sfForma=forma.value;
+    mapa.addEventListener('pointerup',e=>{
+      if(!gesto||e.pointerId!==gesto.id)return;
+      suprimirClick=gesto.movio;gesto=null;
     });
-    visibles?.addEventListener('change', pintar);
-    centrar.addEventListener('click', () => {
-      if (!window.confirm('¿Volver a acomodar las mesas del plano? Todavía no se guardarán cambios.')) return;
-      posiciones={}; pintar(); mensaje('Distribución inicial lista. Presioná Guardar distribución.',false);
+    mapa.addEventListener('pointercancel',()=>{gesto=null;suprimirClick=false;});
+    mapa.addEventListener('click',e=>{
+      const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
+      if(suprimirClick){suprimirClick=false;return;}
+      const n=Number(b.dataset.sfPlanoNum);
+      if(activo===String(n))cambiarForma(n);else seleccionar(n);
     });
-    guardar.addEventListener('click', async () => {
+    numeroSelect.addEventListener('change',()=>seleccionar(Number(numeroSelect.value)));
+    forma.addEventListener('change',()=>{pos(Number(activo)).forma=forma.value;pintarMesa(Number(activo));});
+    alias.addEventListener('input',()=>{pos(Number(activo)).etiqueta=alias.value.slice(0,40);pintarMesa(Number(activo));});
+    numeroVisible.addEventListener('input',()=>{
+      const v=Number(numeroVisible.value);if(!Number.isInteger(v)||v<1||v>99999)return;
+      pos(Number(activo)).numero_visible=v;pintarMesa(Number(activo));
+    });
+    ancho.addEventListener('input',()=>{pos(Number(activo)).ancho=limitar(Number(ancho.value),48,180);pintarMesa(Number(activo));});
+    alto.addEventListener('input',()=>{pos(Number(activo)).alto=limitar(Number(alto.value),45,120);pintarMesa(Number(activo));});
+    sillas.addEventListener('change',()=>{pos(Number(activo)).sillas=Number(sillas.value);pintarMesa(Number(activo));});
+    visibleInput?.addEventListener('change',pintar);
+    agregar.addEventListener('click',()=>{
+      const n=cantidad();if(n>=200)return informar('Máximo 200 mesas.',true);
+      visibleInput.value=String(n+1);activo=String(n+1);pintar();
+      informar('Mesa agregada al editor. Guardá la distribución para publicarla.',false);
+    });
+    centrar.addEventListener('click',()=>{
+      if(!window.confirm('¿Reacomodar las posiciones? Los cambios no se aplicarán hasta guardar.'))return;
+      const n=cantidad();for(let i=1;i<=n;i++){
+        const antes=pos(i),p=defaults(i);
+        posiciones[String(i)]={...antes,x:p.x,y:p.y};
+      }
+      pintar();informar('Posiciones iniciales. Guardá para publicar.',false);
+    });
+    guardar.addEventListener('click',async()=>{
       guardar.disabled=true;
-      const token=document.querySelector('#sf-op-csrf input[name="csrfmiddlewaretoken"]')?.value || '';
       try {
-        const r = await fetch(seccion.dataset.layoutUrl, {method:'POST',credentials:'same-origin',
-          headers:{'Content-Type':'application/json','X-CSRFToken':token},
-          body:JSON.stringify({version:version,modo:modo.value,mesas:posiciones})});
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok || data.status !== 'ok') throw Error(data.mensaje || 'No se pudo guardar el plano.');
-        version=data.version;
-        mensaje('Distribución guardada. Se verá en Salón de la web y Desktop al consultar Neon.',false);
-      } catch(err) { mensaje(err.message,true); }
-      finally {guardar.disabled=false;}
+        const n=cantidad(), usados=new Set(), nombres=new Set();
+        for(let i=1;i<=n;i++){
+          const p=pos(i), visible=Number(p.numero_visible||i);
+          if(!Number.isInteger(visible)||visible<1||visible>99999)throw Error('Número visible inválido en ID '+i);
+          if(usados.has(visible))throw Error('Número visible repetido: '+visible);
+          usados.add(visible);
+          const name=String(p.etiqueta||'').trim().toLocaleLowerCase('es');
+          if(name&&nombres.has(name))throw Error('Nombre de mesa repetido: '+name);
+          if(name)nombres.add(name);
+        }
+        const datos={...posiciones,__config__:{cantidad:n,tema_menu:tema.value,modo:modo.value}};
+        // La propiedad modo se conserva fuera de __config__ por compatibilidad con Django.
+        const csrf=document.querySelector('#sf-op-csrf input[name="csrfmiddlewaretoken"]')?.value||'';
+        const r=await fetch(seccion.dataset.layoutUrl,{method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
+          body:JSON.stringify({version,modo:modo.value,mesas:datos})});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo guardar el salón.');
+        version=d.version;posiciones=d.mesas||datos;
+        informar('Distribución guardada en Neon. También se mostrará en Desktop cuando se actualice.',false);
+        // Mantener el ajuste clásico local sin depender de recargar.
+        const opForm=document.getElementById('op-mesas-form');
+        if(opForm)opForm.requestSubmit();
+      }catch(err){informar(err.message||'Error al guardar.',true);}finally{guardar.disabled=false;}
     });
     pintar();
     fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'})
-      .then(r => r.ok ? r.json() : Promise.reject(Error('No se pudo leer el plano de Neon.')))
-      .then(data => {
-        if (data.status!=='ok' || !data.mesas || typeof data.mesas!=='object') throw Error('Plano incompatible.');
-        posiciones=data.mesas; version=data.version;
-        modo.value=data.modo==='plano'?'plano':'cuadros';
+      .then(r=>r.ok?r.json():Promise.reject(Error('No se pudo leer distribución.')))
+      .then(d=>{
+        if(d.status!=='ok'||!d.mesas||typeof d.mesas!=='object')throw Error('Plano incompatible.');
+        posiciones=d.mesas;version=d.version;
+        meta=posiciones.__config__||{};
+        if(Number.isInteger(meta.cantidad))visibleInput.value=String(meta.cantidad);
+        modo.value=d.modo==='plano'?'plano':'cuadros';
+        tema.value=meta.tema_menu==='crema'?'crema':'oscuro';
         pintar();
-        if (data.sincronizacion==='offline') mensaje('Neon no responde: se muestra la última configuración. No se guardará sin conexión.',true);
-      })
-      .catch(err => mensaje(err.message,true));
+        if(d.sincronizacion==='offline'){
+          guardar.disabled=true;
+          informar('Plano en caché: sin conexión a Neon, no se permite guardar.',true);
+        }
+      }).catch(err=>{guardar.disabled=true;informar(err.message+' Guardado deshabilitado.',true);});
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
   else iniciar();
 })();
+
 
 /* STERAKFOOD · estado de enlace real, GET sin cobros/POST. */
 (function () {
@@ -9147,3 +9220,169 @@ window.addEventListener('message', function(event){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
   else iniciar();
 })();
+
+/* STERAK_MENU_QR_20261201 — presentación pública, reutiliza el carrito actual */
+(function(){
+ 'use strict';
+ function iniciar(){
+   const meta=document.getElementById('sf-qr-tema-meta');
+   const principal=document.querySelector('.menu-principal-moderno');
+   if(!meta||!principal)return;
+   document.body.classList.add('sf-menu-qr-premium');
+   const defaultTheme=meta.dataset.tema==='crema'?'light':'dark';
+   const userOverride=sessionStorage.getItem('sf-menu-qr-tema-sesion');
+   const theme=userOverride==='dark'||userOverride==='light'?userOverride:defaultTheme;
+   document.body.dataset.theme=theme;
+   const sw=document.getElementById('theme-toggle');
+   if(sw){sw.checked=theme==='dark';sw.addEventListener('change',()=>{
+     // No interfiere con la configuración general del POS.
+     sessionStorage.setItem('sf-menu-qr-tema-sesion',sw.checked?'dark':'light');
+   });}
+   const secciones=Array.from(principal.querySelectorAll('.seccion-categoria'));
+   const nav=document.createElement('nav');nav.className='sf-qr-categorias';nav.setAttribute('aria-label','Categorías del menú');
+   secciones.forEach((s,i)=>{
+     if(!s.id)s.id='sf-qr-cat-'+i;
+     const titulo=s.querySelector('.seccion-titulo,h2');
+     if(!titulo)return;
+     const b=document.createElement('button');b.type='button';b.textContent=titulo.textContent.trim().replace(/^[^\wÁÉÍÓÚÜÑáéíóúüñ]+/,'');
+     b.addEventListener('click',()=>{
+       const t=s.querySelector('.categoria-toggle');
+       if(t&&!t.classList.contains('is-open'))t.click();
+       s.scrollIntoView({behavior:'smooth',block:'start'});
+       nav.querySelectorAll('button').forEach(x=>x.classList.toggle('is-active',x===b));
+     });
+     if(!nav.children.length)b.classList.add('is-active');
+     nav.appendChild(b);
+   });
+   const caja=document.createElement('div');caja.className='sf-qr-buscador';
+   const buscar=document.createElement('input');buscar.type='search';buscar.placeholder='Buscar platos, ingredientes...';
+   buscar.setAttribute('aria-label','Buscar productos');
+   caja.appendChild(buscar);
+   buscar.addEventListener('input',()=>{
+     const texto=buscar.value.trim().toLocaleLowerCase('es');
+     principal.querySelectorAll('.tarjeta-producto').forEach(t=>{
+       const coincide=t.textContent.toLocaleLowerCase('es').includes(texto);
+       t.hidden=!coincide;
+       if(texto&&coincide){
+         const g=t.closest('.menu-grid-colapsada');if(g)g.classList.add('is-open');
+       }
+     });
+   });
+   principal.prepend(caja);principal.prepend(nav);
+   if(meta.dataset.pedidos==='1'){
+     const pie=document.createElement('div');pie.className='sf-qr-pedido-fijo';
+     const btn=document.createElement('button');btn.type='button';btn.className='sf-qr-pedido-fijo__abrir';
+     btn.textContent='Ver pedido';btn.addEventListener('click',()=>{if(typeof window.abrirCarrito==='function')window.abrirCarrito();});
+     pie.appendChild(btn);document.body.appendChild(pie);
+     const badge=document.getElementById('badge-contador');
+     if(badge){const actualizar=()=>{btn.textContent='Ver pedido ('+(badge.textContent.trim()||'0')+')';};
+       actualizar();new MutationObserver(actualizar).observe(badge,{childList:true,characterData:true,subtree:true});}
+   }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+
+/* STERAK_MENU_QR_20261201_END */
+
+/* STERAK_ADMIN_FLOTANTE_20261201_START
+   Abre páginas EXISTENTES de Configuración y Mi negocio dentro del Salón.
+   Las operaciones de guardar siguen pasando por sus formularios Django originales.
+   NO intercepta enlaces de impresoras: ya existe el modal 6F11.
+*/
+(function () {
+  'use strict';
+  // El propio contenido del iframe no abre un segundo modal dentro del primero.
+  if (window.self !== window.top) return;
+  const ATTR = 'data-sf-admin-modal';
+  let overlay = null;
+  let iframe = null;
+  let opener = null;
+  let oldOverflow = '';
+  const labels = {
+    configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
+    mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' }
+  };
+  function create() {
+    if (overlay) return;
+    overlay = document.createElement('div');
+    overlay.id = 'sf-admin-flotante';
+    overlay.hidden = true;
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'sf-admin-flotante-titulo');
+    overlay.innerHTML =
+      '<div class="sf-admin-flotante__velo" data-sf-admin-cerrar></div>' +
+      '<div class="sf-admin-flotante__panel" role="document">' +
+      '<header class="sf-admin-flotante__cabecera">' +
+      '<div><span class="sf-admin-flotante__mini">STERAKFOOD · AJUSTES</span><h2 id="sf-admin-flotante-titulo"></h2>' +
+      '<p id="sf-admin-flotante-subtitulo"></p></div>' +
+      '<div class="sf-admin-flotante__botones">' +
+      '<a class="sf-admin-flotante__completa" href="#" title="Abrir esta sección en pantalla completa">Pantalla completa</a>' +
+      '<button class="sf-admin-flotante__cerrar" type="button" data-sf-admin-cerrar aria-label="Cerrar">Cerrar ×</button>' +
+      '</div></header>' +
+      '<iframe class="sf-admin-flotante__iframe" title="Panel de ajustes" loading="eager"></iframe>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    iframe = overlay.querySelector('iframe');
+    overlay.addEventListener('click', function (event) {
+      if (event.target.closest('[data-sf-admin-cerrar]')) close();
+    });
+    iframe.addEventListener('load', function () {
+      try {
+        const doc = iframe.contentDocument;
+        if (!doc || !doc.head) return;
+        const css = doc.createElement('style');
+        css.id = 'sf-admin-flotante-frame-css';
+        css.textContent =
+          'body{min-height:0!important;overflow:auto!important;}' +
+          'body>.navbar,body>#pantalla-carga,.navbar{display:none!important;}' +
+          'main{width:100%!important;max-width:none!important;padding:8px 12px!important;min-width:0!important;}' +
+          '.sf-op,.sf-mi-negocio,.sf9-wrap{max-width:none!important;margin:0!important;}' +
+          '@media(max-width:750px){main{padding:4px!important;}}';
+        if (!doc.getElementById(css.id)) doc.head.appendChild(css);
+        iframe.contentWindow.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+        });
+      } catch (_) { /* La pantalla completa siempre está disponible como alternativa. */ }
+    });
+  }
+  function open(anchor) {
+    const kind = anchor.getAttribute(ATTR);
+    if (!labels[kind]) return false;
+    let url;
+    try { url = new URL(anchor.href, document.baseURI); } catch (_) { return false; }
+    if (url.origin !== window.location.origin) return false;
+    create();
+    opener = anchor;
+    oldOverflow = document.body.style.overflow;
+    overlay.querySelector('#sf-admin-flotante-titulo').textContent = labels[kind].title;
+    overlay.querySelector('#sf-admin-flotante-subtitulo').textContent = labels[kind].subtitle;
+    overlay.querySelector('.sf-admin-flotante__completa').href = url.href;
+    url.searchParams.set('sf_modal', '1');
+    iframe.src = url.href;
+    overlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+    overlay.querySelector('.sf-admin-flotante__cerrar').focus();
+    return true;
+  }
+  function close() {
+    if (!overlay || overlay.hidden) return;
+    overlay.hidden = true;
+    iframe.removeAttribute('src');
+    document.body.style.overflow = oldOverflow;
+    if (opener && opener.isConnected) opener.focus();
+    opener = null;
+  }
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target.closest && event.target.closest('a[' + ATTR + ']');
+    if (!anchor) return;
+    if (open(anchor)) event.preventDefault();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && overlay && !overlay.hidden) {
+      event.preventDefault(); close();
+    }
+  });
+})();
+/* STERAK_ADMIN_FLOTANTE_20261201_END */

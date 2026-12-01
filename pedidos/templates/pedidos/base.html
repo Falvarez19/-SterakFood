@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/wok.gif' %}">
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=sterak-comanda-rectangular-20261130-r5">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=sterak-ui-ventanas-20261201">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
     {% block extra_css %}{% endblock %}
 
@@ -39,6 +39,7 @@
 </head>
 
 <body class="bloquear-scroll">
+<div id="sf-qr-tema-meta" data-tema="{{ tema_menu_publico|default:'oscuro' }}" data-pedidos="{{ buffet_habilitado|yesno:'1,0' }}" hidden></div>
     <!-- PANTALLA DE CARGA MODERNA - mantiene GIF y colores SterakFood -->
     <div id="pantalla-carga">
         <div class="loader-container-sm">
@@ -221,7 +222,7 @@
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
-    <script src="{% static 'script/script.js' %}?v=sterak-vistas-cobros-20261130-r1"></script>
+    <script src="{% static 'script/script.js' %}?v=sterak-ui-ventanas-20261201"></script>
     {% block extra_js %}{% endblock %}
 <!-- sf6f11-modal-impresoras -->
 </body>
