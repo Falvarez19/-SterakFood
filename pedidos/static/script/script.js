@@ -583,12 +583,9 @@ function actualizarPrecioVisual(contenedor) {
                 }
             }
         );
-    precioElement.innerText =
-        '$'
-        +
-        precioActual.toFixed(
-            2
-        );
+    precioElement.innerText = tarjeta.closest('.menu-principal-moderno')
+        ? '$' + new Intl.NumberFormat('es-AR', {minimumFractionDigits:0, maximumFractionDigits:2}).format(precioActual)
+        : '$' + precioActual.toFixed(2);
     precioElement.style.transition =
         'all 0.3s ease';
     precioElement.style.transform =
@@ -9369,7 +9366,7 @@ window.addEventListener('message', function(event){
    const sheet=document.createElement('dialog');sheet.className='sf-r17-product-dialog';sheet.setAttribute('aria-label','Personalizar '+(card.querySelector('h3')?.textContent.trim()||'producto'));
    const head=document.createElement('div');head.className='sf-r17-mod-head';
    const title=document.createElement('h2');title.textContent=card.querySelector('h3')?.textContent.trim()||'Personalizar producto';
-   const close=document.createElement('button');close.type='button';close.className='sf-r17-mod-close';close.textContent='Cerrar Ã—';head.append(title,close);
+   const close=document.createElement('button');close.type='button';close.className='sf-r17-mod-close';close.textContent='Cerrar \u00d7';head.append(title,close);
    const error=document.createElement('p');error.className='sf-r17-mod-error';error.setAttribute('role','status');
    const confirm=document.createElement('button');confirm.type='button';confirm.className='btn-agregar';confirm.textContent='Agregar al pedido';
    sheet.append(head,wrapper,error,confirm);cont.append(sheet);card.classList.add('sf-r17-mod-ready');add.textContent='+ Elegir';
@@ -9379,12 +9376,12 @@ window.addEventListener('message', function(event){
    sheet.addEventListener('close',()=>{add.focus({preventScroll:true});});
    confirm.onclick=()=>{
     const missing=[...cont.querySelectorAll('.opciones-grupo[data-requerido="true"]')].find(g=>!g.querySelector('input:checked'));
-    if(missing){error.textContent='SeleccionÃ¡ una opciÃ³n en cada grupo obligatorio.';missing.querySelector('input')?.focus();return;}
+    if(missing){error.textContent='Seleccion\u00e1 una opci\u00f3n en cada grupo obligatorio.';missing.querySelector('input')?.focus();return;}
     error.textContent='';agregarConOpciones(Number(cont.dataset.id),confirm);
    };
   });
   const badge=document.getElementById('badge-contador'),btn=document.querySelector('.sf-qr-pedido-fijo__abrir');
-  if(badge&&btn){let seq=0;const update=()=>{const ticket=++seq;fetch('/carrito/ver/',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('carrito');return r.json();}).then(d=>{if(ticket!==seq)return;const amount=Number(d.total_general||0);const n=(d.items||[]).reduce((s,x)=>s+Number(x.cantidad||0),0);const text='Ver pedido ('+n+') Â· '+new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(amount);if(btn.textContent!==text)btn.textContent=text;}).catch(()=>{});};new MutationObserver(update).observe(badge,{childList:true,characterData:true,subtree:true});update();}
+  if(badge&&btn){let seq=0;const update=()=>{const ticket=++seq;fetch('/carrito/ver/',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('carrito');return r.json();}).then(d=>{if(ticket!==seq)return;const amount=Number(d.total_general||0);const n=(d.items||[]).reduce((s,x)=>s+Number(x.cantidad||0),0);const text='Ver pedido ('+n+') \u00b7 '+new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:2}).format(amount);if(btn.textContent!==text)btn.textContent=text;}).catch(()=>{});};new MutationObserver(update).observe(badge,{childList:true,characterData:true,subtree:true});update();}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

@@ -166,13 +166,10 @@
                             <h3>
                                 {{ producto.nombre }}
                             </h3>
-                            <p class="descripcion">
-                                {{ producto.descripcion|default:""|truncatechars:60 }}
-                            </p>
+                            <p class="descripcion"{% if not producto.descripcion %} hidden{% endif %}>{{ producto.descripcion|default:""|truncatechars:60 }}</p>
                         </div>
                         <div class="tarjeta-pie">
-                            <span class="precio">
-                                ${{ producto.precio }}
+                            <span class="precio" data-precio-original="{{ producto.precio|floatformat:'2u' }}">${{ producto.precio|floatformat:"-2g" }}
                             </span>
                             <!-- # OPCIONES -->
                             <div
@@ -407,13 +404,10 @@
                         <h3>
                             {{ producto.nombre }}
                         </h3>
-                        <p class="descripcion">
-                            {{ producto.descripcion|default:"" }}
-                        </p>
+                        <p class="descripcion"{% if not producto.descripcion %} hidden{% endif %}>{{ producto.descripcion|default:"" }}</p>
                     </div>
                     <div class="tarjeta-pie">
-                        <span class="precio">
-                            ${{ producto.precio }}
+                        <span class="precio" data-precio-original="{{ producto.precio|floatformat:'2u' }}">${{ producto.precio|floatformat:"-2g" }}
                         </span>
                         <!-- # OPCIONES -->
                         <div
