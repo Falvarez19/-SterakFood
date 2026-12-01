@@ -1,6 +1,7 @@
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from PIL import Image
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -56,7 +57,9 @@ class FotosR174Tests(SimpleTestCase):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response['Content-Type'], 'image/webp')
-            self.assertEqual(self.client.get(url, HTTP_IF_NONE_MATCH=response['ETag']).status_code, 304)
+            # La respuesta 304 debe evitar leer el binario o regenerar WebP.
+            with patch('pedidos.fotos_r174.get_variant', side_effect=AssertionError('No leer variante para 304')):
+                self.assertEqual(self.client.get(url, HTTP_IF_NONE_MATCH=response['ETag']).status_code, 304)
             head = self.client.head(url)
             self.assertEqual(head['Content-Length'], str(len(data)))
             self.assertEqual(head.content, b'')

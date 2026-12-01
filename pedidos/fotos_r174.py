@@ -63,11 +63,18 @@ def _read_original(name):
 def _local_cache():
     return Path(settings.MEDIA_ROOT).resolve().parent / 'catalogo_cache_r174'
 
-def get_variant(name, size):
+def _variant_exists(key):
+    if _neon():
+        from sf_neon_media.models import StoredMedia
+        return StoredMedia.objects.filter(pk=PREFIX + key + '.webp').exists()
+    return (_local_cache() / (key + '.webp')).is_file()
+
+
+def get_variant(name, size, source_info=None):
     name = source_name(name)
     if size not in SIZES:
         raise UnsupportedPhoto('Resolución no admitida.')
-    revision, length = _source_info(name)
+    revision, length = source_info or _source_info(name)
     if length > MAX_BYTES or length <= 0:
         raise UnsupportedPhoto('Imagen demasiado grande o vacía.')
     key = _key(name, revision, length, size)
@@ -124,7 +131,17 @@ def foto_optimizada(request, size, path):
     except (ValueError, SuspiciousFileOperation):
         raise Http404 from None
     try:
-        data, key, _ = get_variant(name, size)
+        info = _source_info(name)
+        key = _key(name, info[0], info[1], size)
+        etag = '"' + key + '"'
+        incoming = parse_etags(request.headers.get('If-None-Match', ''))
+        if ('*' in incoming or any(tag.removeprefix('W/') == etag for tag in incoming)) and _variant_exists(key):
+            response = HttpResponseNotModified()
+            response['ETag'] = etag
+            response['Cache-Control'] = 'public, max-age=3600'
+            response['X-Content-Type-Options'] = 'nosniff'
+            return response
+        data, key, _ = get_variant(name, size, source_info=info)
     except FileNotFoundError:
         raise Http404 from None
     except Exception:
