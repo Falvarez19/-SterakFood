@@ -157,7 +157,7 @@
             </div>
 
             <div class="producto-form-footer">
-                <a href="{% url 'pedidos:panel_control' %}" class="producto-form-btn producto-form-btn--cancelar">Cancelar</a>
+                {% if request.GET.embed == '1' %}<button type="button" class="producto-form-btn producto-form-btn--cancelar" id="sf-r173-cerrar-producto">Cancelar</button>{% else %}<a href="{% url 'pedidos:panel_control' %}" class="producto-form-btn producto-form-btn--cancelar">Cancelar</a>{% endif %}
                 <button type="submit" class="producto-form-btn producto-form-btn--guardar">
                     {% if producto %}💾 Guardar cambios{% else %}💾 Guardar y cargar otro{% endif %}
                 </button>

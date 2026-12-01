@@ -105,42 +105,22 @@
 
     <nav class="salon-pos__barra-discreta salon-pos__barra-discreta--operativa" aria-label="Accesos del Salón">
         <div class="salon-pos__atajos">
-            <a href="#grilla-mesas" class="salon-pos__atajo salon-pos__atajo--mesas">🍽 Mesas</a>
-            <button type="button" id="salon-ver-ventas" class="salon-pos__atajo salon-pos__atajo--ventas" title="Ver ventas y mesas pendientes">📊 Ventas</button>
+            <a href="#grilla-mesas" class="salon-pos__atajo salon-pos__atajo--mesas"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M15 5v14M3 12h18"/></svg><span>Mesas</span></a>
+            <button type="button" id="salon-ver-ventas" class="salon-pos__atajo salon-pos__atajo--ventas" title="Ver ventas y mesas pendientes"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9m5 10V5m5 14v-7m5 7V3M3 20h18"/></svg><span>Ventas</span></button>
             <!-- SF_6F12F_R41_FILTROS -->
-            <button type="button" id="sf12f-ver-historial" class="salon-pos__atajo sf12f-history-open" title="Ver cobros confirmados y filtrar por medio o mozo">🧾 Historial</button>
-            <button type="button" id="pl-abrir" class="salon-pos__atajo salon-pos__atajo--llevar" aria-haspopup="dialog" aria-controls="pl-dialog">🥡 Para llevar</button>
+            <button type="button" id="sf12f-ver-historial" class="salon-pos__atajo sf12f-history-open" title="Ver cobros confirmados y filtrar por medio o mozo"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6"/></svg><span>Historial</span></button>
+            <button type="button" id="pl-abrir" class="salon-pos__atajo salon-pos__atajo--llevar" aria-haspopup="dialog" aria-controls="pl-dialog"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1 13H5L4 8zM8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Para llevar</span></button>
             <button type="button" id="salon-abrir-cuentas" class="salon-pos__atajo salon-pos__atajo--cuentas"
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog"
-                    title="Abrir cuentas sin salir del Salón">💳 Cuentas</button>
-            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="mozos">Mozos</button>
-            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu">Editar menú</a>
-            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="catalogo">Editar precios</button>
-            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="producto">Agregar producto</button>
+                    title="Abrir cuentas sin salir del Salón"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Cuentas</span></button>
+            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="mozos"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg><span>Mozos</span></button>
+            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_menu_ventana' %}"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h8m4 1 4-4 2 2-4 4-3 1z"/></svg><span>Editar menú</span></a>
+            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="precios" href="{% url 'pedidos:panel_menu_ventana' %}?modo=precios"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20m5-15H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H7"/></svg><span>Editar precios</span></a>
+            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="producto"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/></svg><span>Agregar producto</span></button>
         </div>
         <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
             <summary>⚙ Herramientas <span aria-hidden="true">▾</span></summary>
             <div class="salon-pos__herramientas-grid" aria-label="Herramientas del Salón">
-                <button type="button" class="salon-pos__herramienta-boton"
-                        data-salon-tool-open="mozos" aria-haspopup="dialog" aria-controls="salon-tool-dialog-mozos">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">👥</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Mozos</strong><small>Administrar mozos sin salir de las mesas.</small></span>
-                </button>
-                <button type="button" class="salon-pos__herramienta-boton"
-                        data-salon-tool-open="catalogo" aria-haspopup="dialog" aria-controls="salon-tool-dialog-catalogo">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">💲</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Cambiar precios</strong><small>Editar precios del salón en una ventana.</small></span>
-                </button>
-                <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
-                   class="salon-pos__herramienta-boton" data-sf-admin-modal="menu" title="Administrar menú en una ventana">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🍔</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Menú</strong><small>Editar el catálogo y el menú web.</small></span>
-                </a>
-                <button type="button" class="salon-pos__herramienta-boton" data-salon-tool-open="producto"
-                        aria-controls="salon-tool-dialog-producto" aria-haspopup="dialog" title="Agregar producto sin salir de Mesas">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">➕</span>
-                    <span class="salon-pos__herramienta-textos"><strong>Agregar producto</strong><small>Crear y seguir cargando sin salir de Mesas.</small></span>
-                </button>
                 <button type="button" class="salon-pos__herramienta-boton"
                         data-salon-tool-open="importar" aria-haspopup="dialog" aria-controls="salon-tool-dialog-importar">
                     <span class="salon-pos__herramienta-icono" aria-hidden="true">📋</span>
@@ -328,7 +308,7 @@
           <button type="button" class="salon-pos__tool-cerrar" data-salon-tool-close="producto" aria-label="Cerrar ventana">✕</button>
         </header>
         <iframe id="salon-form-producto-iframe" title="Formulario para agregar producto"
-                src="{% url 'pedidos:agregar_producto' %}?embed=1" loading="lazy"></iframe>
+                data-src="{% url 'pedidos:agregar_producto' %}?embed=1" loading="eager"></iframe>
       </section>
     </div>
     <div id="salon-tool-dialog-importar" class="salon-pos__tool-overlay" data-salon-tool-dialog="importar" aria-hidden="true" hidden>
@@ -368,8 +348,8 @@
         </header>
         <div class="salon-pos__tool-ventana-cuerpo">
           <div class="salon-precios__destinos">
-            <span><strong>Salón POS:</strong> estos precios se aplican al catálogo interno de las mesas.</span>
-            <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
+            <span><strong>Salón POS:</strong> solo productos de la categoría Salon. El menú público tiene su propio listado.</span>
+            <a href="{% url 'pedidos:panel_menu_ventana' %}"
                onclick="localStorage.setItem('tabDashboardActiva','menu')"
                data-sf-admin-modal="menu" title="Editar menú QR en una ventana">
               Cambiar precios del menú web

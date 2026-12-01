@@ -683,6 +683,31 @@ def _preparar_cuentas_corrientes():
 
     return cuentas, total_deuda, total_favor
 
+@never_cache
+def panel_menu_ventana(request):
+    """Editor de catálogo sin cargar pedidos, ventas ni cuentas."""
+    if not request.session.get('dashboard_auth'):
+        return HttpResponse('Sesión vencida. Volvé al panel e iniciá sesión.', status=403)
+    if request.method != 'GET':
+        return HttpResponse(status=405)
+    catalogo = request.GET.get('catalogo', 'todos')
+    if catalogo not in ('todos', 'publico', 'salon'):
+        catalogo = 'todos'
+    productos = Producto.objects.select_related('categoria').prefetch_related('puntos_venta')
+    if catalogo == 'salon':
+        productos = productos.filter(categoria__nombre='Salon')
+    elif catalogo == 'publico':
+        productos = productos.exclude(categoria__nombre='Salon')
+    return render(request, 'pedidos/menu_admin_ventana.html', {
+        'productos': productos.order_by('categoria__nombre', 'orden', 'nombre'),
+        'puestos': PuntoVenta.objects.all(),
+        'categorias': Categoria.objects.all(),
+        'catalogo': catalogo,
+        'opciones_catalogo': [('todos','Todos'), ('publico','Menú público'), ('salon','Solo Salón')],
+        'modo_precios': request.GET.get('modo') == 'precios',
+    })
+
+
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -920,6 +945,8 @@ def agregar_producto(request):
 
             # Después de guardar vuelve al mismo formulario vacío.
             # Esto agiliza la carga de varios productos seguidos.
+            if request.GET.get('embed') == '1':
+                return redirect(reverse('pedidos:agregar_producto') + '?embed=1')
             return redirect('pedidos:agregar_producto')
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             errores = [f'{campo}: {msg}' for campo, mensajes in form.errors.items() for msg in mensajes]

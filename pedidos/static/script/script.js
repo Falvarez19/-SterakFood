@@ -3,40 +3,10 @@
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', function() {
-    const porcentajeEl = document.getElementById('carga-porcentaje');
+    // No esperar fotos ni recursos externos para permitir trabajar.
     const preloader = document.getElementById('pantalla-carga');
-    if (!preloader) {
-        document.body.classList.remove('bloquear-scroll');
-        return;
-    }
-    let progreso = 0;
-    let finalizado = false;
-    const intervalo = setInterval(() => {
-        if (!porcentajeEl || finalizado) return;
-        if (progreso < 90) {
-            progreso += Math.floor(Math.random() * 12) + 4;
-            if (progreso > 90) progreso = 90;
-            porcentajeEl.textContent = progreso + '%';
-        }
-    }, 90);
-    window.addEventListener('load', function() {
-        if (finalizado) return;
-        finalizado = true;
-        clearInterval(intervalo);
-        if (porcentajeEl) {
-            porcentajeEl.textContent = '100%';
-        }
-        setTimeout(() => {
-            preloader.style.opacity = '0';
-            preloader.style.visibility = 'hidden';
-            document.body.classList.remove('bloquear-scroll');
-            setTimeout(() => {
-                if (preloader.parentNode) {
-                    preloader.remove();
-                }
-            }, 600);
-        }, 250);
-    });
+    if (preloader) preloader.remove();
+    document.body.classList.remove('bloquear-scroll');
 });
 // ==========================================================================
 // # MÓDULO 1: GESTIÓN DEL CARRITO DE COMPRAS Y SESIÓN
@@ -1897,7 +1867,8 @@ async function refrescarListadoMenuSinRecargar() {
     if (!listado) return;
     const abiertos = new Set(Array.from(listado.querySelectorAll('details[open] .menu-admin-categoria__titulo'))
         .map(el => el.textContent.trim()));
-    const respuesta = await fetch('/dashboard/?tab=menu', {
+    const menuURL = document.getElementById('sf-menu-admin-ventana') ? window.location.pathname + window.location.search : '/dashboard/?tab=menu';
+    const respuesta = await fetch(menuURL, {
         credentials: 'same-origin', cache: 'no-store', headers: {'X-Requested-With': 'XMLHttpRequest'}
     });
     if (!respuesta.ok) throw new Error('No se pudo actualizar la lista visual de productos.');
@@ -6525,7 +6496,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!encontrados.length) {
                 var p = document.createElement('p');
                 p.className = 'salon-catalogo__vacio';
-                p.textContent = 'No encontramos productos con ese código o nombre.';
+                p.textContent = productos.length ? 'No encontramos productos con ese código o nombre.' : 'No hay productos exclusivos de Salón. Usá el editor del menú público para cambiar esos precios.';
                 lista.appendChild(p);
                 return;
             }
@@ -6743,6 +6714,10 @@ document.addEventListener('DOMContentLoaded', function () {
             if (desplegable) desplegable.open = false;
             modalActual = modal;
             botonAnterior = boton;
+            if (tipo === 'producto') {
+                var frame = modal.querySelector('iframe[data-src]');
+                if (frame && !frame.hasAttribute('src')) frame.src = frame.dataset.src;
+            }
             modal.hidden = false;
             modal.setAttribute('aria-hidden', 'false');
             document.body.classList.add('salon-tools-modal-open');
@@ -7127,7 +7102,7 @@ window.addEventListener('message', function(event){
     for (const p of lista.slice(0,200)) {
       const btn = el('button',undefined,'pl-producto'); btn.type = 'button';
       if (p.imagen) {
-        const foto = el('img'); foto.src = p.imagen; foto.alt = ''; foto.loading = 'lazy';
+        const foto = el('img'); foto.loading = 'lazy'; foto.decoding = 'async'; foto.width = 72; foto.height = 72; foto.src = p.imagen; foto.alt = '';
         foto.className = 'pl-miniatura'; btn.append(foto);
       } else {
         btn.append(el('span','🍽️','pl-miniatura pl-miniatura-vacia'));
@@ -9242,7 +9217,8 @@ window.addEventListener('message', function(event){
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
     mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' },
-    menu: {title:'Editar menú', subtitle:'Productos, precios y disponibilidad'}
+    menu: {title:'Editar menú', subtitle:'Productos, precios y disponibilidad'},
+    precios: {title:'Editar precios', subtitle:'Menú público y catálogo exclusivo de Salón'}
   };
   function create() {
     if (overlay) return;
@@ -9301,6 +9277,8 @@ window.addEventListener('message', function(event){
     overlay.querySelector('#sf-admin-flotante-subtitulo').textContent = labels[kind].subtitle;
     overlay.querySelector('.sf-admin-flotante__completa').href = url.href;
     url.searchParams.set('sf_modal', '1');
+    const herramientas = document.getElementById('salon-menu-herramientas');
+    if (herramientas) herramientas.open = false;
     iframe.src = url.href;
     overlay.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -9385,3 +9363,17 @@ window.addEventListener('message', function(event){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
+
+/* R17.3: close tools and embedded product form. */
+document.addEventListener('DOMContentLoaded', function(){
+ const tools = document.getElementById('salon-menu-herramientas');
+ if(tools){
+  document.addEventListener('click', function(e){if(tools.open && !tools.contains(e.target)) tools.open=false;});
+  document.addEventListener('keydown', function(e){if(e.key==='Escape'&&tools.open)tools.open=false;});
+ }
+ const cancelar=document.getElementById('sf-r173-cerrar-producto');
+ if(cancelar) cancelar.addEventListener('click',function(){
+  if(window.parent!==window)window.parent.postMessage({tipo:'sm-producto-cerrar'},window.location.origin);
+  else window.location.href='/dashboard/?tab=menu';
+ });
+});

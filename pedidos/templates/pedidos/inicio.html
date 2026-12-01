@@ -148,7 +148,7 @@
                             <img
                                 src="{{ producto.imagen.url }}"
                                 alt="{{ producto.nombre }}"
-                                loading="lazy"
+                                loading="lazy" decoding="async"
                             >
                         </div>
                         {% else %}
@@ -396,7 +396,7 @@
                         <img
                             src="{{ producto.imagen.url }}"
                             alt="{{ producto.nombre }}"
-                            loading="lazy"
+                            loading="lazy" decoding="async"
                         >
                     </div>
                     {% endif %}

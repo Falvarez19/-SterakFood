@@ -1,0 +1,16 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}{% if modo_precios %}Editar precios{% else %}Editar menú{% endif %} | {{ restaurant_name }}{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:salon' %}">Volver al Salón</a>{% endblock %}
+{% block content %}
+<div id="sf-menu-admin-ventana" class="container dash-container{% if modo_precios %} sf-menu-admin-precios{% endif %}">
+ <h1 class="sf-r173-editor-title">{% if modo_precios %}Editar precios{% else %}Editar menú{% endif %}</h1>
+ <nav class="sf-r173-catalogos" aria-label="Catálogos">
+ {% for valor, nombre in opciones_catalogo %}
+ <a href="?{% if modo_precios %}modo=precios&{% endif %}catalogo={{ valor }}{% if request.GET.sf_modal == '1' %}&sf_modal=1{% endif %}" {% if catalogo == valor %}aria-current="page"{% endif %}>{{ nombre }}</a>
+ {% endfor %}
+ {% if modo_precios %}<a href="?catalogo={{ catalogo }}{% if request.GET.sf_modal == '1' %}&sf_modal=1{% endif %}">Editar productos</a>{% endif %}
+ </nav>
+ {% if modo_precios %}<p class="sf-r173-editor-note">Los artículos exclusivos de Salón siguen separados del menú público.</p>{% endif %}
+ {% include 'pedidos/_menu_admin_r173.html' %}
+</div>
+{% endblock %}
