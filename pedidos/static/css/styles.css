@@ -12326,3 +12326,8 @@ body[data-sf-embed="1"] #sf-menu-admin-ventana .sf-r173-editor-title{display:non
 #sf-menu-admin-ventana.sf-menu-admin-precios .menu-admin-producto__principal{min-width:0!important;}
 @media(max-width:760px){#pl-dialog .pl-window{height:100%!important;}#pl-dialog .pl-content{overflow:auto!important;display:block!important;}#pl-dialog .pl-catalogo{max-height:45dvh!important;}#pl-dialog .pl-checkout{overflow:visible!important;}}
 /* STERAK_R17_3_POS_END */
+
+/* R17.4: neutral image placeholder while decoding. */
+body.sf-menu-qr-premium .tarjeta-imagen img, #pl-dialog img.pl-miniatura {
+  background-color: var(--borde, #34363b);
+}

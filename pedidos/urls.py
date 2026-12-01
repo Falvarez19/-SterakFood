@@ -5,7 +5,10 @@ from django.contrib import admin
 from django.urls import path
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
 app_name = 'pedidos'
+from .fotos_r174 import foto_optimizada
+
 urlpatterns = [
+    path('catalogo/foto/<int:size>/<path:path>', foto_optimizada, name='foto_optimizada_r174'),
     path('salon/fiscal/historial-5j/', fiscal_integral_5j.historial_5j, name='fiscal_historial_5j'),
     path('salon/fiscal/para-llevar/<int:pedido_id>/facturar-5j/', fiscal_integral_5j.facturar_para_llevar_5j, name='fiscal_facturar_para_llevar_5j'),
     path('salon/fiscal/emitir-manual/', fiscal_integral_5j.emitir_manual_5j, name='fiscal_emitir_manual'),

@@ -2,6 +2,13 @@
 from django import forms
 from .models import Producto
 class ProductoForm(forms.ModelForm):
+    def save(self, commit=True):
+        producto = super().save(commit=commit)
+        if commit and self.files.get('imagen') and producto.imagen:
+            from .fotos_r174 import warm_photo
+            warm_photo(producto.imagen)
+        return producto
+
     class Meta:
         model = Producto
         fields = [

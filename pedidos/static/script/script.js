@@ -7102,7 +7102,8 @@ window.addEventListener('message', function(event){
     for (const p of lista.slice(0,200)) {
       const btn = el('button',undefined,'pl-producto'); btn.type = 'button';
       if (p.imagen) {
-        const foto = el('img'); foto.loading = 'lazy'; foto.decoding = 'async'; foto.width = 72; foto.height = 72; foto.src = p.imagen; foto.alt = '';
+        const foto = el('img'); foto.loading = 'lazy'; foto.decoding = 'async'; foto.width = 72; foto.height = 72; foto.src = p.imagen_miniatura || p.imagen; foto.alt = '';
+        if (p.imagen_miniatura) foto.addEventListener('error', () => { foto.removeAttribute('srcset'); foto.src = p.imagen; }, {once:true});
         foto.className = 'pl-miniatura'; btn.append(foto);
       } else {
         btn.append(el('span','🍽️','pl-miniatura pl-miniatura-vacia'));

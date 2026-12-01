@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .models import Configuracion, DetallePedido, Pedido, PedidoParaLlevar, Producto, PuntoVenta
+from .fotos_r174 import foto_url
 
 PAGOS = ('efectivo', 'debito', 'mercadopago')
 SIN_COBRAR = 'pendiente_para_llevar'
@@ -65,6 +66,7 @@ def _serializar_catalogo(producto):
         'categoria': producto.categoria.nombre,
         'precio': str(producto.precio),
         'imagen': producto.imagen.url if producto.imagen else '',
+        'imagen_miniatura': foto_url(producto.imagen, 320),
         'opciones': _opciones_producto(producto),
     }
 

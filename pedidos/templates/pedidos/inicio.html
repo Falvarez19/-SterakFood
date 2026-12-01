@@ -1,5 +1,5 @@
 {% extends 'pedidos/base.html' %}
-{% load static %}
+{% load static sf_fotos_r174 %}
 {% block title %}Menú {{ puesto_activo.nombre }} | {{ restaurant_name }}{% endblock %}
 {% block content %}
 <!-- STERAKFOOD_6A_PERSONALIZACION_VISUAL -->
@@ -146,7 +146,9 @@
                                 🔥 PROMO
                             </span>
                             <img
-                                src="{{ producto.imagen.url }}"
+                                src="{{ producto.imagen|foto_320 }}"
+                            srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
+                            sizes="(max-width: 768px) 148px, 320px"
                                 alt="{{ producto.nombre }}"
                                 loading="lazy" decoding="async"
                             >
@@ -394,7 +396,9 @@
                     {% if producto.imagen %}
                     <div class="tarjeta-imagen">
                         <img
-                            src="{{ producto.imagen.url }}"
+                            src="{{ producto.imagen|foto_320 }}"
+                            srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
+                            sizes="(max-width: 768px) 148px, 320px"
                             alt="{{ producto.nombre }}"
                             loading="lazy" decoding="async"
                         >
