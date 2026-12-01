@@ -52,6 +52,7 @@ class DesktopSyncEvent(models.Model):
 # SF_6F12B_IDENTIDADES_POR_PC
 class DesktopPairingCode(models.Model):
     """Solo hash del código de 100 bits; válida 15 minutos, un único uso."""
+    id = models.BigAutoField(primary_key=True)
     installation_id = models.UUIDField(db_index=True)
     code_hash = models.CharField(max_length=64, unique=True)
     label = models.CharField(max_length=80)
@@ -64,6 +65,7 @@ class DesktopPairingCode(models.Model):
 
 class DesktopRegisteredDevice(models.Model):
     """Identidad de caja y token individual; no contiene ventas ni comandas."""
+    id = models.BigAutoField(primary_key=True)
     device_uid = models.UUIDField(unique=True)
     installation_id = models.UUIDField(db_index=True)
     label = models.CharField(max_length=80)

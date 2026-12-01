@@ -498,6 +498,7 @@ class OperacionCobroSalon(models.Model):
 # STERAK_2026_SALON_PLANO — distribución visual, NO contiene ventas ni comandas.
 class DistribucionSalon(models.Model):
     """Coordenadas y forma por número de mesa. La web es la autoridad del plano."""
+    id = models.BigAutoField(primary_key=True)
     modo = models.CharField(max_length=10, choices=[('cuadros', 'Cuadros'), ('plano', 'Plano')], default='cuadros')
     mesas = models.JSONField(default=dict)
     version = models.PositiveBigIntegerField(default=0)
