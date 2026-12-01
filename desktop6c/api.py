@@ -64,6 +64,7 @@ def catalog(request):
     visual_fields = (
         'nombre','nombre_corto','subtitulo','color_principal','color_secundario',
         'color_acento','colores_personalizados','menu_fuente','menu_titulo_px',
+            'tema_sistema','tema_publico',  # STERAK_R16_APARIENCIA
         'menu_producto_px','menu_descripcion_px','menu_precio_px',
         'menu_color_fondo','menu_color_boton','menu_portada_mime',
         'menu_mostrar_portada','menu_oscurecer','menu_tarjetas_iguales',

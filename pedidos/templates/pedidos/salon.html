@@ -42,6 +42,7 @@
     data-charge-status-url="{% url 'pedidos:estado_cobro_salon' %}"
     data-sales-url="{% url 'pedidos:salon_resumen_ventas_api' %}"
     data-shared-history-url="{% url 'pedidos:historial_ventas_6f12f' %}"
+    data-weekly-history-url="{% url 'pedidos:corte_semanal_r16' %}"
     {# SF_6F12F_R42_TICKET #}
     data-shared-history-ticket-url="{% url 'pedidos:historial_ticket_r42' 0 %}"
     data-reset-sales-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
@@ -112,6 +113,10 @@
             <button type="button" id="salon-abrir-cuentas" class="salon-pos__atajo salon-pos__atajo--cuentas"
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog"
                     title="Abrir cuentas sin salir del Salón">💳 Cuentas</button>
+            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="mozos">Mozos</button>
+            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu">Editar menú</a>
+            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="catalogo">Editar precios</button>
+            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="producto">Agregar producto</button>
         </div>
         <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
             <summary>⚙ Herramientas <span aria-hidden="true">▾</span></summary>
@@ -127,7 +132,7 @@
                     <span class="salon-pos__herramienta-textos"><strong>Cambiar precios</strong><small>Editar precios del salón en una ventana.</small></span>
                 </button>
                 <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
-                   class="salon-pos__herramienta-boton" title="Administrar menú en la misma pestaña">
+                   class="salon-pos__herramienta-boton" data-sf-admin-modal="menu" title="Administrar menú en una ventana">
                     <span class="salon-pos__herramienta-icono" aria-hidden="true">🍔</span>
                     <span class="salon-pos__herramienta-textos"><strong>Menú</strong><small>Editar el catálogo y el menú web.</small></span>
                 </a>
@@ -366,7 +371,7 @@
             <span><strong>Salón POS:</strong> estos precios se aplican al catálogo interno de las mesas.</span>
             <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu"
                onclick="localStorage.setItem('tabDashboardActiva','menu')"
-               title="Ir al menú QR sin abrir otra pestaña">
+               data-sf-admin-modal="menu" title="Editar menú QR en una ventana">
               Cambiar precios del menú web
             </a>
           </div>

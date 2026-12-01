@@ -10,6 +10,9 @@ DEFAULTS = {
     'color_secundario': '#FF6600',
     'color_acento': '#FF8533',
     'colores_personalizados': False,
+    # STERAK_R16_APARIENCIA
+    'tema_sistema': 'clasico',
+    'tema_publico': 'azulado',
 }
 
 
@@ -24,4 +27,12 @@ def datos_marca():
 def marca_context(request):
     marca = datos_marca()
     # Sobrescribe el nombre genérico del contexto anterior sin modificar la vista.
-    return {'marca': marca, 'restaurant_name': marca['nombre']}
+    match = getattr(request, 'resolver_match', None)
+    publico = bool(match and match.namespace == 'pedidos' and match.url_name in (
+        'bienvenida', 'inicio', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
+    tema = marca['tema_publico' if publico else 'tema_sistema']
+    if tema not in ('clasico', 'azulado', 'crema', 'blanco'):
+        tema = 'azulado' if publico else 'clasico'
+    return {'marca': marca, 'restaurant_name': marca['nombre'],
+            'sf_tema': tema, 'sf_tema_base': 'light' if tema in ('crema','blanco') else 'dark',
+            'sf_tema_publico': publico}

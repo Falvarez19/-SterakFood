@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{% static 'img/wok.gif' %}">
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=sf-r15-6951489e5933">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=sf-r17-1">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
     {% block extra_css %}{% endblock %}
 
@@ -38,7 +38,8 @@
 <!-- sf6f11-modal-impresoras -->
 </head>
 
-<body class="bloquear-scroll">
+<!-- STERAK_R16_APARIENCIA -->
+<body class="bloquear-scroll" data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}">
 <div id="sf-qr-tema-meta" data-tema="{{ tema_menu_publico|default:'oscuro' }}" data-pedidos="{{ buffet_habilitado|yesno:'1,0' }}" hidden></div>
     <!-- PANTALLA DE CARGA MODERNA - mantiene GIF y colores SterakFood -->
     <div id="pantalla-carga">
@@ -64,14 +65,7 @@
                     Descargar App
                 </button>
 
-                <div class="theme-switch-wrapper">
-                    <span class="icono-clima">☀️</span>
-                    <label class="switch">
-                        <input type="checkbox" id="theme-toggle">
-                        <span class="slider"></span>
-                    </label>
-                    <span class="icono-clima">🌙</span>
-                </div>
+                <span class="sf-r16-tema-actual" title="Configurado desde Mi negocio">{{ sf_tema|default:"clasico"|capfirst }}</span>
                 
                 {% block nav_acciones %}
                     <a href="{% url 'pedidos:inicio' %}" class="btn-nav-ghost">Menú</a>
@@ -222,7 +216,7 @@
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
-    <script src="{% static 'script/script.js' %}?v=sf-r15-924333469b61"></script>
+    <script src="{% static 'script/script.js' %}?v=sf-r17-1"></script>
     {% block extra_js %}{% endblock %}
 <!-- sf6f11-modal-impresoras -->
 </body>

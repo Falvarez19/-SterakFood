@@ -1192,6 +1192,7 @@ function agregarConOpciones(
                     ===
                     'ok'
                 ) {
+                    if (boton.closest('dialog[open]')) boton.closest('dialog').close();
                     if (
                         teniaPuntoDeCoccion
                     ) {
@@ -1294,6 +1295,7 @@ function agregarConOpciones(
                         cargarDetalleCarrito();
                     }
                 } else {
+                    if (boton.closest('dialog[open]')) boton.closest('dialog').close();
                     boton.innerText =
                         textoOriginal;
                     Swal.fire(
@@ -1313,6 +1315,7 @@ function agregarConOpciones(
         )
         .catch(
             error => {
+                if (boton.closest('dialog[open]')) boton.closest('dialog').close();
                 console.error(
                     'Error agregando producto:',
                     error
@@ -2066,19 +2069,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // # MÓDULO 6: CONTROL DE MODO OSCURO / CLARO
 // ==========================================================================
 
-document.addEventListener('DOMContentLoaded', () => {
-    const themeToggle = document.getElementById('theme-toggle');
-    const currentTheme = localStorage.getItem('theme') || 'dark';
-    document.body.setAttribute('data-theme', currentTheme);
-    if(themeToggle) {
-        themeToggle.checked = (currentTheme === 'dark');
-        themeToggle.addEventListener('change', () => {
-            const newTheme = themeToggle.checked ? 'dark' : 'light';
-            document.body.setAttribute('data-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
-        });
-    }
-});
+// STERAK_R16_APARIENCIA: el tema se fija en el servidor, no en localStorage.
 // ==========================================================================
 // # MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
 // ==========================================================================
@@ -4850,7 +4841,8 @@ function eliminarOpinion(opinionId, url) {
                 '<div class="sf12f-r41-filtro"><span>MEDIO DE PAGO</span><div id="sf12f-r41-medios" class="sf12f-r41-chips"></div></div>' +
                 '<div class="sf12f-r41-filtro"><span>MOZO</span><div id="sf12f-r41-mozos" class="sf12f-r41-chips"></div></div>' +
                 '</div><div class="sf12f-r41-barra"><span id="sf12f-r41-resumen">Consultando Neon...</span>' +
-                '<button type="button" id="sf12f-r41-actualizar">↻ Actualizar</button></div>' +
+                '<button type="button" id="sf12f-r41-actualizar">↻ Actualizar</button>' +
+                '<a class="sf-r16-corte" target="_blank" rel="noopener noreferrer" href="' + escapar(root.getAttribute('data-weekly-history-url') || '#') + '">Limpiar semana</a></div>' +
                 '<div id="sf12f-r41-tabla" class="sf12f-r41-tabla" role="region" aria-label="Resultados filtrados">Cargando...</div>' +
                 '<p id="sf12f-r41-estado" class="sf12f-r41-estado" role="status"></p></div>',
             width:'920px',
@@ -7263,10 +7255,10 @@ window.addEventListener('message', function(event){
       const response=await fetch(panel.dataset.listUrl,{credentials:'same-origin',cache:'no-store'});
       const data=await response.json();
       if (!response.ok || data.status!=='ok') throw new Error(data.mensaje||'No se pudo consultar pedidos.');
-      productos=data.catalogo||[];
+      productos=Array.isArray(data.catalogo)?data.catalogo:[];
       renderCategorias();renderCatalogo();
       historial.replaceChildren();
-      if (!data.pedidos.length) {historial.append(el('p','Todavía no hay pedidos.'));return;}
+      if (!Array.isArray(data.pedidos) || !data.pedidos.length) {historial.append(el('p','Todavía no hay pedidos.'));return;}
       data.pedidos.forEach(p=>{
         const card=el('article',undefined,'pl-pedido');
         card.append(el('h4',`#${p.id} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
@@ -7312,7 +7304,7 @@ window.addEventListener('message', function(event){
         }
         card.append(actions);historial.append(card);
       });
-    } catch(e) {historial.replaceChildren(el('p',e.message));catalogo.replaceChildren(el('p','No pudimos cargar el menú. Revisá la conexión.'));}
+    } catch(e) {historial.replaceChildren(el('p',e.message));if(!catalogo.querySelector('.pl-producto'))catalogo.replaceChildren(el('p','No pudimos cargar el menú: '+e.message));console.error('Para llevar:',e);}
   }
   function open(){focoAnterior=document.activeElement;panel.hidden=false;panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';categoriaActual='Todas';$('pl-buscar').value='';cambiarVista('nuevo');catalogo.replaceChildren(el('p','Cargando menú…'));renderCart();loadHistory();}
   $('pl-tab-nuevo').addEventListener('click',()=>cambiarVista('nuevo'));
@@ -8850,9 +8842,9 @@ window.addEventListener('message', function(event){
 /* Solo menú público: foto o GIF de portada elegido desde Mi negocio. */
 (() => {
  'use strict';
- document.body.classList.add('sf6a-menu');
  const script=document.getElementById('sf-menu-visual-config');
  if(!script)return;
+ document.body.classList.add('sf6a-menu');
  const portada=script?.getAttribute('data-portada');
  const logo=script?.getAttribute('data-logo');
  if (!portada) return;
@@ -8972,7 +8964,7 @@ window.addEventListener('message', function(event){
     const limitar=(n,a,b)=>Math.max(a,Math.min(b,n));
     const cantidad=()=>limitar(Number(visibleInput?.value)||100,1,200);
     const informar=(s,error=false)=>{estado.textContent=s;estado.dataset.error=error?'1':'0';};
-    const defaults=n=>({x:2+((n-1)%10)*9,y:Math.round(3+Math.floor((n-1)/10)*4.3),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
+    const defaults=n=>({x:5+((n-1)%10)*9.4,y:Math.round(5+Math.floor((n-1)/10)*85/Math.max(1,Math.ceil(cantidad()/10)-1)),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
     const pos=n=>{
       const k=String(n);if(!posiciones[k])posiciones[k]=defaults(n);
       return posiciones[k];
@@ -9002,7 +8994,7 @@ window.addEventListener('message', function(event){
     }
     function pintar() {
       const n=cantidad();
-      mapa.style.setProperty('--sf-layout-altura',Math.max(600,Math.ceil(n/10)*92+110)+'px');
+      mapa.style.setProperty('--sf-layout-altura',Math.max(600,Math.ceil(n/10)*135+150)+'px');
       numeroSelect.replaceChildren();mapa.replaceChildren();
       for(let i=1;i<=n;i++){
         const p=pos(i), opt=document.createElement('option');
@@ -9040,7 +9032,7 @@ window.addEventListener('message', function(event){
       const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
       if(suprimirClick){suprimirClick=false;return;}
       const n=Number(b.dataset.sfPlanoNum);
-      if(activo===String(n))cambiarForma(n);else seleccionar(n);
+      seleccionar(n);
     });
     numeroSelect.addEventListener('change',()=>seleccionar(Number(numeroSelect.value)));
     forma.addEventListener('change',()=>{pos(Number(activo)).forma=forma.value;pintarMesa(Number(activo));});
@@ -9189,15 +9181,7 @@ window.addEventListener('message', function(event){
    const principal=document.querySelector('.menu-principal-moderno');
    if(!meta||!principal)return;
    document.body.classList.add('sf-menu-qr-premium');
-   const defaultTheme=meta.dataset.tema==='crema'?'light':'dark';
-   const userOverride=sessionStorage.getItem('sf-menu-qr-tema-sesion');
-   const theme=userOverride==='dark'||userOverride==='light'?userOverride:defaultTheme;
-   document.body.dataset.theme=theme;
-   const sw=document.getElementById('theme-toggle');
-   if(sw){sw.checked=theme==='dark';sw.addEventListener('change',()=>{
-     // No interfiere con la configuración general del POS.
-     sessionStorage.setItem('sf-menu-qr-tema-sesion',sw.checked?'dark':'light');
-   });}
+   // R16: el menú respeta el tema elegido por el propietario.
    const secciones=Array.from(principal.querySelectorAll('.seccion-categoria'));
    const nav=document.createElement('nav');nav.className='sf-qr-categorias';nav.setAttribute('aria-label','Categorías del menú');
    secciones.forEach((s,i)=>{
@@ -9260,7 +9244,8 @@ window.addEventListener('message', function(event){
   let oldOverflow = '';
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
-    mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' }
+    mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' },
+    menu: {title:'Editar menú', subtitle:'Productos, precios y disponibilidad'}
   };
   function create() {
     if (overlay) return;
@@ -9346,3 +9331,60 @@ window.addEventListener('message', function(event){
   });
 })();
 /* STERAK_ADMIN_FLOTANTE_20261201_END */
+
+/* STERAK_R17_UX */
+(function(){
+ 'use strict';
+ function start(){
+  const grid=document.getElementById('grilla-mesas');
+  if(grid){
+   let scheduled=false;
+   function fit(){
+    scheduled=false;
+    if(grid.classList.contains('sf-salon-plano')){grid.classList.remove('sf-r17-fit');return;}
+    const width=grid.clientWidth, height=window.innerHeight-grid.getBoundingClientRect().top-18;
+    if(width<620||height<180){grid.classList.remove('sf-r17-fit');return;}
+    const count=[...grid.querySelectorAll('.salon-pos__mesa')].filter(b=>!b.hidden&&getComputedStyle(b).display!=='none').length;
+    if(!count)return;
+    const maxCols=Math.max(1,Math.floor((width+4)/76));
+    let cols=Math.min(maxCols,Math.max(1,Math.ceil(Math.sqrt(count*width/Math.max(height,1)*.7))));
+    while(cols<maxCols&&Math.floor((height-4*(Math.ceil(count/cols)-1))/Math.ceil(count/cols))<48)cols++;
+    const rows=Math.ceil(count/cols), h=Math.max(42,Math.min(76,Math.floor((height-4*(rows-1))/rows)));
+    if(!grid.classList.contains('sf-r17-fit'))grid.classList.add('sf-r17-fit');grid.style.setProperty('--sf-r17-cols',cols);grid.style.setProperty('--sf-r17-row',h+'px');
+   }
+   function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(fit);}}
+   new MutationObserver(schedule).observe(grid,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','data-sf-fuera-configuracion']});
+   window.addEventListener('resize',schedule);schedule();
+  }
+  const menu=document.querySelector('.menu-principal-moderno');if(!menu)return;
+  const meta=document.getElementById('sf-qr-tema-meta');
+  const nav=menu.querySelector('.sf-qr-categorias'),search=menu.querySelector('.sf-qr-buscador');
+  if(nav&&search){const tools=document.createElement('div');tools.className='sf-r17-menu-tools';menu.prepend(tools);tools.append(nav,search);}
+  const first=menu.querySelector('.categoria-acordeon .categoria-toggle');if(first&&!first.classList.contains('is-open'))first.click();
+  const header=document.querySelector('.navbar');if(header&&window.ResizeObserver){const size=()=>document.body.style.setProperty('--sf-r17-nav-height',Math.ceil(header.getBoundingClientRect().height)+'px');new ResizeObserver(size).observe(header);size();}
+  if(meta?.dataset.pedidos!=='1')return;
+  menu.querySelectorAll('.tarjeta-producto').forEach(card=>{
+   const cont=card.querySelector('.opciones-contenedor'), wrapper=cont?.querySelector('.opciones-wrapper'), add=card.querySelector('.btn-agregar');
+   if(!wrapper||!add||add.disabled||!window.HTMLDialogElement)return;
+   const sheet=document.createElement('dialog');sheet.className='sf-r17-product-dialog';sheet.setAttribute('aria-label','Personalizar '+(card.querySelector('h3')?.textContent.trim()||'producto'));
+   const head=document.createElement('div');head.className='sf-r17-mod-head';
+   const title=document.createElement('h2');title.textContent=card.querySelector('h3')?.textContent.trim()||'Personalizar producto';
+   const close=document.createElement('button');close.type='button';close.className='sf-r17-mod-close';close.textContent='Cerrar Ã—';head.append(title,close);
+   const error=document.createElement('p');error.className='sf-r17-mod-error';error.setAttribute('role','status');
+   const confirm=document.createElement('button');confirm.type='button';confirm.className='btn-agregar';confirm.textContent='Agregar al pedido';
+   sheet.append(head,wrapper,error,confirm);cont.append(sheet);card.classList.add('sf-r17-mod-ready');add.textContent='+ Elegir';
+   add.removeAttribute('onclick');add.addEventListener('click',()=>{error.textContent='';wrapper.style.display='flex';sheet.showModal();});
+   close.onclick=()=>{if(!confirm.disabled)sheet.close();};
+   sheet.addEventListener('cancel',e=>{if(confirm.disabled)e.preventDefault();});
+   sheet.addEventListener('close',()=>{add.focus({preventScroll:true});});
+   confirm.onclick=()=>{
+    const missing=[...cont.querySelectorAll('.opciones-grupo[data-requerido="true"]')].find(g=>!g.querySelector('input:checked'));
+    if(missing){error.textContent='SeleccionÃ¡ una opciÃ³n en cada grupo obligatorio.';missing.querySelector('input')?.focus();return;}
+    error.textContent='';agregarConOpciones(Number(cont.dataset.id),confirm);
+   };
+  });
+  const badge=document.getElementById('badge-contador'),btn=document.querySelector('.sf-qr-pedido-fijo__abrir');
+  if(badge&&btn){let seq=0;const update=()=>{const ticket=++seq;fetch('/carrito/ver/',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('carrito');return r.json();}).then(d=>{if(ticket!==seq)return;const amount=Number(d.total_general||0);const n=(d.items||[]).reduce((s,x)=>s+Number(x.cantidad||0),0);const text='Ver pedido ('+n+') Â· '+new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(amount);if(btn.textContent!==text)btn.textContent=text;}).catch(()=>{});};new MutationObserver(update).observe(badge,{childList:true,characterData:true,subtree:true});update();}
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();

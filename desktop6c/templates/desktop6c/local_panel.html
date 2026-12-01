@@ -1,5 +1,5 @@
 {% load static %}
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SterakFood Desktop | Vinculación</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}"></head>
+<!doctype html><html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SterakFood Desktop | Vinculación</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=sf-r16-2"></head>
 <body><main class="sf-wrap"><header class="sf-head"><div><div class="sf-mark">STERAKFOOD <span>DESKTOP</span></div><h1>Mi restaurante</h1><p>Menú en Render, operaciones en esta PC. 6E: las operaciones se registran en cola local y se envían solo al autorizarlo.</p></div><a class="sf-link" href="{% url 'pedidos:salon' %}">Abrir Salón</a></header><section class="sf-panel">
 {% if error %}<div class="sf-alert">{{ error }}</div>{% endif %}
 {% if link %}

@@ -79,6 +79,18 @@
             <h2 id="sf-colores-titulo">Colores de la interfaz</h2>
             <p>Podés conservar el estilo original o ajustar los colores de cada negocio.</p>
           </div>
+          <!-- STERAK_R16_APARIENCIA -->
+          <div class="sf-r16-temas sf6a-controls">
+            <div class="sf6a-group"><label for="sf-tema-sistema">Tema del sistema administrativo</label><select name="tema_sistema" id="sf-tema-sistema"><option value="clasico" {% if marca_actual.tema_sistema == 'clasico' %}selected{% endif %}>Oscuro clásico</option>
+<option value="azulado" {% if marca_actual.tema_sistema == 'azulado' %}selected{% endif %}>Oscuro azulado</option>
+<option value="crema" {% if marca_actual.tema_sistema == 'crema' %}selected{% endif %}>Crema</option>
+<option value="blanco" {% if marca_actual.tema_sistema == 'blanco' %}selected{% endif %}>Blanco</option></select><small>Panel, salón y administración.</small></div>
+            <div class="sf6a-group"><label for="sf-tema-publico">Tema del menú público y QR</label><select name="tema_publico" id="sf-tema-publico"><option value="clasico" {% if marca_actual.tema_publico == 'clasico' %}selected{% endif %}>Oscuro clásico</option>
+<option value="azulado" {% if marca_actual.tema_publico == 'azulado' %}selected{% endif %}>Oscuro azulado</option>
+<option value="crema" {% if marca_actual.tema_publico == 'crema' %}selected{% endif %}>Crema</option>
+<option value="blanco" {% if marca_actual.tema_publico == 'blanco' %}selected{% endif %}>Blanco</option></select><small>Independiente del sistema. Los fondos personalizados prevalecen.</small></div>
+          </div>
+          <p class="sf6a-hint">Guardá los cambios para aplicar ambos temas. Si usás Desktop vinculado, configurá los temas en la web: la sincronización de catálogo los descarga.</p>
           <div class="sf-brand__colors">
             <label for="sf-principal"><span>Principal</span><input type="color" id="sf-principal" name="color_principal" value="{{ marca_actual.color_principal }}"></label>
             <label for="sf-secundario"><span>Secundario</span><input type="color" id="sf-secundario" name="color_secundario" value="{{ marca_actual.color_secundario }}"></label>

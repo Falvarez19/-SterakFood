@@ -88,6 +88,13 @@ def _image_upload(file, *, animated=False):
 def cambios_visuales(request, registro):
     """Devuelve cambios validados; la vista los guarda junto a la identidad existente."""
     changes = {}
+    # STERAK_R16_APARIENCIA: validar ambos temas en el formulario del propietario.
+    for field in ('tema_sistema', 'tema_publico'):
+        value = request.POST.get(field)
+        if value is not None:
+            if value not in ('clasico', 'azulado', 'crema', 'blanco'):
+                raise ValueError('Elegí un tema válido.')
+            changes[field] = value
     nombre = request.POST.get('menu_fuente')
     if nombre is not None:
         if nombre not in FONT_STACKS:
@@ -186,13 +193,13 @@ def menu_tema_css(request):
     for selector, px in sizes:
         styles.append(f'{selector} {{ font-size:{int(px)}px !important; }}')
     if not row.menu_fondo_archivo and HEX6.fullmatch(row.menu_color_fondo) and row.menu_color_fondo.upper() != '#121212':
-        styles.append(f'body {{ background-color:{row.menu_color_fondo} !important; background-image:none !important; }}')
+        styles.append(f'body[data-sf-scope="publico"][data-sf-theme][data-theme] {{ background-color:{row.menu_color_fondo} !important; background-image:none !important; }}')
     if row.menu_fondo_archivo:
         opacity = min(85, max(0, int(row.menu_oscurecer))) / 100
         fondo_url = reverse('marca:menu_fondo_6a')
         # Solo se carga este CSS en inicio.html: no modifica el POS ni el panel.
         styles.append(
-            'body { '
+            'body[data-sf-scope="publico"][data-sf-theme][data-theme] { '
             f'background-image:linear-gradient(rgba(0,0,0,{opacity:.2f}),rgba(0,0,0,{opacity:.2f})),url("{fondo_url}") !important; '
             f'background-color:{row.menu_color_fondo if HEX6.fullmatch(row.menu_color_fondo) else "#121212"} !important; '
             'background-position:center top !important; background-repeat:no-repeat !important; '

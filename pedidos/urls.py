@@ -64,7 +64,7 @@ urlpatterns = [
     path('salon/api/estado-enlace/', salon_layout.estado_enlace_salon, name='estado_enlace_salon'),
     path('salon/api/cobros-directos-pc/', salon_layout.cobros_directos_pc, name='cobros_directos_pc'),
     path('desktop/api/v1/distribucion-salon/', salon_layout.desktop_layout_api, name='desktop_layout_api'),
-    path('dashboard/', views.panel_control, name='panel_control'),
+    path('dashboard/', xframe_options_sameorigin(views.panel_control), name='panel_control'),
     path('dashboard/configuracion/actualizar/', views.actualizar_configuracion, name='actualizar_configuracion'),
     path('dashboard/popup-bienvenida/subir/', views.subir_popup_bienvenida, name='subir_popup_bienvenida'),
     path('dashboard/popup-bienvenida/eliminar/', views.eliminar_popup_bienvenida, name='eliminar_popup_bienvenida'),
@@ -72,7 +72,7 @@ urlpatterns = [
     path('dashboard/opinion/<int:opinion_id>/eliminar/', views.eliminar_opinion, name='eliminar_opinion'),
     path('dashboard/mozo/agregar/', views.agregar_mozo, name='agregar_mozo'),
     path('dashboard/mozo/<int:mozo_id>/eliminar/', views.eliminar_mozo, name='eliminar_mozo'),
-    path('dashboard/agregar/', views.agregar_producto, name='agregar_producto'),
+    path('dashboard/agregar/', xframe_options_sameorigin(views.agregar_producto), name='agregar_producto'),
     path('dashboard/eliminar/<int:producto_id>/', views.eliminar_producto, name='eliminar_producto'),
     path('dashboard/editar-precio/<int:producto_id>/', views.editar_precio, name='editar_precio'),
     path('dashboard/producto/toggle/<int:producto_id>/', views.cambiar_disponibilidad, name='cambiar_disponibilidad'),
@@ -83,8 +83,8 @@ urlpatterns = [
     path('dashboard/producto/<int:producto_id>/actualizar-puestos/', views.actualizar_producto_puestos, name='actualizar_producto_puestos'),
     path('dashboard/pedido/<int:pedido_id>/estado/<str:nuevo_estado>/', views.cambiar_estado_pedido, name='cambiar_estado_pedido'),
     path('dashboard/login/', views.login_dashboard, name='login_dashboard'),
-    path('dashboard/producto/nuevo/', views.agregar_producto, name='agregar_producto'),
-    path('dashboard/producto/editar/<int:producto_id>/', views.editar_producto, name='editar_producto'),
+    path('dashboard/producto/nuevo/', xframe_options_sameorigin(views.agregar_producto), name='agregar_producto'),
+    path('dashboard/producto/editar/<int:producto_id>/', xframe_options_sameorigin(views.editar_producto), name='editar_producto'),
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
     path('api/resumen-ventas/', views.api_resumen_ventas, name='api_resumen_ventas'),
     path('salon/cuentas/', views.cuentas_ventana_salon, name='cuentas_ventana_salon'),
@@ -146,3 +146,7 @@ urlpatterns.append(path('salon/api/historial-ventas-6f12f/', _sf12f_historial, n
 # SF_6F12F_R42_TICKET: ticket histórico web/Desktop, GET autenticado.
 from desktop6e.historial_ticket_r42 import historial_ticket_salon as _sf12f_ticket_salon
 urlpatterns.append(path('salon/api/historial-ticket-6f12f/<int:pedido_id>/', _sf12f_ticket_salon, name='historial_ticket_r42'))
+
+# STERAK_R16_3: archivo semanal central, solo propietario
+from .historial_semanal_r16 import corte_semanal as _r16_corte
+urlpatterns.append(path('salon/historial-semanal/', _r16_corte, name='corte_semanal_r16'))

@@ -1,12 +1,12 @@
 {% load static %}
 <!doctype html>
-<html lang="es">
+<html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Impresoras | SterakFood</title>
-  <link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}">
-  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf69r2">
+  <link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=sf-r17-1">
+  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf-r17-1">
 </head>
 <body>
 <main class="sf-wrap sf9-wrap">
@@ -98,5 +98,5 @@
   <p class="sf9-note">Las pruebas son no fiscales, no generan ventas y no reintentan la cola. Guardá primero los destinos. El resultado debe comprobarse en el papel.</p>
   <p class="sf9-note">Cocina recibe comandas de Para llevar; las mesas del salón no las envían automáticamente.</p>
 </main>
-<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf69r2" defer></script>
+<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf-r17-1" defer></script>
 </body></html>

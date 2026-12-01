@@ -227,6 +227,7 @@ def apply_snapshot(link, snapshot, token):
         visual_fields = (
             'nombre','nombre_corto','subtitulo','color_principal','color_secundario',
             'color_acento','colores_personalizados','menu_fuente','menu_titulo_px',
+            'tema_sistema','tema_publico',  # STERAK_R16_APARIENCIA
             'menu_producto_px','menu_descripcion_px','menu_precio_px','menu_color_fondo',
             'menu_color_boton','menu_portada_mime','menu_mostrar_portada',
             'menu_oscurecer','menu_tarjetas_iguales','menu_sombra_tarjetas',
@@ -235,6 +236,8 @@ def apply_snapshot(link, snapshot, token):
             brand, _ = MarcaNegocio.objects.get_or_create(pk=1)
             for field in visual_fields:
                 if field in brand_data:
+                    if field in ('tema_sistema','tema_publico') and brand_data[field] not in ('clasico','azulado','crema','blanco'):
+                        continue
                     setattr(brand, field, brand_data[field])
             for field, raw in brand_files.items():
                 setattr(brand, field, raw)

@@ -51,7 +51,7 @@
     <section class="sf-op__seccion sf-op__seccion--layout" id="editor-salon" aria-labelledby="op-plano-titulo"
              data-layout-url="{% url 'pedidos:salon_layout_api' %}">
       <div class="sf-op__titulo"><h2 id="op-plano-titulo">Editor de salón</h2><span>Diseño de mesas y carta QR</span></div>
-      <p>Elegí una sola vista para el Salón. En el plano arrastrá las mesas. Hacé clic en una mesa para cambiar su forma; también podés editarla desde los campos.</p>
+      <p>Elegí una sola vista para el Salón. En el plano arrastrá las mesas. Seleccioná una mesa y editá su número, nombre o forma desde los campos.</p>
       <div class="sf-plano-config__controles">
         <label>Vista del Salón
           <select id="sf-plano-modo"><option value="cuadros">Cuadros numerados</option><option value="plano">Plano visual</option></select>
@@ -77,9 +77,9 @@
         <label>Sillas
           <select id="sf-plano-sillas"><option value="0">Sin sillas</option><option value="2">2 sillas</option><option value="4" selected>4 sillas</option><option value="6">6 sillas</option><option value="8">8 sillas</option><option value="10">10 sillas</option><option value="12">12 sillas</option></select>
         </label>
-        <label>Menú QR (clientes)
-          <select id="sf-menu-tema"><option value="oscuro">Oscuro · estilo Salón</option><option value="crema">Crema cálido</option></select>
-        </label>
+        <!-- STERAK_R16_APARIENCIA -->
+        <label hidden style="display:none!important" aria-hidden="true"><select id="sf-menu-tema"><option value="oscuro">Oscuro</option><option value="crema">Crema</option></select></label>
+        <p class="sf-r17-plan-help">Seleccioná una mesa para cambiar número, nombre o forma en los campos de arriba. El tema del menú QR se configura desde <a href="{% url 'marca:configurar' %}">Mi negocio → Colores (4 temas)</a>.</p>
       </div>
       <div class="sf-plano-config__marco">
         <div class="sf-plano-config__mapa" id="sf-plano-config-mapa" aria-label="Editor de mesas, nombres, formas y posiciones"></div>

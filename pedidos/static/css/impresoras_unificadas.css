@@ -31,3 +31,11 @@
 .sf9-destination [data-sf9-kind]:not([hidden]){display:block}
 .sf9-testbutton:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:820px){.sf9-printer-row{align-items:center}.sf9-envnote{font-size:12px}}
+
+/* STERAK_R17_UX */
+html[data-sf-r162] .sf9-wrap{color:var(--d-fg)}
+html[data-sf-r162] :is(.sf9-main,.sf9-envnote,.sf9-detect-row button,.sf9-testbutton,.sf9-back){background:var(--d-panel)!important;color:var(--d-fg)!important;border-color:var(--d-border)!important;}
+html[data-sf-r162] .sf9-wrap :is(h1,strong,label){color:var(--d-fg)!important;}
+html[data-sf-r162] .sf9-wrap :is(small,p,.sf9-field span,.sf9-titlebar span,.sf9-detect-row span,.sf9-gridhead,.sf9-test-label){color:var(--d-muted)!important;}
+html[data-sf-r162] .sf9-wrap :is(input,select){background:var(--d-bg)!important;color:var(--d-fg)!important;border-color:var(--d-border)!important;}
+html[data-sf-r162] .sf9-printer-row,html[data-sf-r162] .sf9-gridhead{border-color:var(--d-border)!important;}
