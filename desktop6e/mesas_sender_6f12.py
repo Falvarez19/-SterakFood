@@ -11,7 +11,7 @@ from django.conf import settings
 from pedidos.models import RespaldoMesasLocal
 from desktop6c.models import DesktopLink
 from desktop6c.security import clean_server_url, decrypt_token
-from desktop6e.models import Desktop6eDevice
+from desktop6e.models import Desktop6eDevice, Desktop6f12SyncCheckpoint
 
 
 def _importe(value):
@@ -57,6 +57,9 @@ def _resumen_cuentas(datos):
 def enviar_estado():
     if not getattr(settings, 'STERAK_DESKTOP_MODE', False):
         return 'No se envía desde Render'
+    # R17.4.2: a previously enrolled PC must never silently regress to 6F.12A.
+    if Desktop6f12SyncCheckpoint.objects.filter(pk=1, inicializado=True).exists():
+        raise RuntimeError('Este equipo ya usa sincronización bidireccional; revisar configuración local.')
     link = DesktopLink.objects.first()
     if not link:
         return 'Sin vinculación Desktop'

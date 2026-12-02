@@ -198,6 +198,8 @@ def sincronizar_una_vez():
         local_to_remote = dict(maps)
         remote_to_local = {remote: local for local, remote in maps}
         local_raw = _ocupadas(row.datos or {})
+        if not checkpoint.inicializado and local_raw:
+            raise ConflictoSync('Incorporación bloqueada: hay mesas locales pendientes; conciliarlas antes de activar el modo bidireccional.')
         local = _ocupadas(row.datos or {}, local_to_remote)
         answer = _get(url, token, headers)
         if answer.get('installation_id') != str(link.web_instance_id):

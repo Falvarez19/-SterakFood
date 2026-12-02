@@ -98,7 +98,32 @@ def api(request):
     except (ValueError, KeyError, TypeError, UnicodeDecodeError) as exc:
         return responder({'status': 'error', 'mensaje': str(exc)[:160]}, 400)
     with transaction.atomic():
+        # Same lock as legacy receiver: cannot retire a snapshot concurrently
+        # with a late legacy upload.
+        WebInstallation.objects.select_for_update().get(pk=web.pk)
+        device = Desktop6f12ManagedDevice.objects.select_for_update().get(pk=ident)
         shared, _ = WebSharedSalon.objects.select_for_update().get_or_create(pk=1)
+        # R17.4.2: first enrollment is read-only with respect to the central
+        # occupied accounts. Never implicitly import or discard a legacy bill.
+        if not device.activated:
+            propio = Desktop6f12MesaMirror.objects.filter(
+                installation_id=instalacion, device_id=ident).first()
+            if propio and propio.snapshot:
+                return responder({'status': 'conflicto', 'mensaje':
+                    'Incorporación bloqueada: quedan mesas en la réplica antigua de este equipo.'}, 409)
+            try:
+                from .bidirectional_client_6f12e import _ocupadas
+                if _ocupadas(cuentas) != _ocupadas(shared.datos or {}):
+                    return responder({'status': 'conflicto', 'mensaje':
+                        'Incorporación bloqueada: no se permite modificar cuentas centrales en la primera conciliación.'}, 409)
+            except (ValueError, RuntimeError, TypeError):
+                return responder({'status': 'conflicto', 'mensaje':
+                    'Incorporación bloqueada: revisar las cuentas centrales antes de conciliar.'}, 409)
+            if shared.version != version:
+                return responder({'status': 'conflicto', 'mensaje':
+                    'Neon cambió durante la incorporación; volver a consultar.'}, 409)
+            Desktop6f12ManagedDevice.objects.filter(pk=device.pk).update(activated=True)
+            return responder({'status': 'ok', 'version': shared.version})
         # Un espejo LEGADO de otra caja ocupando la misma mesa impide aceptar
         # su importación como si perteneciera a esta PC.
         ajenos = Desktop6f12MesaMirror.objects.exclude(device_id=ident).filter(installation_id=instalacion)

@@ -22,7 +22,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from desktop6c.api import _authenticate, _denied
 from desktop6c.models import WebInstallation
-from desktop6e.models import Desktop6f12MesaMirror
+from desktop6e.models import Desktop6f12MesaMirror, Desktop6f12ManagedDevice
 
 VERSION = 1
 MAX_BODY = 480_000
@@ -127,6 +127,11 @@ def recibir_mesas(request):
     digest = hashlib.sha256(serializado.encode('utf-8')).hexdigest()
 
     with transaction.atomic():
+        # R17.4.2: serialize legacy updates with initial bidirectional enrollment.
+        WebInstallation.objects.select_for_update().get(pk=instalacion.pk)
+        if Desktop6f12ManagedDevice.objects.filter(
+                device_id=dispositivo, installation_id=web_id, activated=True).exists():
+            return _respuesta({'error': 'Equipo ya incorporado a sincronización bidireccional; protocolo antiguo bloqueado'}, 409)
         estado, nuevo = Desktop6f12MesaMirror.objects.select_for_update().get_or_create(
             device_id=dispositivo,
             defaults={'installation_id': web_id, 'version': version, 'snapshot': snapshot,
@@ -160,16 +165,16 @@ def estado_mesas_web(request):
         return _respuesta({'error': 'La base de Render no es PostgreSQL persistente'}, 503)
     now = timezone.now()
     dispositivos = []
-    rows = Desktop6f12MesaMirror.objects.order_by('-updated_at')[:15]
-    # SF_6F12E_PILOTO_SKIP_LEGACY: una mesa ya compartida NO aparece duplicada.
-    activos = set()
-    if getattr(settings, 'STERAK_6F12E_PILOTO', False):
-        from desktop6e.models import Desktop6f12ManagedDevice
-        activos = set(Desktop6f12ManagedDevice.objects.filter(
-            activated=True).values_list('device_id', flat=True))
+    # R17.4.2: never show a retired mirror, even if a flag is disabled.
+    # Filter by installation and managed identity before reading snapshots.
+    instalacion = WebInstallation.objects.filter(pk=1).first()
+    if instalacion is None:
+        return _respuesta({'status': 'ok', 'dispositivos': []})
+    activos = Desktop6f12ManagedDevice.objects.filter(
+        installation_id=instalacion.instance_id, activated=True).values('device_id')
+    rows = Desktop6f12MesaMirror.objects.filter(
+        installation_id=instalacion.instance_id).exclude(device_id__in=activos).order_by('-updated_at')
     for row in rows:
-        if row.device_id in activos:
-            continue
         antiguedad = int(max(0, (now - row.updated_at).total_seconds()))
         dispositivos.append({
             'device_id': str(row.device_id),
