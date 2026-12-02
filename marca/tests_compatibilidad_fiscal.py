@@ -1,4 +1,4 @@
-"""Pruebas sin contacto ARCA: python manage.py test marca.tests_fiscal_comercial_5c"""
+"""Pruebas sin contacto ARCA: python manage.py test marca.tests_compatibilidad_fiscal"""
 from unittest.mock import patch
 from django.test import SimpleTestCase
 from marca.arca_compatibilidad_5c import resumen_fiscal_5c

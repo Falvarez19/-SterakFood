@@ -9,14 +9,14 @@ ROOT = Path(__file__).resolve().parents[1]
 class RefactorContrato(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.script = (ROOT/'pedidos/static/script/script.js').read_text(encoding='utf-8')
-        cls.style = (ROOT/'pedidos/static/css/styles.css').read_text(encoding='utf-8')
+        cls.script = (ROOT/'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        cls.style = (ROOT/'pedidos/static/css/sterakfood.css').read_text(encoding='utf-8')
         cls.base = (ROOT/'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
         cls.salon = (ROOT/'pedidos/templates/pedidos/salon.html').read_text(encoding='utf-8')
 
     def test_un_recurso_general_por_pantalla(self):
-        self.assertIn("{% static 'css/styles.css' %}", self.base)
-        self.assertIn("{% static 'script/script.js' %}", self.base)
+        self.assertIn("{% static 'css/sterakfood.css' %}", self.base)
+        self.assertIn("{% static 'script/sterakfood.js' %}", self.base)
         self.assertNotIn("css/salon_profesional.css", self.salon)
         self.assertNotIn("script/para_llevar_pos.js", self.salon)
 

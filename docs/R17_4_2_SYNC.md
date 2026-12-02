@@ -9,6 +9,6 @@ Sin migraciones ni cambios en cobros. No activa equipos automáticamente.
 - No activar cobros de otras PC. No borrar mesas por antigüedad. Un equipo con cuentas pendientes necesita conciliación explícita.
 
 Pruebas:
-    python manage.py test desktop6e.tests_r1742_transicion desktop6e.tests_mesas200_r54 --settings=SisPedidos.settings_desktop --noinput
+    python manage.py test desktop6e.tests_transicion_sincronizacion desktop6e.tests_limites_mesas --settings=SisPedidos.settings_desktop --noinput
 
 Para la laptop con mesa ficticia: cancelar desde su POS local y comprobar SQLite. Enviar su espejo vacío con el protocolo antiguo antes de activar bidireccional. Confirmar la incorporación desde la propia laptop después del deploy y con las cuentas centrales/locales verificadas. No activar cobros online.

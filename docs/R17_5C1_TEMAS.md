@@ -3,4 +3,4 @@ Incluye R17.5C (492152c). Tema general desde Mi negocio > Colores; el menú púb
 Pruebas:
     python manage.py check --settings=SisPedidos.settings_desktop
     python manage.py makemigrations --check --dry-run --settings=SisPedidos.settings_desktop
-    python manage.py test marca.tests marca.tests_r175c1 desktop6c --settings=SisPedidos.settings_desktop --noinput
+    python manage.py test marca.tests_identidad_negocio marca.tests_temas desktop6c --settings=SisPedidos.settings_desktop --noinput

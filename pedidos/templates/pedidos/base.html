@@ -9,11 +9,11 @@
     {% if sf_tema_publico and request.GET.embed != "1" and request.GET.sf_modal != "1" %}<link rel="preload" as="image" href="{% static 'img/wok.gif' %}">{% endif %}
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=sf-r17-4-1">
-    <link rel="stylesheet" href="{% static 'css/impresoras_modal_r175a1.css' %}?v=sf-r175a1">
-    <link rel="stylesheet" href="{% static 'css/paletas_r175c2.css' %}?v=sf-r175c2">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=2d341487c735">
+    <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
+    <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
-    <link rel="stylesheet" href="{% static 'css/editor_r175c3.css' %}?v=sf-r175c6">
+    <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=5954a488e976">
     {% block extra_css %}{% endblock %}
 
     <link rel="manifest" href="{% url 'marca:manifiesto' %}">
@@ -218,10 +218,10 @@
         </div>
     </div>
 
-    <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
-    <script src="{% static 'script/script.js' %}?v=sf-r175c6"></script>
+    <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=2bf8d5186245"></script>
     {% block extra_js %}{% endblock %}
 <!-- sf6f11-modal-impresoras -->
 </body>

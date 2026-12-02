@@ -1,4 +1,4 @@
-"""Tests Paso 4F (sin llamadas externas). python manage.py test marca.tests_arca_diagnostico_4f"""
+"""Tests Paso 4F (sin llamadas externas). python manage.py test marca.tests_diagnostico_fiscal"""
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 

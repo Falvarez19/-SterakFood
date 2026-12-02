@@ -10,4 +10,4 @@
 Validación:
     python manage.py check --settings=SisPedidos.settings_desktop
     python manage.py makemigrations --check --dry-run --settings=SisPedidos.settings_desktop
-    python manage.py test desktop6d.tests desktop6d.tests_r175a --settings=SisPedidos.settings_desktop --noinput
+    python manage.py test desktop6d.tests_operacion_offline desktop6d.tests_inventario_impresoras --settings=SisPedidos.settings_desktop --noinput

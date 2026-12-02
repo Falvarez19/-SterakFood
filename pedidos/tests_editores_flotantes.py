@@ -41,4 +41,4 @@ class VentanaMenuR173Tests(TestCase):
         self.assertContains(r, 'sf175c4-columnas')
         self.assertContains(r, 'role="switch"')
         self.assertContains(r, 'Guardar precio de Cafe visible R173')
-        self.assertContains(r, 'editor_r175c3.css')
+        self.assertContains(r, 'editores.css')

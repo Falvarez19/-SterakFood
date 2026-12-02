@@ -48,6 +48,6 @@ class PlantillasR16(SimpleTestCase):
             with self.subTest(name=name):
                 self.assertIsNotNone(get_template(name))
     def test_estaticos_fuente(self):
-        for name in ('css/styles.css','script/script.js','desktop6c/desktop.css','desktop6d/operaciones.css'):
+        for name in ('css/sterakfood.css','script/sterakfood.js','desktop6c/desktop.css','desktop6d/operaciones.css'):
             with self.subTest(name=name):
                 self.assertTrue(finders.find(name))

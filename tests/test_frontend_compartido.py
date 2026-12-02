@@ -1,0 +1,41 @@
+"""Contratos estáticos sin Django, datos ni conexión a Render."""
+import hashlib
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class FrontendCompartido(unittest.TestCase):
+    def test_recursos_y_versiones(self):
+        assets = {}
+        for p in ROOT.glob('*/static/**/*'):
+            if p.is_file() and p.suffix in ('.css', '.js'):
+                name = p.relative_to(ROOT).as_posix().split('/static/', 1)[1]
+                self.assertNotIn(name, assets)
+                assets[name] = hashlib.sha256(p.read_bytes().replace(b'\r\n', b'\n')).hexdigest()[:12]
+        for template in ROOT.glob('*/templates/**/*.html'):
+            source = template.read_text(encoding='utf-8')
+            for name, version in re.findall(r"\{%\s*static\s+['\"]([^'\"]+\.(?:css|js))['\"]\s*%\}(?:\?v=([\w.-]+))?", source):
+                with self.subTest(template=template.name, asset=name):
+                    self.assertIn(name, assets)
+                    self.assertEqual(version, assets[name])
+
+    def test_dashboard_compartido(self):
+        panel = (ROOT / 'pedidos/templates/pedidos/panel.html').read_text(encoding='utf-8')
+        base = (ROOT / 'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
+        views = (ROOT / 'pedidos/views.py').read_text(encoding='utf-8')
+        self.assertIn("'pedidos/panel.html'", views)
+        self.assertIn('pedidos/base.html', panel)
+        self.assertIn("{% static 'css/dashboard.css' %}", panel)
+        for asset in ('css/sterakfood.css', 'css/paletas.css', 'css/editores.css', 'script/sterakfood.js'):
+            self.assertEqual(base.count("{% static '" + asset + "' %}"), 1)
+
+    def test_modal_impresoras_unico(self):
+        for rel in ('pedidos/templates/pedidos/base.html', 'pedidos/templates/pedidos/cuentas_ventana.html', 'desktop6d/templates/desktop6d/panel.html'):
+            src = (ROOT / rel).read_text(encoding='utf-8')
+            self.assertEqual(src.count("src=\"{% static 'script/modal_impresoras.js' %}"), 1)
+        js = ROOT / 'pedidos/static/script'
+        marker = "const MODAL_ID = 'sterak-printer-modal-6f11'"
+        self.assertNotIn(marker, (js / 'sterakfood.js').read_text(encoding='utf-8'))
+        self.assertEqual((js / 'modal_impresoras.js').read_text(encoding='utf-8').count(marker), 1)

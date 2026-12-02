@@ -79,7 +79,7 @@ class AcuseCentralTieneHuella(TestCase):
         from pedidos.models import Categoria, Producto, Pedido
         from desktop6e.models import WebSharedSalon
         from desktop6e.cobros_6f12f import _cobrar
-        from desktop6e.tests_6f12f_r2 import solicitud
+        from desktop6e.tests_contrato_cobro_atomico import solicitud
         i,d=uuid4(),uuid4()
         cat=Categoria.objects.create(nombre='Caja prueba')
         prod=Producto.objects.create(categoria=cat,nombre='Bife',codigo_rapido='11',precio='30000.00')
