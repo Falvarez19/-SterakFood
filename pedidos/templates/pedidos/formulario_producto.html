@@ -108,12 +108,17 @@
                         {% endif %}
                     </div>
 
-                    <div class="producto-form-campo">
-                        <span>Puntos de venta</span>
-                        <div class="producto-form-puestos">
-                            {{ form.puntos_venta }}
+                    <fieldset class="producto-form-campo producto-form-campo--puestos">
+                        <legend>Puntos de venta</legend>
+                        <div class="producto-form-puestos sf-puestos-checks">
+                            {% for opcion in form.puntos_venta %}
+                                <label class="sf-puesto-check">{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label>
+                            {% empty %}
+                                <p>No hay puntos de venta configurados.</p>
+                            {% endfor %}
                         </div>
-                    </div>
+                        {{ form.puntos_venta.errors }}
+                    </fieldset>
                 </section>
 
                 <details class="producto-form-seccion producto-form-seccion--personalizacion"{% if form.errors or producto %} open{% endif %}>
