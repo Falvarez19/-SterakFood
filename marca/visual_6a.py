@@ -95,6 +95,11 @@ def cambios_visuales(request, registro):
             if value not in ('clasico', 'azulado', 'crema', 'blanco'):
                 raise ValueError('Elegí un tema válido.')
             changes[field] = value
+    modo_tema = request.POST.get('tema_publico_modo')
+    if modo_tema is not None:
+        if modo_tema not in ('general', 'personalizado'):
+            raise ValueError('Elegí un modo de tema válido.')
+        changes['tema_unificado'] = modo_tema == 'general'
     nombre = request.POST.get('menu_fuente')
     if nombre is not None:
         if nombre not in FONT_STACKS:

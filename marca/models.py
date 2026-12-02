@@ -19,6 +19,8 @@ class MarcaNegocio(models.Model):
     # STERAK_R16_APARIENCIA
     tema_sistema = models.CharField(max_length=12, choices=[('clasico', 'Oscuro clásico'), ('azulado', 'Oscuro azulado'), ('crema', 'Crema'), ('blanco', 'Blanco')], default="clasico")
     tema_publico = models.CharField(max_length=12, choices=[('clasico', 'Oscuro clásico'), ('azulado', 'Oscuro azulado'), ('crema', 'Crema'), ('blanco', 'Blanco')], default="azulado")
+    # R17.5C.1: one general palette by default; optional public override.
+    tema_unificado = models.BooleanField(default=True)
     menu_fuente = models.CharField(max_length=20, default='original')
     menu_titulo_px = models.PositiveSmallIntegerField(default=32)
     menu_producto_px = models.PositiveSmallIntegerField(default=17)

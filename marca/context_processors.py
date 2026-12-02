@@ -13,6 +13,7 @@ DEFAULTS = {
     # STERAK_R16_APARIENCIA
     'tema_sistema': 'clasico',
     'tema_publico': 'azulado',
+    'tema_unificado': True,
 }
 
 
@@ -24,15 +25,27 @@ def datos_marca():
     return {**DEFAULTS, **(row or {})}
 
 
+TEMAS_VALIDOS = ('clasico', 'azulado', 'crema', 'blanco')
+
+
+def tema_efectivo(marca, publico=False):
+    general = marca.get('tema_sistema')
+    if general not in TEMAS_VALIDOS:
+        general = 'clasico'
+    if publico and not marca.get('tema_unificado', True):
+        especifico = marca.get('tema_publico')
+        if especifico in TEMAS_VALIDOS:
+            return especifico
+    return general
+
+
 def marca_context(request):
     marca = datos_marca()
     # Sobrescribe el nombre genérico del contexto anterior sin modificar la vista.
     match = getattr(request, 'resolver_match', None)
     publico = bool(match and match.namespace == 'pedidos' and match.url_name in (
         'bienvenida', 'inicio', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
-    tema = marca['tema_publico' if publico else 'tema_sistema']
-    if tema not in ('clasico', 'azulado', 'crema', 'blanco'):
-        tema = 'azulado' if publico else 'clasico'
+    tema = tema_efectivo(marca, publico)
     return {'marca': marca, 'restaurant_name': marca['nombre'],
             'sf_tema': tema, 'sf_tema_base': 'light' if tema in ('crema','blanco') else 'dark',
             'sf_tema_publico': publico}

@@ -1,0 +1,3 @@
+/* R17.5C.1: only the owner theme form. Keep values enabled for saving. */
+.sf-r16-temas:has(#sf-tema-publico-modo option[value="general"]:checked) .sf175c1-public-theme{display:none}
+.sf-r16-temas{align-items:start}
