@@ -2108,19 +2108,44 @@ function abrirCierreCaja() {
         }).catch(error => console.error("Error al obtener cierre:", error));
 }
 function cerrarCierreCaja() { document.getElementById('modalCierre').classList.remove('activo'); }
-function confirmarCierreYLimpiar() {
-    Swal.fire({
-        title: '¿Seguro que querés cerrar el turno?',
-        text: "Esto va a borrar todos los pedidos del panel para arrancar de cero mañana.",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: 'var(--error)',
-        cancelButtonColor: 'var(--texto-mutado)',
-        confirmButtonText: 'Sí, Cerrar Turno',
-        cancelButtonText: 'Cancelar',
-        background: 'var(--card-bg)',
-        color: 'var(--text-color)'
-    }).then((result) => { if (result.isConfirmed) { window.location.href = "/dashboard/eliminar-todo/"; } });
+async function confirmarCierreYLimpiar(boton) {
+    if (!boton || boton.disabled) return;
+    boton.disabled = true;
+    const aviso = 'Se reiniciará el historial visible de ventas finalizadas. Los comprobantes, las cuentas corrientes y los pedidos pendientes se conservan.';
+    try {
+        const confirmado = typeof Swal !== 'undefined'
+            ? (await Swal.fire({
+                title: '¿Seguro que querés cerrar el turno?',
+                text: aviso,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: 'var(--error)',
+                confirmButtonText: 'Sí, cerrar turno',
+                cancelButtonText: 'Cancelar',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            })).isConfirmed
+            : window.confirm(aviso + '\n¿Cerrar turno?');
+        if (!confirmado) return;
+        let resultado;
+        try {
+            resultado = await window.smSolicitarReinicioHistorial(boton.dataset.resetUrl);
+        } catch (error) {
+            const mensaje = error.message || 'No se pudo confirmar el cierre. Revisá el historial antes de reintentar.';
+            if (typeof Swal !== 'undefined') await Swal.fire({title: 'No se confirmó el cierre', text: mensaje, icon: 'error'});
+            else window.alert(mensaje);
+            return;
+        }
+        const mensaje = 'Ventas archivadas: ' + resultado.cantidad_archivada + '. Los registros originales se conservan.';
+        try {
+            if (typeof Swal !== 'undefined') await Swal.fire({title: 'Turno cerrado', text: mensaje, icon: 'success'});
+            else window.alert(mensaje);
+        } finally {
+            window.location.reload();
+        }
+    } finally {
+        boton.disabled = false;
+    }
 }
 // ==========================================================================
 // # MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)
@@ -6839,6 +6864,17 @@ document.addEventListener('DOMContentLoaded', function () {
         var m=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
         return m?decodeURIComponent(m[1]):'';
     }
+    window.smSolicitarReinicioHistorial=async function(url){
+        var token=csrfToken();
+        if(!url||!token)throw new Error('Falta la dirección de cierre o el token de seguridad. Recargá el panel.');
+        var r=await fetch(url,{method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRFToken':token},
+            body:JSON.stringify({confirmacion:'REINICIAR'})
+        });
+        var d=await r.json();
+        if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');
+        return d;
+    };
     window.smReiniciarHistorialVentas=function(url,alTerminar,boton){
         if(!url||!boton)return;
         if(boton.dataset.cargando==='1')return;
@@ -6856,10 +6892,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         boton.dataset.confirmar='0';boton.dataset.cargando='1';boton.disabled=true;
         boton.textContent='Reiniciando...';
-        fetch(url,{method:'POST',credentials:'same-origin',
-            headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
-            body:JSON.stringify({confirmacion:'REINICIAR'})
-        }).then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');return d;});})
+        window.smSolicitarReinicioHistorial(url)
           .then(function(d){
               boton.dataset.cargando='0';
               boton.textContent='✓ Historial reiniciado ('+d.cantidad_archivada+')';
