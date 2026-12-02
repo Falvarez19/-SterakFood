@@ -11557,13 +11557,20 @@ body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
 }
 #salon-pos.salon-pos--inspiracion .salon-pos__header > div:first-child {min-width:0;}
 #salon-pos.salon-pos--inspiracion .salon-pos__header .sm-local-save {
-  display:inline-flex;align-items:center;gap:5px;min-height:25px;
-  margin:2px 6px 2px 0;padding:4px 9px;border:1px solid #365346;
-  border-radius:6px;background:#19291f;color:#9be1b7;line-height:1.2;font-size:.76rem;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-width:22px;min-height:22px;margin:0;padding:0;border:0;
+  background:transparent;color:#2b8a57;line-height:1.2;font-size:.76rem;cursor:help;
 }
+#salon-pos .sf-salon-titulo{flex-wrap:wrap}
+#salon-pos .sm-local-save svg{flex-shrink:0}
+#salon-pos .sm-local-save .sf-respaldo-detalle{display:none}
+#salon-pos.salon-pos--inspiracion .sm-local-save[data-estado="pendiente"]{color:#c68a32}
 #salon-pos.salon-pos--inspiracion .salon-pos__header .sm-local-save.is-error {
-  color:#ff999a!important; background:#382327!important;border-color:#a54f55!important;
+  color:#ff999a!important;background:#382327!important;border:1px solid #a54f55!important;
+  border-radius:6px;padding:4px 7px;max-width:100%;white-space:normal;
 }
+#salon-pos .sm-local-save.is-error .sf-respaldo-detalle{display:inline}
+#salon-pos .sm-local-save:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #salon-pos.salon-pos--inspiracion .salon-pos__header .sf5j-link {
   display:inline-flex;min-height:26px;align-items:center;margin:3px 8px 3px 0;
   color:var(--texto-mutado)!important;text-decoration:none!important;font-weight:600;
