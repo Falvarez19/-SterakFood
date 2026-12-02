@@ -3,8 +3,8 @@
     <div id="tab-menu" class="tab-content sf175c3-menu">
         <div class="menu-admin-toolbar">
             <div class="menu-admin-toolbar__fila">
-                <div class="menu-admin-filtros" id="filtros-menu-admin">
-                    <button type="button" class="menu-admin-filtro is-active btn-filtro-menu" data-puesto="todos" onclick="filtrarMenu('todos', this)">Todos</button>
+                <div class="menu-admin-filtros" id="filtros-menu-admin" role="group" aria-label="Filtrar por mostrador">
+                    <button type="button" class="menu-admin-filtro is-active btn-filtro-menu" data-puesto="todos" onclick="filtrarMenu('todos', this)">Todos los mostradores</button>
                     {% for puesto in puestos %}
                         <button type="button" class="menu-admin-filtro btn-filtro-menu" data-puesto="{{ puesto.id }}" onclick="filtrarMenu('{{ puesto.id }}', this)">{{ puesto.nombre }}</button>
                     {% endfor %}
@@ -13,10 +13,10 @@
             </div>
             <div class="menu-admin-toolbar__fila menu-admin-toolbar__fila--busqueda">
                 <div class="menu-admin-buscador">
-                    <span aria-hidden="true">⌕</span>
-                    <input type="search" id="buscador-menu-admin" placeholder="Buscar por nombre, código o categoría..." autocomplete="off">
+                    <svg class="sf175c5-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+                    <input type="search" id="buscador-menu-admin" placeholder="Buscar producto, código o categoría" aria-label="Buscar producto, código o categoría" autocomplete="off">
                 </div>
-                <div class="menu-admin-ayuda">Enter guarda el precio.</div>
+ 
             </div>
         </div>
 
@@ -29,7 +29,7 @@
                         <span class="menu-admin-categoria__cantidad">{{ categoria.list|length }} producto{{ categoria.list|length|pluralize }}</span>
                     </summary>
                     <div class="menu-admin-lista">
-                        <div class="sf175c4-columnas" aria-hidden="true"><span>Producto</span><span class="sf175c4-col-precio">Precio ($)</span><span class="sf175c4-col-puestos">Mostradores</span><span class="sf175c4-col-acciones"><span>Activo</span><span>Acciones</span></span></div>
+                        <div class="sf175c4-columnas" aria-hidden="true"><span>Producto</span><span class="sf175c4-col-precio" title="Enter guarda el precio">Precio ($)</span><span class="sf175c4-col-puestos">Mostradores</span><span class="sf175c4-col-acciones"><span>Activo</span><span>Acciones</span></span></div>
                         {% for producto in categoria.list %}
                             <article
                                 class="fila-producto-menu menu-admin-producto {% if not producto.disponible %}is-pausado{% endif %}"

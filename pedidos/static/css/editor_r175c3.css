@@ -138,3 +138,41 @@ body:has(.sf175c3-window),body:has(.sf175c3-product-page),body:has(.sf175c3-wind
  .sf175c3-menu .menu-admin-lista .fila-producto-menu.menu-admin-producto,#sf-menu-admin-ventana.sf-menu-admin-precios .sf175c3-menu .menu-admin-lista .fila-producto-menu.menu-admin-producto{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"principal" "precio" "puestos" "acciones"!important}
  .sf175c3-menu .menu-admin-producto__acciones{justify-self:start!important}
 }
+
+/* R17.5C.5 — single aligned toolbar and neutral viewport scrollbar. */
+.sf175c3-menu .menu-admin-toolbar{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;
+ grid-template-areas:"search filtros nuevo";
+ align-items:center!important;gap:8px!important;padding:8px!important;
+}
+.sf175c3-menu .menu-admin-buscador{
+ display:flex!important;align-items:center!important;gap:8px!important;
+ position:relative!important;box-sizing:border-box!important;
+ height:36px!important;min-height:36px!important;padding:0 10px!important;
+ background:var(--bg-color)!important;border:1px solid var(--borde)!important;
+}
+.sf175c3-menu .sf175c5-search-icon{width:16px;height:16px;flex:0 0 16px;color:var(--texto-mutado);pointer-events:none}
+body[data-sf-theme] .sf175c3-menu .menu-admin-buscador input[type="search"]{
+ flex:1 1 0!important;width:0!important;min-width:0!important;
+ height:34px!important;min-height:0!important;margin:0!important;padding:0!important;
+ border:0!important;border-radius:0!important;background:transparent!important;
+ box-shadow:none!important;outline:none!important;font:inherit!important;font-size:13px!important;
+ line-height:normal!important;appearance:none!important;
+}
+.sf175c3-menu .menu-admin-buscador:focus-within{border-color:var(--sf-admin-focus)!important;outline:1px solid var(--sf-admin-focus)}
+.sf175c3-menu .menu-admin-filtros{max-width:360px;align-items:center!important;justify-content:flex-start!important;gap:6px!important}
+.sf175c3-menu :is(.menu-admin-nuevo,.menu-admin-filtro){box-sizing:border-box!important;min-height:36px!important;height:36px!important;margin:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap}
+#sf-menu-admin-ventana.sf-menu-admin-precios .menu-admin-toolbar{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"search filtros"}
+html:has(body .sf175c3-window),html:has(body .sf175c3-product-page){scrollbar-color:#65717e #18212a!important;scrollbar-width:thin!important}
+html:has(body[data-theme="light"] .sf175c3-window),html:has(body[data-theme="light"] .sf175c3-product-page){scrollbar-color:#a5adb2 #eceff0!important}
+html:has(body .sf175c3-window)::-webkit-scrollbar,html:has(body .sf175c3-product-page)::-webkit-scrollbar{width:8px;height:8px}
+html:has(body .sf175c3-window)::-webkit-scrollbar-thumb,html:has(body .sf175c3-product-page)::-webkit-scrollbar-thumb{background:#65717e!important;border-radius:6px}
+html:has(body[data-theme="light"] .sf175c3-window)::-webkit-scrollbar-thumb,html:has(body[data-theme="light"] .sf175c3-product-page)::-webkit-scrollbar-thumb{background:#a5adb2!important}
+@container(max-width:680px){
+ .sf175c3-menu .menu-admin-toolbar{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"search nuevo" "filtros filtros"}
+ #sf-menu-admin-ventana.sf-menu-admin-precios .menu-admin-toolbar{grid-template-columns:minmax(0,1fr);grid-template-areas:"search" "filtros"}
+ .sf175c3-menu .menu-admin-filtros{max-width:none}
+}
+@container(max-width:380px){
+ .sf175c3-menu .menu-admin-toolbar{grid-template-columns:minmax(0,1fr);grid-template-areas:"search" "filtros" "nuevo"}
+}
