@@ -60,7 +60,7 @@ class TemasR175C1(TestCase):
     def test_nuevos_temas_y_fuentes_validos(self):
         from .visual_6a import menu_tema_css, FONT_STACKS
         m=MarcaNegocio.objects.create(pk=1)
-        for tema, fuente in [('bosque','editorial'),('vino','bistro'),('salvia','compacta')]:
+        for tema, fuente in [('bosque','editorial'),('vino','bistro'),('salvia','compacta'),('crema','caligrafica')]:
             req=RequestFactory().post('/',{'tema_sistema':tema,'tema_publico':tema,'menu_fuente':fuente})
             cambios=cambios_visuales(req,m)
             self.assertEqual(cambios['tema_sistema'],tema)

@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">Volver al panel</a>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/temas_r175c1.css' %}?v=sf-r175c2">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/temas_r175c1.css' %}?v=sf-r175c2-caligrafia">{% endblock %}
 {% block content %}
 <div class="sf-brand sf-brand--5f">
   <header class="sf-brand__header">
@@ -119,6 +119,7 @@
               <option value="clasica" {% if marca_actual.menu_fuente == 'clasica' %}selected{% endif %}>Clásica</option>
               <option value="elegante" {% if marca_actual.menu_fuente == 'elegante' %}selected{% endif %}>Elegante</option>
               <option value="cursiva" {% if marca_actual.menu_fuente == 'cursiva' %}selected{% endif %}>Cursiva / letra corrida</option>
+              <option value="caligrafica" {% if marca_actual.menu_fuente == 'caligrafica' %}selected{% endif %}>Caligráfica / letra manuscrita elegante</option>
               <option value="suave" {% if marca_actual.menu_fuente == 'suave' %}selected{% endif %}>Redondeada</option>
 <option value="editorial" {% if marca_actual.menu_fuente == 'editorial' %}selected{% endif %}>Editorial · Cambria</option>
 <option value="bistro" {% if marca_actual.menu_fuente == 'bistro' %}selected{% endif %}>Bistró · Verdana</option>
@@ -199,4 +200,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'script/temas_preview_r175c2.js' %}?v=sf-r175c2"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'script/temas_preview_r175c2.js' %}?v=sf-r175c2-caligrafia"></script>{% endblock %}

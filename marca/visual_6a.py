@@ -23,6 +23,7 @@ FONT_STACKS = {
     'clasica': 'Georgia, "Times New Roman", serif',
     'elegante': '"Palatino Linotype", "Book Antiqua", Georgia, serif',
     'cursiva': '"Segoe Script", "Brush Script MT", cursive',
+    'caligrafica': '"Lucida Handwriting", "Snell Roundhand", "Apple Chancery", "URW Chancery L", "Brush Script MT", cursive',
     'suave': '"Segoe UI", "Century Gothic", sans-serif',
 }
 HEX6 = re.compile(r'^#[0-9a-fA-F]{6}$')
