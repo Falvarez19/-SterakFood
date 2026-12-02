@@ -2593,9 +2593,13 @@ function eliminarOpinion(opinionId, url) {
     var sf12eAplicandoRefrescoRemoto = false;
     var estadoGuardado = document.getElementById('sm-local-save-state');
     if (respaldoUrl) root.style.pointerEvents = 'none';
-    function indicarRespaldo(mensaje, fallo) {
+    function indicarRespaldo(mensaje, fallo, pendiente) {
         if (estadoGuardado) {
-            estadoGuardado.textContent = mensaje;
+            estadoGuardado.dataset.estado = fallo ? 'error' : pendiente ? 'pendiente' : 'ok';
+            estadoGuardado.title = mensaje;
+            estadoGuardado.setAttribute('aria-label', mensaje);
+            var detalle = estadoGuardado.querySelector('.sf-respaldo-detalle');
+            if (detalle) detalle.textContent = mensaje;
             estadoGuardado.classList.toggle('is-error', !!fallo);
         }
     }
@@ -2623,7 +2627,7 @@ function eliminarOpinion(opinionId, url) {
         respaldoPendiente = false;
         respaldoGuardando = true;
         var copia = JSON.parse(JSON.stringify(cuentas));
-        indicarRespaldo(sf12dWeb ? 'Guardando mesas en Neon...' : 'Guardando mesas en esta PC...');
+        indicarRespaldo(sf12dWeb ? 'Guardando mesas en Neon...' : 'Guardando mesas en esta PC...', false, true);
         fetch(respaldoUrl, {method:'POST', credentials:'same-origin',
             headers:{'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
             body:JSON.stringify({version:respaldoVersion, cuentas:copia})})
@@ -3441,7 +3445,7 @@ function eliminarOpinion(opinionId, url) {
         // Bloquear edicion hasta que la base local confirme la desaparicion.
         respaldoPreparado = false;
         root.style.pointerEvents = 'none';
-        indicarRespaldo('Cobro confirmado en Neon; esperando cierre en SQLite...');
+        indicarRespaldo('Cobro confirmado en Neon; esperando cierre en SQLite...', false, true);
         var intentos = 0;
         function esperarCierreLocal() {
             fetch(respaldoUrl, {credentials:'same-origin', cache:'no-store'})
@@ -5107,7 +5111,7 @@ function eliminarOpinion(opinionId, url) {
     // Abrimos la caja solamente después de recuperar el respaldo del servidor.
     // El almacenamiento del navegador sirve como copia en caso de migración.
     if (respaldoUrl) {
-        indicarRespaldo('Recuperando comandas de esta PC...');
+        indicarRespaldo('Recuperando comandas de esta PC...', false, true);
         fetch(respaldoUrl,{credentials:'same-origin',cache:'no-store'})
         .then(function(res){if (!res.ok) throw new Error('No se pudo leer la base local');return res.json();})
         .then(function(d){
