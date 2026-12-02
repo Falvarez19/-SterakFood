@@ -3,14 +3,21 @@
   'use strict';
   const url='http://127.0.0.1:8765/desktop/operaciones/impresoras/detectadas/';
   document.querySelectorAll('[data-sf9-row]').forEach(function(row){
-    const mode=row.querySelector('[data-sf9-method]');
-    if(!mode) return;
+    const modes=[...row.querySelectorAll('[data-sf9-method]')];
+    if(!modes.length)return;
     function refresh(){
-      row.querySelectorAll('[data-sf9-kind]').forEach(el=>{el.hidden=el.dataset.sf9Kind!==mode.value;});
+      const mode=modes.find(el=>el.type!=='radio'||el.checked);
+      if(!mode)return;
+      row.querySelectorAll('[data-sf9-kind]').forEach(el=>{
+        el.hidden=el.dataset.sf9Kind!==mode.value;
+        if(row.classList.contains('sf175-addform')){
+          el.querySelectorAll('input').forEach(input=>{input.required=!el.hidden;});
+        }
+      });
       const test=row.querySelector('.sf9-testbutton');
-      if(test) test.disabled=mode.value==='off';
+      if(test)test.disabled=mode.value==='off';
     }
-    mode.addEventListener('change',refresh);refresh();
+    modes.forEach(mode=>mode.addEventListener('change',refresh));refresh();
   });
   document.querySelectorAll('.sf9-testbutton').forEach(button=>{
     button.addEventListener('click',e=>{
@@ -29,6 +36,17 @@
       confirm.value='si';
     });
   });
+  const dialog=document.getElementById('sf175-add-dialog');
+  const open=document.getElementById('sf175-open');
+  if(dialog&&open){
+    open.addEventListener('click',()=>{if(!dialog.open){dialog.showModal();dialog.querySelector('[name="nombre"]').focus();}});
+    dialog.querySelectorAll('[data-sf175-close]').forEach(b=>b.addEventListener('click',()=>dialog.close()));
+    // Escape closes only this nested dialog, not the enclosing POS iframe.
+    document.addEventListener('keydown',e=>{
+      if(dialog.open&&e.key==='Escape'){e.preventDefault();e.stopPropagation();dialog.close();}
+    },true);
+    dialog.addEventListener('close',()=>open.focus());
+  }
   const btn=document.getElementById('sf9-detect');
   if(!btn)return;
   btn.addEventListener('click',async()=>{
@@ -37,7 +55,7 @@
     status.textContent='Consultando impresoras instaladas en esta PC...';
     try{
       const local=(location.hostname==='127.0.0.1'||location.hostname==='localhost');
-      const resp=await fetch(url,{method:'GET',mode:'cors',credentials:local?'same-origin':'omit',cache:'no-store'});
+      const resp=await fetch(local?'/desktop/operaciones/impresoras/detectadas/':url,{method:'GET',mode:'cors',credentials:local?'same-origin':'omit',cache:'no-store'});
       const data=await resp.json();
       if(!resp.ok||!data.ok)throw new Error('El agente local no respondió.');
       const list=document.getElementById('sf9-win-printers');
@@ -46,7 +64,9 @@
         if(!p.nombre)return;
         const opt=document.createElement('option');opt.value=p.nombre;opt.label=p.conexion||'Windows';list.appendChild(opt);
       });
-      status.textContent=list.children.length+' impresoras detectadas. Escribí o elegí el nombre en cada fila.';
+      const count=document.getElementById('sf9-count');
+      if(count)count.textContent=list.children.length+' detectadas';
+      status.textContent='Elegí o escribí el nombre en cada destino.';
     }catch(err){
       status.textContent='No se pudo acceder a Desktop desde este navegador. Ingresá el nombre Windows o IP manualmente.';
     }finally{btn.disabled=false;}

@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Impresoras | SterakFood</title>
   <link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=sf-r17-1">
-  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf-r175a">
+  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf-r175a1">
 </head>
 <body>
-<main class="sf-wrap sf9-wrap">
+<main class="sf-wrap sf9-wrap sf175-pro">
   <header class="sf9-header">
     <div><div class="sf-mark">STERAKFOOD <span>{% if es_local %}DESKTOP{% else %}WEB{% endif %}</span></div>
       <h1>Impresoras</h1>
@@ -21,21 +21,20 @@
   {% if mensaje %}<div class="sf9-ok" role="status">{{ mensaje }}</div>{% endif %}
   {% if messages %}{% for msg in messages %}<div class="sf9-alert" role="status">{{ msg }}</div>{% endfor %}{% endif %}
   <div class="sf9-envnote">
-    {% if es_local %}<strong>Configuración de esta PC.</strong> Los tickets salen desde Windows o la red local. Render no controla este hardware.
-    {% else %}<strong>Configuración web en Render.</strong> Guardás los destinos del negocio; para imprimir físicamente debe estar instalado y configurado el agente local. Esta pantalla no cambia la configuración de otras PC.
+    {% if es_local %}<strong>Esta PC · Desktop</strong><span>Impresión por Windows o red local.</span>
+    {% else %}<strong>Render · Web</strong><span>Preferencias web. Para imprimir necesitás el agente local; no cambia otras PC.</span>
     {% endif %}
   </div>
   <form class="sf9-main" method="post" id="sf9-form" autocomplete="off" action="{% url 'pedidos:impresoras_unificadas' %}">
     {% csrf_token %}
-    <div class="sf9-titlebar"><strong>Destinos de impresión</strong><span id="sf9-count">{% if es_local %}{{ detectadas|length }} impresoras de Windows detectadas{% else %}Configuración web{% endif %}</span></div>
-    <div class="sf9-detect-row"><button type="button" id="sf9-detect">Detectar impresoras de Windows</button><span id="sf9-detect-msg" role="status">{% if advertencia %}{{ advertencia }}{% else %}Si Desktop está abierto en esta PC, se pueden detectar colas instaladas.{% endif %}</span></div>
+    <div class="sf9-titlebar"><strong>Impresoras principales</strong><span id="sf9-count">{% if es_local %}{{ detectadas|length }} impresoras de Windows detectadas{% else %}Configuración web{% endif %}</span></div>
+    <div class="sf9-detect-row"><button type="button" id="sf9-detect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Detectar impresoras</button><span id="sf9-detect-msg" role="status">{% if advertencia %}{{ advertencia }}{% else %}{% if es_local %}Buscá las impresoras instaladas en Windows.{% else %}Requiere Desktop abierto en esta PC.{% endif %}{% endif %}</span></div>
     <datalist id="sf9-win-printers">{% for impresora in detectadas %}<option value="{{ impresora.nombre }}">{{ impresora.conexion }}</option>{% endfor %}</datalist>
-    <div class="sf9-gridhead" aria-hidden="true"><span>Sector</span><span>Conexión</span><span>Destino</span><span></span></div>
     <div class="sf9-printer-row" data-sf9-row>
-      <div class="sf9-sector"><strong>Caja</strong><small>Ticket cliente</small></div>
+      <div class="sf9-sector"><span class="sf175-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l2 2 2-2 3 2 3-2 2 2 2-2v18l-2-2-2 2-3-2-3 2-2-2-2 2zM8 9h8M8 13h8M8 17h4"/></svg></span><div><strong>Caja</strong><small>Ticket cliente</small></div></div>
       <label class="sf9-field sf9-method"><span>Conexión</span><select name="caja_modo" data-sf9-method>
-        <option value="windows" {% if cfg.caja_modo == 'windows' %}selected{% endif %}>Windows</option>
-        <option value="tcp" {% if cfg.caja_modo == 'tcp' %}selected{% endif %}>IP directa</option>
+        <option value="windows" {% if cfg.caja_modo == 'windows' %}selected{% endif %}>Windows / USB</option>
+        <option value="tcp" {% if cfg.caja_modo == 'tcp' %}selected{% endif %}>Red / Wi-Fi</option>
         <option value="off" {% if cfg.caja_modo == 'off' %}selected{% endif %}>Desactivada</option>
       </select></label>
       <div class="sf9-destination">
@@ -43,13 +42,13 @@
         <label class="sf9-field" data-sf9-kind="tcp"><span>IPv4 privada · puerto 9100</span><input name="caja_ip" value="{{ cfg.caja_ip|default_if_none:'' }}" placeholder="192.168.1.100" inputmode="decimal"></label>
         <span data-sf9-kind="off" class="sf9-muted">No se enviarán tickets</span>
       </div>
-      <div class="sf9-test">{% if es_local %}<button type="submit" form="sf9-test-caja" class="sf9-testbutton">Probar</button>{% else %}<span class="sf9-test-label">Prueba desde Desktop</span>{% endif %}</div>
+      <div class="sf9-test">{% if es_local %}<button type="submit" form="sf9-test-caja" class="sf9-testbutton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M7 14h10v7H7zM18 11h.01"/></svg><span>Probar</span></button>{% else %}<span class="sf9-test-label">Prueba desde Desktop</span>{% endif %}</div>
     </div>
     <div class="sf9-printer-row" data-sf9-row>
-      <div class="sf9-sector"><strong>Cocina</strong><small>Comanda sin precios</small></div>
+      <div class="sf9-sector"><span class="sf175-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14a5 5 0 1 1 2-9 5 5 0 0 1 8 0 5 5 0 1 1 2 9v7H6zM6 17h12"/></svg></span><div><strong>Cocina</strong><small>Comanda sin precios</small></div></div>
       <label class="sf9-field sf9-method"><span>Conexión</span><select name="cocina_modo" data-sf9-method>
-        <option value="windows" {% if cfg.cocina_modo == 'windows' %}selected{% endif %}>Windows</option>
-        <option value="tcp" {% if cfg.cocina_modo == 'tcp' %}selected{% endif %}>IP directa</option>
+        <option value="windows" {% if cfg.cocina_modo == 'windows' %}selected{% endif %}>Windows / USB</option>
+        <option value="tcp" {% if cfg.cocina_modo == 'tcp' %}selected{% endif %}>Red / Wi-Fi</option>
         <option value="off" {% if cfg.cocina_modo == 'off' %}selected{% endif %}>Desactivada</option>
       </select></label>
       <div class="sf9-destination">
@@ -57,13 +56,13 @@
         <label class="sf9-field" data-sf9-kind="tcp"><span>IPv4 privada · puerto 9100</span><input name="ip_cocina" value="{{ cfg.ip_cocina }}" placeholder="192.168.1.101" inputmode="decimal"></label>
         <span data-sf9-kind="off" class="sf9-muted">No se enviarán comandas</span>
       </div>
-      <div class="sf9-test">{% if es_local %}<button type="submit" form="sf9-test-cocina" class="sf9-testbutton">Probar</button>{% else %}<span class="sf9-test-label">Prueba desde Desktop</span>{% endif %}</div>
+      <div class="sf9-test">{% if es_local %}<button type="submit" form="sf9-test-cocina" class="sf9-testbutton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M7 14h10v7H7zM18 11h.01"/></svg><span>Probar</span></button>{% else %}<span class="sf9-test-label">Prueba desde Desktop</span>{% endif %}</div>
     </div>
     <div class="sf9-printer-row" data-sf9-row>
-      <div class="sf9-sector"><strong>Barra</strong><small>Opcional</small></div>
+      <div class="sf9-sector"><span class="sf175-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l-2 16H6zM6 9h12"/></svg></span><div><strong>Barra</strong><small>Opcional</small></div></div>
       <label class="sf9-field sf9-method"><span>Conexión</span><select name="barra_modo" data-sf9-method>
-        <option value="windows" {% if cfg.barra_modo == 'windows' %}selected{% endif %}>Windows</option>
-        <option value="tcp" {% if cfg.barra_modo == 'tcp' %}selected{% endif %}>IP directa</option>
+        <option value="windows" {% if cfg.barra_modo == 'windows' %}selected{% endif %}>Windows / USB</option>
+        <option value="tcp" {% if cfg.barra_modo == 'tcp' %}selected{% endif %}>Red / Wi-Fi</option>
         <option value="off" {% if cfg.barra_modo == 'off' %}selected{% endif %}>Desactivada</option>
       </select></label>
       <div class="sf9-destination">
@@ -71,7 +70,7 @@
         <label class="sf9-field" data-sf9-kind="tcp"><span>IPv4 privada · puerto 9100</span><input name="ip_barra" value="{{ cfg.ip_barra }}" placeholder="192.168.1.102" inputmode="decimal"></label>
         <span data-sf9-kind="off" class="sf9-muted">No se enviarán tickets</span>
       </div>
-      <div class="sf9-test">{% if es_local %}<button type="submit" form="sf9-test-barra" class="sf9-testbutton">Probar</button>{% else %}<span class="sf9-test-label">Prueba desde Desktop</span>{% endif %}</div>
+      <div class="sf9-test">{% if es_local %}<button type="submit" form="sf9-test-barra" class="sf9-testbutton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M7 14h10v7H7zM18 11h.01"/></svg><span>Probar</span></button>{% else %}<span class="sf9-test-label">Prueba desde Desktop</span>{% endif %}</div>
     </div>
     <div class="sf9-bottom">
       <label class="sf9-paper" for="ancho_ticket">Ancho del ticket<select name="ancho_ticket" id="ancho_ticket">
@@ -79,7 +78,7 @@
         <option value="42" {% if cfg.ancho_ticket == 42 %}selected{% endif %}>42 caracteres</option>
         <option value="48" {% if cfg.ancho_ticket == 48 %}selected{% endif %}>48 caracteres</option>
       </select></label>
-      {% if es_local %}<label class="sf9-agent"><input type="checkbox" name="habilitar" {% if habilitada %}checked{% endif %}><span><strong>Activar agente local</strong><small>Envía tickets que están en cola. No activa ARCA.</small></span></label>{% endif %}
+      {% if es_local %}<label class="sf9-agent"><input type="checkbox" name="habilitar" {% if habilitada %}checked{% endif %}><span><strong>Agente local</strong><small>Envía tickets en cola. No activa ARCA.</small></span></label>{% endif %}
       <button class="sf9-save" type="submit">Guardar configuración</button>
     </div>
     {% if es_local and pendientes or es_local and inciertos or es_local and por_descubrir %}
@@ -97,8 +96,8 @@
   {% endif %}
   {% if es_local %}
   <section class="sf9-main sf175-inventario">
-    <div class="sf9-titlebar"><strong>Impresoras adicionales</strong><span>{{ adicionales|length }} registradas</span></div>
-    <p class="sf9-note">Registrá las impresoras de cafetería, parrilla u otros sectores. En esta versión se pueden configurar y probar; todavía no reciben comandas automáticamente.</p>
+    <div class="sf9-titlebar sf175-invhead"><div><strong>Impresoras adicionales</strong><span class="sf175-total">{{ adicionales|length }} registradas</span></div><button type="button" id="sf175-open" class="sf9-save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Agregar impresora</button></div>
+    <p class="sf9-note">Configuración y pruebas. El reparto automático todavía no está activo.</p>
     {% for imp in adicionales %}
     <form class="sf175-row" method="post" action="{% url 'pedidos:impresoras_adicionales' %}" data-sf9-row autocomplete="off">
       {% csrf_token %}
@@ -116,25 +115,32 @@
         <button type="submit" name="accion" value="eliminar" class="sf9-back sf175-delete" formnovalidate>Quitar</button>
       </div>
     </form>
-    {% empty %}<p class="sf9-note">Todavía no hay impresoras adicionales.</p>{% endfor %}
-    <details class="sf175-add"><summary>+ Agregar impresora</summary>
-      <form class="sf175-row" method="post" action="{% url 'pedidos:impresoras_adicionales' %}" data-sf9-row autocomplete="off">
+    {% empty %}<div class="sf175-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M7 14h10v7H7zM18 11h.01"/></svg><div><strong>Sin impresoras adicionales</strong><small>Agregá otro destino cuando lo necesites.</small></div></div>{% endfor %}
+    <dialog id="sf175-add-dialog" class="sf175-dialog" aria-labelledby="sf175-add-title">
+      <div class="sf175-dialog-head"><span class="sf175-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M7 14h10v7H7zM18 11h.01"/></svg></span><div><h2 id="sf175-add-title">Nueva impresora</h2><small>Configuración de esta PC</small></div><button type="button" class="sf9-back" data-sf175-close aria-label="Cerrar nueva impresora">×</button></div>
+      <form class="sf175-row sf175-addform" method="post" action="{% url 'pedidos:impresoras_adicionales' %}" data-sf9-row autocomplete="off">
         {% csrf_token %}
-        <label class="sf9-field"><span>Nombre / sector</span><input name="nombre" placeholder="Ej. Cafetería" maxlength="80" required></label>
-        <label class="sf9-field"><span>Conexión</span><select name="modo" data-sf9-method><option value="windows">Windows / USB</option><option value="tcp">Red / Wi-Fi</option></select></label>
+        <label class="sf9-field"><span>Nombre / sector</span><input name="nombre" placeholder="Ej. Cafetería" maxlength="80" required autofocus></label>
+        <fieldset class="sf175-choices"><legend>Conexión</legend>
+          <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6H8zM10 3V1M14 3V1M12 9v10M8 14h8v7H8z"/></svg><input type="radio" name="modo" value="windows" data-sf9-method checked><span>Windows / USB</span></label>
+          <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0M9 17a4 4 0 0 1 6 0M12 21h.01"/></svg><input type="radio" name="modo" value="tcp" data-sf9-method><span>Red / Wi-Fi</span></label>
+        </fieldset>
         <div class="sf9-destination">
-          <label class="sf9-field" data-sf9-kind="windows"><span>Cola Windows</span><input name="cola_windows" list="sf9-win-printers" maxlength="120"></label>
-          <label class="sf9-field" data-sf9-kind="tcp"><span>IP privada · 9100</span><input name="ip" placeholder="192.168.1.105"></label>
+          <label class="sf9-field" data-sf9-kind="windows"><span>Cola Windows</span><input name="cola_windows" list="sf9-win-printers" maxlength="120" placeholder="Elegir o escribir nombre"></label>
+          <label class="sf9-field" data-sf9-kind="tcp" hidden><span>IP privada · 9100</span><input name="ip" placeholder="192.168.1.105"></label>
         </div>
-        <label class="sf9-field"><span>Papel</span><select name="ancho"><option value="58">58 mm</option><option value="80" selected>80 mm</option></select></label>
-        <button type="submit" name="accion" value="guardar" class="sf9-save">Agregar</button>
+        <fieldset class="sf175-choices"><legend>Papel para prueba</legend>
+          <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l2 2 2-2 3 2 3-2 2 2 2-2v18l-2-2-2 2-3-2-3 2-2-2-2 2zM8 9h8M8 13h8M8 17h4"/></svg><input type="radio" name="ancho" value="58"><span>58 mm</span></label>
+          <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l2 2 2-2 3 2 3-2 2 2 2-2v18l-2-2-2 2-3-2-3 2-2-2-2 2zM8 9h8M8 13h8M8 17h4"/></svg><input type="radio" name="ancho" value="80" checked><span>80 mm</span></label>
+        </fieldset>
+        <div class="sf175-dialog-actions"><button type="button" class="sf9-back" data-sf175-close>Cancelar</button><button type="submit" name="accion" value="guardar" class="sf9-save">Agregar impresora</button></div>
       </form>
-    </details>
-    <p class="sf9-note">Quitar elimina solamente el registro de SterakFood, no desinstala la impresora de Windows. Guardá antes de probar.</p>
+    </dialog>
+    <p class="sf9-note">Quitar no desinstala la impresora de Windows. Guardá antes de probar.</p>
   </section>
   {% endif %}
-  <p class="sf9-note">Las pruebas son no fiscales, no generan ventas y no reintentan la cola. Guardá primero los destinos. El resultado debe comprobarse en el papel.</p>
-  <p class="sf9-note">Cocina recibe comandas de Para llevar; las mesas del salón no las envían automáticamente.</p>
+  <p class="sf9-note">Pruebas no fiscales, sin ventas. Guardá primero y verificá el papel.</p>
+  <p class="sf9-note">Para llevar envía comandas a cocina. Salón mantiene comandas manuales.</p>
 </main>
-<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf-r175a" defer></script>
+<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf-r175a1" defer></script>
 </body></html>
