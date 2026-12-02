@@ -9,7 +9,7 @@
     {% if sf_tema_publico and request.GET.embed != "1" and request.GET.sf_modal != "1" %}<link rel="preload" as="image" href="{% static 'img/wok.gif' %}">{% endif %}
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=2d341487c735">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=479bcafb359a">
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
@@ -70,7 +70,6 @@
                     Descargar App
                 </button>
 
-                <span class="sf-r16-tema-actual" title="Configurado desde Mi negocio">{{ sf_tema|default:"clasico"|capfirst }}</span>
                 
                 {% block nav_acciones %}
                     <a href="{% url 'pedidos:inicio' %}" class="btn-nav-ghost">Menú</a>
@@ -221,7 +220,7 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=486d43508b58"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=2b79b5b05bf3"></script>
     {% block extra_js %}{% endblock %}
 <!-- sf6f11-modal-impresoras -->
 </body>
