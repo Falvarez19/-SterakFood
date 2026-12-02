@@ -39,3 +39,17 @@ class FrontendCompartido(unittest.TestCase):
         marker = "const MODAL_ID = 'sterak-printer-modal-6f11'"
         self.assertNotIn(marker, (js / 'sterakfood.js').read_text(encoding='utf-8'))
         self.assertEqual((js / 'modal_impresoras.js').read_text(encoding='utf-8').count(marker), 1)
+
+    def test_cierre_turno_usa_post_compartido(self):
+        panel = (ROOT / 'pedidos/templates/pedidos/panel.html').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        cierre = js.split('async function confirmarCierreYLimpiar(boton) {', 1)[1].split('// ==========', 1)[0]
+        self.assertIn('onclick="confirmarCierreYLimpiar(this)"', panel)
+        self.assertIn("data-reset-url=\"{% url 'pedidos:reiniciar_historial_ventas' %}\"", panel)
+        self.assertIn('if (!confirmado) return;', cierre)
+        self.assertIn('window.smSolicitarReinicioHistorial(boton.dataset.resetUrl)', cierre)
+        self.assertNotIn('window.location.href', cierre)
+        helper = js.split('window.smSolicitarReinicioHistorial=async function(url){', 1)[1].split('window.smReiniciarHistorialVentas=', 1)[0]
+        self.assertIn("method:'POST'", helper)
+        self.assertIn("'X-CSRFToken':token", helper)
+        self.assertIn("confirmacion:'REINICIAR'", helper)
