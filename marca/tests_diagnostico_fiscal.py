@@ -2,12 +2,12 @@
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.urls import reverse
 from marca.arca_diagnostico_4f import _datos_puntos, _punto_valido
 
 
-class Diagnostico4FTests(SimpleTestCase):
+class Diagnostico4FTests(TestCase):
     def setUp(self):
         self.url = reverse('marca:arca_diagnosticar')
 
@@ -18,7 +18,7 @@ class Diagnostico4FTests(SimpleTestCase):
         self.assertEqual(self.client.post(self.url).status_code, 403)
 
     @patch('marca.arca_diagnostico_4f.autorizado', return_value=True)
-    @patch.dict('os.environ', {'ARCA_ENV':'homologacion', 'ARCA_CUIT':'', 'ARCA_P12_BASE64':'', 'ARCA_PUNTO_VENTA':''})
+    @patch.dict('os.environ', {'ARCA_ENV':'homologacion', 'ARCA_CUIT':'', 'ARCA_P12_BASE64':'', 'ARCA_PUNTO_VENTA':'', 'STERAK_ARCA_VAULT_KEY':''})
     @patch('marca.arca_diagnostico_4f._fedummy', return_value={'disponible':True, 'estados':{'AppServer':'OK','DbServer':'OK','AuthServer':'OK'}})
     def test_sin_certificado_comprueba_servidores_pero_no_emite(self, dummy, owner):
         r = self.client.post(self.url)
@@ -42,12 +42,17 @@ class Diagnostico4FTests(SimpleTestCase):
         self.assertFalse(_punto_valido({'bloqueado':'S','fecha_baja':'','emision':'CAE'})[0])
 
     @patch('marca.arca_diagnostico_4f.autorizado', return_value=True)
-    @patch.dict('os.environ', {'ARCA_ENV':'produccion', 'ARCA_CUIT':'20111111112', 'ARCA_P12_BASE64':'simulado', 'ARCA_PUNTO_VENTA':'5'})
+    @patch.dict('os.environ', {'ARCA_ENV':'produccion', 'ARCA_CUIT':'20111111112', 'ARCA_P12_BASE64':'simulado', 'ARCA_PUNTO_VENTA':'5', 'STERAK_ARCA_VAULT_KEY':''})
     @patch('marca.arca_diagnostico_4f._fedummy', return_value={'disponible':True, 'estados':{'AppServer':'OK','DbServer':'OK','AuthServer':'OK'}})
     @patch('pedidos.arca_wsfe._get_token', return_value=('test-token', 'test-sign', '20111111112'))
     @patch('marca.arca_diagnostico_4f._puntos_autenticados', return_value=[{'numero':5,'bloqueado':'N','fecha_baja':'','emision':'CAE'}])
-    def test_completo_es_solo_lectura(self, points, token, dummy, owner):
+    @patch('marca.arca_diagnostico_4f.inspeccionar_certificado', return_value={
+        'estado': 'ok', 'detalle': 'Certificado vigente simulado'})
+    def test_completo_es_solo_lectura(self, cert, points, token, dummy, owner):
         r = self.client.post(self.url)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['resultado'], 'ok')
+        cert.assert_called_once()
+        token.assert_called_once_with('produccion')
+        points.assert_called_once_with('produccion')
         self.assertFalse(r.json()['comprobante_emitido'])
