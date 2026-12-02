@@ -6,14 +6,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Impresoras | SterakFood</title>
   <link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=sf-r17-1">
-  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf-r17-1">
+  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf-r175a">
 </head>
 <body>
 <main class="sf-wrap sf9-wrap">
   <header class="sf9-header">
     <div><div class="sf-mark">STERAKFOOD <span>{% if es_local %}DESKTOP{% else %}WEB{% endif %}</span></div>
       <h1>Impresoras</h1>
-      <p>Misma configuración sencilla para caja, cocina y barra.</p>
+      <p>Configurá las impresoras de tu negocio.</p>
     </div>
     <a class="sf9-back" href="{% if es_local %}{% url 'desktop6c:desktop6d:panel' %}{% else %}{% url 'pedidos:panel_control' %}{% endif %}">Volver</a>
   </header>
@@ -95,8 +95,46 @@
     <form id="sf9-test-cocina" method="post" action="{% url 'pedidos:impresoras_prueba_local' 'cocina' %}">{% csrf_token %}</form>
     <form id="sf9-test-barra" method="post" action="{% url 'pedidos:impresoras_prueba_local' 'barra' %}">{% csrf_token %}</form>
   {% endif %}
+  {% if es_local %}
+  <section class="sf9-main sf175-inventario">
+    <div class="sf9-titlebar"><strong>Impresoras adicionales</strong><span>{{ adicionales|length }} registradas</span></div>
+    <p class="sf9-note">Registrá las impresoras de cafetería, parrilla u otros sectores. En esta versión se pueden configurar y probar; todavía no reciben comandas automáticamente.</p>
+    {% for imp in adicionales %}
+    <form class="sf175-row" method="post" action="{% url 'pedidos:impresoras_adicionales' %}" data-sf9-row autocomplete="off">
+      {% csrf_token %}
+      <input type="hidden" name="id" value="{{ imp.pk }}">
+      <label class="sf9-field"><span>Nombre / sector</span><input name="nombre" value="{{ imp.nombre }}" maxlength="80" required></label>
+      <label class="sf9-field"><span>Conexión</span><select name="modo" data-sf9-method><option value="windows" {% if imp.modo == 'windows' %}selected{% endif %}>Windows / USB</option><option value="tcp" {% if imp.modo == 'tcp' %}selected{% endif %}>Red / Wi-Fi</option></select></label>
+      <div class="sf9-destination">
+        <label class="sf9-field" data-sf9-kind="windows"><span>Cola Windows</span><input name="cola_windows" list="sf9-win-printers" maxlength="120" value="{{ imp.cola_windows }}"></label>
+        <label class="sf9-field" data-sf9-kind="tcp"><span>IP privada · 9100</span><input name="ip" value="{{ imp.ip|default_if_none:'' }}"></label>
+      </div>
+      <label class="sf9-field"><span>Papel</span><select name="ancho"><option value="58" {% if imp.ancho == 58 %}selected{% endif %}>58 mm</option><option value="80" {% if imp.ancho == 80 %}selected{% endif %}>80 mm</option></select></label>
+      <div class="sf175-actions">
+        <button type="submit" name="accion" value="guardar" class="sf9-save">Guardar</button>
+        <button type="submit" name="accion" value="probar" class="sf9-testbutton" formnovalidate>Probar</button>
+        <button type="submit" name="accion" value="eliminar" class="sf9-back sf175-delete" formnovalidate>Quitar</button>
+      </div>
+    </form>
+    {% empty %}<p class="sf9-note">Todavía no hay impresoras adicionales.</p>{% endfor %}
+    <details class="sf175-add"><summary>+ Agregar impresora</summary>
+      <form class="sf175-row" method="post" action="{% url 'pedidos:impresoras_adicionales' %}" data-sf9-row autocomplete="off">
+        {% csrf_token %}
+        <label class="sf9-field"><span>Nombre / sector</span><input name="nombre" placeholder="Ej. Cafetería" maxlength="80" required></label>
+        <label class="sf9-field"><span>Conexión</span><select name="modo" data-sf9-method><option value="windows">Windows / USB</option><option value="tcp">Red / Wi-Fi</option></select></label>
+        <div class="sf9-destination">
+          <label class="sf9-field" data-sf9-kind="windows"><span>Cola Windows</span><input name="cola_windows" list="sf9-win-printers" maxlength="120"></label>
+          <label class="sf9-field" data-sf9-kind="tcp"><span>IP privada · 9100</span><input name="ip" placeholder="192.168.1.105"></label>
+        </div>
+        <label class="sf9-field"><span>Papel</span><select name="ancho"><option value="58">58 mm</option><option value="80" selected>80 mm</option></select></label>
+        <button type="submit" name="accion" value="guardar" class="sf9-save">Agregar</button>
+      </form>
+    </details>
+    <p class="sf9-note">Quitar elimina solamente el registro de SterakFood, no desinstala la impresora de Windows. Guardá antes de probar.</p>
+  </section>
+  {% endif %}
   <p class="sf9-note">Las pruebas son no fiscales, no generan ventas y no reintentan la cola. Guardá primero los destinos. El resultado debe comprobarse en el papel.</p>
   <p class="sf9-note">Cocina recibe comandas de Para llevar; las mesas del salón no las envían automáticamente.</p>
 </main>
-<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf-r17-1" defer></script>
+<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf-r175a" defer></script>
 </body></html>

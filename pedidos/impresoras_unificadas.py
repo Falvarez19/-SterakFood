@@ -88,7 +88,12 @@ def impresoras_unificadas(request):
         except (ValueError, TypeError, OverflowError) as exc:
             error = str(exc)
 
+    adicionales = []
+    if es_local:
+        from desktop6d.models import ImpresoraAdicional
+        adicionales = ImpresoraAdicional.objects.all()
     return render(request, 'pedidos/impresoras_unificadas.html', {
+        'adicionales': adicionales,
         'cfg': cfg, 'es_local': es_local, 'habilitada': habilitada,
         'error': error, 'mensaje': mensaje,
         'detectadas': detectadas, 'advertencia': advertencia,

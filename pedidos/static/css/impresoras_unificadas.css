@@ -39,3 +39,11 @@ html[data-sf-r162] .sf9-wrap :is(h1,strong,label){color:var(--d-fg)!important;}
 html[data-sf-r162] .sf9-wrap :is(small,p,.sf9-field span,.sf9-titlebar span,.sf9-detect-row span,.sf9-gridhead,.sf9-test-label){color:var(--d-muted)!important;}
 html[data-sf-r162] .sf9-wrap :is(input,select){background:var(--d-bg)!important;color:var(--d-fg)!important;border-color:var(--d-border)!important;}
 html[data-sf-r162] .sf9-printer-row,html[data-sf-r162] .sf9-gridhead{border-color:var(--d-border)!important;}
+
+/* R17.5A: inventario local compacto, tema heredado. */
+.sf175-row{display:grid;grid-template-columns:minmax(100px,1fr) 130px minmax(130px,1.5fr) 85px auto;gap:10px;align-items:end;padding:12px 0;border-top:1px solid var(--d-border,#34373a)}
+.sf175-actions{display:flex;align-items:center;gap:6px}.sf175-actions button{white-space:nowrap;width:auto;margin:0;font:inherit;font-size:12px;padding:9px}
+.sf175-add summary{cursor:pointer;font-weight:600;color:var(--d-fg,#efefef);padding:12px 0}
+.sf175-add form{border-top:0}.sf175-delete{cursor:pointer}
+@media(max-width:850px){.sf175-row{grid-template-columns:1fr 1fr}.sf175-actions{grid-column:1/-1}.sf175-row .sf9-destination{grid-column:auto}}
+@media(max-width:500px){.sf175-row{grid-template-columns:1fr}.sf175-actions{grid-column:auto;flex-wrap:wrap}}

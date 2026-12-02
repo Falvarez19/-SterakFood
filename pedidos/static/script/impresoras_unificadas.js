@@ -14,7 +14,19 @@
   });
   document.querySelectorAll('.sf9-testbutton').forEach(button=>{
     button.addEventListener('click',e=>{
+      if(button.closest('.sf175-row'))return;
       if(!window.confirm('¿Enviar UNA prueba NO FISCAL a la impresora ya guardada de este sector?'))e.preventDefault();
+    });
+  });
+  document.querySelectorAll('.sf175-row').forEach(form=>{
+    form.addEventListener('submit',e=>{
+      const accion=e.submitter?.value;
+      if(accion!=='probar'&&accion!=='eliminar')return;
+      const msg=accion==='probar'?'¿Enviar UNA prueba no fiscal a la configuración guardada?':'¿Quitar este registro de SterakFood?';
+      if(!window.confirm(msg)){e.preventDefault();return;}
+      let confirm=form.querySelector('input[name="confirmar"]');
+      if(!confirm){confirm=document.createElement('input');confirm.type='hidden';confirm.name='confirmar';form.appendChild(confirm);}
+      confirm.value='si';
     });
   });
   const btn=document.getElementById('sf9-detect');
