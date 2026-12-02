@@ -8873,7 +8873,14 @@ window.addEventListener('message', function(event){
     const guardar=document.getElementById('sf-plano-guardar');
     const centrar=document.getElementById('sf-plano-centrar');
     const agregar=document.getElementById('sf-plano-agregar');
-    let version=0, posiciones={}, meta={}, activo='1';
+    const reintentar=document.getElementById('sf-plano-reintentar');
+    let version=0, posiciones={}, meta={}, activo='1', puedeEditar=false, leyendo=false;
+    function habilitarEdicion(habilitada) {
+      puedeEditar=habilitada;
+      guardar.disabled=!habilitada;
+      [modo,numeroSelect,forma,alias,numeroVisible,ancho,alto,sillas,agregar,centrar].forEach(el=>{if(el)el.disabled=!habilitada;});
+      mapa.inert=!habilitada;
+    }
     let gesto=null, suprimirClick=false;
     const limitar=(n,a,b)=>Math.max(a,Math.min(b,n));
     const cantidad=()=>limitar(Number(visibleInput?.value)||100,1,200);
@@ -8983,7 +8990,7 @@ window.addEventListener('message', function(event){
       pintar();informar('Posiciones iniciales. Guardá para publicar.',false);
     });
     guardar.addEventListener('click',async()=>{
-      if(guardar.disabled)return;
+      if(!puedeEditar||guardar.disabled)return;
       guardar.disabled=true;
       informar('Guardando distribución…');
       try {
@@ -9013,10 +9020,16 @@ window.addEventListener('message', function(event){
         if(opForm)opForm.requestSubmit();
       }catch(err){informar(err.message||'Error al guardar.',true);}finally{guardar.disabled=false;}
     });
-    pintar();
-    fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'})
-      .then(r=>r.ok?r.json():Promise.reject(Error('No se pudo leer distribución.')))
-      .then(d=>{
+    async function cargarDistribucion() {
+      if(leyendo)return;
+      leyendo=true;
+      habilitarEdicion(false);
+      reintentar.hidden=true;
+      informar('Comprobando conexión y distribución…');
+      try {
+        const r=await fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'});
+        if(!r.ok)throw Error('No se pudo leer la distribución (HTTP '+r.status+').');
+        const d=await r.json();
         if(d.status!=='ok'||!d.mesas||typeof d.mesas!=='object')throw Error('Plano incompatible.');
         posiciones=d.mesas;version=d.version;
         meta=posiciones.__config__||{};
@@ -9025,10 +9038,21 @@ window.addEventListener('message', function(event){
         tema.value=meta.tema_menu==='crema'?'crema':'oscuro';
         pintar();
         if(d.sincronizacion==='offline'){
-          guardar.disabled=true;
-          informar('Plano en caché: sin conexión a Neon, no se permite guardar.',true);
-        } else { guardar.disabled=false; informar('Distribución cargada. Elegí una mesa para editarla.'); }
-      }).catch(err=>{guardar.disabled=true;informar(err.message+' Guardado deshabilitado.',true);});
+          informar('Solo lectura: Render no confirmó la conexión con Neon. No se puede guardar la distribución. Reintentá la conexión.',true);
+          reintentar.hidden=false;
+        } else {
+          habilitarEdicion(true);
+          informar('Distribución cargada. Elegí una mesa para editarla.');
+        }
+      }catch(err){
+        informar((err.message||'No se pudo comprobar la conexión.')+' Guardado deshabilitado.',true);
+        reintentar.hidden=false;
+      }finally{leyendo=false;}
+    }
+    habilitarEdicion(false);
+    pintar();
+    reintentar.addEventListener('click',cargarDistribucion);
+    cargarDistribucion();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
   else iniciar();
@@ -9172,8 +9196,8 @@ window.addEventListener('message', function(event){
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
     mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' },
-    menu: {title:'Editar menú', subtitle:'Productos, precios y disponibilidad'},
-    precios: {title:'Editar precios', subtitle:'Menú público y catálogo exclusivo de Salón'}
+    menu: {title:'Menú y precios', subtitle:'Productos, precios y disponibilidad'},
+    precios: {title:'Menú y precios', subtitle:'Productos, precios y disponibilidad'}
   };
   function create() {
     if (overlay) return;
