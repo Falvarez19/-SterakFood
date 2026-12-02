@@ -82,3 +82,48 @@ class PantallaDeConfiguracion(TestCase):
         self.assertContains(r,'data-sf-modo-editor="cuadros"')
         self.assertContains(r,'Nombre opcional')
         self.assertContains(r,'data-sf-solo-plano')
+
+
+@override_settings(STERAK_DESKTOP_MODE=False)
+class PermisosPlanoDesktop(TestCase):
+    def setUp(self):
+        from uuid import uuid4
+        from desktop6c.models import WebInstallation, DesktopAccessToken, DesktopRegisteredDevice
+        self.inst = WebInstallation.objects.create(pk=1)
+        self.dev = uuid4()
+        self.token = DesktopAccessToken.objects.create(label='Caja autorizada', token_hash='a' * 64)
+        self.reg = DesktopRegisteredDevice.objects.create(
+            device_uid=self.dev, installation_id=self.inst.instance_id, label='Caja autorizada', token=self.token)
+        self.url = reverse('pedidos:desktop_layout_api')
+        self.headers = {'HTTP_X_STERAK_DEVICE': str(self.dev),
+                        'HTTP_X_STERAK_INSTALLATION': str(self.inst.instance_id)}
+
+    def consultar(self, metodo='get', **headers):
+        from unittest.mock import patch
+        from desktop6c.api import _authenticate
+        from django.db import connection
+        with patch('desktop6c.api._authenticate', return_value=self.token), patch.object(connection, 'vendor', 'postgresql'):
+            if metodo == 'post':
+                return self.client.post(self.url, json.dumps({'version': 0, 'modo': 'cuadros',
+                    'mesas': {'1': {'x': 1, 'y': 2, 'forma': 'redonda', 'etiqueta': 'VIP'}}}),
+                    content_type='application/json', **headers)
+            return self.client.get(self.url, **headers)
+
+    def test_registrado_puede_guardar_plano_sin_piloto_de_cobro(self):
+        from django.test import RequestFactory
+        from desktop6e.cobros_6f12f import _identidad, RechazoCobro
+        self.assertEqual(self.consultar(**self.headers).status_code, 200)
+        self.assertEqual(self.consultar('post', **self.headers).status_code, 200)
+        self.assertEqual(DistribucionSalon.objects.get(pk=1).mesas['1']['etiqueta'], 'VIP')
+        with self.assertRaises(RechazoCobro):
+            _identidad(RequestFactory().get('/', **self.headers), self.token)
+
+    def test_revocado_y_otra_instalacion_no_acceden(self):
+        from django.utils import timezone
+        from uuid import uuid4
+        self.assertEqual(self.consultar(**{**self.headers, 'HTTP_X_STERAK_INSTALLATION': str(uuid4())}).status_code, 403)
+        self.assertEqual(self.consultar(**{**self.headers, 'HTTP_X_STERAK_DEVICE': str(uuid4())}).status_code, 403)
+        self.reg.revoked_at = timezone.now()
+        self.reg.save(update_fields=['revoked_at'])
+        self.assertEqual(self.consultar('post', **self.headers).status_code, 403)
+        self.assertFalse(DistribucionSalon.objects.exists())
