@@ -1,0 +1,26 @@
+{% extends 'pedidos/base.html' %}
+{% load static %}
+{% block title %}Wi-Fi de invitados | {{ restaurant_name }}{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'marca:configurar' %}">Volver a Mi negocio</a>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=4911cfb4aa0e">{% endblock %}
+{% block content %}
+<section class="sf-wifi-page">
+  <h1>Wi-Fi de invitados</h1>
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% if wifi_solo_web %}
+  <p>Configurá esta opción desde Mi negocio en la web de Render. El menú público usa la base central.</p>
+  {% else %}
+  <p>Esta contraseña será pública cuando habilites el botón. Usá solo una red de invitados, aislada de las cajas, impresoras y equipos privados.</p>
+  <form class="sf-wifi-config" method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <label class="sf-wifi-check">{{ form.habilitado }} Mostrar botón en el menú público</label>
+    {{ form.habilitado.errors }}
+    <label for="{{ form.ssid.id_for_label }}">Nombre exacto de la red (SSID){{ form.ssid }}</label>{{ form.ssid.errors }}
+    <label for="{{ form.seguridad.id_for_label }}">Seguridad{{ form.seguridad }}</label>{{ form.seguridad.errors }}
+    <label for="{{ form.clave.id_for_label }}">Contraseña de invitados{{ form.clave }}</label>{{ form.clave.errors }}
+    <button type="submit" class="sf-wifi-boton">Guardar cambios</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
