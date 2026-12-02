@@ -1,0 +1,7 @@
+# R17.5B — Distribución local por categoría
+Nueva configuración desactivada por defecto. Migración desktop6d 0003. Solo pedidos POS Para llevar NUEVOS creados en la PC con la distribución activa. No se modifica Salón, cobros, QR, ARCA o sync. Las categorías sin asignar van a Cocina. Se crea un trabajo por destino dentro de la misma transacción del pedido, con contenido congelado sin importes calculados. Cambiar categorías no modifica trabajos existentes. La impresora física se resuelve con la configuración vigente al enviar; si no está disponible, queda pendiente. Adicionales con asignaciones o trabajos no enviados no se pueden eliminar. El agente solo marca pedido completo cuando todos sus trabajos se enviaron; envío incierto requiere revisión. El API clásico local no puede imprimir ni marcar pedidos ruteados. Render no carga modelos exclusivos Desktop; el ruteo no se replica entre PC ni está disponible para pedidos web. Los destinos principales conservan su ancho previo; los adicionales usan 32/40 columnas según 58/80 mm. No se garantiza impresión física hasta probar en hardware. Usar un único agente local. Antes de activar, revisar cola y probar cada destino. No activar automáticamente.
+Pruebas:
+    python manage.py check --settings=SisPedidos.settings_desktop
+    python manage.py check --settings=SisPedidos.settings
+    python manage.py makemigrations --check --dry-run --settings=SisPedidos.settings_desktop
+    python manage.py test desktop6d --settings=SisPedidos.settings_desktop --noinput

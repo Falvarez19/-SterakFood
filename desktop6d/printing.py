@@ -213,6 +213,13 @@ def _descubrir_trabajos():
     llevados = (Pedido.objects.filter(impreso_caja=False,tipo_entrega='para_llevar')
                 .exclude(estado='cancelado').order_by('pk')[:MAX_BATCH])
     for p in llevados:
+        # R17.5B: never create a whole-order legacy job for an atomically routed order.
+        jobs = ImpresionLocal6D.objects.filter(tipo='pedido', referencia_id=p.pk)
+        routed = jobs.exclude(comanda_b64='')
+        if routed.exists():
+            if not jobs.exclude(estado='enviado').exists():
+                _finalizar_referencia(routed.first())
+            continue
         ImpresionLocal6D.objects.get_or_create(tipo='pedido', referencia_id=p.pk,destino='cocina')
     ccs = ImpresionComprobanteCuenta.objects.filter(impreso=False).order_by('pk')[:MAX_BATCH]
     for cc in ccs:
@@ -229,6 +236,24 @@ def _finalizar_referencia(reg):
         ImpresionComprobanteCuenta.objects.filter(pk=reg.referencia_id).update(impreso=True,fecha_impreso=timezone.now())
 
 
+def _enviar_principal(config, destino, datos):
+    modo = getattr(config, destino + '_modo', 'windows' if destino == 'caja' else 'tcp')
+    if modo == 'off':
+        raise PrinterNotReady('Impresora de ' + destino + ' deshabilitada; trabajo pendiente.')
+    if modo == 'windows':
+        nombre = config.caja_windows if destino == 'caja' else getattr(config,destino+'_windows','')
+        if not nombre:
+            raise PrinterNotReady('Sin cola Windows configurada para '+destino)
+        _send_windows(nombre, datos)
+    elif modo == 'tcp':
+        ip = config.caja_ip if destino == 'caja' else getattr(config,'ip_'+destino,'')
+        if not ip:
+            raise PrinterNotReady('Sin IP de impresora configurada para '+destino)
+        _send_network(ip, datos)
+    else:
+        raise PrinterNotReady('Método de impresión no reconocido para '+destino)
+
+
 def procesar_una(reg, config):
     # La asignación 'enviando' es duradera ANTES de cualquier efecto físico.
     with transaction.atomic():
@@ -239,7 +264,13 @@ def procesar_una(reg, config):
             pedido = Pedido.objects.prefetch_related('items__producto').filter(pk=reg.referencia_id).first()
             if pedido is None:
                 raise PrinterNotReady('Pedido no encontrado: requiere revisión manual.')
-            datos = _pedido_bytes(pedido,reg.destino)
+            if reg.comanda_b64:
+                from .ruteo_r175b import bytes_congelados
+                if pedido.tipo_entrega != 'para_llevar' or pedido.estado == 'cancelado':
+                    raise ValueError('Pedido cancelado o no válido; revisar comanda manualmente.')
+                datos = bytes_congelados(reg)
+            else:
+                datos = _pedido_bytes(pedido,reg.destino)
         elif reg.tipo=='cuenta':
             registro = ImpresionComprobanteCuenta.objects.select_related('comprobante').filter(pk=reg.referencia_id).first()
             if registro is None:
@@ -248,21 +279,11 @@ def procesar_una(reg, config):
         else: raise ValueError('Tipo de trabajo no permitido.')
         # STERAKFOOD_6F3_RUTEO: cada sector puede usar cola Windows o IP directa.
         destino = reg.destino
-        modo = getattr(config, destino + '_modo', 'windows' if destino == 'caja' else 'tcp')
-        if modo == 'off':
-            raise PrinterNotReady('Impresora de ' + destino + ' deshabilitada; trabajo pendiente.')
-        if modo == 'windows':
-            nombre = config.caja_windows if destino == 'caja' else getattr(config,destino+'_windows','')
-            if not nombre:
-                raise PrinterNotReady('Sin cola Windows configurada para '+destino)
-            _send_windows(nombre, datos)
-        elif modo == 'tcp':
-            ip = config.caja_ip if destino == 'caja' else getattr(config,'ip_'+destino,'')
-            if not ip:
-                raise PrinterNotReady('Sin IP de impresora configurada para '+destino)
-            _send_network(ip, datos)
+        if destino.startswith('extra:'):
+            from .ruteo_r175b import enviar_adicional
+            enviar_adicional(destino, datos)
         else:
-            raise PrinterNotReady('Método de impresión no reconocido para '+destino)
+            _enviar_principal(config, destino, datos)
     except PrinterNotReady as exc:
         # No se imprimió nada: el trabajo queda pendiente para reintentar.
         ImpresionLocal6D.objects.filter(pk=reg.pk).update(estado='pendiente',ultimo_error=str(exc)[:400])

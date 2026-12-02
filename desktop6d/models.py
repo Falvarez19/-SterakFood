@@ -9,7 +9,9 @@ class ImpresionLocal6D(models.Model):
                ('enviado', 'Enviado a dispositivo'), ('incierto', 'Resultado incierto')]
     tipo = models.CharField(max_length=12, choices=TIPOS)
     referencia_id = models.PositiveIntegerField()
-    destino = models.CharField(max_length=10, choices=DESTINOS)
+    destino = models.CharField(max_length=32, choices=DESTINOS)
+    comanda_b64 = models.TextField(blank=True, default='')  # R17.5B: contenido congelado al crear el pedido.
+    nombre_destino = models.CharField(max_length=80, blank=True, default='')
     estado = models.CharField(max_length=10, choices=ESTADOS, default='pendiente')
     intentos = models.PositiveSmallIntegerField(default=0)
     ultimo_error = models.CharField(max_length=400, blank=True, default='')
@@ -24,11 +26,13 @@ class ImpresionLocal6D(models.Model):
 class AjustesDesktop6D(models.Model):
     # Habilitación explícita; no activamos ticketeras automáticamente al instalar.
     impresion_activa = models.BooleanField(default=False)
+    ruteo_activo = models.BooleanField(default=False)
+    rutas_categorias = models.JSONField(default=dict, blank=True)
     actualizado = models.DateTimeField(auto_now=True)
 
 
 class ImpresoraAdicional(models.Model):
-    """Inventario local R17.5A: no participa aún del ruteo automático."""
+    """Inventario local; destino opcional de comandas R17.5B."""
     id = models.BigAutoField(primary_key=True)
     nombre = models.CharField(max_length=80, unique=True)
     modo = models.CharField(max_length=10, choices=[('windows','Windows'),('tcp','Red / Wi-Fi')])

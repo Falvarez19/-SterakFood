@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Impresoras | SterakFood</title>
   <link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=sf-r17-1">
-  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf-r175a1">
+  <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=sf-r175b">
 </head>
 <body>
 <main class="sf-wrap sf9-wrap sf175-pro">
@@ -97,7 +97,7 @@
   {% if es_local %}
   <section class="sf9-main sf175-inventario">
     <div class="sf9-titlebar sf175-invhead"><div><strong>Impresoras adicionales</strong><span class="sf175-total">{{ adicionales|length }} registradas</span></div><button type="button" id="sf175-open" class="sf9-save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Agregar impresora</button></div>
-    <p class="sf9-note">Configuración y pruebas. El reparto automático todavía no está activo.</p>
+    <p class="sf9-note">Configuración y pruebas de los destinos adicionales.</p>
     {% for imp in adicionales %}
     <form class="sf175-row" method="post" action="{% url 'pedidos:impresoras_adicionales' %}" data-sf9-row autocomplete="off">
       {% csrf_token %}
@@ -138,9 +138,27 @@
     </dialog>
     <p class="sf9-note">Quitar no desinstala la impresora de Windows. Guardá antes de probar.</p>
   </section>
+  <section class="sf9-main sf175-ruteo">
+    <details>
+      <summary><strong>Distribución por categoría</strong><span>{% if ruteo_activo %}Activa{% else %}Desactivada{% endif %}</span></summary>
+      <form method="post" action="{% url 'pedidos:impresoras_ruteo' %}">
+        {% csrf_token %}
+        <p class="sf9-note">Solo pedidos nuevos de Para llevar de esta PC. Las categorías sin asignar salen en Cocina. No activa el agente.</p>
+        <label class="sf9-agent"><input type="checkbox" name="ruteo_activo" {% if ruteo_activo %}checked{% endif %}><span><strong>Distribuir comandas por categoría</strong></span></label>
+        <div class="sf175-route-list">
+          {% for cat in categorias_ruteo %}
+          <label class="sf175-route"><span>{{ cat.nombre }}</span><select name="cat_{{ cat.id }}">
+            {% for dest in destinos_ruteo %}<option value="{{ dest.id }}" {% if cat.destino == dest.id %}selected{% endif %}>{{ dest.nombre }}</option>{% endfor %}
+          </select></label>
+          {% empty %}<p class="sf9-note">Todavía no hay categorías.</p>{% endfor %}
+        </div>
+        <button class="sf9-save" type="submit">Guardar distribución</button>
+      </form>
+    </details>
+  </section>
   {% endif %}
   <p class="sf9-note">Pruebas no fiscales, sin ventas. Guardá primero y verificá el papel.</p>
-  <p class="sf9-note">Para llevar envía comandas a cocina. Salón mantiene comandas manuales.</p>
+  <p class="sf9-note">Para llevar usa sus destinos configurados. Salón mantiene comandas manuales.</p>
 </main>
-<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf-r175a1" defer></script>
+<script src="{% static 'script/impresoras_unificadas.js' %}?v=sf-r175b" defer></script>
 </body></html>

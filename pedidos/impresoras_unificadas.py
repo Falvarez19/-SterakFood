@@ -88,12 +88,16 @@ def impresoras_unificadas(request):
         except (ValueError, TypeError, OverflowError) as exc:
             error = str(exc)
 
-    adicionales = []
+    adicionales, categorias_ruteo, destinos_ruteo = [], [], []
     if es_local:
         from desktop6d.models import ImpresoraAdicional
+        from desktop6d.ruteo_r175b import opciones_ui
         adicionales = ImpresoraAdicional.objects.all()
+        categorias_ruteo, destinos_ruteo = opciones_ui(ajuste)
     return render(request, 'pedidos/impresoras_unificadas.html', {
         'adicionales': adicionales,
+        'categorias_ruteo': categorias_ruteo, 'destinos_ruteo': destinos_ruteo,
+        'ruteo_activo': bool(ajuste and ajuste.ruteo_activo),
         'cfg': cfg, 'es_local': es_local, 'habilitada': habilitada,
         'error': error, 'mensaje': mensaje,
         'detectadas': detectadas, 'advertencia': advertencia,
@@ -146,4 +150,27 @@ def prueba_local(request, sector):
         messages.error(request, 'Resultado no confirmado: ' + str(exc)[:180] + '. Revisá la impresora antes de reintentar.')
     else:
         messages.success(request, 'Prueba enviada a ' + sector + '. Verificá fisicamente que salio.')
+    return redirect('pedidos:impresoras_unificadas')
+
+
+@require_POST
+def adicionales_local(request):
+    # Importar modelos Desktop solo en Desktop (no instalado en Render).
+    if not _local() or not _permiso(request):
+        return HttpResponseForbidden('Solo Desktop local.')
+    from desktop6d.impresoras_r175a import administrar_adicionales
+    return administrar_adicionales(request)
+
+
+@require_POST
+def ruteo_local(request):
+    if not _local() or not _permiso(request):
+        return HttpResponseForbidden('Solo Desktop local.')
+    from desktop6d.ruteo_r175b import guardar_ruteo
+    try:
+        guardar_ruteo(request.POST)
+    except (ValueError, TypeError, OverflowError) as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, 'Distribución guardada. Solo aplica a pedidos nuevos de Para llevar.')
     return redirect('pedidos:impresoras_unificadas')

@@ -70,11 +70,19 @@ def administrar_adicionales(request):
                     imp.save(update_fields=[*datos,'actualizado'])
                 else:
                     ImpresoraAdicional.objects.create(**datos)
-            messages.success(request,'Impresora guardada. No se modificó el ruteo de comandas.')
+            messages.success(request,'Impresora guardada. Las categorías conservan su destino.')
         elif accion == 'eliminar' and imp:
             if request.POST.get('confirmar') != 'si':
                 raise ValueError('Confirmá que querés quitar la impresora.')
-            imp.delete()
+            from .models import AjustesDesktop6D, ImpresionLocal6D
+            destino = 'extra:' + str(imp.pk)
+            with transaction.atomic():
+                ajuste = AjustesDesktop6D.objects.filter(pk=1).first()
+                if ajuste and destino in (ajuste.rutas_categorias or {}).values():
+                    raise ValueError('Quitá primero la asignación de categorías de esta impresora.')
+                if ImpresionLocal6D.objects.filter(destino=destino).exclude(estado='enviado').exists():
+                    raise ValueError('Esta impresora tiene trabajos pendientes o inciertos.')
+                imp.delete()
             messages.success(request,'Registro quitado. Windows no fue modificado.')
         elif accion == 'probar' and imp:
             if request.POST.get('confirmar') != 'si':

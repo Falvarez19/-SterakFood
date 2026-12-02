@@ -131,11 +131,11 @@ urlpatterns = [
 
 # STERAKFOOD_6F9_R2_WEB_DESKTOP - mismas rutas en Web y Desktop
 from . import impresoras_unificadas as _sf_unifica_impresoras
-from desktop6d.impresoras_r175a import administrar_adicionales
 urlpatterns += [
     path('dashboard/impresoras/', xframe_options_sameorigin(_sf_unifica_impresoras.impresoras_unificadas), name='impresoras_unificadas'),
     path('dashboard/impresoras/probar/<str:sector>/', _sf_unifica_impresoras.prueba_local, name='impresoras_prueba_local'),
-    path('dashboard/impresoras/adicionales/', administrar_adicionales, name='impresoras_adicionales'),
+    path('dashboard/impresoras/adicionales/', _sf_unifica_impresoras.adicionales_local, name='impresoras_adicionales'),
+    path('dashboard/impresoras/ruteo/', _sf_unifica_impresoras.ruteo_local, name='impresoras_ruteo'),
 ]
 
 

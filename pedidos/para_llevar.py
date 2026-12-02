@@ -9,6 +9,7 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import JsonResponse
@@ -235,6 +236,9 @@ def pedidos_para_llevar(request):
                 )
                 for linea in lineas.values()
             ])
+            if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+                from desktop6d.ruteo_r175b import crear_trabajos
+                crear_trabajos(pedido)
     except IntegrityError:
         previa = PedidoParaLlevar.objects.filter(solicitud_id=solicitud).first()
         if previa:
@@ -243,7 +247,7 @@ def pedidos_para_llevar(request):
         raise
 
     return JsonResponse({'status': 'ok', 'pedido_id': pedido.id,
-                         'mensaje': 'Pedido enviado a la cola de cocina.', 'duplicado': False}, status=201)
+                         'mensaje': 'Pedido enviado a la cola de impresión.', 'duplicado': False}, status=201)
 
 
 @require_http_methods(['POST'])

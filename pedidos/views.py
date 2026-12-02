@@ -1165,6 +1165,10 @@ def api_pedidos_pendientes(request):
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
     ).prefetch_related('items__producto__categoria').select_related('para_llevar')
+    if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        from desktop6d.models import ImpresionLocal6D
+        gestionados = ImpresionLocal6D.objects.filter(tipo='pedido').exclude(comanda_b64='').values('referencia_id')
+        pedidos_nuevos = pedidos_nuevos.exclude(pk__in=gestionados)
     data = []
     for p in pedidos_nuevos:
         es_para_llevar = p.tipo_entrega == 'para_llevar'
@@ -1252,6 +1256,10 @@ def api_marcar_impreso(request, pedido_id):
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
     try:
         pedido = Pedido.objects.get(id=pedido_id)
+        if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+            from desktop6d.models import ImpresionLocal6D
+            if ImpresionLocal6D.objects.filter(tipo='pedido', referencia_id=pedido_id).exclude(comanda_b64='').exists():
+                return JsonResponse({'status':'error','mensaje':'Comanda gestionada por el agente local por destino.'}, status=409)
         # Los pedidos creados por el POS de Salón se usan únicamente como
         # cola de impresión y no deben aparecer en historial/cierre de caja.
         if pedido.tipo_pago == 'ticket_salon_temporal':

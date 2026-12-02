@@ -96,3 +96,12 @@ html[data-sf-r162] .sf9-printer-row,html[data-sf-r162] .sf9-gridhead{border-colo
 .sf175-pro :is(button,input,select):focus-visible{outline:2px solid var(--d-link);outline-offset:2px}
 @media(max-width:760px){.sf175-pro .sf175-row:not(.sf175-addform){grid-template-columns:1fr 1fr}.sf175-pro .sf175-actions{grid-column:1/-1;flex-wrap:wrap}}
 @media(max-width:600px){.sf175-pro .sf9-printer-row{grid-template-columns:minmax(90px,1fr) minmax(110px,1fr);gap:7px}.sf175-pro .sf9-destination{grid-column:1/-1}.sf175-pro .sf9-test{grid-column:2;justify-self:end}.sf175-pro .sf9-titlebar span{display:inline}.sf175-pro .sf9-bottom{align-items:stretch}.sf175-pro .sf175-row:not(.sf175-addform){grid-template-columns:1fr 1fr}.sf175-pro .sf175-addform .sf9-destination{grid-column:auto}}
+
+/* R17.5B: panel desplegable para no agrandar la ventana habitual. */
+.sf175-ruteo summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sf175-ruteo summary span{color:var(--d-muted);font-size:11px}
+.sf175-ruteo details[open] summary{margin-bottom:9px}
+.sf175-route-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;max-height:220px;overflow:auto;margin:10px 0}
+.sf175-route{margin:0;display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0;font-size:12px}
+.sf175-route span{overflow-wrap:anywhere}.sf175-route select{width:48%;min-width:90px;padding:5px;border:1px solid var(--d-border);border-radius:5px;font-size:12px}
+@media(max-width:600px){.sf175-route-list{grid-template-columns:1fr}}
