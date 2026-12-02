@@ -9066,18 +9066,24 @@ window.addEventListener('message', function(event){
     const raiz=document.getElementById('salon-pos'), indicador=document.getElementById('sf-estado-enlace');
     if (!raiz || !indicador || !raiz.dataset.enlaceUrl) return;
     let ocupado=false;
+    function mostrarEstado(estado, detalle) {
+      indicador.dataset.estado=estado;
+      indicador.textContent=estado==='ok'?'✓':estado==='pendiente'?'…':'×';
+      indicador.title=detalle;
+      indicador.setAttribute('aria-label',detalle);
+    }
     function comprobar() {
       if (ocupado || document.hidden) return;
       ocupado=true;
       fetch(raiz.dataset.enlaceUrl,{credentials:'same-origin',cache:'no-store'})
         .then(r => r.ok ? r.json() : Promise.reject(Error('No se pudo leer enlace')))
         .then(d => {
-          indicador.dataset.estado = d.status || 'offline';
-          indicador.textContent = (d.status === 'ok' ? '● ' : '○ ') +
-            (d.mensaje || 'Conexión no disponible') +
+          const estado=d.status==='ok'?'ok':d.status==='pendiente'?'pendiente':'offline';
+          const detalle=(d.mensaje || 'Conexión no disponible') +
             (d.cobros_directos ? ' · Cobros online' : '');
+          mostrarEstado(estado,detalle);
         })
-        .catch(() => {indicador.dataset.estado='offline';indicador.textContent='○ Sin conexión confirmada';})
+        .catch(() => mostrarEstado('offline','Sin conexión confirmada'))
         .finally(() => {ocupado=false;});
     }
     comprobar(); window.setInterval(comprobar,45000);
