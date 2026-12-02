@@ -53,3 +53,16 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn("method:'POST'", helper)
         self.assertIn("'X-CSRFToken':token", helper)
         self.assertIn("confirmacion:'REINICIAR'", helper)
+
+    def test_editores_y_plano_sin_superposiciones(self):
+        css = (ROOT / 'pedidos/static/css/editores.css').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        op = (ROOT / 'pedidos/templates/pedidos/configuracion_operativa.html').read_text(encoding='utf-8')
+        self.assertIn('.menu-admin-toolbar{z-index:100!important;isolation:isolate', css)
+        self.assertIn('.menu-admin-categorias{position:relative;z-index:0;isolation:isolate', css)
+        self.assertIn('height:auto!important;min-height:34px!important;max-height:none!important', css)
+        self.assertIn('id="sf-plano-reintentar"', op)
+        self.assertIn('guardar.disabled=!habilitada;', js)
+        self.assertIn('if(!puedeEditar||guardar.disabled)return;', js)
+        self.assertIn("if(d.sincronizacion==='offline'){", js)
+        self.assertIn("reintentar.addEventListener('click',cargarDistribucion);", js)
