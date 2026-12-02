@@ -66,3 +66,15 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn('if(!puedeEditar||guardar.disabled)return;', js)
         self.assertIn("if(d.sincronizacion==='offline'){", js)
         self.assertIn("reintentar.addEventListener('click',cargarDistribucion);", js)
+
+    def test_indicador_enlace_compacto(self):
+        base = (ROOT / 'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
+        salon = (ROOT / 'pedidos/templates/pedidos/salon.html').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        self.assertNotIn('sf-r16-tema-actual', base)
+        self.assertIn('data-sf-theme=', base)
+        self.assertIn('class="sf-salon-titulo"', salon)
+        self.assertIn('data-estado="pendiente"', salon)
+        self.assertIn("indicador.textContent=estado==='ok'?'✓':estado==='pendiente'?'…':'×';", js)
+        self.assertIn("indicador.setAttribute('aria-label',detalle);", js)
+        self.assertIn("mostrarEstado('offline','Sin conexión confirmada')", js)
