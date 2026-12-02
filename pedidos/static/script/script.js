@@ -8852,8 +8852,8 @@ window.addEventListener('message', function(event){
     let posiciones = {};
     const inicial = Math.max(1, Math.min(200, Number(root.dataset.sfMesasInicial || botones.length) || 100));
     function defaultPos(n) {
-      const i=n-1, cols=10, filas=20;
-      return {x:2+(i%cols)*9,y:Math.round(2+Math.floor(i/cols)*85/(filas-1)),forma:'redonda'};
+      const i=n-1, cols=10, filas=Math.max(2,Math.ceil(inicial/10));
+      return {x:Math.round(5+(i%cols)*9.4),y:Math.min(90,Math.round(5+Math.floor(i/cols)*85/(filas-1))),forma:'redonda'};
     }
     function titulo(n, p) {
       const alias = typeof p.etiqueta==='string' ? p.etiqueta.trim() : '';
@@ -8950,7 +8950,7 @@ window.addEventListener('message', function(event){
     const limitar=(n,a,b)=>Math.max(a,Math.min(b,n));
     const cantidad=()=>limitar(Number(visibleInput?.value)||100,1,200);
     const informar=(s,error=false)=>{estado.textContent=s;estado.dataset.error=error?'1':'0';};
-    const defaults=n=>({x:5+((n-1)%10)*9.4,y:Math.round(5+Math.floor((n-1)/10)*85/Math.max(1,Math.ceil(cantidad()/10)-1)),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
+    const defaults=n=>({x:Math.round(5+((n-1)%10)*9.4),y:Math.round(5+Math.floor((n-1)/10)*85/Math.max(1,Math.ceil(cantidad()/10)-1)),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
     const pos=n=>{
       const k=String(n);if(!posiciones[k])posiciones[k]=defaults(n);
       return posiciones[k];
@@ -8965,7 +8965,12 @@ window.addEventListener('message', function(event){
       sillas.value=p.sillas===0?0:(p.sillas||4);
       mapa.querySelectorAll('[data-sf-plano-num]').forEach(b=>b.classList.toggle('is-selected',b.dataset.sfPlanoNum===activo));
     }
-    function nombre(n,p) { return (p.etiqueta||'').trim() || String(p.numero_visible||n); }
+    function nombre(n,p) { return (p.etiqueta||'').trim() || ('Mesa '+(p.numero_visible||n)); }
+    function vistaEditor() {
+      mapa.dataset.sfModoEditor=modo.value==='plano'?'plano':'cuadros';
+      seccion.querySelectorAll('[data-sf-solo-plano]').forEach(el=>el.hidden=modo.value!=='plano');
+    }
+    modo.addEventListener('change',()=>{vistaEditor();informar('Vista seleccionada. Guardá para aplicarla al Salón.');});
     function pintarMesa(n) {
       const b=mapa.querySelector('[data-sf-plano-num="'+n+'"]');
       if(!b)return;
@@ -8977,10 +8982,14 @@ window.addEventListener('message', function(event){
       b.style.setProperty('--sf-alto-mesa',(p.alto||60)+'px');
       b.textContent=nombre(n,p);
       b.title='Mesa operativa '+n+' · '+nombre(n,p);
+      b.setAttribute('aria-label','Editar '+nombre(n,p)+' (ID '+n+')');
+      const opt=Array.from(numeroSelect.options).find(o=>o.value===String(n));
+      if(opt)opt.textContent='ID '+n+' · '+nombre(n,p);
     }
     function pintar() {
       const n=cantidad();
-      mapa.style.setProperty('--sf-layout-altura',Math.max(600,Math.ceil(n/10)*135+150)+'px');
+      vistaEditor();
+      mapa.style.setProperty('--sf-layout-altura',Math.max(300,Math.ceil(n/10)*100+90)+'px');
       numeroSelect.replaceChildren();mapa.replaceChildren();
       for(let i=1;i<=n;i++){
         const p=pos(i), opt=document.createElement('option');
@@ -8997,6 +9006,7 @@ window.addEventListener('message', function(event){
     mapa.addEventListener('pointerdown',e=>{
       const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
       seleccionar(Number(b.dataset.sfPlanoNum));
+      if(modo.value!=='plano')return;
       gesto={b,id:e.pointerId,x:e.clientX,y:e.clientY,movio:false};
       b.setPointerCapture(e.pointerId);
     });
@@ -9045,7 +9055,9 @@ window.addEventListener('message', function(event){
       pintar();informar('Posiciones iniciales. Guardá para publicar.',false);
     });
     guardar.addEventListener('click',async()=>{
+      if(guardar.disabled)return;
       guardar.disabled=true;
+      informar('Guardando distribución…');
       try {
         const n=cantidad(), usados=new Set(), nombres=new Set();
         for(let i=1;i<=n;i++){
@@ -9066,7 +9078,8 @@ window.addEventListener('message', function(event){
         const d=await r.json().catch(()=>({}));
         if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo guardar el salón.');
         version=d.version;posiciones=d.mesas||datos;
-        informar('Distribución guardada en Neon. También se mostrará en Desktop cuando se actualice.',false);
+        pintar();
+        informar('Distribución guardada. Volvé al Salón o recargalo para ver la nueva vista y los nombres.',false);
         // Mantener el ajuste clásico local sin depender de recargar.
         const opForm=document.getElementById('op-mesas-form');
         if(opForm)opForm.requestSubmit();
@@ -9086,7 +9099,7 @@ window.addEventListener('message', function(event){
         if(d.sincronizacion==='offline'){
           guardar.disabled=true;
           informar('Plano en caché: sin conexión a Neon, no se permite guardar.',true);
-        }
+        } else { guardar.disabled=false; informar('Distribución cargada. Elegí una mesa para editarla.'); }
       }).catch(err=>{guardar.disabled=true;informar(err.message+' Guardado deshabilitado.',true);});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
