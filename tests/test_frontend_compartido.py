@@ -78,3 +78,13 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn("indicador.textContent=estado==='ok'?'✓':estado==='pendiente'?'…':'×';", js)
         self.assertIn("indicador.setAttribute('aria-label',detalle);", js)
         self.assertIn("mostrarEstado('offline','Sin conexión confirmada')", js)
+
+    def test_indicador_respaldo_conserva_alertas(self):
+        salon = (ROOT / 'pedidos/templates/pedidos/salon.html').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        css = (ROOT / 'pedidos/static/css/sterakfood.css').read_text(encoding='utf-8')
+        self.assertIn('class="sf-respaldo-detalle"', salon)
+        self.assertIn("estadoGuardado.dataset.estado = fallo ? 'error' : pendiente ? 'pendiente' : 'ok';", js)
+        self.assertIn("estadoGuardado.setAttribute('aria-label', mensaje);", js)
+        self.assertIn("indicarRespaldo('Recuperando comandas de esta PC...', false, true);", js)
+        self.assertIn('.sm-local-save.is-error .sf-respaldo-detalle{display:inline}', css)
