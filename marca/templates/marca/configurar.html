@@ -17,6 +17,7 @@
 <div class="sf-brand__5f-summary" aria-label="Resumen del negocio">
     <div class="sf-brand__5f-tile"><small>Nombre comercial</small><strong>{{ marca_actual.nombre }}</strong></div>
     <div class="sf-brand__5f-tile"><small>Nombre corto</small><strong>{{ marca_actual.nombre_corto }}</strong></div>
+    <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><small>Menú público</small><strong>Wi-Fi de invitados</strong><small>Red, contraseña y QR</small></a>
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><small>Solo propietario</small><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
   </div>
   <form method="post" enctype="multipart/form-data" id="sf-marca-form">
