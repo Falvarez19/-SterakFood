@@ -17,8 +17,8 @@ class MarcaNegocio(models.Model):
 
     # STERAKFOOD_6A_PERSONALIZACION_VISUAL — solo menú público y Mi negocio.
     # STERAK_R16_APARIENCIA
-    tema_sistema = models.CharField(max_length=12, choices=[('clasico', 'Oscuro clásico'), ('azulado', 'Oscuro azulado'), ('crema', 'Crema'), ('blanco', 'Blanco')], default="clasico")
-    tema_publico = models.CharField(max_length=12, choices=[('clasico', 'Oscuro clásico'), ('azulado', 'Oscuro azulado'), ('crema', 'Crema'), ('blanco', 'Blanco')], default="azulado")
+    tema_sistema = models.CharField(max_length=12, choices=[('clasico', 'Oscuro clásico'), ('azulado', 'Oscuro azulado'), ('crema', 'Crema'), ('blanco', 'Blanco'), ('bosque', 'Verde bosque'), ('vino', 'Borgoña'), ('salvia', 'Salvia claro')], default="clasico")
+    tema_publico = models.CharField(max_length=12, choices=[('clasico', 'Oscuro clásico'), ('azulado', 'Oscuro azulado'), ('crema', 'Crema'), ('blanco', 'Blanco'), ('bosque', 'Verde bosque'), ('vino', 'Borgoña'), ('salvia', 'Salvia claro')], default="azulado")
     # R17.5C.1: one general palette by default; optional public override.
     tema_unificado = models.BooleanField(default=True)
     menu_fuente = models.CharField(max_length=20, default='original')

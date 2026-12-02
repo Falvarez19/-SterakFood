@@ -21,3 +21,8 @@ html[data-sf-r162] #sf6f3-desktop-form.sf66-ready :is(input,select){background:v
 html[data-sf-r162] #sf6f3-desktop-form.sf66-ready .sf66-card{background:var(--d-panel);border-color:var(--d-border)}
 html[data-sf-r162] .sf66-card .sf66-manual-toggle{color:var(--d-link)}
 html[data-sf-r162] .sf-mark{color:var(--d-link)}
+
+/* R17.5C.2 */
+html[data-sf-r162="bosque"]{--d-bg:#101b17;--d-panel:#1c3027;--d-fg:#edf6ee;--d-muted:#acc4b6;--d-border:#3b5748;--d-link:#ffab73;--d-ok:#88dda0;--d-bad:#ffa482;color-scheme:dark}
+html[data-sf-r162="vino"]{--d-bg:#21151d;--d-panel:#33212d;--d-fg:#faedf2;--d-muted:#d2b6c4;--d-border:#604052;--d-link:#ffab73;--d-ok:#88dda0;--d-bad:#ffa482;color-scheme:dark}
+html[data-sf-r162="salvia"]{--d-bg:#e9efe7;--d-panel:#f8fbf5;--d-fg:#293b30;--d-muted:#52665a;--d-border:#c4d1c5;--d-link:#9c430b;--d-ok:#176d43;--d-bad:#a52b22;color-scheme:light}

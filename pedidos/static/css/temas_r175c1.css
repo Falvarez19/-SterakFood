@@ -1,3 +1,12 @@
 /* R17.5C.1: only the owner theme form. Keep values enabled for saving. */
 .sf-r16-temas:has(#sf-tema-publico-modo option[value="general"]:checked) .sf175c1-public-theme{display:none}
 .sf-r16-temas{align-items:start}
+
+#sf-preview{background:var(--sf-preview-bg,#101114);color:var(--sf-preview-fg,#f4f4f4);border-color:var(--sf-preview-border,#383a3e)}
+#sf-preview .sf-brand__previewtop,#sf-preview .sf-brand__preview-tiles span{background:var(--sf-preview-panel,#1c1e22);color:var(--sf-preview-fg,#f4f4f4);border-color:var(--sf-preview-border,#383a3e)}
+#sf-preview :is(.sf-brand__previewtop>span,.sf-brand__preview-nav,.sf-brand__previewbody small,.sf-brand__preview-foot){color:var(--sf-preview-muted,#a8acb5);border-color:var(--sf-preview-border,#383a3e)}
+#sf-preview .sf-brand__preview-tiles span:nth-child(2){border-color:var(--sf-secundario)}
+#sf6a-preview .sf6a-preview-title{color:var(--sf-preview-fg,#fff)}
+#sf6a-preview .sf6a-card{background:var(--sf-preview-panel,#242424);color:var(--sf-preview-fg,#fff)}
+#sf6a-preview:not(.sf-preview-has-image)::before{background:none}
+#sf6a-preview.sf-preview-has-image .sf6a-preview-title{color:#fff;text-shadow:0 1px 3px #000}

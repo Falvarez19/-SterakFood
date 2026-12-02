@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">Volver al panel</a>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/temas_r175c1.css' %}?v=sf-r175c1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/temas_r175c1.css' %}?v=sf-r175c2">{% endblock %}
 {% block content %}
 <div class="sf-brand sf-brand--5f">
   <header class="sf-brand__header">
@@ -85,7 +85,10 @@
             <div class="sf6a-group"><label for="sf-tema-sistema">Tema general</label><select name="tema_sistema" id="sf-tema-sistema"><option value="clasico" {% if marca_actual.tema_sistema == 'clasico' %}selected{% endif %}>Oscuro clásico</option>
 <option value="azulado" {% if marca_actual.tema_sistema == 'azulado' %}selected{% endif %}>Oscuro azulado</option>
 <option value="crema" {% if marca_actual.tema_sistema == 'crema' %}selected{% endif %}>Crema</option>
-<option value="blanco" {% if marca_actual.tema_sistema == 'blanco' %}selected{% endif %}>Blanco</option></select><small>Panel, salón, administración y menú público por defecto.</small></div>
+<option value="blanco" {% if marca_actual.tema_sistema == 'blanco' %}selected{% endif %}>Blanco</option>
+<option value="bosque" {% if marca_actual.tema_sistema == 'bosque' %}selected{% endif %}>Verde bosque</option>
+<option value="vino" {% if marca_actual.tema_sistema == 'vino' %}selected{% endif %}>Borgoña</option>
+<option value="salvia" {% if marca_actual.tema_sistema == 'salvia' %}selected{% endif %}>Salvia claro</option></select><small>Panel, salón, administración y menú público por defecto.</small></div>
             <div class="sf6a-group"><label for="sf-tema-publico-modo">Menú público y QR</label><select name="tema_publico_modo" id="sf-tema-publico-modo">
               <option value="general" {% if marca_actual.tema_unificado %}selected{% endif %}>Usar tema general</option>
               <option value="personalizado" {% if not marca_actual.tema_unificado %}selected{% endif %}>Elegir tema independiente</option>
@@ -93,7 +96,10 @@
             <div class="sf6a-group sf175c1-public-theme"><label for="sf-tema-publico">Tema independiente del menú</label><select name="tema_publico" id="sf-tema-publico"><option value="clasico" {% if marca_actual.tema_publico == 'clasico' %}selected{% endif %}>Oscuro clásico</option>
 <option value="azulado" {% if marca_actual.tema_publico == 'azulado' %}selected{% endif %}>Oscuro azulado</option>
 <option value="crema" {% if marca_actual.tema_publico == 'crema' %}selected{% endif %}>Crema</option>
-<option value="blanco" {% if marca_actual.tema_publico == 'blanco' %}selected{% endif %}>Blanco</option></select><small>Solo se aplica si elegís el modo independiente.</small></div>
+<option value="blanco" {% if marca_actual.tema_publico == 'blanco' %}selected{% endif %}>Blanco</option>
+<option value="bosque" {% if marca_actual.tema_publico == 'bosque' %}selected{% endif %}>Verde bosque</option>
+<option value="vino" {% if marca_actual.tema_publico == 'vino' %}selected{% endif %}>Borgoña</option>
+<option value="salvia" {% if marca_actual.tema_publico == 'salvia' %}selected{% endif %}>Salvia claro</option></select><small>Solo se aplica si elegís el modo independiente.</small></div>
           </div>
           <p class="sf6a-hint">Guardá el tema general desde la web si usás Desktop vinculado: la sincronización lo descarga. Los fondos, logos y tipografías personalizados del menú se conservan.</p>
           <div class="sf-brand__colors">
@@ -114,6 +120,9 @@
               <option value="elegante" {% if marca_actual.menu_fuente == 'elegante' %}selected{% endif %}>Elegante</option>
               <option value="cursiva" {% if marca_actual.menu_fuente == 'cursiva' %}selected{% endif %}>Cursiva / letra corrida</option>
               <option value="suave" {% if marca_actual.menu_fuente == 'suave' %}selected{% endif %}>Redondeada</option>
+<option value="editorial" {% if marca_actual.menu_fuente == 'editorial' %}selected{% endif %}>Editorial · Cambria</option>
+<option value="bistro" {% if marca_actual.menu_fuente == 'bistro' %}selected{% endif %}>Bistró · Verdana</option>
+<option value="compacta" {% if marca_actual.menu_fuente == 'compacta' %}selected{% endif %}>Compacta · Arial Narrow</option>
             </select></div>
             <div class="sf6a-group"><label for="sf6a-title">Títulos y categorías</label><div class="sf6a-inline"><input type="range" id="sf6a-title" name="menu_titulo_px" min="20" max="62" value="{{ marca_actual.menu_titulo_px }}" data-sf6a-output="sf6a-title-val"><output id="sf6a-title-val">{{ marca_actual.menu_titulo_px }} px</output></div></div>
             <div class="sf6a-group"><label for="sf6a-product">Productos</label><div class="sf6a-inline"><input type="range" id="sf6a-product" name="menu_producto_px" min="12" max="30" value="{{ marca_actual.menu_producto_px }}" data-sf6a-output="sf6a-product-val"><output id="sf6a-product-val">{{ marca_actual.menu_producto_px }} px</output></div></div>
@@ -190,3 +199,4 @@
   </form>
 </div>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'script/temas_preview_r175c2.js' %}?v=sf-r175c2"></script>{% endblock %}

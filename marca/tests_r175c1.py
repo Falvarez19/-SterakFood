@@ -20,13 +20,13 @@ class TemasR175C1(TestCase):
 
     def test_todos_los_temas_compartidos(self):
         m = MarcaNegocio.objects.create(pk=1,tema_publico='azulado')
-        for tema in ('clasico','azulado','crema','blanco'):
+        for tema in ('clasico','azulado','crema','blanco','bosque','vino','salvia'):
             m.tema_sistema=tema
             m.save()
             for pantalla in ('inicio','panel_control','salon','impresoras_unificadas','seguimiento_pedido'):
                 ctx=self.context(pantalla)
                 self.assertEqual(ctx['sf_tema'],tema)
-                self.assertEqual(ctx['sf_tema_base'],'light' if tema in ('crema','blanco') else 'dark')
+                self.assertEqual(ctx['sf_tema_base'],'light' if tema in ('crema','blanco','salvia') else 'dark')
 
     def test_override_opcional(self):
         MarcaNegocio.objects.create(pk=1,tema_sistema='crema',tema_publico='azulado',tema_unificado=False)
@@ -56,3 +56,18 @@ class TemasR175C1(TestCase):
 
     def test_valores_invalidos_no_rompen_tema(self):
         self.assertEqual(tema_efectivo({'tema_sistema':'no','tema_publico':'no','tema_unificado':False},True),'clasico')
+
+    def test_nuevos_temas_y_fuentes_validos(self):
+        from .visual_6a import menu_tema_css, FONT_STACKS
+        m=MarcaNegocio.objects.create(pk=1)
+        for tema, fuente in [('bosque','editorial'),('vino','bistro'),('salvia','compacta')]:
+            req=RequestFactory().post('/',{'tema_sistema':tema,'tema_publico':tema,'menu_fuente':fuente})
+            cambios=cambios_visuales(req,m)
+            self.assertEqual(cambios['tema_sistema'],tema)
+            self.assertEqual(cambios['menu_fuente'],fuente)
+            m.tema_sistema=tema
+            m.menu_fuente=fuente
+            m.full_clean()
+            m.save()
+            response=menu_tema_css(RequestFactory().get('/'))
+            self.assertIn(FONT_STACKS[fuente].encode(),response.content)

@@ -25,7 +25,8 @@ def datos_marca():
     return {**DEFAULTS, **(row or {})}
 
 
-TEMAS_VALIDOS = ('clasico', 'azulado', 'crema', 'blanco')
+TEMAS_VALIDOS = ('clasico', 'azulado', 'crema', 'blanco', 'bosque', 'vino', 'salvia')
+TEMAS_CLAROS = ('crema', 'blanco', 'salvia')
 
 
 def tema_efectivo(marca, publico=False):
@@ -47,5 +48,5 @@ def marca_context(request):
         'bienvenida', 'inicio', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
     tema = tema_efectivo(marca, publico)
     return {'marca': marca, 'restaurant_name': marca['nombre'],
-            'sf_tema': tema, 'sf_tema_base': 'light' if tema in ('crema','blanco') else 'dark',
+            'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
             'sf_tema_publico': publico}
