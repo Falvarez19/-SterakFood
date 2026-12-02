@@ -1,6 +1,6 @@
 {% load static %}<!doctype html>
 <html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Historial semanal | SterakFood</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=sf-r16-2"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Historial semanal | SterakFood</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=78ce7db0cfbf"></head>
 <body><main class="sf-wrap narrow"><header class="sf-head"><div><div class="sf-mark">STERAKFOOD</div><h1>Limpiar historial semanal</h1></div><a class="sf-link" href="{% url 'pedidos:salon' %}">Volver a Salón</a></header>
 <section class="sf-panel">
 {% if requiere_propietario %}<p>Ingresá como propietario del restaurante en la web. El PIN de caja no permite archivar ventas.</p><a class="sf-link" href="{% url 'marca:acceso' %}">Ingresar a Mi negocio</a><p>Después de ingresar, volvé a abrir esta pantalla desde el historial.</p>

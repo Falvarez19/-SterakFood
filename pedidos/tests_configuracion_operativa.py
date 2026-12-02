@@ -28,16 +28,27 @@ class ConfiguracionOperativaTests(TestCase):
         self.assertEqual(Mozo.objects.count(), 1)
         salon = self.client.get(reverse('pedidos:salon'))
         self.assertEqual(salon.status_code, 200)
-        self.assertEqual(list(salon.context['mesas']), list(range(1,25)))
+        # La grilla contiene las 200 mesas; el JS limita la cantidad inicial.
+        self.assertEqual(list(salon.context['mesas']), list(range(1,201)))
+        self.assertEqual(salon.context['cantidad_mesas_inicial'], 24)
+        self.assertContains(salon, 'data-sf-mesas-inicial="24"')
+        self.assertContains(salon, 'data-mesa="200"')
+        respuesta = self.client.post(reverse('pedidos:guardar_mesas_visibles'),
+            data=json.dumps({'numero_mesas_visibles': 200}),
+            content_type='application/json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(Configuracion.objects.get(pk=1).numero_mesas_visibles, 200)
+        self.assertEqual(Mozo.objects.count(), 1)
 
     def test_cantidad_invalida_no_se_guarda(self):
         self.habilitar_panel()
-        for valor in [0, 101, -1, 'dos', True, 1.5]:
+        Configuracion.objects.create(pk=1, numero_mesas_visibles=24)
+        for valor in [0, 201, -1, 'dos', True, 1.5]:
             respuesta = self.client.post(reverse('pedidos:guardar_mesas_visibles'),
                 data=json.dumps({'numero_mesas_visibles': valor}),
                 content_type='application/json')
             self.assertEqual(respuesta.status_code, 400)
-        self.assertFalse(Configuracion.objects.filter(numero_mesas_visibles__lt=1).exists())
+        self.assertEqual(Configuracion.objects.get(pk=1).numero_mesas_visibles, 24)
 
     def test_modificar_mesas_no_autorizado(self):
         self.assertEqual(self.client.post(reverse('pedidos:guardar_mesas_visibles'),

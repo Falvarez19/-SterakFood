@@ -1495,6 +1495,9 @@ function cambiarDisponibilidadAjax(event, el) {
             }
         }
         el.innerText = data.disponible ? '⏸ Pausar' : '▶ Activar';
+        if (el.getAttribute('role') === 'switch') el.setAttribute('aria-checked', String(Boolean(data.disponible)));
+        const editor = fila?.querySelector('.menu-admin-btn--editar');
+        if (editor) editor.dataset.disponible = data.disponible ? '1' : '0';
         if (el.classList.contains('menu-admin-btn')) {
             el.classList.toggle('is-pausar', data.disponible);
             el.classList.toggle('is-activar', !data.disponible);
@@ -1807,7 +1810,8 @@ function abrirEditorProducto(boton) {
     form.dataset.modo = 'editar';
     document.getElementById('editor-producto-titulo').textContent = 'Editar producto';
     const botonGuardarEditor = document.getElementById('btn-guardar-editor-producto');
-    if (botonGuardarEditor) botonGuardarEditor.textContent = '💾 Guardar cambios';
+    if (botonGuardarEditor) botonGuardarEditor.textContent = 'Guardar cambios';
+    const seguir = document.getElementById('sf175c3-guardar-seguir'); if (seguir) seguir.hidden = true;
     document.getElementById('editor-nombre').value = boton.dataset.nombre || '';
     document.getElementById('editor-codigo').value = boton.dataset.codigo || '';
     const editorCategoria = document.getElementById('editor-categoria');
@@ -1903,7 +1907,8 @@ function abrirNuevoProducto() {
     form.dataset.modo = 'nuevo';
     document.getElementById('editor-producto-titulo').textContent = 'Agregar producto';
     const guardar = document.getElementById('btn-guardar-editor-producto');
-    if (guardar) guardar.textContent = '💾 Guardar y agregar otro';
+    if (guardar) guardar.textContent = 'Guardar';
+    const seguir = document.getElementById('sf175c3-guardar-seguir'); if (seguir) seguir.hidden = false;
     document.querySelectorAll('#editor-puntos-venta input[name="puntos_venta"]').forEach(el => {el.checked = false;});
     const imagen = document.getElementById('editor-imagen');
     if (imagen) imagen.value = '';
@@ -1919,6 +1924,9 @@ function guardarEditorProducto(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const boton = document.getElementById('btn-guardar-editor-producto');
+    const seguir = document.getElementById('sf175c3-guardar-seguir');
+    const continuar = event.submitter === seguir;
+    if (boton?.disabled) return;
     const puntosMarcados = form.querySelectorAll('input[name="puntos_venta"]:checked');
 
     if (!puntosMarcados.length) {
@@ -1936,7 +1944,8 @@ function guardarEditorProducto(event) {
     const textoOriginal = boton ? boton.innerHTML : '';
     if (boton) {
         boton.disabled = true;
-        boton.innerHTML = '⏳ Guardando...';
+        boton.innerHTML = 'Guardando...';
+        if (seguir) seguir.disabled = true;
     }
 
     fetch(form.action, {
@@ -1960,13 +1969,13 @@ function guardarEditorProducto(event) {
             // El POST ya fue exitoso: no pedir reenvío ni informar falso fallo de guardado.
             aviso = 'Guardado. No se pudo actualizar la lista; revisala después.';
         }
-        if (form.dataset.modo === 'nuevo') {
+        if (form.dataset.modo === 'nuevo' && continuar) {
             form.reset();
             document.getElementById('editor-imagen').value = '';
             actualizarPreviewEditorProducto('');
             actualizarAvisoCategoriaSalon();
             document.getElementById('editor-nombre').focus({preventScroll:true});
-        }
+        } else { cerrarEditorProducto(); }
         mensajeMenuGuardado(aviso, 'success');
     })
     .catch(error => {
@@ -1984,10 +1993,14 @@ function guardarEditorProducto(event) {
             boton.disabled = false;
             boton.innerHTML = textoOriginal;
         }
+        if (seguir) seguir.disabled = false;
     });
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    const preview = document.getElementById('sf175c3-image-preview');
+    const archivo = document.querySelector('.sf175c3-product-page input[type=file][name=imagen]');
+    if (preview && archivo) { let url; const original = preview.getAttribute('src'); archivo.addEventListener('change', () => { if (url) URL.revokeObjectURL(url); url = archivo.files?.[0] ? URL.createObjectURL(archivo.files[0]) : null; if (url || original) { preview.src = url || original; preview.hidden = false; } else { preview.removeAttribute('src'); preview.hidden = true; } }); window.addEventListener('pagehide', () => { if (url) URL.revokeObjectURL(url); }); }
     const buscador = document.getElementById('buscador-menu-admin');
     if (buscador) {
         buscador.addEventListener('input', aplicarFiltrosMenuAdmin);
@@ -2095,19 +2108,44 @@ function abrirCierreCaja() {
         }).catch(error => console.error("Error al obtener cierre:", error));
 }
 function cerrarCierreCaja() { document.getElementById('modalCierre').classList.remove('activo'); }
-function confirmarCierreYLimpiar() {
-    Swal.fire({
-        title: '¿Seguro que querés cerrar el turno?',
-        text: "Esto va a borrar todos los pedidos del panel para arrancar de cero mañana.",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: 'var(--error)',
-        cancelButtonColor: 'var(--texto-mutado)',
-        confirmButtonText: 'Sí, Cerrar Turno',
-        cancelButtonText: 'Cancelar',
-        background: 'var(--card-bg)',
-        color: 'var(--text-color)'
-    }).then((result) => { if (result.isConfirmed) { window.location.href = "/dashboard/eliminar-todo/"; } });
+async function confirmarCierreYLimpiar(boton) {
+    if (!boton || boton.disabled) return;
+    boton.disabled = true;
+    const aviso = 'Se reiniciará el historial visible de ventas finalizadas. Los comprobantes, las cuentas corrientes y los pedidos pendientes se conservan.';
+    try {
+        const confirmado = typeof Swal !== 'undefined'
+            ? (await Swal.fire({
+                title: '¿Seguro que querés cerrar el turno?',
+                text: aviso,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: 'var(--error)',
+                confirmButtonText: 'Sí, cerrar turno',
+                cancelButtonText: 'Cancelar',
+                background: 'var(--card-bg)',
+                color: 'var(--text-color)'
+            })).isConfirmed
+            : window.confirm(aviso + '\n¿Cerrar turno?');
+        if (!confirmado) return;
+        let resultado;
+        try {
+            resultado = await window.smSolicitarReinicioHistorial(boton.dataset.resetUrl);
+        } catch (error) {
+            const mensaje = error.message || 'No se pudo confirmar el cierre. Revisá el historial antes de reintentar.';
+            if (typeof Swal !== 'undefined') await Swal.fire({title: 'No se confirmó el cierre', text: mensaje, icon: 'error'});
+            else window.alert(mensaje);
+            return;
+        }
+        const mensaje = 'Ventas archivadas: ' + resultado.cantidad_archivada + '. Los registros originales se conservan.';
+        try {
+            if (typeof Swal !== 'undefined') await Swal.fire({title: 'Turno cerrado', text: mensaje, icon: 'success'});
+            else window.alert(mensaje);
+        } finally {
+            window.location.reload();
+        }
+    } finally {
+        boton.disabled = false;
+    }
 }
 // ==========================================================================
 // # MÓDULO 8: LÓGICA DE MESAS (AGRUPACIÓN MÁGICA Y SEGURA)
@@ -2555,9 +2593,13 @@ function eliminarOpinion(opinionId, url) {
     var sf12eAplicandoRefrescoRemoto = false;
     var estadoGuardado = document.getElementById('sm-local-save-state');
     if (respaldoUrl) root.style.pointerEvents = 'none';
-    function indicarRespaldo(mensaje, fallo) {
+    function indicarRespaldo(mensaje, fallo, pendiente) {
         if (estadoGuardado) {
-            estadoGuardado.textContent = mensaje;
+            estadoGuardado.dataset.estado = fallo ? 'error' : pendiente ? 'pendiente' : 'ok';
+            estadoGuardado.title = mensaje;
+            estadoGuardado.setAttribute('aria-label', mensaje);
+            var detalle = estadoGuardado.querySelector('.sf-respaldo-detalle');
+            if (detalle) detalle.textContent = mensaje;
             estadoGuardado.classList.toggle('is-error', !!fallo);
         }
     }
@@ -2585,7 +2627,7 @@ function eliminarOpinion(opinionId, url) {
         respaldoPendiente = false;
         respaldoGuardando = true;
         var copia = JSON.parse(JSON.stringify(cuentas));
-        indicarRespaldo(sf12dWeb ? 'Guardando mesas en Neon...' : 'Guardando mesas en esta PC...');
+        indicarRespaldo(sf12dWeb ? 'Guardando mesas en Neon...' : 'Guardando mesas en esta PC...', false, true);
         fetch(respaldoUrl, {method:'POST', credentials:'same-origin',
             headers:{'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
             body:JSON.stringify({version:respaldoVersion, cuentas:copia})})
@@ -3403,7 +3445,7 @@ function eliminarOpinion(opinionId, url) {
         // Bloquear edicion hasta que la base local confirme la desaparicion.
         respaldoPreparado = false;
         root.style.pointerEvents = 'none';
-        indicarRespaldo('Cobro confirmado en Neon; esperando cierre en SQLite...');
+        indicarRespaldo('Cobro confirmado en Neon; esperando cierre en SQLite...', false, true);
         var intentos = 0;
         function esperarCierreLocal() {
             fetch(respaldoUrl, {credentials:'same-origin', cache:'no-store'})
@@ -5069,7 +5111,7 @@ function eliminarOpinion(opinionId, url) {
     // Abrimos la caja solamente después de recuperar el respaldo del servidor.
     // El almacenamiento del navegador sirve como copia en caso de migración.
     if (respaldoUrl) {
-        indicarRespaldo('Recuperando comandas de esta PC...');
+        indicarRespaldo('Recuperando comandas de esta PC...', false, true);
         fetch(respaldoUrl,{credentials:'same-origin',cache:'no-store'})
         .then(function(res){if (!res.ok) throw new Error('No se pudo leer la base local');return res.json();})
         .then(function(d){
@@ -6826,6 +6868,17 @@ document.addEventListener('DOMContentLoaded', function () {
         var m=document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
         return m?decodeURIComponent(m[1]):'';
     }
+    window.smSolicitarReinicioHistorial=async function(url){
+        var token=csrfToken();
+        if(!url||!token)throw new Error('Falta la dirección de cierre o el token de seguridad. Recargá el panel.');
+        var r=await fetch(url,{method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRFToken':token},
+            body:JSON.stringify({confirmacion:'REINICIAR'})
+        });
+        var d=await r.json();
+        if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');
+        return d;
+    };
     window.smReiniciarHistorialVentas=function(url,alTerminar,boton){
         if(!url||!boton)return;
         if(boton.dataset.cargando==='1')return;
@@ -6843,10 +6896,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         boton.dataset.confirmar='0';boton.dataset.cargando='1';boton.disabled=true;
         boton.textContent='Reiniciando...';
-        fetch(url,{method:'POST',credentials:'same-origin',
-            headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
-            body:JSON.stringify({confirmacion:'REINICIAR'})
-        }).then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');return d;});})
+        window.smSolicitarReinicioHistorial(url)
           .then(function(d){
               boton.dataset.cargando='0';
               boton.textContent='✓ Historial reiniciado ('+d.cantidad_archivada+')';
@@ -8123,112 +8173,7 @@ window.addEventListener('message', function(event){
 })();
 
 
-/* =====================================================
-   STERAKFOOD · impresoras_modal_6f11.js · seccion de script.js
-   Mantenido en su propio IIFE; sin alterar handlers.
-   ===================================================== */
-/* SterakFood 6F.11 - impresoras en modal compartido (Render y Desktop).
-   Reutiliza la pagina y los endpoints existentes; NO modifica impresion ni ventas.
-*/
-(function () {
-  'use strict';
-  const MODAL_ID = 'sterak-printer-modal-6f11';
-  let modal, frame, closeBtn, lastFocus, oldOverflow;
-
-  function isPrinterLink(anchor) {
-    if (!anchor || !anchor.href) return false;
-    let url;
-    try { url = new URL(anchor.href, location.href); } catch (_) { return false; }
-    if (url.origin !== location.origin) return false;
-    return url.pathname.replace(/\/+$/, '/') === '/dashboard/impresoras/' ||
-           url.pathname.replace(/\/+$/, '/') === '/desktop/operaciones/impresoras/';
-  }
-
-  function ensureModal() {
-    if (modal) return;
-    modal = document.createElement('div');
-    modal.id = MODAL_ID;
-    modal.hidden = true;
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-labelledby', MODAL_ID + '-title');
-    modal.innerHTML =
-      '<div class="sf11-modal-scrim"></div>' +
-      '<div class="sf11-modal-window">' +
-      ' <header class="sf11-modal-head">' +
-      '  <div id="' + MODAL_ID + '-title"><strong>Impresoras</strong><span>Caja · Cocina · Barra</span></div>' +
-      '  <button type="button" class="sf11-modal-close" aria-label="Cerrar impresoras">Cerrar ×</button>' +
-      ' </header>' +
-      ' <iframe class="sf11-modal-frame" title="Configuración de impresoras" loading="eager"></iframe>' +
-      '</div>';
-    document.body.appendChild(modal);
-    frame = modal.querySelector('iframe');
-    closeBtn = modal.querySelector('.sf11-modal-close');
-    closeBtn.addEventListener('click', closeModal);
-    frame.addEventListener('load', function () {
-      try {
-        frame.contentWindow.addEventListener('keydown', function (event) {
-          if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
-        });
-      } catch (_) { /* no-op */ }
-      // Siempre se carga desde el MISMO origen. No accede a ningún servidor ajeno.
-      try {
-        const doc = frame.contentDocument;
-        if (!doc || !doc.head) return;
-        if (doc.getElementById('sf11-embedded-style')) return;
-        const style = doc.createElement('style');
-        style.id = 'sf11-embedded-style';
-        style.textContent =
-          '.sf9-header{display:none!important}' +
-          '.sf9-wrap{max-width:none!important;margin:0!important;padding:10px 14px 20px!important}' +
-          '.sf9-main{margin-top:0!important}' +
-          'body{min-height:0!important}' +
-          '@media(max-width:680px){.sf9-wrap{padding:8px!important}}';
-        doc.head.appendChild(style);
-      } catch (_) { /* El formulario sigue siendo accesible aunque falle la mejora visual. */ }
-    });
-  }
-
-  function openModal(href, opener) {
-    ensureModal();
-    if (!modal.hidden) return;
-    lastFocus = opener || document.activeElement;
-    oldOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const url = new URL(href, location.href);
-    // El destino es el formulario existente de este mismo servidor.
-    url.searchParams.set('modal', '1');
-    frame.src = url.toString();
-    modal.hidden = false;
-    closeBtn.focus();
-  }
-
-  function closeModal() {
-    if (!modal || modal.hidden) return;
-    modal.hidden = true;
-    document.body.style.overflow = oldOverflow === undefined ? '' : oldOverflow;
-    // Liberar la pagina interna; cerrar el modal no manda ninguna solicitud POST.
-    frame.removeAttribute('src');
-    if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
-  }
-
-  document.addEventListener('click', function (event) {
-    const anchor = event.target.closest && event.target.closest('a[href]');
-    if (!isPrinterLink(anchor) || event.defaultPrevented) return;
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
-        anchor.target === '_blank' || anchor.hasAttribute('download')) return;
-    event.preventDefault();
-    const details = anchor.closest('details[open]');
-    if (details) details.open = false;
-    openModal(anchor.href, anchor);
-  });
-  document.addEventListener('keydown', function (event) {
-    if (!modal || modal.hidden) return;
-    if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
-    // En el contenedor solo existe el boton de cerrar; la navegacion del
-    // formulario queda dentro del iframe sin interferir con Salón.
-  });
-})();
+/* Modal de impresoras: recurso compartido modal_impresoras.js. */
 
 
 /* =====================================================
@@ -8839,8 +8784,8 @@ window.addEventListener('message', function(event){
     let posiciones = {};
     const inicial = Math.max(1, Math.min(200, Number(root.dataset.sfMesasInicial || botones.length) || 100));
     function defaultPos(n) {
-      const i=n-1, cols=10, filas=20;
-      return {x:2+(i%cols)*9,y:Math.round(2+Math.floor(i/cols)*85/(filas-1)),forma:'redonda'};
+      const i=n-1, cols=10, filas=Math.max(2,Math.ceil(inicial/10));
+      return {x:Math.round(5+(i%cols)*9.4),y:Math.min(90,Math.round(5+Math.floor(i/cols)*85/(filas-1))),forma:'redonda'};
     }
     function titulo(n, p) {
       const alias = typeof p.etiqueta==='string' ? p.etiqueta.trim() : '';
@@ -8932,12 +8877,19 @@ window.addEventListener('message', function(event){
     const guardar=document.getElementById('sf-plano-guardar');
     const centrar=document.getElementById('sf-plano-centrar');
     const agregar=document.getElementById('sf-plano-agregar');
-    let version=0, posiciones={}, meta={}, activo='1';
+    const reintentar=document.getElementById('sf-plano-reintentar');
+    let version=0, posiciones={}, meta={}, activo='1', puedeEditar=false, leyendo=false;
+    function habilitarEdicion(habilitada) {
+      puedeEditar=habilitada;
+      guardar.disabled=!habilitada;
+      [modo,numeroSelect,forma,alias,numeroVisible,ancho,alto,sillas,agregar,centrar].forEach(el=>{if(el)el.disabled=!habilitada;});
+      mapa.inert=!habilitada;
+    }
     let gesto=null, suprimirClick=false;
     const limitar=(n,a,b)=>Math.max(a,Math.min(b,n));
     const cantidad=()=>limitar(Number(visibleInput?.value)||100,1,200);
     const informar=(s,error=false)=>{estado.textContent=s;estado.dataset.error=error?'1':'0';};
-    const defaults=n=>({x:5+((n-1)%10)*9.4,y:Math.round(5+Math.floor((n-1)/10)*85/Math.max(1,Math.ceil(cantidad()/10)-1)),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
+    const defaults=n=>({x:Math.round(5+((n-1)%10)*9.4),y:Math.round(5+Math.floor((n-1)/10)*85/Math.max(1,Math.ceil(cantidad()/10)-1)),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
     const pos=n=>{
       const k=String(n);if(!posiciones[k])posiciones[k]=defaults(n);
       return posiciones[k];
@@ -8952,7 +8904,12 @@ window.addEventListener('message', function(event){
       sillas.value=p.sillas===0?0:(p.sillas||4);
       mapa.querySelectorAll('[data-sf-plano-num]').forEach(b=>b.classList.toggle('is-selected',b.dataset.sfPlanoNum===activo));
     }
-    function nombre(n,p) { return (p.etiqueta||'').trim() || String(p.numero_visible||n); }
+    function nombre(n,p) { return (p.etiqueta||'').trim() || ('Mesa '+(p.numero_visible||n)); }
+    function vistaEditor() {
+      mapa.dataset.sfModoEditor=modo.value==='plano'?'plano':'cuadros';
+      seccion.querySelectorAll('[data-sf-solo-plano]').forEach(el=>el.hidden=modo.value!=='plano');
+    }
+    modo.addEventListener('change',()=>{vistaEditor();informar('Vista seleccionada. Guardá para aplicarla al Salón.');});
     function pintarMesa(n) {
       const b=mapa.querySelector('[data-sf-plano-num="'+n+'"]');
       if(!b)return;
@@ -8964,10 +8921,14 @@ window.addEventListener('message', function(event){
       b.style.setProperty('--sf-alto-mesa',(p.alto||60)+'px');
       b.textContent=nombre(n,p);
       b.title='Mesa operativa '+n+' · '+nombre(n,p);
+      b.setAttribute('aria-label','Editar '+nombre(n,p)+' (ID '+n+')');
+      const opt=Array.from(numeroSelect.options).find(o=>o.value===String(n));
+      if(opt)opt.textContent='ID '+n+' · '+nombre(n,p);
     }
     function pintar() {
       const n=cantidad();
-      mapa.style.setProperty('--sf-layout-altura',Math.max(600,Math.ceil(n/10)*135+150)+'px');
+      vistaEditor();
+      mapa.style.setProperty('--sf-layout-altura',Math.max(300,Math.ceil(n/10)*100+90)+'px');
       numeroSelect.replaceChildren();mapa.replaceChildren();
       for(let i=1;i<=n;i++){
         const p=pos(i), opt=document.createElement('option');
@@ -8984,6 +8945,7 @@ window.addEventListener('message', function(event){
     mapa.addEventListener('pointerdown',e=>{
       const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
       seleccionar(Number(b.dataset.sfPlanoNum));
+      if(modo.value!=='plano')return;
       gesto={b,id:e.pointerId,x:e.clientX,y:e.clientY,movio:false};
       b.setPointerCapture(e.pointerId);
     });
@@ -9032,7 +8994,9 @@ window.addEventListener('message', function(event){
       pintar();informar('Posiciones iniciales. Guardá para publicar.',false);
     });
     guardar.addEventListener('click',async()=>{
+      if(!puedeEditar||guardar.disabled)return;
       guardar.disabled=true;
+      informar('Guardando distribución…');
       try {
         const n=cantidad(), usados=new Set(), nombres=new Set();
         for(let i=1;i<=n;i++){
@@ -9053,16 +9017,23 @@ window.addEventListener('message', function(event){
         const d=await r.json().catch(()=>({}));
         if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo guardar el salón.');
         version=d.version;posiciones=d.mesas||datos;
-        informar('Distribución guardada en Neon. También se mostrará en Desktop cuando se actualice.',false);
+        pintar();
+        informar('Distribución guardada. Volvé al Salón o recargalo para ver la nueva vista y los nombres.',false);
         // Mantener el ajuste clásico local sin depender de recargar.
         const opForm=document.getElementById('op-mesas-form');
         if(opForm)opForm.requestSubmit();
       }catch(err){informar(err.message||'Error al guardar.',true);}finally{guardar.disabled=false;}
     });
-    pintar();
-    fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'})
-      .then(r=>r.ok?r.json():Promise.reject(Error('No se pudo leer distribución.')))
-      .then(d=>{
+    async function cargarDistribucion() {
+      if(leyendo)return;
+      leyendo=true;
+      habilitarEdicion(false);
+      reintentar.hidden=true;
+      informar('Comprobando conexión y distribución…');
+      try {
+        const r=await fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'});
+        if(!r.ok)throw Error('No se pudo leer la distribución (HTTP '+r.status+').');
+        const d=await r.json();
         if(d.status!=='ok'||!d.mesas||typeof d.mesas!=='object')throw Error('Plano incompatible.');
         posiciones=d.mesas;version=d.version;
         meta=posiciones.__config__||{};
@@ -9071,10 +9042,21 @@ window.addEventListener('message', function(event){
         tema.value=meta.tema_menu==='crema'?'crema':'oscuro';
         pintar();
         if(d.sincronizacion==='offline'){
-          guardar.disabled=true;
-          informar('Plano en caché: sin conexión a Neon, no se permite guardar.',true);
+          informar('Solo lectura: Render no confirmó la conexión con Neon. No se puede guardar la distribución. Reintentá la conexión.',true);
+          reintentar.hidden=false;
+        } else {
+          habilitarEdicion(true);
+          informar('Distribución cargada. Elegí una mesa para editarla.');
         }
-      }).catch(err=>{guardar.disabled=true;informar(err.message+' Guardado deshabilitado.',true);});
+      }catch(err){
+        informar((err.message||'No se pudo comprobar la conexión.')+' Guardado deshabilitado.',true);
+        reintentar.hidden=false;
+      }finally{leyendo=false;}
+    }
+    habilitarEdicion(false);
+    pintar();
+    reintentar.addEventListener('click',cargarDistribucion);
+    cargarDistribucion();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
   else iniciar();
@@ -9088,18 +9070,24 @@ window.addEventListener('message', function(event){
     const raiz=document.getElementById('salon-pos'), indicador=document.getElementById('sf-estado-enlace');
     if (!raiz || !indicador || !raiz.dataset.enlaceUrl) return;
     let ocupado=false;
+    function mostrarEstado(estado, detalle) {
+      indicador.dataset.estado=estado;
+      indicador.textContent=estado==='ok'?'✓':estado==='pendiente'?'…':'×';
+      indicador.title=detalle;
+      indicador.setAttribute('aria-label',detalle);
+    }
     function comprobar() {
       if (ocupado || document.hidden) return;
       ocupado=true;
       fetch(raiz.dataset.enlaceUrl,{credentials:'same-origin',cache:'no-store'})
         .then(r => r.ok ? r.json() : Promise.reject(Error('No se pudo leer enlace')))
         .then(d => {
-          indicador.dataset.estado = d.status || 'offline';
-          indicador.textContent = (d.status === 'ok' ? '● ' : '○ ') +
-            (d.mensaje || 'Conexión no disponible') +
+          const estado=d.status==='ok'?'ok':d.status==='pendiente'?'pendiente':'offline';
+          const detalle=(d.mensaje || 'Conexión no disponible') +
             (d.cobros_directos ? ' · Cobros online' : '');
+          mostrarEstado(estado,detalle);
         })
-        .catch(() => {indicador.dataset.estado='offline';indicador.textContent='○ Sin conexión confirmada';})
+        .catch(() => mostrarEstado('offline','Sin conexión confirmada'))
         .finally(() => {ocupado=false;});
     }
     comprobar(); window.setInterval(comprobar,45000);
@@ -9218,8 +9206,8 @@ window.addEventListener('message', function(event){
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
     mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' },
-    menu: {title:'Editar menú', subtitle:'Productos, precios y disponibilidad'},
-    precios: {title:'Editar precios', subtitle:'Menú público y catálogo exclusivo de Salón'}
+    menu: {title:'Menú y precios', subtitle:'Productos, precios y disponibilidad'},
+    precios: {title:'Menú y precios', subtitle:'Productos, precios y disponibilidad'}
   };
   function create() {
     if (overlay) return;

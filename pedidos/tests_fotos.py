@@ -5,7 +5,7 @@ from unittest.mock import patch
 from PIL import Image
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.test import SimpleTestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .foto_encoder_r174 import encode_webp, UnsupportedPhoto
@@ -16,7 +16,7 @@ def sample():
     Image.new('RGB', (1200, 900), (190, 90, 40)).save(f, 'JPEG', quality=95)
     return f.getvalue()
 
-class FotosR174Tests(SimpleTestCase):
+class FotosR174Tests(TestCase):
     def test_dimensiones_y_original(self):
         raw = sample()
         for size in (320, 800):

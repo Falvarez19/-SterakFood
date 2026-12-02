@@ -23,14 +23,10 @@ MAX_IMAGE_SIDE = 1024
 
 
 def autorizado(request):
-    if getattr(settings, 'SM_LOCAL_MODE', False):
-        try:
-            from desktop_sm.permisos_local import permitido
-            return permitido(request, 'propietario')
-        except (ImportError, RuntimeError):
-            return False
-    # Web: una cuenta Django con privilegios de superusuario, no el PIN de caja.
-    return bool(request.user.is_authenticated and request.user.is_superuser)
+    # Web y Desktop usan la misma identidad de propietario de Django.
+    # El PIN operativo (dashboard_auth) nunca concede este permiso.
+    return bool(request.user.is_authenticated and request.user.is_active
+                and request.user.is_superuser)
 
 
 def _leer_png(fichero):
@@ -63,8 +59,6 @@ def _leer_png(fichero):
 @require_http_methods(['GET', 'POST'])
 def configurar(request):
     if not autorizado(request):
-        if getattr(settings, 'SM_LOCAL_MODE', False):
-            return redirect('pedidos:login_dashboard')
         return redirect('marca:acceso')
     registro, _ = MarcaNegocio.objects.get_or_create(pk=1)
     if request.method == 'POST':
@@ -188,8 +182,6 @@ def acceso(request):
 
     if autorizado(request):
         return redirect('marca:configurar')
-    if getattr(settings, 'SM_LOCAL_MODE', False):
-        return redirect('pedidos:login_dashboard')
     form = AuthenticationForm(request=request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
         usuario = form.get_user()

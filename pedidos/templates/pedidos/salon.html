@@ -61,13 +61,21 @@
 
         <div>
 
-            <h1>Control de Salón</h1>
-            <span id="sf-estado-enlace" class="sf-estado-enlace" role="status" aria-live="polite">● Consultando enlace...</span>
+            <div class="sf-salon-titulo">
+                <h1>Control de Salón</h1>
+                <span id="sf-estado-enlace" class="sf-estado-enlace" role="status" aria-live="polite" data-estado="pendiente" tabindex="0" title="Consultando conexión" aria-label="Consultando conexión">…</span>
+                {% if sm_local_mode or sf12d_web_shared %}
+                <span id="sm-local-save-state" class="sm-local-save" role="status" aria-live="polite" tabindex="0" data-estado="pendiente" title="Cargando mesas" aria-label="Cargando mesas">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>
+                    <span class="sf-respaldo-detalle" aria-hidden="true">Cargando mesas</span>
+                </span>
+                {% endif %}
+            </div>
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             {% if sf12e_desktop %}<p style="color:#ff9b43;font-weight:700">MESAS COMPARTIDAS · Cobros segun autorizacion de esta caja</p>{% endif %}
             <a class="sf5j-link" href="{% url 'pedidos:fiscal_historial_5j' %}" style="font-size:.85rem;color:inherit;text-decoration:underline">Ver historial fiscal / CAE</a>
-            {% if sm_local_mode or sf12d_web_shared %}<span id="sm-local-save-state" class="sm-local-save">Cargando mesas...</span>{% endif %}
+
 
         </div>
 
@@ -114,8 +122,7 @@
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog"
                     title="Abrir cuentas sin salir del Salón"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Cuentas</span></button>
             <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="mozos"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg><span>Mozos</span></button>
-            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_menu_ventana' %}"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h8m4 1 4-4 2 2-4 4-3 1z"/></svg><span>Editar menú</span></a>
-            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="precios" href="{% url 'pedidos:panel_menu_ventana' %}?modo=precios"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20m5-15H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H7"/></svg><span>Editar precios</span></a>
+            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_menu_ventana' %}"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h8m4 1 4-4 2 2-4 4-3 1z"/></svg><span>Menú y precios</span></a>
             <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="producto"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/></svg><span>Agregar producto</span></button>
         </div>
         <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">

@@ -1,6 +1,6 @@
 """Paso 4E: solo el propietario puede consultar y cambiar datos fiscales.
 
-Ejecutar: python manage.py test marca.tests_arca_propietario_4e
+Ejecutar: python manage.py test marca.tests_seguridad_fiscal
 No crea facturas ni utiliza certificados reales.
 """
 from django.contrib.auth import get_user_model

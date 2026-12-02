@@ -94,11 +94,13 @@ class ParaLlevarTests(TestCase):
     def test_boton_y_modal_en_salon(self):
         response=self.client.get(reverse('pedidos:salon'))
         self.assertEqual(response.status_code,200)
+        self.assertContains(response,'id="pl-abrir"')
+        self.assertContains(response,'aria-controls="pl-dialog"')
         self.assertContains(response,'🥡 Para llevar')
         self.assertContains(response,'pl-dialog')
         self.assertContains(response,'id="pl-celiaco-pedido"')
-        self.assertContains(response,'CELÍACO (pedido completo)')
-        self.assertContains(response,'CELÍACO (solo este plato)')
+        self.assertContains(response,'CELÍACO — pedido completo')
+        self.assertContains(response,'CELÍACO — solo este plato')
 
     def test_venta_separada_en_cierre(self):
         self.post(self.url, self.pedido_data(pago='efectivo'))

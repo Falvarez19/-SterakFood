@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from desktop6e.cobros_6f12f import (
     _mesa_cobrable_por_dispositivo, _cobrar, RechazoCobro,
 )
-from desktop6e.tests_6f12f_r2 import solicitud
+from desktop6e.tests_contrato_cobro_atomico import solicitud
 
 
 class PropiedadMesa(SimpleTestCase):

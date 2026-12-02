@@ -119,7 +119,7 @@ USE_TZ = True
 # Archivos del sistema (CSS, JS, Logos de la app)
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+STATICFILES_DIRS = [p for p in [os.path.join(BASE_DIR, 'static')] if os.path.isdir(p)]
 
 # van las fotos subidas aca
 MEDIA_URL = '/media/'

@@ -33,6 +33,7 @@ class ProductoForm(forms.ModelForm):
             'opcion_hielo',
         ]
         widgets = {
+            'puntos_venta': forms.CheckboxSelectMultiple(),
             'nombre': forms.TextInput(
                 attrs={
                     'class': 'form-control',

@@ -64,8 +64,10 @@ class IntegracionSalonSterakTests(TestCase):
                       'pl-abrir', 'btn-accion-principal',
                       'data-salon-tool-open="mozos"',
                       'data-salon-tool-open="producto"',
-                      'data-salon-tool-open="catalogo"'):
-            self.assertIn(texto, html)
+                      'data-sf-admin-modal="menu"',
+                      'Menú y precios',
+                      reverse('pedidos:panel_menu_ventana')):
+            self.assertTrue(texto in html, f'Falta el marcador de Salón: {texto}')
 
     def test_panel_conserva_herramientas_rapidas(self):
         respuesta = self.client.get(reverse('pedidos:panel_control'))

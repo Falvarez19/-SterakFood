@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.templatetags.static import static
 from .models import MarcaNegocio
 
 class MarcaTests(TestCase):
@@ -61,7 +62,7 @@ class MarcaTests(TestCase):
     def test_logo_original_se_conserva_hasta_subir_otro(self):
         respuesta = self.cliente.get(reverse('marca:logo'))
         self.assertEqual(respuesta.status_code, 302)
-        self.assertIn('/static/img/logo.png', respuesta.url)
+        self.assertEqual(respuesta.url, static('img/logo.png'))
 
     def test_logo_se_guarda_y_lee_sin_archivos_media(self):
         import io

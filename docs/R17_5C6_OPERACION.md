@@ -1,0 +1,2 @@
+# R17.5C.6 — Configuración operativa compacta
+Separa editor de cuadros (nombre y número) del plano (forma, tamaño, posiciones y sillas), corrige coordenadas iniciales decimales rechazadas por el servidor, conserva IDs operativos y guardado central CAS. Mensaje visible al guardar y protección durante carga inicial. Sin nuevas migraciones, sin cambios a cobros o sincronización de ventas. Neon sigue siendo autoridad; si Render no responde, no se permiten cambios de plano. Comprobar visualmente y con datos de prueba antes del despliegue.

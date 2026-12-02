@@ -5,12 +5,12 @@ import decimal
 from pathlib import Path
 from types import SimpleNamespace
 
-src = (Path(__file__).resolve().parents[1] / 'src/desktop6e/web_shared_salon_6f12d.py').read_text()
+src = (Path(__file__).resolve().parents[1] / 'desktop6e/web_shared_salon_6f12d.py').read_text()
 module = ast.parse(src)
 nombres = {'_validar_cuentas', '_item_key', '_unidades', 'confirmar_cobro', 'ConflictoWeb'}
 nodos = [n for n in module.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in nombres]
 code = compile(ast.Module(body=nodos, type_ignores=[]), filename='protocol', mode='exec')
-ns = {'Decimal': decimal.Decimal, 'InvalidOperation': decimal.InvalidOperation, 'MAX_MESAS': 100, 'MAX_ITEMS': 250}
+ns = {'Decimal': decimal.Decimal, 'InvalidOperation': decimal.InvalidOperation, 'MAX_MESAS': 200, 'MAX_ITEMS': 250}
 exec(code, ns)
 
 def item(i,n=1,p=100):
@@ -40,7 +40,7 @@ assert ns['confirmar_cobro'](reg2,'2',{ns['_item_key'](item(2)):1})==6
 assert reg2.datos['2']['total']==0 and reg2.datos['2']['mozo_id'] is None
 assert reg2.datos['2']['items']==[]
 try:
-    ns['_validar_cuentas']({'101':cuenta})
+    ns['_validar_cuentas']({'201':cuenta})
     raise AssertionError('Aceptó una mesa inválida')
 except ValueError:
     pass

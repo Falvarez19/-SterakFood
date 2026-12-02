@@ -227,18 +227,28 @@ def apply_snapshot(link, snapshot, token):
         visual_fields = (
             'nombre','nombre_corto','subtitulo','color_principal','color_secundario',
             'color_acento','colores_personalizados','menu_fuente','menu_titulo_px',
-            'tema_sistema','tema_publico',  # STERAK_R16_APARIENCIA
+            'tema_sistema','tema_publico','tema_unificado',  # R17.5C.1
             'menu_producto_px','menu_descripcion_px','menu_precio_px','menu_color_fondo',
             'menu_color_boton','menu_portada_mime','menu_mostrar_portada',
             'menu_oscurecer','menu_tarjetas_iguales','menu_sombra_tarjetas',
             'menu_borde_px','menu_boton_estilo')
         if brand_data:
             brand, _ = MarcaNegocio.objects.get_or_create(pk=1)
+            # A pre-R17.5C.1 server has no mode field. Until it updates,
+            # unified clients use its public palette (the migration reference).
+            from marca.context_processors import TEMAS_VALIDOS
+            datos_visual = dict(brand_data)
+            if type(datos_visual.get('tema_unificado')) is not bool:
+                datos_visual.pop('tema_unificado', None)
+                if brand.tema_unificado and datos_visual.get('tema_publico') in TEMAS_VALIDOS:
+                    datos_visual['tema_sistema'] = datos_visual['tema_publico']
+            elif datos_visual.get('tema_publico_preferido') in TEMAS_VALIDOS:
+                datos_visual['tema_publico'] = datos_visual['tema_publico_preferido']
             for field in visual_fields:
-                if field in brand_data:
-                    if field in ('tema_sistema','tema_publico') and brand_data[field] not in ('clasico','azulado','crema','blanco'):
+                if field in datos_visual:
+                    if field in ('tema_sistema','tema_publico') and datos_visual[field] not in TEMAS_VALIDOS:
                         continue
-                    setattr(brand, field, brand_data[field])
+                    setattr(brand, field, datos_visual[field])
             for field, raw in brand_files.items():
                 setattr(brand, field, raw)
             brand.save()

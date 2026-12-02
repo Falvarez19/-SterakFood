@@ -64,7 +64,7 @@ def catalog(request):
     visual_fields = (
         'nombre','nombre_corto','subtitulo','color_principal','color_secundario',
         'color_acento','colores_personalizados','menu_fuente','menu_titulo_px',
-            'tema_sistema','tema_publico',  # STERAK_R16_APARIENCIA
+            'tema_sistema','tema_publico','tema_unificado',  # R17.5C.1
         'menu_producto_px','menu_descripcion_px','menu_precio_px',
         'menu_color_fondo','menu_color_boton','menu_portada_mime',
         'menu_mostrar_portada','menu_oscurecer','menu_tarjetas_iguales',
@@ -72,6 +72,12 @@ def catalog(request):
     )
     binary_fields = ('logo_png','logo_claro_png','menu_fondo_archivo','menu_portada_archivo')
     brand_data = {f: getattr(brand, f) for f in visual_fields} if brand else {}
+    # Old Desktop clients ignore the new flag. Send the effective public
+    # palette as before, plus the stored independent preference for new clients.
+    if brand:
+        brand_data['tema_publico_preferido'] = brand.tema_publico
+        if brand.tema_unificado:
+            brand_data['tema_publico'] = brand.tema_sistema
     brand_data['binarios'] = {f: hashlib.sha256(bytes(getattr(brand, f) or b'')).hexdigest() if brand and getattr(brand, f) else '' for f in binary_fields}
     config = Configuracion.objects.filter(pk=1).first()
     response = JsonResponse({

@@ -57,3 +57,28 @@ class PantallaDeConfiguracion(TestCase):
         r=self.client.post(self.url,data=json.dumps({'version':0,'modo':'plano','mesas':{}}),content_type='application/json')
         self.assertEqual(r.status_code,403)
         self.assertFalse(DistribucionSalon.objects.exists())
+
+    def test_guardar_nombre_en_cuadros_y_cambiar_a_plano(self):
+        antes=Pedido.objects.count()
+        data={'version':0,'modo':'cuadros','mesas':{
+            '__config__':{'cantidad':3,'modo':'cuadros','tema_menu':'oscuro'},
+            '1':{'x':5,'y':5,'forma':'redonda','numero_visible':10,'etiqueta':'VIP'},
+            '2':{'x':14,'y':5,'forma':'redonda','numero_visible':20,'etiqueta':'Terraza'},
+            '3':{'x':24,'y':5,'forma':'rectangular','numero_visible':30,'etiqueta':''}}}
+        r=self.client.post(self.url,json.dumps(data),content_type='application/json')
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json()['mesas']['1']['etiqueta'],'VIP')
+        data['version']=r.json()['version']
+        data['modo']='plano'
+        data['mesas']['__config__']['modo']='plano'
+        r=self.client.post(self.url,json.dumps(data),content_type='application/json')
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json()['modo'],'plano')
+        self.assertEqual(r.json()['mesas']['1']['numero_visible'],10)
+        self.assertEqual(Pedido.objects.count(),antes)
+
+    def test_editor_muestra_controles_para_cuadros(self):
+        r=self.client.get(reverse('pedidos:configuracion_operativa'))
+        self.assertContains(r,'data-sf-modo-editor="cuadros"')
+        self.assertContains(r,'Nombre opcional')
+        self.assertContains(r,'data-sf-solo-plano')

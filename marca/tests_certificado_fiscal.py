@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.urls import reverse
 from marca.arca_certificado_4g import _vigencia, inspeccionar_certificado
 
@@ -13,7 +13,7 @@ class CertificadoSimulado:
         self.not_valid_after_utc = termina
 
 
-class Certificado4GTests(SimpleTestCase):
+class Certificado4GTests(TestCase):
     def test_falta_p12(self):
         with patch.dict('os.environ', {'ARCA_P12_BASE64': ''}):
             self.assertEqual(inspeccionar_certificado()['estado'], 'pendiente')
@@ -48,7 +48,7 @@ class Certificado4GTests(SimpleTestCase):
         'disponible': True, 'estados': {'AppServer': 'OK', 'DbServer': 'OK', 'AuthServer': 'OK'}})
     @patch('marca.arca_diagnostico_4f.inspeccionar_certificado', return_value={
         'estado': 'pendiente', 'detalle': 'P12 pendiente'})
-    @patch.dict('os.environ', {'ARCA_ENV': 'homologacion', 'ARCA_CUIT': '', 'ARCA_P12_BASE64': '', 'ARCA_PUNTO_VENTA': ''})
+    @patch.dict('os.environ', {'ARCA_ENV': 'homologacion', 'ARCA_CUIT': '', 'ARCA_P12_BASE64': '', 'ARCA_PUNTO_VENTA': '', 'STERAK_ARCA_VAULT_KEY': ''})
     def test_4f_muestra_estado_certificado_sin_emitir(self, cert, dummy, owner):
         result = self.client.post(reverse('marca:arca_diagnosticar'))
         self.assertEqual(result.status_code, 200)

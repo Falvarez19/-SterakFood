@@ -10,7 +10,7 @@
 ## Validación local (PowerShell)
 
     python manage.py check --settings=SisPedidos.settings_desktop
-    python manage.py test pedidos.tests_r174_fotos pedidos.tests_r173_ventanas --settings=SisPedidos.settings_desktop --noinput
+    python manage.py test pedidos.tests_fotos pedidos.tests_editores_flotantes --settings=SisPedidos.settings_desktop --noinput
     python manage.py collectstatic --noinput --settings=SisPedidos.settings_desktop
     python manage.py optimizar_fotos_r174 --plan --settings=SisPedidos.settings_desktop
     python manage.py optimizar_fotos_r174 --apply --limit 5 --settings=SisPedidos.settings_desktop

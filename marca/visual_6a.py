@@ -16,10 +16,14 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 FONT_STACKS = {
     'original': None,
+    'editorial': '"Cambria", "Liberation Serif", Georgia, serif',
+    'bistro': '"Verdana", "DejaVu Sans", Arial, sans-serif',
+    'compacta': '"Arial Narrow", "Liberation Sans Narrow", "Roboto Condensed", Arial, sans-serif',
     'moderna': '"Trebuchet MS", "Segoe UI", Arial, sans-serif',
     'clasica': 'Georgia, "Times New Roman", serif',
     'elegante': '"Palatino Linotype", "Book Antiqua", Georgia, serif',
     'cursiva': '"Segoe Script", "Brush Script MT", cursive',
+    'caligrafica': '"Lucida Handwriting", "Snell Roundhand", "Apple Chancery", "URW Chancery L", "Brush Script MT", cursive',
     'suave': '"Segoe UI", "Century Gothic", sans-serif',
 }
 HEX6 = re.compile(r'^#[0-9a-fA-F]{6}$')
@@ -89,12 +93,18 @@ def cambios_visuales(request, registro):
     """Devuelve cambios validados; la vista los guarda junto a la identidad existente."""
     changes = {}
     # STERAK_R16_APARIENCIA: validar ambos temas en el formulario del propietario.
+    from .context_processors import TEMAS_VALIDOS
     for field in ('tema_sistema', 'tema_publico'):
         value = request.POST.get(field)
         if value is not None:
-            if value not in ('clasico', 'azulado', 'crema', 'blanco'):
+            if value not in TEMAS_VALIDOS:
                 raise ValueError('Elegí un tema válido.')
             changes[field] = value
+    modo_tema = request.POST.get('tema_publico_modo')
+    if modo_tema is not None:
+        if modo_tema not in ('general', 'personalizado'):
+            raise ValueError('Elegí un modo de tema válido.')
+        changes['tema_unificado'] = modo_tema == 'general'
     nombre = request.POST.get('menu_fuente')
     if nombre is not None:
         if nombre not in FONT_STACKS:

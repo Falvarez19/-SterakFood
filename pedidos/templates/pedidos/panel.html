@@ -2,6 +2,7 @@
 {% load static %}
 <!-- STERAKFOOD_6F4_HERRAMIENTAS -->
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=26a3217c5f57">
 {% endblock %}
 {% block title %}Panel | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}
@@ -20,7 +21,7 @@
     preload="auto"
 ></audio>
 <div
-    class="container dash-container sf-dash-panel"
+    class="container dash-container sf-dash-panel sf175c-dashboard"
 >
 
     <h1 class="panel-titulo-principal">
@@ -552,45 +553,44 @@
     {% include 'pedidos/_cuentas_panel.html' %}
 
     <!-- # TAB HERRAMIENTAS: mantiene ID tab-config por compatibilidad -->
-    <div id="tab-config" class="tab-content">
+    <div id="tab-config" class="tab-content sf175c-config" data-sf68-listo="1">
         <section id="sm-herramientas-central" class="sm-herramientas-central" aria-labelledby="sm-herramientas-title">
             <div class="sm-herramientas-central__titulo">
                 <div>
-                    <span class="categoria-kicker">ADMINISTRACIÓN CENTRALIZADA</span>
-                    <h2 id="sm-herramientas-title">⚙ Herramientas</h2>
-                    <p>Todo en un lugar, sin salir del panel. También disponible desde el desplegable de Mesas, sin abrir pestañas nuevas.</p>
+                    <h2 id="sm-herramientas-title">Herramientas</h2>
+                    <p>Administrá tu negocio desde un solo lugar.</p>
                 </div>
                 <a class="sm-herramientas-central__volver" href="{% url 'pedidos:salon' %}">← Volver a Mesas</a>
             </div>
             <div class="sm-herramientas-central__grid">
                 <button type="button" data-salon-tool-open="catalogo" aria-controls="salon-tool-dialog-catalogo" aria-haspopup="dialog">
-                    <b>💲 Precios del salón</b><small>Buscar códigos, actualizar precios y productos</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6" transform="translate(0 -1) scale(1 .9)"/></svg></span><span>Precios del salón</span></b><small>Buscar códigos, actualizar precios y productos</small>
                 </button>
                 <button type="button" data-salon-tool-open="mozos" aria-controls="salon-tool-dialog-mozos" aria-haspopup="dialog">
-                    <b>👥 Mozos</b><small>Agregar y administrar personal del turno</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2"/></svg></span><span>Mozos</span></b><small>Agregar y administrar personal del turno</small>
                 </button>
                 <button type="button" data-salon-tool-open="importar" aria-controls="salon-tool-dialog-importar" aria-haspopup="dialog">
-                    <b>📋 Importar códigos</b><small>Importar catálogo CSV del POS anterior</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span>Importar códigos</span></b><small>Importar catálogo CSV del POS anterior</small>
                 </button>
-                {# SF_6F12B_MENU_EQUIPOS #}{% if not sm_local_mode %}<a href="{% url 'desktop6c:equipos' %}"><b>Computadoras</b><small>Agregar cajas con código temporal</small></a>{% endif %}
-                <a href="{% url 'pedidos:impresoras_unificadas' %}">
-                    <b>🖨 Impresoras</b><small>Caja, cocina, barra y vinculación de esta PC</small>
+                {# SF_6F12B_MENU_EQUIPOS #}{% if not sm_local_mode %}<a href="{% url 'desktop6c:equipos' %}"><b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></svg></span><span>Computadoras</span></b><small>Agregar cajas con código temporal</small></a>{% endif %}
+                <a id="sm-impresoras-panel" href="{% url 'pedidos:impresoras_unificadas' %}">
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M7 14h10v7H7zM18 11h.01"/></svg></span><span>Impresoras</span></b><small>Destinos, conexiones y pruebas</small>
                 </a>
                 <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu">
-                    <b>🍔 Menú web</b><small>Precios y productos del menú QR</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg></span><span>Menú web</span></b><small>Precios y productos del menú QR</small>
                 </a>
                 <a href="{% url 'pedidos:fiscal_preparacion' %}">
-                    <b>🧾 Preparación fiscal</b><small>Solo borradores, sin emitir comprobantes</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l2 2 2-2 3 2 3-2 2 2 2-2v18l-2-2-2 2-3-2-3 2-2-2-2 2zM8 9h8M8 13h8M8 17h4"/></svg></span><span>Preparación fiscal</span></b><small>Solo borradores, sin emitir comprobantes</small>
                 </a>
                 {# Paso 4A: configuración rápida del funcionamiento por cliente. #}
                 <a href="{% url 'pedidos:configuracion_operativa' %}">
-                    <b>Operación del restaurante</b><small>Mesas visibles y mozos</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span>Operación del restaurante</span></b><small>Mesas visibles y mozos</small>
                 </a>
                 <a href="{% url 'marca:configurar' %}">
-                    <b>🎨 Mi negocio</b><small>Cambiar nombre, logos y paleta de colores</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l2-6h14l2 6v10H3zM3 10h18M9 20v-6h6v6"/></svg></span><span>Mi negocio</span></b><small>Cambiar nombre, logos y paleta de colores</small>
                 </a>
                 <a href="#sm-ajustes-sistema">
-                    <b>⚙ Ajustes del sistema</b><small>Pedidos online, descuentos y funciones activas</small>
+                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg></span><span>Ajustes del sistema</span></b><small>Pedidos online, descuentos y funciones activas</small>
                 </a>
             </div>
             <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
@@ -733,20 +733,13 @@
             <form id="config-csrf-form" hidden>{% csrf_token %}</form>
             <div class="config-sistema__header">
                 <div>
-                    <span class="categoria-kicker">AJUSTES GENERALES</span>
                     <h2>Funciones del sistema</h2>
-                    <p>Activá o desactivá las funciones más usadas sin tocar código.</p>
+                    <p>Configurá las funciones de uso diario.</p>
                 </div>
                 <span id="config-estado-guardado" class="config-guardado" aria-live="polite"></span>
             </div>
 
-            <!-- sf69r2-unificado: acceso unico Web/Desktop; sin modal duplicado -->
-            <div id="sm-impresoras-panel" class="sm-impresoras sf69r2-unificado">
-              <a href="{% url 'pedidos:impresoras_unificadas' %}" class="sm-impresoras__btn sm-impresoras__btn--principal">Abrir impresoras</a>
-              <small>Caja, cocina y barra en una sola pantalla.</small>
-            </div>
-
-            <div class="config-ayuda-v2">
+            <details class="sf175c-help"><summary>Información sobre pedidos y descuentos</summary><div class="config-ayuda-v2">
                 <div>
                     <strong>🟢 Pedidos online</strong>
                     <span>Activa o pausa el menú público.</span>
@@ -759,10 +752,11 @@
                     <strong>🔒 Solo control manual</strong>
                     <span>Cerrar la pestaña o quedarse sin internet no pausa ni cancela pedidos.</span>
                 </div>
-            </div>
+            </div></details>
 
+            <div class="sf175c-settings-grid">
             <div class="config-grupo">
-                <h3>🛒 Ventas</h3>
+                <h3>Ventas</h3>
                 {% if sm_local_mode %}
                 <p>🖥️ Este panel es LOCAL. Para pausar o activar pedidos por celular, ingresá al panel público de Render con internet o datos móviles. El estado local no controla la web.</p>
                 {% else %}
@@ -787,12 +781,12 @@
             </div>
 
             <div class="config-grupo">
-                <h3>🛡️ Pedidos sin cierre automático</h3>
+                <h3>Pedidos sin cierre automático</h3>
                 <p>La web pública mantiene el estado de pedidos que elegiste manualmente. Si no hay internet en el buffet, los pedidos web pueden seguir entrando a Render y no serán visibles localmente hasta volver la conexión. Los pedidos ya creados no se cancelan al pausar.</p>
             </div>
 
             <div class="config-grupo">
-                <h3>🍔 Menú público</h3>
+                <h3>Menú público</h3>
                 <label class="config-fila">
                     <span><strong>Mostrar promociones</strong><small>Muestra u oculta el bloque completo de Promos.</small></span>
                     <input type="checkbox" data-config-campo="mostrar_promociones" {% if configuracion.mostrar_promociones %}checked{% endif %}>
@@ -882,7 +876,7 @@
 
 
 <div class="config-grupo">
-                <h3>💬 Clientes</h3>
+                <h3>Clientes</h3>
                 <label class="config-fila">
                     <span><strong>Opiniones privadas</strong><small>Muestra u oculta el formulario de comentarios privados.</small></span>
                     <input type="checkbox" data-config-campo="mostrar_opiniones" {% if configuracion.mostrar_opiniones %}checked{% endif %}>
@@ -897,12 +891,13 @@
             </div>
 
             <div class="config-grupo">
-                <h3>🍽️ Salón</h3>
+                <h3>Salón</h3>
                 <label class="config-fila">
                     <span><strong>Módulo Salón / Mesas</strong><small>Oculta el Salón POS del panel y bloquea el acceso directo.</small></span>
                     <input type="checkbox" data-config-campo="salon_habilitado" {% if configuracion.salon_habilitado %}checked{% endif %}>
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
+            </div>
             </div>
         </section>
     </div>
@@ -961,13 +956,15 @@
             >
             </div>
             <button
-                onclick="confirmarCierreYLimpiar()"
+                type="button"
+                data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
+                onclick="confirmarCierreYLimpiar(this)"
                 class="btn-pagar-block"
                 style="
                     background-color: var(--error);
                 "
             >
-                🗑️ CERRAR TURNO Y LIMPIAR TODO
+                CERRAR TURNO Y REINICIAR HISTORIAL
             </button>
         </div>
     </div>
