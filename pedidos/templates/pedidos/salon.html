@@ -61,8 +61,10 @@
 
         <div>
 
-            <h1>Control de Salón</h1>
-            <span id="sf-estado-enlace" class="sf-estado-enlace" role="status" aria-live="polite">● Consultando enlace...</span>
+            <div class="sf-salon-titulo">
+                <h1>Control de Salón</h1>
+                <span id="sf-estado-enlace" class="sf-estado-enlace" role="status" aria-live="polite" data-estado="pendiente" tabindex="0" title="Consultando conexión" aria-label="Consultando conexión">…</span>
+            </div>
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             {% if sf12e_desktop %}<p style="color:#ff9b43;font-weight:700">MESAS COMPARTIDAS · Cobros segun autorizacion de esta caja</p>{% endif %}
