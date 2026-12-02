@@ -34,3 +34,11 @@ class VentanaMenuR173Tests(TestCase):
         r = self.client.get(self.url, {'modo':'precios','catalogo':'salon','sf_modal':'1'})
         self.assertContains(r, 'Interno R173')
         self.assertNotContains(r, 'Cafe visible R173')
+
+    def test_editor_columnas_compactas(self):
+        self.autenticar()
+        r = self.client.get(self.url, {'sf_modal':'1'})
+        self.assertContains(r, 'sf175c4-columnas')
+        self.assertContains(r, 'role="switch"')
+        self.assertContains(r, 'Guardar precio de Cafe visible R173')
+        self.assertContains(r, 'editor_r175c3.css')

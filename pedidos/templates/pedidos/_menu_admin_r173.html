@@ -16,7 +16,7 @@
                     <span aria-hidden="true">⌕</span>
                     <input type="search" id="buscador-menu-admin" placeholder="Buscar por nombre, código o categoría..." autocomplete="off">
                 </div>
-                <div class="menu-admin-ayuda">Buscá por nombre, código o categoría. Enter guarda el precio.</div>
+                <div class="menu-admin-ayuda">Enter guarda el precio.</div>
             </div>
         </div>
 
@@ -29,6 +29,7 @@
                         <span class="menu-admin-categoria__cantidad">{{ categoria.list|length }} producto{{ categoria.list|length|pluralize }}</span>
                     </summary>
                     <div class="menu-admin-lista">
+                        <div class="sf175c4-columnas" aria-hidden="true"><span>Producto</span><span class="sf175c4-col-precio">Precio ($)</span><span class="sf175c4-col-puestos">Mostradores</span><span class="sf175c4-col-acciones"><span>Activo</span><span>Acciones</span></span></div>
                         {% for producto in categoria.list %}
                             <article
                                 class="fila-producto-menu menu-admin-producto {% if not producto.disponible %}is-pausado{% endif %}"
@@ -50,12 +51,11 @@
                                         {% endif %}
                                     </div>
                                     <h4>{{ producto.nombre }}</h4>
-                                    <div class="menu-admin-producto__meta">
+                                    <div class="menu-admin-producto__meta"{% if not producto.orden and not producto.codigo_rapido %} hidden{% endif %}>
                                         {% if producto.orden %}<span>Orden {{ producto.orden }}</span>{% endif %}
                                         {% if producto.codigo_rapido %}
                                             <span>Código: <strong>{{ producto.codigo_rapido }}</strong></span>
                                         {% endif %}
-                                        <span>{{ producto.categoria.nombre }}</span>
                                     </div>
                                     </div>
                                 </div>
@@ -80,7 +80,7 @@
                                                 required
                                             >
                                         </div>
-                                        <button type="submit">OK</button>
+                                        <button type="submit" title="Guardar precio" aria-label="Guardar precio de {{ producto.nombre }}">OK</button>
                                     </form>
                                 </div>
 
