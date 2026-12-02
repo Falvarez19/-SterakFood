@@ -42,3 +42,13 @@ class VentanaMenuR173Tests(TestCase):
         self.assertContains(r, 'role="switch"')
         self.assertContains(r, 'Guardar precio de Cafe visible R173')
         self.assertContains(r, 'editores.css')
+
+
+    def test_un_editor_con_dos_vistas(self):
+        self.autenticar()
+        for modo in ('', 'precios'):
+            r = self.client.get(self.url, {'modo': modo, 'catalogo': 'salon', 'sf_modal': '1'})
+            self.assertContains(r, 'Menú y precios')
+            self.assertContains(r, 'Edición completa')
+            self.assertContains(r, 'Solo precios')
+            self.assertContains(r, 'modo=precios&catalogo=salon')
