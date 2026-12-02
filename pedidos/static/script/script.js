@@ -1495,6 +1495,9 @@ function cambiarDisponibilidadAjax(event, el) {
             }
         }
         el.innerText = data.disponible ? '⏸ Pausar' : '▶ Activar';
+        if (el.getAttribute('role') === 'switch') el.setAttribute('aria-checked', String(Boolean(data.disponible)));
+        const editor = fila?.querySelector('.menu-admin-btn--editar');
+        if (editor) editor.dataset.disponible = data.disponible ? '1' : '0';
         if (el.classList.contains('menu-admin-btn')) {
             el.classList.toggle('is-pausar', data.disponible);
             el.classList.toggle('is-activar', !data.disponible);
@@ -1807,7 +1810,8 @@ function abrirEditorProducto(boton) {
     form.dataset.modo = 'editar';
     document.getElementById('editor-producto-titulo').textContent = 'Editar producto';
     const botonGuardarEditor = document.getElementById('btn-guardar-editor-producto');
-    if (botonGuardarEditor) botonGuardarEditor.textContent = '💾 Guardar cambios';
+    if (botonGuardarEditor) botonGuardarEditor.textContent = 'Guardar cambios';
+    const seguir = document.getElementById('sf175c3-guardar-seguir'); if (seguir) seguir.hidden = true;
     document.getElementById('editor-nombre').value = boton.dataset.nombre || '';
     document.getElementById('editor-codigo').value = boton.dataset.codigo || '';
     const editorCategoria = document.getElementById('editor-categoria');
@@ -1903,7 +1907,8 @@ function abrirNuevoProducto() {
     form.dataset.modo = 'nuevo';
     document.getElementById('editor-producto-titulo').textContent = 'Agregar producto';
     const guardar = document.getElementById('btn-guardar-editor-producto');
-    if (guardar) guardar.textContent = '💾 Guardar y agregar otro';
+    if (guardar) guardar.textContent = 'Guardar';
+    const seguir = document.getElementById('sf175c3-guardar-seguir'); if (seguir) seguir.hidden = false;
     document.querySelectorAll('#editor-puntos-venta input[name="puntos_venta"]').forEach(el => {el.checked = false;});
     const imagen = document.getElementById('editor-imagen');
     if (imagen) imagen.value = '';
@@ -1919,6 +1924,9 @@ function guardarEditorProducto(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const boton = document.getElementById('btn-guardar-editor-producto');
+    const seguir = document.getElementById('sf175c3-guardar-seguir');
+    const continuar = event.submitter === seguir;
+    if (boton?.disabled) return;
     const puntosMarcados = form.querySelectorAll('input[name="puntos_venta"]:checked');
 
     if (!puntosMarcados.length) {
@@ -1936,7 +1944,8 @@ function guardarEditorProducto(event) {
     const textoOriginal = boton ? boton.innerHTML : '';
     if (boton) {
         boton.disabled = true;
-        boton.innerHTML = '⏳ Guardando...';
+        boton.innerHTML = 'Guardando...';
+        if (seguir) seguir.disabled = true;
     }
 
     fetch(form.action, {
@@ -1960,13 +1969,13 @@ function guardarEditorProducto(event) {
             // El POST ya fue exitoso: no pedir reenvío ni informar falso fallo de guardado.
             aviso = 'Guardado. No se pudo actualizar la lista; revisala después.';
         }
-        if (form.dataset.modo === 'nuevo') {
+        if (form.dataset.modo === 'nuevo' && continuar) {
             form.reset();
             document.getElementById('editor-imagen').value = '';
             actualizarPreviewEditorProducto('');
             actualizarAvisoCategoriaSalon();
             document.getElementById('editor-nombre').focus({preventScroll:true});
-        }
+        } else { cerrarEditorProducto(); }
         mensajeMenuGuardado(aviso, 'success');
     })
     .catch(error => {
@@ -1984,10 +1993,14 @@ function guardarEditorProducto(event) {
             boton.disabled = false;
             boton.innerHTML = textoOriginal;
         }
+        if (seguir) seguir.disabled = false;
     });
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    const preview = document.getElementById('sf175c3-image-preview');
+    const archivo = document.querySelector('.sf175c3-product-page input[type=file][name=imagen]');
+    if (preview && archivo) { let url; const original = preview.getAttribute('src'); archivo.addEventListener('change', () => { if (url) URL.revokeObjectURL(url); url = archivo.files?.[0] ? URL.createObjectURL(archivo.files[0]) : null; if (url || original) { preview.src = url || original; preview.hidden = false; } else { preview.removeAttribute('src'); preview.hidden = true; } }); window.addEventListener('pagehide', () => { if (url) URL.revokeObjectURL(url); }); }
     const buscador = document.getElementById('buscador-menu-admin');
     if (buscador) {
         buscador.addEventListener('input', aplicarFiltrosMenuAdmin);

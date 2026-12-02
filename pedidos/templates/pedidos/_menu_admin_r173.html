@@ -1,5 +1,6 @@
+{% load sf_fotos_r174 %}
     <!-- # TAB MENÚ -->
-    <div id="tab-menu" class="tab-content">
+    <div id="tab-menu" class="tab-content sf175c3-menu">
         <div class="menu-admin-toolbar">
             <div class="menu-admin-toolbar__fila">
                 <div class="menu-admin-filtros" id="filtros-menu-admin">
@@ -8,14 +9,14 @@
                         <button type="button" class="menu-admin-filtro btn-filtro-menu" data-puesto="{{ puesto.id }}" onclick="filtrarMenu('{{ puesto.id }}', this)">{{ puesto.nombre }}</button>
                     {% endfor %}
                 </div>
-                <button type="button" class="menu-admin-nuevo" onclick="abrirNuevoProducto()" data-url-nuevo="{% url 'pedidos:agregar_producto' %}">+ NUEVO PRODUCTO</button>
+                <button type="button" class="menu-admin-nuevo" onclick="abrirNuevoProducto()" data-url-nuevo="{% url 'pedidos:agregar_producto' %}">+ Agregar producto</button>
             </div>
             <div class="menu-admin-toolbar__fila menu-admin-toolbar__fila--busqueda">
                 <div class="menu-admin-buscador">
                     <span aria-hidden="true">⌕</span>
                     <input type="search" id="buscador-menu-admin" placeholder="Buscar por nombre, código o categoría..." autocomplete="off">
                 </div>
-                <div class="menu-admin-ayuda">Editá precio, categoría, código, disponibilidad, promos y opciones sin salir del panel.</div>
+                <div class="menu-admin-ayuda">Buscá por nombre, código o categoría. Enter guarda el precio.</div>
             </div>
         </div>
 
@@ -35,6 +36,8 @@
                                 data-busqueda="{{ producto.nombre|default:'' }} {{ producto.codigo_rapido|default:'' }} {{ producto.categoria.nombre|default:'' }}"
                             >
                                 <div class="menu-admin-producto__principal">
+                                    <div class="sf175c3-thumb" aria-hidden="true">{% if producto.imagen %}<img src="{{ producto.imagen|foto_320 }}" alt="" loading="lazy" decoding="async" width="40" height="40">{% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 3v8m4-8v8M4 7h4m-2 4v10M15 3c-2 3-2 7 0 9h3v9m0-18v9"/></svg>{% endif %}</div>
+                                    <div class="sf175c3-product-info">
                                     <div class="menu-admin-producto__badges">
                                         <span class="menu-admin-estado {% if producto.disponible %}is-activo{% else %}is-pausado{% endif %}">
                                             {% if producto.disponible %}● ACTIVO{% else %}● PAUSADO{% endif %}
@@ -48,18 +51,17 @@
                                     </div>
                                     <h4>{{ producto.nombre }}</h4>
                                     <div class="menu-admin-producto__meta">
-                                        <span>Orden: <strong>{{ producto.orden }}</strong></span>
+                                        {% if producto.orden %}<span>Orden {{ producto.orden }}</span>{% endif %}
                                         {% if producto.codigo_rapido %}
                                             <span>Código: <strong>{{ producto.codigo_rapido }}</strong></span>
-                                        {% else %}
-                                            <span>Código: <strong>—</strong></span>
                                         {% endif %}
-                                        <span>Categoría: <strong>{{ producto.categoria.nombre }}</strong></span>
+                                        <span>{{ producto.categoria.nombre }}</span>
+                                    </div>
                                     </div>
                                 </div>
 
                                 <div class="menu-admin-producto__precio">
-                                    <small>PRECIO RÁPIDO</small>
+                                    <small>Precio</small>
                                     <form
                                         class="menu-admin-precio-form"
                                         action="{% url 'pedidos:editar_precio' producto.id %}"
@@ -83,7 +85,7 @@
                                 </div>
 
                                 <div class="menu-admin-producto__puestos">
-                                    <small>MOSTRADORES</small>
+                                    <small>Mostradores</small>
                                     <div class="menu-admin-puestos-lista">
                                         {% for puesto in producto.puntos_venta.all %}
                                             <span>{{ puesto.nombre }}</span>
@@ -97,7 +99,7 @@
                                     <a
                                         href="{% url 'pedidos:cambiar_disponibilidad' producto.id %}"
                                         class="menu-admin-btn menu-admin-btn--estado {% if producto.disponible %}is-pausar{% else %}is-activar{% endif %}"
-                                        onclick="cambiarDisponibilidadAjax(event, this)"
+                                        onclick="cambiarDisponibilidadAjax(event, this)" role="switch" aria-checked="{% if producto.disponible %}true{% else %}false{% endif %}" aria-label="Disponibilidad de {{ producto.nombre }}"
                                     >
                                         {% if producto.disponible %}⏸ Pausar{% else %}▶ Activar{% endif %}
                                     </a>
@@ -124,7 +126,7 @@
                                         data-hielo="{{ producto.opcion_hielo|default:''|escape }}"
                                         data-imagen="{% if producto.imagen %}{{ producto.imagen.url }}{% endif %}"
                                     >
-                                        ✏️ Editar
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/></svg> Editar
                                     </button>
                                     <a
                                         href="{% url 'pedidos:eliminar_producto' producto.id %}"
@@ -132,7 +134,7 @@
                                         onclick="eliminarProductoAjax(event, this)"
                                         title="Eliminar producto"
                                     >
-                                        🗑
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>
                                     </a>
                                 </div>
                             </article>
@@ -147,7 +149,7 @@
     </div>
 
     <!-- # MODAL EDITOR DE PRODUCTO -->
-    <div id="modal-editor-producto" class="menu-editor-modal" aria-hidden="true">
+    <div id="modal-editor-producto" class="menu-editor-modal sf175c3-editor" aria-hidden="true">
         <div class="menu-editor-modal__overlay" onclick="cerrarEditorProducto()"></div>
         <section class="menu-editor-modal__panel" role="dialog" aria-modal="true" aria-labelledby="editor-producto-titulo">
             <div class="menu-editor-modal__header">
@@ -280,7 +282,8 @@
 
                 <div class="menu-editor-modal__footer">
                     <button type="button" class="menu-editor-cancelar" onclick="cerrarEditorProducto()">Cancelar</button>
-                    <button type="submit" class="menu-editor-guardar" id="btn-guardar-editor-producto">💾 Guardar cambios</button>
+                    <button type="submit" class="menu-editor-cancelar" id="sf175c3-guardar-seguir" hidden>Guardar y seguir</button>
+                    <button type="submit" class="menu-editor-guardar" id="btn-guardar-editor-producto">Guardar</button>
                 </div>
             </form>
         </section>

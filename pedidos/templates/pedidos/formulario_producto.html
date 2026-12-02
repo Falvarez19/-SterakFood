@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container dash-container producto-form-page">
+<div class="container dash-container producto-form-page sf175c3-product-page">
     <div class="producto-form-card">
         <div class="producto-form-header">
             <div>
@@ -40,7 +40,7 @@
 
             <div class="producto-form-grid">
                 <section class="producto-form-seccion">
-                    <h3>Datos principales</h3>
+                    <h3>Datos básicos</h3>
 
                     <label class="producto-form-campo">
                         <span>Nombre</span>
@@ -80,15 +80,13 @@
 
                     <label class="producto-form-campo">
                         <span>Imagen</span>
-                        {% if producto.imagen %}
-                            <img src="{{ producto.imagen.url }}" alt="Imagen actual" class="producto-form-imagen-actual">
-                        {% endif %}
+                        <img {% if producto.imagen %}src="{{ producto.imagen.url }}"{% else %}hidden{% endif %} alt="Vista previa del producto" class="producto-form-imagen-actual" id="sf175c3-image-preview">
                         {{ form.imagen }}
                     </label>
                 </section>
 
                 <section class="producto-form-seccion">
-                    <h3>Estado y venta</h3>
+                    <h3>Disponibilidad y venta</h3>
 
                     <div class="producto-form-switches">
                         <label class="producto-form-switch">
@@ -118,11 +116,8 @@
                     </div>
                 </section>
 
-                <section class="producto-form-seccion producto-form-seccion--personalizacion">
-                    <div class="producto-form-seccion-titulo">
-                        <h3>Personalización</h3>
-                        <small>Opcional</small>
-                    </div>
+                <details class="producto-form-seccion producto-form-seccion--personalizacion"{% if form.errors or producto %} open{% endif %}>
+                    <summary class="producto-form-seccion-titulo"><strong>Opciones del producto</strong><small>Opcional · desplegar</small></summary>
                     <p class="producto-form-ayuda">Separá las opciones con comas. Ej: Papas, Ensalada.</p>
 
                     <label class="producto-form-campo">
@@ -153,13 +148,13 @@
                         <span>Opción de hielo</span>
                         {{ form.opcion_hielo }}
                     </label>
-                </section>
+                </details>
             </div>
 
             <div class="producto-form-footer">
                 {% if request.GET.embed == '1' %}<button type="button" class="producto-form-btn producto-form-btn--cancelar" id="sf-r173-cerrar-producto">Cancelar</button>{% else %}<a href="{% url 'pedidos:panel_control' %}" class="producto-form-btn producto-form-btn--cancelar">Cancelar</a>{% endif %}
                 <button type="submit" class="producto-form-btn producto-form-btn--guardar">
-                    {% if producto %}💾 Guardar cambios{% else %}💾 Guardar y cargar otro{% endif %}
+                    {% if producto %}Guardar cambios{% else %}Guardar y cargar otro{% endif %}
                 </button>
             </div>
         </form>
