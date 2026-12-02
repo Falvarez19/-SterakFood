@@ -1,6 +1,8 @@
 from django.test import TestCase
 from django.urls import reverse
-from .models import Categoria, Producto
+from .models import Categoria, Producto, PuntoVenta
+from .forms import ProductoForm
+from django import forms
 
 class VentanaMenuR173Tests(TestCase):
     def setUp(self):
@@ -52,3 +54,24 @@ class VentanaMenuR173Tests(TestCase):
             self.assertContains(r, 'Edición completa')
             self.assertContains(r, 'Solo precios')
             self.assertContains(r, 'modo=precios&catalogo=salon')
+
+    def test_puntos_venta_casillas_y_guardado_multiple(self):
+        a = PuntoVenta.objects.create(nombre='Buffet', slug='buffet-test', telefono='')
+        b = PuntoVenta.objects.create(nombre='Barra', slug='barra-test', telefono='')
+        self.assertIsInstance(ProductoForm().fields['puntos_venta'].widget, forms.CheckboxSelectMultiple)
+        self.autenticar()
+        r = self.client.get(reverse('pedidos:agregar_producto'), {'embed': '1'})
+        self.assertContains(r, 'class="sf-puesto-check"', count=2)
+        self.assertContains(r, 'name="puntos_venta"', count=2)
+        datos = {'nombre': 'Producto de prueba', 'categoria': self.web.pk,
+                 'puntos_venta': [a.pk, b.pk], 'precio': '1200.00',
+                 'orden': 0, 'disponible': True}
+        form = ProductoForm(datos)
+        self.assertTrue(form.is_valid(), form.errors)
+        producto = form.save()
+        self.assertEqual(set(producto.puntos_venta.values_list('pk', flat=True)), {a.pk, b.pk})
+        datos['puntos_venta'] = [b.pk]
+        editado = ProductoForm(datos, instance=producto)
+        self.assertTrue(editado.is_valid(), editado.errors)
+        editado.save()
+        self.assertEqual(list(producto.puntos_venta.values_list('pk', flat=True)), [b.pk])
