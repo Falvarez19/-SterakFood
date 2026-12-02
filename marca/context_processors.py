@@ -47,6 +47,13 @@ def marca_context(request):
     publico = bool(match and match.namespace == 'pedidos' and match.url_name in (
         'bienvenida', 'inicio', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
     tema = tema_efectivo(marca, publico)
-    return {'marca': marca, 'restaurant_name': marca['nombre'],
-            'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
-            'sf_tema_publico': publico}
+    contexto = {'marca': marca, 'restaurant_name': marca['nombre'],
+                'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
+                'sf_tema_publico': publico}
+    if publico and match.url_name == 'inicio':
+        from .wifi_invitados import wifi_publica
+        try:
+            contexto['wifi_clientes'] = wifi_publica()
+        except (OperationalError, ProgrammingError):
+            contexto['wifi_clientes'] = None
+    return contexto
