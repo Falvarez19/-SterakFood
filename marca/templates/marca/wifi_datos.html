@@ -1,0 +1,17 @@
+<div class="sf-wifi-datos">
+  <p>Elegí esta red en los ajustes Wi-Fi de tu celular.</p>
+  <label>Red
+    <input type="text" readonly value="{{ wifi_clientes.ssid }}" autocomplete="off">
+  </label>
+  {% if wifi_clientes.seguridad == 'WPA' %}
+  <label>Contraseña de invitados
+    <div class="sf-wifi-clave">
+      <input type="text" readonly value="{{ wifi_clientes.clave }}" autocomplete="off" data-wifi-clave>
+      <button type="button" class="sf-wifi-boton" data-wifi-copy>Copiar</button>
+    </div>
+  </label>
+  {% else %}<p>Red sin contraseña.</p>{% endif %}
+  <p class="sf-wifi-estado" role="status" data-wifi-status></p>
+  <img class="sf-wifi-qr" {% if wifi_modal %}data-wifi-src="{% url 'marca:wifi_qr' %}"{% else %}src="{% url 'marca:wifi_qr' %}"{% endif %} alt="QR para conectarse a la red Wi-Fi de invitados" width="216" height="216">
+  <small>Escaneá el QR desde otro dispositivo o usá la contraseña en los ajustes del mismo celular. La conexión la confirma tu teléfono.</small>
+</div>

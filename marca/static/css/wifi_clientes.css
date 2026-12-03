@@ -1,0 +1,22 @@
+.sf-wifi-trigger,.sf-wifi-boton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;box-sizing:border-box;padding:8px 14px;border:1px solid var(--borde,#58616c);border-radius:9px;background:var(--card-bg,#fff);color:var(--text-color,#222);font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
+.sf-wifi-trigger{margin-top:12px}
+.sf-wifi-trigger svg{flex-shrink:0}
+.sf-wifi-dialog{box-sizing:border-box;width:min(420px,calc(100% - 28px));max-height:calc(100dvh - 28px);margin:auto;padding:18px;border:1px solid var(--borde,#58616c);border-radius:15px;background:var(--card-bg,#fff);color:var(--text-color,#222);overflow:auto;box-shadow:0 14px 44px #0005}
+.sf-wifi-dialog::backdrop{background:#0009}
+.sf-wifi-cabecera{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.sf-wifi-cabecera h2{font-size:1.15rem;margin:0;color:inherit}
+.sf-wifi-datos{display:grid;gap:10px;color:inherit}
+.sf-wifi-datos p,.sf-wifi-datos small{margin:0;color:inherit;line-height:1.4}
+.sf-wifi-datos label,.sf-wifi-config label{display:grid;gap:5px;font-size:.9rem;font-weight:600;color:inherit}
+.sf-wifi-datos input,.sf-wifi-config input:not([type=checkbox]),.sf-wifi-config select{box-sizing:border-box;width:100%;min-width:0;padding:9px 10px;border:1px solid var(--borde,#58616c);border-radius:7px;background:var(--bg-color,#fff);color:var(--text-color,#222);font:inherit}
+.sf-wifi-clave{display:flex;gap:6px;align-items:center}
+.sf-wifi-clave input{flex:1}
+.sf-wifi-qr{display:block;width:min(216px,100%);height:auto;aspect-ratio:1;object-fit:contain;margin:0 auto;background:white;border:5px solid white;border-radius:8px;box-sizing:border-box}
+.sf-wifi-estado:empty{display:none}
+.sf-wifi-page{max-width:540px;margin:20px auto;padding:18px;border:1px solid var(--borde,#58616c);border-radius:12px;background:var(--card-bg,#fff);color:var(--text-color,#222)}
+.sf-wifi-config{display:grid;gap:14px}
+.sf-wifi-config .sf-wifi-check{display:flex;align-items:center;gap:8px}
+.sf-wifi-config .sf-wifi-check input{width:18px;height:18px;accent-color:var(--naranja-sterak,#ff6600)}
+.sf-wifi-config .errorlist{color:#df6a6a}
+.sf-wifi-page a{color:inherit}
+.sf-wifi-boton:focus-visible,.sf-wifi-trigger:focus-visible{outline:2px solid currentColor;outline-offset:2px}

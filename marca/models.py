@@ -111,3 +111,14 @@ class ArcaEnsayoFacturaC(models.Model):
                                     name='sterak_5h_numero_c_unico'),
         ]
 
+
+# R17.7: red pública independiente del catálogo, la marca sincronizada y ARCA.
+class WifiInvitados(models.Model):
+    habilitado = models.BooleanField(default=False)
+    ssid = models.CharField(max_length=32, blank=True, default='')
+    seguridad = models.CharField(max_length=6, choices=[('WPA', 'WPA/WPA2'), ('nopass', 'Sin contraseña')], default='WPA')
+    clave = models.CharField(max_length=64, blank=True, default='')
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        return super().save(*args, **kwargs)

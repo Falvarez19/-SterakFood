@@ -179,7 +179,8 @@ def _lineas_mesa(cuenta):
     return lineas, total
 
 
-def _identidad(request, credencial):
+def _identidad_registrada(request, credencial):
+    """Identidad de equipo vinculado, sin otorgar permisos de cobro ni de piloto."""
     try:
         equipo = _uuid(request.headers.get('X-Sterak-Device'))
         instalacion = _uuid(request.headers.get('X-Sterak-Installation'))
@@ -193,6 +194,11 @@ def _identidad(request, credencial):
         revoked_at__isnull=True).first()
     if not reg:
         raise RechazoCobro('Equipo no registrado o credencial revocada.', 403)
+    return instalacion, equipo
+
+
+def _identidad(request, credencial):
+    instalacion, equipo = _identidad_registrada(request, credencial)
     gestionado = Desktop6f12ManagedDevice.objects.filter(
         device_id=equipo, installation_id=instalacion, token_label=credencial.label,
         activated=True).exists()

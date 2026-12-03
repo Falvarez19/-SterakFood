@@ -202,16 +202,16 @@ def salon_layout_api(request):
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def desktop_layout_api(request):
-    """Bearer-only, authenticated server API; never accepts a browser session."""
+    """Plano: equipo registrado y token vigente, sin exigir autorización de cobros."""
     from desktop6c.api import _authenticate, _denied
-    from desktop6e.cobros_6f12f import _identidad, RechazoCobro
+    from desktop6e.cobros_6f12f import _identidad_registrada, RechazoCobro
     if getattr(settings, 'STERAK_DESKTOP_MODE', False) or connection.vendor != 'postgresql':
         return _res({'status': 'error', 'mensaje': 'Solo servidor central.'}, 404)
     token = _authenticate(request)
     if not token:
         return _denied()
     try:
-        _identidad(request, token)
+        _identidad_registrada(request, token)
     except RechazoCobro as exc:
         return _res({'status': 'error', 'mensaje': str(exc)}, exc.status)
     if request.method == 'GET':
@@ -257,6 +257,9 @@ def estado_enlace_salon(request):
                              ('cobros', '/desktop/api/v1/cobros-6f12f/')]:
             with requests.get(servidor+ruta,headers=cabeceras,timeout=(7,35),allow_redirects=False) as r:
                 if r.status_code != 200 or len(r.content) > 900_000:
+                    # A 403 is an authorization rejection, not proof that the network failed.
+                    if r.status_code in (401, 403):
+                        return _res({'status':'pendiente', 'mensaje':'Render responde; autorización pendiente en '+nombre+' (HTTP '+str(r.status_code)+').'})
                     return _res({'status':'offline', 'mensaje':'Render no respondió '+nombre+' (HTTP '+str(r.status_code)+').'})
                 data = r.json()
                 if not isinstance(data, dict) or data.get('status') != 'ok' or data.get('installation_id') != str(link.web_instance_id):

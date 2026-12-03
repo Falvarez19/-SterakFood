@@ -113,7 +113,8 @@ def _validate(snapshot):
 def _fetch_image(link, token, kind, id=0, expected_hash=None):
     suffix = f'/{id}/' if id else '/'
     url = f'{link.server_url}/desktop/api/v1/archivo/{kind}{suffix}'
-    raw = _request(url, token, MAX_IMAGE_BYTES)
+    limite = 5 * 1024 * 1024 if kind == 'menu_fondo_archivo' else MAX_IMAGE_BYTES
+    raw = _request(url, token, limite)
     if expected_hash and hashlib.sha256(raw).hexdigest() != expected_hash:
         raise ValueError('La imagen cambió mientras se sincronizaba; reintentar.')
     try:
@@ -255,7 +256,7 @@ def apply_snapshot(link, snapshot, token):
         config, _ = Configuracion.objects.get_or_create(pk=1)
         try:
             mesas = int(snapshot.get('mesas_visibles', config.numero_mesas_visibles))
-            config.numero_mesas_visibles = max(1, min(100, mesas))
+            config.numero_mesas_visibles = max(1, min(200, mesas))
             config.salon_habilitado = bool(snapshot.get('salon_habilitado', True))
             config.save(update_fields=['numero_mesas_visibles','salon_habilitado'])
         except (ValueError, TypeError):

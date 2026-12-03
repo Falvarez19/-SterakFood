@@ -15,8 +15,13 @@ from .arca_preflight_c_5g import preflight_factura_c_5g  # STERAKFOOD_5G_PREFLIG
 
 from .arca_ensayo_c_5h import emitir_ensayo_c_5h, recuperar_ensayo_c_5h, resultado_ensayo_c_5h  # STERAKFOOD_5H_EMISION_HOMOLOGACION
 
+from .wifi_invitados import configurar_wifi, wifi_publico, wifi_qr
+
 app_name = 'marca'
 urlpatterns = [
+    path('wifi/configurar/', xframe_options_sameorigin(configurar_wifi), name='wifi_configurar'),
+    path('wifi/', wifi_publico, name='wifi_publico'),
+    path('wifi/qr.png', wifi_qr, name='wifi_qr'),
     path('menu-fondo-6a.webp', menu_fondo, name='menu_fondo_6a'),
     path('menu-portada-6a', menu_portada, name='menu_portada_6a'),
     path('menu-visual-6a.css', menu_tema_css, name='menu_tema_css_6a'),

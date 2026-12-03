@@ -3,6 +3,8 @@ import hashlib
 import json
 import mimetypes
 from django.conf import settings
+from django.core.cache import cache
+from django.apps import apps
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -42,11 +44,19 @@ def catalog(request):
         return _denied()
     web, _ = WebInstallation.objects.get_or_create(pk=1)
     items = []
-    for p in Producto.objects.select_related('categoria').prefetch_related('puntos_venta').all():
+    productos = list(Producto.objects.select_related('categoria').prefetch_related('puntos_venta').all())
+    # Consultar metadatos de fotos juntos, sin traer payloads binarios desde Neon.
+    tamanos = None
+    if apps.is_installed('sf_neon_media'):
+        from sf_neon_media.models import StoredMedia
+        nombres = {p.imagen.name for p in productos if p.imagen and p.imagen.name}
+        tamanos = dict(StoredMedia.objects.filter(pk__in=nombres).values_list('name', 'size_bytes'))
+    for p in productos:
         media = ''
         if p.imagen and p.imagen.name:
             try:
-                media = p.imagen.name + ':' + str(p.imagen.size)
+                tamano = tamanos.get(p.imagen.name) if tamanos is not None else p.imagen.size
+                media = p.imagen.name + (':' + str(tamano) if tamano is not None else '')
             except (OSError, ValueError):
                 media = p.imagen.name
         items.append({
@@ -60,7 +70,6 @@ def catalog(request):
                 'variantes','guarniciones','puntos_coccion','rellenos','salsas',
                 'adicionales','opcion_hielo')},
         })
-    brand = MarcaNegocio.objects.filter(pk=1).first()
     visual_fields = (
         'nombre','nombre_corto','subtitulo','color_principal','color_secundario',
         'color_acento','colores_personalizados','menu_fuente','menu_titulo_px',
@@ -71,6 +80,7 @@ def catalog(request):
         'menu_sombra_tarjetas','menu_borde_px','menu_boton_estilo',
     )
     binary_fields = ('logo_png','logo_claro_png','menu_fondo_archivo','menu_portada_archivo')
+    brand = MarcaNegocio.objects.filter(pk=1).only(*visual_fields, 'actualizado').first()
     brand_data = {f: getattr(brand, f) for f in visual_fields} if brand else {}
     # Old Desktop clients ignore the new flag. Send the effective public
     # palette as before, plus the stored independent preference for new clients.
@@ -78,7 +88,16 @@ def catalog(request):
         brand_data['tema_publico_preferido'] = brand.tema_publico
         if brand.tema_unificado:
             brand_data['tema_publico'] = brand.tema_sistema
-    brand_data['binarios'] = {f: hashlib.sha256(bytes(getattr(brand, f) or b'')).hexdigest() if brand and getattr(brand, f) else '' for f in binary_fields}
+    # Cache únicamente de hashes; nunca almacenar claves ni imágenes en la cache del catálogo.
+    # Se invalida al guardar la marca y tiene una duración acotada por seguridad.
+    cache_key = 'sf:catalogo:marca:hashes:v1:' + str(web.instance_id) + ':' + brand.actualizado.isoformat() if brand else None
+    hashes = cache.get(cache_key) if cache_key else None
+    if hashes is None:
+        raw = MarcaNegocio.objects.filter(pk=1).values(*binary_fields).first() if brand else None
+        hashes = {f: hashlib.sha256(bytes(raw[f])).hexdigest() if raw and raw[f] else '' for f in binary_fields}
+        if cache_key:
+            cache.set(cache_key, hashes, timeout=300)
+    brand_data['binarios'] = hashes
     config = Configuracion.objects.filter(pk=1).first()
     response = JsonResponse({
         'schema': 1, 'installation_id': str(web.instance_id),
@@ -104,17 +123,24 @@ def asset(request, kind, remote_id=0):
         if not p or not p.imagen:
             return HttpResponse(status=404)
         try:
-            with p.imagen.open('rb') as f:
-                data = f.read(3 * 1024 * 1024 + 1)
+            if p.imagen.size > 3 * 1024 * 1024:
+                # Evitar reenviar originales pesados a cada PC. Usar la variante existente
+                # (o generarla una vez), sin modificar el original ni el producto.
+                from pedidos.fotos_r174 import get_variant
+                data, _, _ = get_variant(p.imagen.name, 800)
+                mime = 'image/webp'
+            else:
+                with p.imagen.open('rb') as f:
+                    data = f.read(3 * 1024 * 1024 + 1)
+                mime = mimetypes.guess_type(p.imagen.name)[0] or 'application/octet-stream'
         except (OSError, ValueError):
             return HttpResponse(status=404)
         if len(data) > 3 * 1024 * 1024:
             return HttpResponse(status=413)
-        mime = mimetypes.guess_type(p.imagen.name)[0] or 'application/octet-stream'
     else:
         if kind not in ('logo_png','logo_claro_png','menu_fondo_archivo','menu_portada_archivo'):
             return HttpResponse(status=404)
-        row = MarcaNegocio.objects.filter(pk=1).first()
+        row = MarcaNegocio.objects.filter(pk=1).only(kind, 'menu_portada_mime').first()
         data = bytes(getattr(row, kind) or b'') if row else b''
         if not data:
             return HttpResponse(status=404)
