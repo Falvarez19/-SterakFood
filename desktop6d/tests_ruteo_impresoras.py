@@ -2,7 +2,7 @@
 from decimal import Decimal
 from uuid import uuid4
 from unittest.mock import patch
-from django.test import TestCase, override_settings, RequestFactory
+from django.test import TestCase, override_settings
 from pedidos.models import Categoria, Producto, Pedido, DetallePedido, PedidoParaLlevar, ConfiguracionImpresorasPOS
 from .models import AjustesDesktop6D, ImpresoraAdicional, ImpresionLocal6D
 from .ruteo_r175b import crear_trabajos, bytes_congelados, guardar_ruteo
@@ -81,12 +81,18 @@ class RuteoTests(TestCase):
         job.refresh_from_db();self.assertEqual(job.estado,'incierto')
         self.assertEqual(send.call_count,1)
     def test_api_antigua_no_reconoce_ruteado(self):
-        from pedidos.views import api_pedidos_pendientes, api_marcar_impreso
+        from django.urls import reverse
         p=self.pedido();crear_trabajos(p)
-        factory=RequestFactory()
-        response=api_pedidos_pendientes(factory.get('/api/pedidos-pendientes/'))
-        self.assertNotIn(str(p.pk).encode()+b', "hora"',response.content)
-        self.assertEqual(api_marcar_impreso(factory.post('/'),p.pk).status_code,409)
+        sesion=self.client.session
+        sesion['dashboard_auth']=True
+        sesion.save()
+        response=self.client.get(reverse('pedidos:api_pedidos_pendientes'))
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertNotIn(p.pk,[pedido['id'] for pedido in response.json()['pedidos']])
+        ack=self.client.post(reverse('pedidos:api_marcar_impreso',args=[p.pk]))
+        self.assertEqual(ack.status_code,409)
+        p.refresh_from_db()
+        self.assertFalse(p.impreso_caja)
     def test_repara_finalizacion_sin_reimprimir(self):
         p=self.pedido();crear_trabajos(p)
         ImpresionLocal6D.objects.filter(referencia_id=p.pk).update(estado='enviado')
