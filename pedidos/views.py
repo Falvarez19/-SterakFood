@@ -344,6 +344,8 @@ def obtener_carrito_seguro(request):
         request.session.modified = True
     return carrito
 def agregar_al_carrito(request, producto_id):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     config = Configuracion.objects.first()
     if config and not config.buffet_habilitado:
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están desactivados temporalmente.'})
@@ -366,14 +368,8 @@ def agregar_al_carrito(request, producto_id):
     puestos_producto = producto.puntos_venta.values_list('slug', flat=True)
     if puesto_actual and puesto_actual not in puestos_producto:
         carrito = {}
-    llave_str = str(producto_id)
-    if variante: llave_str += f"_{variante}"
-    if guarnicion: llave_str += f"_{guarnicion}"
-    if punto: llave_str += f"_{punto}"
-    if relleno: llave_str += f"_{relleno}"
-    if salsa: llave_str += f"_{salsa}"
-    if adicional: llave_str += f"_{adicional}"
-    if hielo: llave_str += f"_{hielo}"
+    llave_str = hashlib.sha256(json.dumps([producto_id, variante, guarnicion, punto, relleno,
+                            salsa, adicional, hielo], ensure_ascii=False).encode('utf-8')).hexdigest()
     if llave_str in carrito:
         if carrito[llave_str]['cantidad'] >= 99:
             return JsonResponse({'status':'error','mensaje':'Cantidad máxima alcanzada.'}, status=400)
@@ -429,6 +425,8 @@ def ver_carrito(request):
             pass
     return JsonResponse({'items': items, 'total_general': total_general})
 def sumar_carrito(request, llave):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
         if carrito[llave]['cantidad'] >= 99:
@@ -439,6 +437,8 @@ def sumar_carrito(request, llave):
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def restar_del_carrito(request, llave):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
         if carrito[llave]['cantidad'] > 1:
@@ -450,6 +450,8 @@ def restar_del_carrito(request, llave):
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def eliminar_del_carrito(request, llave):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
         del carrito[llave]
@@ -458,6 +460,8 @@ def eliminar_del_carrito(request, llave):
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def limpiar_carrito(request):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if 'carrito' in request.session:
         del request.session['carrito']
         request.session.modified = True
