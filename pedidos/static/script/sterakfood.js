@@ -3568,7 +3568,7 @@ function eliminarOpinion(opinionId, url) {
             items.forEach(function (item) {
                 total += Number(item.precio || 0) * Number(item.cantidad || 0);
             });
-            var seleccionada = numero === String(mesaActual || "");
+            var seleccionada = ocupada && modalEstaAbierto() && numero === String(mesaActual || "");
             boton.classList.toggle("mesa-ocupada", ocupada);
             boton.classList.toggle("is-ocupada", ocupada);
             boton.classList.toggle("mesa-seleccionada", seleccionada);
