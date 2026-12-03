@@ -6,18 +6,11 @@ class ProductoForm(forms.ModelForm):
     def clean_imagen(self):
         imagen = self.cleaned_data.get('imagen')
         if self.files.get('imagen'):
-            from PIL import Image
-            if imagen.size > 8 * 1024 * 1024:
-                raise forms.ValidationError('La imagen supera 8 MB.')
+            from .media_segura_r24 import validar_imagen
             try:
-                with Image.open(imagen) as im:
-                    if im.format not in ('JPEG','PNG','WEBP','GIF') or im.width * im.height > 16_000_000:
-                        raise forms.ValidationError('Formato o dimensiones de imagen no permitidos.')
-                    im.verify()
-            except (OSError, ValueError, Image.DecompressionBombError) as exc:
-                raise forms.ValidationError('Imagen inválida.') from exc
-            finally:
-                imagen.seek(0)
+                validar_imagen(imagen, imagen.name)
+            except ValueError as exc:
+                raise forms.ValidationError(str(exc)) from exc
         return imagen
 
     def clean_precio(self):
