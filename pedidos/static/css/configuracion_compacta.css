@@ -1,0 +1,56 @@
+/* R19: configuration surfaces only. Shared density and theme; POS and menu stay untouched. */
+:is(.sf-brand--5f,.sf-arca,.sf-owner-login,.sf-wifi-page){font-family:inherit;line-height:1.4;font-size:14px;min-width:0}
+:is(.sf-brand--5f,.sf-arca){max-width:1100px;margin:14px auto 22px;padding:0 14px 16px}
+:is(.sf-brand--5f,.sf-arca) :is(.sf-brand__header,.sf-arca__header){gap:10px;margin:0 0 10px;flex-wrap:wrap}
+:is(.sf-brand--5f,.sf-arca) :is(.sf-brand__header h1,.sf-arca__header h1){font-size:24px;line-height:1.2;margin:2px 0 4px}
+:is(.sf-brand--5f,.sf-arca) :is(.sf-brand__header p,.sf-arca__header p){font-size:13px;line-height:1.4;margin:0}
+.sf-brand--5f .sf-brand__5f-summary{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 10px}
+.sf-brand--5f .sf-brand__5f-tile{padding:9px 11px;gap:3px;min-width:0}
+.sf-brand--5f .sf-brand__5f-tile--link{grid-column:auto;border-color:var(--borde)}
+.sf-brand--5f .sf-brand__5f-tile--link strong{color:var(--text-color)}
+.sf-brand--5f .sf-brand__layout{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}
+.sf-brand--5f .sf-brand__settings>.sf-brand__section,.sf-brand--5f .sf-brand__preview-section,.sf-arca .sf-arca__section{padding:12px;min-width:0;border-radius:9px}
+.sf-brand--5f .sf-brand__preview-column{position:static}
+.sf-brand--5f .sf-brand__footer{position:static;margin:10px 0 0;padding:8px 10px;flex-wrap:wrap;box-shadow:none}
+.sf-brand--5f .sf-brand__5f-tabs,.sf-arca .sf-arca5e__tabs{margin:6px 0 10px;flex-wrap:wrap;overflow:visible;gap:3px}
+.sf-brand--5f .sf-brand__5f-tab,.sf-arca .sf-arca5e__tab{font-size:13px;padding:7px 10px;min-height:34px;white-space:normal}
+.sf-brand--5f .sf-brand__section-head{margin-bottom:8px}
+:is(.sf-brand--5f,.sf-arca) :is(.sf-brand__section-head h2,.sf-brand__preview-section>h2,.sf-arca__section h2){font-size:16px;line-height:1.3;margin:0 0 5px}
+.sf-brand--5f :is(.sf-brand__fields,.sf6a-controls),.sf-arca :is(.sf-arca__form,.sf-arca__selfservice-form){gap:8px 12px;margin-top:8px;min-width:0}
+.sf-brand--5f :is(.sf-brand__fields label,.sf6a-group),.sf-arca :is(.sf-arca__form label,.sf-arca__selfservice-form label){font-size:13px;gap:4px;min-width:0}
+:is(.sf-brand--5f,.sf-arca,.sf-owner-login,.sf-wifi-page) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea){box-sizing:border-box;max-width:100%;min-width:0;min-height:36px;padding:6px 9px;font:inherit}
+.sf-brand--5f .sf6a-group input[type=color]{height:34px}
+.sf-brand--5f .sf6a-check{padding:5px 0;gap:7px}
+.sf-brand--5f .sf6a-file-zone{padding:9px;gap:5px;min-width:0}
+.sf-brand--5f .sf-brand__logo-row{gap:10px;padding:6px 0;flex-wrap:wrap}
+.sf-brand--5f .sf-brand__logo-frame{height:58px;width:74px;min-width:74px}
+.sf-brand--5f .sf6a-preview{margin-top:10px;min-height:0}
+.sf-arca .sf-arca__layout{gap:10px}
+.sf-arca .sf-arca__status{margin:4px 0 8px}
+.sf-arca .sf-arca__status>div{padding:6px 0;gap:8px;align-items:baseline}
+.sf-arca .sf-arca__status :is(dt,dd){min-width:0;overflow-wrap:anywhere;font-size:13px}
+.sf-arca :is(.sf-arca__hint,.sf-arca__warning,.sf-arca__diag-resumen){font-size:12px;line-height:1.4;margin:6px 0;padding-block:5px}
+.sf-arca .sf-arca__warning{padding-inline:9px}
+.sf-arca .sf-arca__entornos{gap:8px;margin-top:8px}
+.sf-arca .sf-arca__entorno{padding:10px;overflow-wrap:anywhere}
+.sf-arca .sf-arca__entorno-actions{gap:8px}
+.sf-arca .sf-arca__entorno-actions form{max-width:100%;min-width:0}
+.sf-arca .sf-arca__diag-pasos>div{padding:6px 0}
+.sf-arca .sf-arca__diag-pasos b{white-space:normal;text-align:right}
+.sf-arca .sf-arca__diag-boton{width:auto;margin:4px 0 8px}
+.sf-arca .sf-arca5e__atajos{gap:6px;margin-bottom:8px;flex-direction:row}
+.sf-arca .sf-arca5e__atajos button{width:auto}
+.sf-arca .sf-arca__back{white-space:normal;padding:6px 10px}
+.sf-arca .sf-arca__selfservice{margin-top:8px}
+.sf-arca .sf-arca__selfservice-form{margin:8px 0}
+.sf-arca .sf-arca__selfservice-form input[type=file]{padding:5px}
+.sf-arca .sf-arca5e__panel>.sf-arca__section+.sf-arca__section{margin-top:8px}
+:is(.sf-brand--5f,.sf-arca,.sf-owner-login,.sf-wifi-page) :is(.sf-brand__save,.sf-brand__restore,.sf-arca__actions button,.sf-arca__selfservice button,.sf-arca__diag-boton,.sf-arca__btn-outline,.sf5h-btn,.sf-wifi-boton,.sf-owner-login button){min-height:36px;padding:6px 12px;border:1px solid var(--borde);border-radius:7px;background:var(--bg-color);color:var(--text-color);font-family:inherit;font-size:13px;font-weight:650;line-height:1.35;white-space:normal;max-width:100%}
+.sf-arca .sf-arca__entorno-actions .sf-arca__btn-danger{background:#852b22;color:#fff}
+.sf-owner-login{width:min(440px,calc(100% - 24px));margin:20px auto;padding:20px}
+.sf-owner-login h1{font-size:24px;line-height:1.25}
+.sf-owner-login :is(p,label){font-size:13px;line-height:1.4}
+.sf-wifi-page{margin:14px auto;padding:12px;width:min(540px,calc(100% - 24px))}
+.sf-wifi-config{gap:8px}
+@media(max-width:900px){.sf-brand--5f .sf-brand__layout{grid-template-columns:1fr}.sf-brand--5f .sf-brand__5f-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){:is(.sf-brand--5f,.sf-arca){padding-inline:10px}.sf-arca :is(.sf-arca__form,.sf-arca__selfservice-form),.sf-brand--5f :is(.sf-brand__fields,.sf6a-controls){grid-template-columns:minmax(0,1fr)}.sf-arca .sf-arca__status>div{flex-wrap:wrap}.sf-arca .sf-arca__status dd{text-align:left}.sf-brand--5f .sf-brand__footer{align-items:flex-start}}
