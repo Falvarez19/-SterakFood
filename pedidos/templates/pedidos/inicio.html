@@ -148,7 +148,7 @@
                             tarjeta-promo
                         "
                     >
-                        {% if producto.imagen %}
+                        {% if marca.menu_mostrar_fotos and producto.imagen %}
                         <div
                             class="
                                 tarjeta-imagen
@@ -406,7 +406,7 @@
             >
                 {% for producto in categoria.list %}
                 <article class="tarjeta-producto">
-                    {% if producto.imagen %}
+                    {% if marca.menu_mostrar_fotos and producto.imagen %}
                     <div class="tarjeta-imagen">
                         <img
                             src="{{ producto.imagen|foto_320 }}"
