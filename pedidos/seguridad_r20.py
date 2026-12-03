@@ -56,3 +56,26 @@ class LimiteAccesoMiddleware:
             return HttpResponse('Demasiados intentos. Probá nuevamente en unos minutos.', status=429,
                                 headers={'Retry-After': str(self.WINDOW), 'Cache-Control': 'no-store'})
         return self.get_response(request)
+
+
+class PrivacidadOperativaMiddleware:
+    """No almacenar paneles, sesiones y respuestas privadas en cachés HTTP.
+
+    Las views mantienen sus comprobaciones de PIN, propietario o Bearer;
+    esta capa evita divulgar resultados por caché compartida.
+    """
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        path = request.path_info
+        private = (path.startswith(('/dashboard/', '/salon/', '/desktop/', '/api/', '/carrito/',
+                                  '/seguimiento/', '/exito/', '/exito-nave/', '/procesar/', '/ticket-mesa/'))
+                   or path.startswith('/' + settings.STERAK_ADMIN_PATH + '/')
+                   or (path.startswith('/mi-negocio/') and not path.startswith(
+                       ('/mi-negocio/logo', '/mi-negocio/tema.css', '/mi-negocio/menu-',
+                        '/mi-negocio/manifest.webmanifest', '/mi-negocio/wifi/'))))
+        if private:
+            response['Cache-Control'] = 'private, no-store'
+        return response
