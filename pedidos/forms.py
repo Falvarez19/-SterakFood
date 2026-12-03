@@ -3,6 +3,29 @@ from django import forms
 from django.db import transaction
 from .models import Producto
 class ProductoForm(forms.ModelForm):
+    def clean_imagen(self):
+        imagen = self.cleaned_data.get('imagen')
+        if self.files.get('imagen'):
+            from PIL import Image
+            if imagen.size > 8 * 1024 * 1024:
+                raise forms.ValidationError('La imagen supera 8 MB.')
+            try:
+                with Image.open(imagen) as im:
+                    if im.format not in ('JPEG','PNG','WEBP','GIF') or im.width * im.height > 16_000_000:
+                        raise forms.ValidationError('Formato o dimensiones de imagen no permitidos.')
+                    im.verify()
+            except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                raise forms.ValidationError('Imagen inválida.') from exc
+            finally:
+                imagen.seek(0)
+        return imagen
+
+    def clean_precio(self):
+        precio = self.cleaned_data['precio']
+        if not precio.is_finite() or precio < 0:
+            raise forms.ValidationError('Precio inválido.')
+        return precio
+
     def save(self, commit=True):
         producto = super().save(commit=commit)
         if commit and self.files.get('imagen') and producto.imagen:
