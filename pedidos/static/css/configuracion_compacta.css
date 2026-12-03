@@ -54,3 +54,13 @@
 .sf-wifi-config{gap:8px}
 @media(max-width:900px){.sf-brand--5f .sf-brand__layout{grid-template-columns:1fr}.sf-brand--5f .sf-brand__5f-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){:is(.sf-brand--5f,.sf-arca){padding-inline:10px}.sf-arca :is(.sf-arca__form,.sf-arca__selfservice-form),.sf-brand--5f :is(.sf-brand__fields,.sf6a-controls){grid-template-columns:minmax(0,1fr)}.sf-arca .sf-arca__status>div{flex-wrap:wrap}.sf-arca .sf-arca__status dd{text-align:left}.sf-brand--5f .sf-brand__footer{align-items:flex-start}}
+
+/* R19: occupancy is data, selection is only a focus outline. */
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:is(.mesa-ocupada,.is-ocupada):not(.ticket-impreso){background:color-mix(in srgb,#eab308 21%,var(--card-bg))!important;border-color:#d5a514!important}
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:is(.mesa-ocupada,.is-ocupada).ticket-impreso{background:color-mix(in srgb,#10b981 23%,var(--card-bg))!important;border-color:#169b72!important}
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:is(.mesa-ocupada,.is-ocupada) :is(.salon-pos__mesa-numero,.salon-pos__mesa-total,.salon-pos__mesa-ticket){color:var(--text-color)!important}
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:not(.mesa-ocupada):not(.is-ocupada){background:var(--card-bg)!important;color:var(--text-color)!important;border-color:var(--borde)!important;outline:none!important;box-shadow:none!important}
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:not(.mesa-ocupada):not(.is-ocupada) .salon-pos__mesa-numero{color:var(--text-color)!important}
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:is(.mesa-ocupada,.is-ocupada):not(.mesa-seleccionada):not(.is-actual){outline:none!important;box-shadow:none!important}
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:is(.mesa-ocupada,.is-ocupada):is(.mesa-seleccionada,.is-actual){outline:2px solid var(--text-color)!important;outline-offset:-3px!important;box-shadow:none!important}
+body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:focus-visible{outline:2px solid var(--text-color)!important;outline-offset:-3px!important}
