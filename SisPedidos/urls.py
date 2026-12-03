@@ -21,7 +21,7 @@ from django.urls import re_path
 from django.views.static import serve
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path(settings.STERAK_ADMIN_PATH + '/', admin.site.urls),
     # Tu app de pedidos
     path('mi-negocio/', include('marca.urls')),
     path('', include('pedidos.urls')), 
