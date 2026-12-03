@@ -8,4 +8,5 @@ class Migration(migrations.Migration):
         migrations.AddField(model_name='cortehistorialventas', name='confirmado', field=models.BooleanField(default=True)),
         migrations.AddField(model_name='cortehistorialventas', name='candidatos_locales', field=models.JSONField(null=True, blank=True, editable=False)),
         migrations.AddField(model_name='cortehistorialventas', name='corte_remoto_id', field=models.PositiveBigIntegerField(null=True, blank=True)),
+        migrations.AddField(model_name='cortehistorialventas', name='cantidad_remota', field=models.PositiveIntegerField(default=0)),
     ]
