@@ -1,0 +1,125 @@
+"""Regresiones R19.2. Base de pruebas y red simulada; nunca toca Neon."""
+import json
+from uuid import uuid4
+from unittest.mock import patch
+from decimal import Decimal
+
+import requests
+from django.test import TestCase, override_settings, Client
+from django.urls import reverse
+from django.utils import timezone
+
+from pedidos.models import Pedido, PedidoParaLlevar, CorteHistorialVentas, CuentaCorriente
+from pedidos.cierre_sincronizado_r192 import archivar_central
+from desktop6e.historial_ventas_6f12f import _ventas_neon
+
+
+@override_settings(STERAK_DESKTOP_MODE=False, STERAK_6F12E_PILOTO=False)
+class CierreR192Tests(TestCase):
+    def setUp(self):
+        sesion = self.client.session
+        sesion['dashboard_auth'] = True
+        sesion.save()
+        self.url = reverse('pedidos:reiniciar_historial_ventas')
+        self.op = str(uuid4())
+
+    def venta(self, **kwargs):
+        base = dict(tipo_entrega='mesa', nombre_cliente='POS SALON', estado='listo',
+                    tipo_pago='efectivo', total=Decimal('100.00'))
+        return Pedido.objects.create(**{**base, **kwargs})
+
+    def post(self, op=None):
+        return self.client.post(self.url, json.dumps({'confirmacion':'REINICIAR',
+                                'operacion_id':op or self.op}), content_type='application/json')
+
+    def test_cierre_vacia_historial_y_resumen_sin_borrar_pedidos(self):
+        ventas = [self.venta(tipo_pago=medio) for medio in ('efectivo','debito','mercadopago','cuenta_corriente')]
+        pago = self.venta(tipo_entrega='para_llevar', estado='preparacion')
+        PedidoParaLlevar.objects.create(pedido=pago, solicitud_id=uuid4(), fecha_cobro=timezone.now())
+        pendiente = self.venta(tipo_entrega='para_llevar', estado='preparacion', tipo_pago='pendiente_para_llevar')
+        PedidoParaLlevar.objects.create(pedido=pendiente, solicitud_id=uuid4())
+        qr = self.venta(estado='preparacion', nombre_cliente='QR')
+        cuenta = CuentaCorriente.objects.create(nombre='Cliente de prueba', activa=True)
+        self.assertEqual(self.post().status_code, 200)
+        self.assertEqual(set(Pedido.objects.filter(archivado_ventas=True).values_list('pk',flat=True)),
+                         {p.pk for p in ventas + [pago]})
+        self.assertEqual(Pedido.objects.count(), 7)
+        self.assertTrue(CuentaCorriente.objects.filter(pk=cuenta.pk).exists())
+        self.assertEqual(_ventas_neon()['ventas'], [])
+        self.assertEqual(self.client.get(reverse('pedidos:api_resumen_ventas')).json()['gran_total'], 0)
+        self.assertEqual(self.client.get(reverse('pedidos:salon_resumen_ventas_api')).json()['total_registrado'], 0)
+        self.assertIn(pago.pk, [p['id'] for p in self.client.get(reverse('pedidos:pedidos_para_llevar')).json()['pedidos']])
+        pago.refresh_from_db()
+        self.assertEqual(pago.estado, 'preparacion')
+        self.assertFalse(Pedido.objects.get(pk=qr.pk).archivado_ventas)
+
+    def test_reintento_no_archiva_ventas_del_siguiente_turno(self):
+        self.venta()
+        a = self.post()
+        nueva = self.venta()
+        b = self.post()
+        self.assertEqual(a.json(), b.json())
+        self.assertFalse(Pedido.objects.get(pk=nueva.pk).archivado_ventas)
+        self.assertEqual(CorteHistorialVentas.objects.count(), 1)
+
+    def test_rechaza_sin_sesion_y_confirmacion(self):
+        self.assertEqual(Client().post(self.url, '{}', content_type='application/json').status_code, 403)
+        self.assertEqual(self.client.post(self.url, '[]', content_type='application/json').status_code, 400)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.assertEqual(CorteHistorialVentas.objects.count(), 0)
+
+    @override_settings(STERAK_DESKTOP_MODE=True, STERAK_6F12E_PILOTO=True, STERAK_6F12F_R52_DESKTOP=True)
+    @patch('pedidos.cierre_sincronizado_r192._remoto')
+    def test_desktop_reintenta_mismo_plan_y_no_archiva_sin_acuse(self, remoto):
+        inicial = self.venta()
+        remoto.side_effect = requests.Timeout()
+        self.assertEqual(self.post().status_code, 503)
+        self.assertFalse(Pedido.objects.get(pk=inicial.pk).archivado_ventas)
+        pendiente = CorteHistorialVentas.objects.get()
+        self.assertFalse(pendiente.confirmado)
+        posterior = self.venta()
+        remoto.side_effect = None
+        remoto.return_value = {'corte_id': 33, 'cantidad_archivada': 4}
+        a = self.post()
+        self.assertEqual(a.status_code, 200, a.content)
+        self.assertEqual(a.json()['cantidad_archivada'], 5)
+        self.assertEqual(remoto.call_args.args[0], pendiente.operacion_id)
+        self.assertTrue(Pedido.objects.get(pk=inicial.pk).archivado_ventas)
+        self.assertFalse(Pedido.objects.get(pk=posterior.pk).archivado_ventas)
+        b = self.post()
+        self.assertEqual(a.json(), b.json())
+        self.assertEqual(remoto.call_count, 2)
+        self.assertEqual(CorteHistorialVentas.objects.count(), 1)
+
+    @override_settings(STERAK_DESKTOP_MODE=True, STERAK_6F12E_PILOTO=True, STERAK_6F12F_R52_DESKTOP=False)
+    @patch('pedidos.cierre_sincronizado_r192._remoto')
+    def test_desktop_no_autorizado_no_archiva(self, remoto):
+        self.venta()
+        self.assertEqual(self.post().status_code, 409)
+        remoto.assert_not_called()
+        self.assertFalse(Pedido.objects.filter(archivado_ventas=True).exists())
+
+    def test_api_central_requiere_token(self):
+        url = reverse('desktop6c:cierre_ventas_r192')
+        self.assertEqual(self.client.post(url, '{}', content_type='application/json').status_code, 401)
+
+    @override_settings(STERAK_6F12F_COBROS_DIRECTOS=True)
+    @patch('pedidos.cierre_sincronizado_r192._disponible_r53')
+    @patch('pedidos.cierre_sincronizado_r192._identidad')
+    @patch('pedidos.cierre_sincronizado_r192._authenticate')
+    def test_api_central_requiere_equipo_autorizado_y_es_idempotente(self, auth, identidad, disponible):
+        auth.return_value = object()
+        identidad.return_value = (uuid4(), uuid4())
+        disponible.return_value = False
+        url = reverse('desktop6c:cierre_ventas_r192')
+        payload = json.dumps({'confirmacion':'REINICIAR', 'operacion_id':self.op})
+        self.venta()
+        self.assertEqual(self.client.post(url, payload, content_type='application/json').status_code, 403)
+        self.assertFalse(Pedido.objects.filter(archivado_ventas=True).exists())
+        disponible.return_value = True
+        a = self.client.post(url, payload, content_type='application/json')
+        self.assertEqual(a.status_code, 200, a.content)
+        nueva = self.venta()
+        b = self.client.post(url, payload, content_type='application/json')
+        self.assertEqual(a.json(), b.json())
+        self.assertFalse(Pedido.objects.get(pk=nueva.pk).archivado_ventas)
