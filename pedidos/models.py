@@ -380,6 +380,7 @@ class CorteHistorialVentas(models.Model):
     confirmado = models.BooleanField(default=True)
     candidatos_locales = models.JSONField(null=True, blank=True, editable=False)
     corte_remoto_id = models.PositiveBigIntegerField(null=True, blank=True)
+    cantidad_remota = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ['-fecha', '-id']
