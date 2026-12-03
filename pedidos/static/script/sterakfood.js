@@ -1,3 +1,8 @@
+// R24: escape text for HTML context; never use it in executable JS attributes.
+function sfEscapeText(value) {
+    return String(value == null ? '' : value).replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 // ==========================================================================
 // # MÓDULO 0: PANTALLA DE CARGA MODERNA SAN MARTÍN
 // ==========================================================================
@@ -2072,7 +2077,7 @@ function abrirCierreCaja() {
                             m.productos.forEach(p => {
                                 htmlProductos += `
                                 <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 5px; border-bottom: 1px dashed var(--borde); padding-bottom: 4px; color: var(--text-color);">
-                                    <span>${p.nombre}</span> <strong>x${p.cantidad}</strong>
+                                    <span>${sfEscapeText(p.nombre)}</span> <strong>x${p.cantidad}</strong>
                                 </div>`;
                             });
                         } else { htmlProductos = '<span style="color: var(--texto-mutado); font-size: 0.85rem;">Sin productos vendidos.</span>'; }
@@ -2080,7 +2085,7 @@ function abrirCierreCaja() {
                         <details class="panel-accordion" style="margin-bottom: 12px; border: 1px solid var(--borde); background: var(--bg-color); border-radius: 8px;">
                             <summary style="padding: 12px 15px; font-size: 1.05rem; border-left: 4px solid var(--dorado-sanmartin); background: transparent; cursor: pointer;">
                                 <div style="display: flex; justify-content: space-between; width: 100%; align-items: center; padding-right: 10px;">
-                                    <span style="font-weight: 800;">🏪 ${m.nombre}</span>
+                                    <span style="font-weight: 800;">🏪 ${sfEscapeText(m.nombre)}</span>
                                     <strong style="color: var(--verde-sanmartin);">$${m.total_ventas.toLocaleString('es-AR')}</strong>
                                 </div>
                             </summary>
@@ -2157,7 +2162,7 @@ function renderizarMesas() {
     const grid = document.getElementById('grid-mesas');
     if (!grid) return;
 
-    let mesas = {};
+    let mesas = Object.create(null);
 
     function parseMonto(valor) {
         let texto = String(valor || '0')
@@ -2252,7 +2257,9 @@ function renderizarMesas() {
     }
 
     numerosMesa.forEach(function (mesa) {
+        if (!/^[0-9]{1,3}$/.test(mesa) || Number(mesa)<1 || Number(mesa)>200) return;
         const data = mesas[mesa];
+        if (!Number.isFinite(data.total) || !data.pedidos.every(id=>/^[0-9]+$/.test(String(id)))) return;
         const cuentaSalon = obtenerCuentaSalonGuardada(mesa);
         const mozoMesa = cuentaSalon && cuentaSalon.mozo_nombre
             ? cuentaSalon.mozo_nombre
@@ -2264,7 +2271,7 @@ function renderizarMesas() {
                     <h3 class="mesa-titulo">🍽️ Mesa ${mesa}</h3>
                     <span class="mesa-badge">${data.pedidos.length} Pedido/s</span>
                 </div>
-                <div class="mesa-mozo">🧑‍🍳 ${mozoMesa}</div>
+                <div class="mesa-mozo">🧑‍🍳 ${sfEscapeText(mozoMesa)}</div>
                 <div class="mesa-total">$${data.total.toLocaleString('es-AR', {minimumFractionDigits: 2})}</div>
                 <div class="mesa-acciones">
                     <button onclick="dividirCuenta('${mesa}', ${data.total})" class="btn-panel btn-amarillo" style="flex: 1; padding: 12px; font-size: 1rem; border-radius: 8px;">➗ Dividir</button>
@@ -2326,9 +2333,10 @@ function cobrarMesa(mesa, pedidosStr) {
                 let parts = baseHref.split('/');
                 parts[parts.length - 2] = 'entregado';
                 const finalUrl = parts.join('/');
-                return fetch(finalUrl, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
-                    .then(res => res.json())
+                return fetch(finalUrl, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':obtenerCsrfDashboard()}})
+                    .then(res => {if(!res.ok) throw new Error('No se confirmó el pedido'); return res.json();})
                     .then(data => {
+                        if(data.status !== 'ok') throw new Error('No se confirmó el pedido');
                         if(data.status === 'ok') {
                             fila.style.opacity = '0.5';
                             fila.style.display = 'none';
@@ -2367,7 +2375,9 @@ function cerrarModalOpinion() {
 
 function obtenerCsrfDashboard() {
     const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
-    return input ? input.value : '';
+    if (input && input.value) return input.value;
+    const cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return cookie ? decodeURIComponent(cookie[1]) : '';
 }
 
 document.addEventListener('DOMContentLoaded', function() {
