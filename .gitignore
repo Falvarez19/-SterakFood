@@ -33,3 +33,15 @@ APLICAR_STERAKFOOD_LIMPIO.cmd
 /instalar_sterak_2026.py
 /APLICAR_STERAKFOOD_VISTAS_COBROS.cmd
 /LEEME_ANTES.txt
+
+# R24: perfiles, copias y reportes de auditoría locales.
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+config.respaldo.*.json
+backup_automatico.json
+backup_completo.tar.gz
+*.p12.bak
+security-reports/
+.envrc
+*.log
