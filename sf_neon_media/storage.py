@@ -1,7 +1,6 @@
 """Storage para ImageField del catálogo en PostgreSQL (no para certificados)."""
 import hashlib
 import io
-import mimetypes
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
@@ -37,9 +36,8 @@ class NeonCatalogStorage(Storage):
         raw = bloque.getvalue()
         if not raw:
             raise ValueError('La imagen está vacía.')
-        mime = mimetypes.guess_type(name)[0] or 'application/octet-stream'
-        if mime not in ('image/jpeg', 'image/png', 'image/webp', 'image/gif'):
-            raise SuspiciousFileOperation('Formato de imagen no permitido.')
+        from pedidos.media_segura_r24 import validar_imagen
+        mime = validar_imagen(io.BytesIO(raw), name, max_bytes=MAX_FOTO_BYTES)
         # .save() usa get_available_name(): no debe reemplazarse una imagen anterior.
         # create() protege contra sobrescribir un registro concurrente.
         StoredMedia.objects.create(name=name, payload=raw, content_type=mime,
