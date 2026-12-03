@@ -17,7 +17,7 @@ DEBUG = os.environ.get('DEBUG', 'False').strip().lower() in {'1', 'true', 'yes',
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost, https://sterakfood-igel.onrender.com').split(',')
+    for host in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost,sterakfood-igel.onrender.com').split(',')
     if host.strip()
 ]
 
@@ -57,6 +57,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'pedidos.seguridad_r20.LimiteAccesoMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -194,3 +195,14 @@ STERAK_ADMIN_PATH = os.environ.get('STERAK_ADMIN_PATH', 'nextComp').strip('/')
 if (not _sf_re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{3,63}', STERAK_ADMIN_PATH)
         or STERAK_ADMIN_PATH.lower() in {'admin', 'desktop', 'dashboard', 'mi-negocio', 'media', 'static', 'salon', 'menu', 'desktop-assets'}):
     raise ValueError('STERAK_ADMIN_PATH no válida o reservada.')
+
+# R20: HTTPS en Render, sin cambiar HTTP loopback de Desktop.
+if os.environ.get('RENDER', '').lower() == 'true' and os.environ.get('DJANGO_SETTINGS_MODULE', 'SisPedidos.settings') == 'SisPedidos.settings':
+    if DEBUG:
+        raise RuntimeError('DEBUG no puede activarse en Render.')
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 3600
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
