@@ -1,4 +1,5 @@
 import requests
+import logging
 from .models import Pedido
 from django.conf import settings
 import os
@@ -29,15 +30,15 @@ def _enviar_mensaje_green_api(telefono_cliente, mensaje_texto):
     headers = {'Content-Type': 'application/json'}
 
     try:
-        response = requests.post(url, json=payload, headers=headers)
+        response = requests.post(url, json=payload, headers=headers, timeout=(4,10), allow_redirects=False)
         if response.status_code == 200:
-            print(f"✅ Green API: Mensaje enviado a {chat_id}")
+            logging.getLogger(__name__).info("Green API: mensaje enviado")
             return True
         else:
-            print(f"❌ Error en Green API: {response.text}")
+            logging.getLogger(__name__).warning("Green API: HTTP %s", response.status_code)
             return False
     except Exception as e:
-        print(f"❌ Falló la conexión: {e}")
+        logging.getLogger(__name__).warning("Green API: error de conexión")
         return False
 
 def _armar_detalle_items(pedido):
