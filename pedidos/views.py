@@ -1561,29 +1561,40 @@ def ticket_mesa(request, pedido_id):
 # MÓDULO 6: BACKUP
 # ==========================================================================
 
+@never_cache
 def descargar_backup_secreto(request):
     from marca.views import autorizado
+    from django.http import FileResponse
+    from tempfile import TemporaryDirectory, SpooledTemporaryFile
+    from pathlib import Path
     if not autorizado(request):
         raise Http404('Respaldo no disponible.')
-    base_dir = settings.BASE_DIR
-    json_path = os.path.join(base_dir, 'backup_automatico.json')
-    tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
+    if request.method != 'GET':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    salida = SpooledTemporaryFile(max_size=8*1024*1024, mode='w+b')
     try:
-        with open(json_path, 'w', encoding='utf-8') as f:
-            call_command('dumpdata', 'pedidos', indent=4, stdout=f)
-        with tarfile.open(tar_path, "w:gz") as tar:
-            if os.path.exists(os.path.join(base_dir, 'media')):
-                tar.add(os.path.join(base_dir, 'media'), arcname='media')
-            if os.path.exists(json_path):
-                tar.add(json_path, arcname='backup.json')
-        if os.path.exists(tar_path):
-            with open(tar_path, 'rb') as fh:
-                response = HttpResponse(fh.read(), content_type="application/x-tar")
-                response['Content-Disposition'] = 'attachment; filename=backup_buffet_completo.tar.gz'
-                return response
-    except Exception as e:
-        print(f"Error generando backup: {e}")
-    raise Http404("Hubo un error al generar el archivo de respaldo.")
+        # Archivos temporales aislados por solicitud. No dejar respaldos
+        # persistentes en el directorio de código ni servir claves fiscales.
+        with TemporaryDirectory(prefix='sf-backup-') as temp:
+            ruta = Path(temp) / 'backup.json'
+            with ruta.open('w', encoding='utf-8') as handle:
+                call_command('dumpdata', 'pedidos', indent=4, stdout=handle)
+            with tarfile.open(fileobj=salida, mode='w:gz') as tar:
+                tar.add(ruta, arcname='backup.json')
+                media = Path(settings.MEDIA_ROOT)
+                if media.is_dir():
+                    tar.add(media, arcname='media', recursive=True)
+        salida.seek(0)
+        response = FileResponse(salida, as_attachment=True, filename='backup_buffet_completo.tar.gz',
+                                content_type='application/gzip')
+        response['Cache-Control'] = 'private, no-store'
+        return response
+    except Exception:
+        salida.close()
+        logging.getLogger(__name__).warning('No se pudo generar el respaldo de pedidos')
+        raise Http404('Respaldo no disponible.')
+
+
 # ==========================================================================
 # MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
 # ==========================================================================
