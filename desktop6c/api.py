@@ -90,7 +90,7 @@ def catalog(request):
             brand_data['tema_publico'] = brand.tema_sistema
     # Cache únicamente de hashes; nunca almacenar claves ni imágenes en la cache del catálogo.
     # Se invalida al guardar la marca y tiene una duración acotada por seguridad.
-    cache_key = 'sf:catalogo:marca:hashes:v1:' + str(web.instance_id) + ':' + str(brand.actualizado) if brand else None
+    cache_key = 'sf:catalogo:marca:hashes:v1:' + str(web.instance_id) + ':' + brand.actualizado.isoformat() if brand else None
     hashes = cache.get(cache_key) if cache_key else None
     if hashes is None:
         raw = MarcaNegocio.objects.filter(pk=1).values(*binary_fields).first() if brand else None
