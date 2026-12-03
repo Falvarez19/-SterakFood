@@ -141,8 +141,10 @@ def runtime_emision():
             raise ConfiguracionSeguraError(
                 'La facturación está deshabilitada. Cargá, verificá y activá el certificado desde Mi negocio.'
             )
-    except (OperationalError, ProgrammingError):
-        return None
+    except (OperationalError, ProgrammingError) as exc:
+        raise ConfiguracionSeguraError('No se pudo verificar la bóveda fiscal. Emisión bloqueada.') from exc
+    if not row.verificada:
+        raise ConfiguracionSeguraError('La credencial activa no está verificada. Emisión bloqueada.')
     from pedidos.models import ConfiguracionFiscal
     fiscal = ConfiguracionFiscal.objects.filter(pk=1).first()
     if fiscal is None or fiscal.cuit != row.cuit or fiscal.punto_venta_referencia != row.punto_venta or fiscal.condicion_iva not in ('ri', 'monotributo'):
