@@ -75,7 +75,7 @@ class PrivacidadOperativaMiddleware:
                    or path.startswith('/' + settings.STERAK_ADMIN_PATH + '/')
                    or (path.startswith('/mi-negocio/') and not path.startswith(
                        ('/mi-negocio/logo', '/mi-negocio/tema.css', '/mi-negocio/menu-',
-                        '/mi-negocio/manifest.webmanifest', '/mi-negocio/wifi/'))))
+                        '/mi-negocio/manifest.webmanifest')) and path not in ('/mi-negocio/wifi/', '/mi-negocio/wifi/qr.png')))
         if private:
             response['Cache-Control'] = 'private, no-store'
         return response
