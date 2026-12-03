@@ -64,3 +64,6 @@ body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__
 body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:is(.mesa-ocupada,.is-ocupada):not(.mesa-seleccionada):not(.is-actual){outline:none!important;box-shadow:none!important}
 body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:is(.mesa-ocupada,.is-ocupada):is(.mesa-seleccionada,.is-actual){outline:2px solid var(--text-color)!important;outline-offset:-3px!important;box-shadow:none!important}
 body[data-sf-theme] #salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa:focus-visible{outline:2px solid var(--text-color)!important;outline-offset:-3px!important}
+
+/* R19.1: previsualización sin fotos, sin hueco reservado. */
+.sf-brand--5f:has(input[name="menu_mostrar_fotos"]:not(:checked)) .sf6a-card-media{display:none!important}
