@@ -2322,13 +2322,9 @@ function cobrarMesa(mesa, pedidosStr) {
             const pedidos = pedidosStr.split(',');
             let fetchPromises = pedidos.map(id => {
                 const fila = document.getElementById(`pedido-${id}`);
-                if (!fila) return Promise.resolve();
+                if (!fila) return Promise.reject(new Error('Pedido no encontrado; recargá el panel.'));
                 const aTag = fila.querySelector('td:last-child a');
-                if (!aTag) {
-                    fila.style.opacity = '0.5';
-                    fila.style.display = 'none';
-                    return Promise.resolve();
-                }
+                if (!aTag) return Promise.reject(new Error('El pedido no admite esta operación.'));
                 let baseHref = aTag.getAttribute('href');
                 let parts = baseHref.split('/');
                 parts[parts.length - 2] = 'entregado';
@@ -2347,6 +2343,10 @@ function cobrarMesa(mesa, pedidosStr) {
             });
             Promise.all(fetchPromises).then(() => {
                 Swal.fire({ icon: 'success', title: '¡Mesa Cobrada!', text: `La mesa ${mesa} ya fue liquidada.`, confirmButtonColor: 'var(--verde-sanmartin)', background: 'var(--card-bg)', color: 'var(--text-color)' });
+                renderizarMesas();
+            }).catch(() => {
+                Swal.fire({icon:'warning',title:'Cierre no confirmado completamente',
+                    text:'Revisá los pedidos en el panel antes de reintentar. Algunos podrían haber sido confirmados.'});
                 renderizarMesas();
             });
         }
