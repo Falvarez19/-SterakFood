@@ -467,6 +467,8 @@ def limpiar_carrito(request):
 # ==========================================================================
 
 def procesar_pedido(request):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     config = obtener_configuracion()
     if not pedidos_online_habilitados(config):
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
@@ -918,6 +920,10 @@ def eliminar_cuenta_corriente(request, cuenta_id):
 
 
 def agregar_producto(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method not in ('GET','POST'):
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     # La categoría Salon siempre debe existir para los productos internos del POS.
     Categoria.objects.get_or_create(nombre='Salon')
 
@@ -962,6 +968,10 @@ def agregar_producto(request):
 
 
 def editar_producto(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method not in ('GET','POST'):
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     Categoria.objects.get_or_create(nombre='Salon')
     producto = get_object_or_404(Producto, id=producto_id)
     if request.method == 'POST':
@@ -990,35 +1000,70 @@ def editar_producto(request, producto_id):
 
 
 def eliminar_producto(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     get_object_or_404(Producto, id=producto_id).delete()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok'})
     return redirect('pedidos:panel_control')
 def editar_precio(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
         precio_limpio = request.POST.get('precio', '').replace(',', '.')
-        prod.precio = precio_limpio
-        prod.save()
+        try:
+            valor = Decimal(precio_limpio)
+            if not valor.is_finite() or not Decimal('0') <= valor <= Decimal('99999999.99') or valor != valor.quantize(Decimal('.01')):
+                raise ValueError
+        except (InvalidOperation, ValueError):
+            return JsonResponse({'status':'error','mensaje':'Precio inválido'}, status=400)
+        prod.precio = valor
+        prod.save(update_fields=['precio'])
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             return JsonResponse({'status': 'ok'})
     return redirect('pedidos:panel_control')
 def cambiar_estado_puesto(request, puesto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     puesto = get_object_or_404(PuntoVenta, id=puesto_id)
     puesto.abierto = not puesto.abierto
     puesto.save()
     return JsonResponse({'esta_abierto': puesto.abierto})
 def cambiar_disponibilidad(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     prod = get_object_or_404(Producto, id=producto_id)
     prod.disponible = not prod.disponible
     prod.save()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'disponible': prod.disponible})
     return redirect('pedidos:panel_control')
 def eliminar_pedido(request, pedido_id):
-    get_object_or_404(Pedido, id=pedido_id).delete()
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    pedido = get_object_or_404(Pedido, id=pedido_id)
+    if pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
+        return JsonResponse({'status':'error','mensaje':'No se elimina una venta o pedido procesado'}, status=409)
+    pedido.delete()
     return redirect('pedidos:panel_control')
 def eliminar_item_pedido(request, item_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     item = get_object_or_404(DetallePedido, id=item_id)
     pedido = item.pedido
+    if pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
+        return JsonResponse({'status':'error','mensaje':'No se modifica una venta o pedido procesado'}, status=409)
     item.delete()
     nuevo_total = sum((i.cantidad * i.precio_unitario) for i in pedido.items.all())
     if nuevo_total == 0: pedido.delete()
@@ -1027,10 +1072,24 @@ def eliminar_item_pedido(request, item_id):
         pedido.save()
     return redirect('pedidos:panel_control')
 def actualizar_producto_puestos(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if request.method == 'POST': get_object_or_404(Producto, id=producto_id).puntos_venta.set(request.POST.getlist('puestos'))
     return redirect('pedidos:panel_control')
 def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     pedido = get_object_or_404(Pedido, id=pedido_id)
+    if nuevo_estado not in ('pendiente','preparacion','listo','entregado','cancelado'):
+        return JsonResponse({'status':'error','mensaje':'Estado inválido'}, status=400)
+    if pedido.archivado_ventas or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
+        return JsonResponse({'status':'error','mensaje':'Venta cerrada protegida'}, status=409)
+    if pedido.tipo_pago in ('mercadopago','nave') and pedido.estado == 'pendiente' and not pedido.mercado_pago_id and nuevo_estado not in ('pendiente','cancelado'):
+        return JsonResponse({'status':'error','mensaje':'Pago pendiente de confirmación'}, status=409)
     pedido.estado = nuevo_estado
     if nuevo_estado == 'preparacion':
         pedido.impreso_caja = False
@@ -1506,6 +1565,8 @@ def eliminar_popup_bienvenida(request):
 
 
 def cambiar_estado_global(request):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     config = obtener_configuracion()
@@ -1513,6 +1574,8 @@ def cambiar_estado_global(request):
     config.save()
     return redirect('pedidos:panel_control')
 def ticket_mesa(request, pedido_id):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
     pedido = get_object_or_404(Pedido, id=pedido_id)
@@ -1525,8 +1588,9 @@ def ticket_mesa(request, pedido_id):
 # ==========================================================================
 
 def descargar_backup_secreto(request):
-    if not request.session.get('dashboard_auth'):
-        raise Http404("No estás autorizado para descargar el respaldo.")
+    from marca.views import autorizado
+    if not autorizado(request):
+        raise Http404('Respaldo no disponible.')
     base_dir = settings.BASE_DIR
     json_path = os.path.join(base_dir, 'backup_automatico.json')
     tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
