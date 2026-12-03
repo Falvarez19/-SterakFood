@@ -158,6 +158,9 @@
             <div class="sf6a-group"><label for="sf6a-radius">Redondez de las tarjetas</label><div class="sf6a-inline"><input id="sf6a-radius" type="range" name="menu_borde_px" min="0" max="30" value="{{ marca_actual.menu_borde_px }}" data-sf6a-output="sf6a-radius-val"><output id="sf6a-radius-val">{{ marca_actual.menu_borde_px }} px</output></div></div>
           </div>
           <input type="hidden" name="menu_ajustes_6a" value="1">
+          <input type="hidden" name="menu_fotos_ajustes" value="1">
+          <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_fotos" {% if marca_actual.menu_mostrar_fotos %}checked{% endif %}> Mostrar fotos de productos en el menú público</label>
+          <p class="sf6a-hint">Si lo desactivás, las fotos quedan guardadas y el menú muestra solo texto, precios y opciones.</p>
           <label class="sf6a-check"><input type="checkbox" name="menu_tarjetas_iguales" {% if marca_actual.menu_tarjetas_iguales %}checked{% endif %}> Alinear tarjetas, imágenes, precios y botones automáticamente</label>
           <label class="sf6a-check"><input type="checkbox" name="menu_sombra_tarjetas" {% if marca_actual.menu_sombra_tarjetas %}checked{% endif %}> Mostrar sombras suaves en las tarjetas</label>
         </section>
