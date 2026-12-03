@@ -976,9 +976,7 @@
     function imprimirCuentaDirecto(
         url
     ) {
-        fetch(
-            url
-        )
+        fetch(url, {method:'POST', headers:{'X-CSRFToken':obtenerCsrfDashboard()}})
         .then(
             response =>
                 response.json()
