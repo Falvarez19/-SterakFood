@@ -2049,8 +2049,8 @@ def cobrar_mesa_salon(request):
         mesa = str(int(mesa))
         if medio not in ('efectivo', 'mercadopago', 'debito', 'cuenta_corriente'):
             raise ValueError('Elegí un medio de pago válido.')
-        if not isinstance(items, list) or not items:
-            raise ValueError('No hay productos para cobrar.')
+        if not isinstance(items, list) or not 1 <= len(items) <= 200:
+            raise ValueError('La comanda está vacía o tiene demasiados productos.')
         es_cuenta_corriente = medio == 'cuenta_corriente'
         cuenta_credito_id = None
         operacion_id = str(data.get('operacion_id') or '').strip()
@@ -2204,9 +2204,15 @@ def cobrar_mesa_salon(request):
                             producto = candidatos[0]
                     if producto is None and codigo.isdigit() and not producto_id:
                         producto = Producto.objects.filter(pk=int(codigo)).first()
-                    if not producto or cantidad <= 0 or precio < 0:
+                    if not producto or not 1 <= cantidad <= 1000 or not precio.is_finite() or precio < 0:
                         nombre = str(item.get('nombre') or codigo or 'sin nombre')[:70]
                         raise ValueError(f'No se pudo identificar "{nombre}" en el catálogo actual. La mesa sigue abierta; actualizá el producto antes de cobrar.')
+                    # No permitir que el navegador establezca el precio de venta.
+                    if precio != producto.precio:
+                        raise ValueError('El precio del catálogo cambió. Revisá la comanda antes de cobrar.')
+                    if subtotal + producto.precio * cantidad > Decimal('99999999.99'):
+                        raise ValueError('Importe de comanda demasiado grande.')
+                    precio = producto.precio
                     DetallePedido.objects.create(pedido=pedido_pos, producto=producto,
                         cantidad=cantidad, precio_unitario=precio)
                     snapshot_items.append({
