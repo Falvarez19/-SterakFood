@@ -1468,8 +1468,17 @@ def subir_popup_bienvenida(request):
                 return slot
         return None
 
-    # Validamos todo antes de guardar para no dejar cargas a medias.
+    # Validamos cantidad y contenido real antes de escribir.
+    if len(archivos) > POPUP_BIENVENIDA_MAX or len(archivos) > sum(not slot_ocupado(slot) for slot in range(1, POPUP_BIENVENIDA_MAX+1)):
+        messages.error(request, 'No hay espacio para esa cantidad de imágenes.')
+        return redirect('pedidos:panel_control')
+    from .media_segura_r24 import validar_imagen
     for archivo in archivos:
+        try:
+            validar_imagen(archivo, archivo.name, max_bytes=5*1024*1024)
+        except ValueError:
+            messages.error(request, 'Imagen inválida o demasiado grande.')
+            return redirect('pedidos:panel_control')
         extension = os.path.splitext(archivo.name)[1].lower().replace('.', '')
 
         if extension not in set(POPUP_BIENVENIDA_EXTS):
@@ -1498,7 +1507,7 @@ def subir_popup_bienvenida(request):
 
         # Importante: no borramos ni reemplazamos imágenes anteriores.
         # Solo guardamos en un slot vacío.
-        with open(ruta_final, 'wb+') as destino:
+        with open(ruta_final, 'xb') as destino:
             for chunk in archivo.chunks():
                 destino.write(chunk)
 
@@ -1758,7 +1767,8 @@ def imprimir_ticket_salon(request):
         return JsonResponse({'status': 'ok', 'ticket_id': pedido.id, 'mensaje': 'Ticket enviado a la cola de la caja.'})
     except Exception as error:
         pedido.delete()
-        return JsonResponse({'status': 'error', 'mensaje': 'Error preparando el ticket: ' + str(error)}, status=500)
+        logging.getLogger(__name__).warning('Error preparando el ticket: %s', type(error).__name__)
+        return JsonResponse({'status': 'error', 'mensaje': 'No se pudo preparar el ticket.'}, status=500)
 
 
 
@@ -1828,6 +1838,8 @@ def importar_codigos_salon(request):
         messages.error(request, 'Seleccioná el CSV de los códigos del salón.')
         return redirect(reverse('pedidos:panel_control') + '?tab=config#sm-herramientas-central')
     try:
+        if not archivo.name.lower().endswith('.csv') or archivo.size > 2 * 1024 * 1024:
+            raise ValueError('Seleccioná un CSV de hasta 2 MB.')
         filas = leer_catalogo_salon(archivo.read())
         resultado = importar_catalogo_salon(filas)
         messages.success(request,
