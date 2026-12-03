@@ -84,7 +84,7 @@
                             {% endfor %}
                         </div>
 
-                            <form class="cuenta-eliminar-form" data-cuenta-ajax="1" data-confirm="¿Eliminar la cuenta completa de {{ cuenta.nombre }}?" action="{% url 'pedidos:eliminar_cuenta_corriente' cuenta.id %}" method="post" onsubmit="return confirm('¿Eliminar la cuenta completa de {{ cuenta.nombre }}?');">
+                            <form class="cuenta-eliminar-form" data-cuenta-ajax="1" data-confirm="¿Eliminar la cuenta completa de {{ cuenta.nombre }}?" action="{% url 'pedidos:eliminar_cuenta_corriente' cuenta.id %}" method="post" onsubmit="return confirm(this.dataset.confirm);">
                                 {% csrf_token %}
                                 <button type="submit">🗑 Eliminar cuenta</button>
                             </form>
