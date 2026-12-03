@@ -92,6 +92,15 @@ def _image_upload(file, *, animated=False):
 def cambios_visuales(request, registro):
     """Devuelve cambios validados; la vista los guarda junto a la identidad existente."""
     changes = {}
+    # R25A_MENU_DISENO — explicit choices, old forms preserve saved preferences.
+    diseno = request.POST.get('menu_diseno')
+    if diseno is not None:
+        if diseno not in dict(registro._meta.get_field('menu_diseno').choices):
+            raise ValueError('Elegí un diseño de menú válido.')
+        changes['menu_diseno'] = diseno
+    if request.POST.get('menu_diseno_ajustes') == '1':
+        for campo in ('menu_animaciones', 'menu_paleta_diseno'):
+            changes[campo] = request.POST.get(campo) == 'on'
     # STERAK_R16_APARIENCIA: validar ambos temas en el formulario del propietario.
     from .context_processors import TEMAS_VALIDOS
     for field in ('tema_sistema', 'tema_publico'):
@@ -127,9 +136,17 @@ def cambios_visuales(request, registro):
             changes[key] = request.POST.get(key) == 'on'
     if request.POST.get('menu_fotos_ajustes') == '1':
         changes['menu_mostrar_fotos'] = request.POST.get('menu_mostrar_fotos') == 'on'
+    # R25B4: explicit form marker keeps older clients compatible.
+    if request.POST.get('menu_formas_ajustes') == '1':
+        changes['menu_formas_auto'] = request.POST.get('menu_formas_auto') == 'on'
+    photo_shape = request.POST.get('menu_forma_foto')
+    if photo_shape is not None:
+        if photo_shape not in ('auto', 'square', 'rounded', 'circle'):
+            raise ValueError('Elegí una forma de foto válida.')
+        changes['menu_forma_foto'] = photo_shape
     estilo = request.POST.get('menu_boton_estilo')
     if estilo is not None:
-        if estilo not in ('normal', 'redondo', 'recto'):
+        if estilo not in ('normal', 'redondo', 'recto', 'circular'):
             raise ValueError('Estilo de botón inválido.')
         changes['menu_boton_estilo'] = estilo
 
@@ -218,33 +235,36 @@ def menu_tema_css(request):
             'background-size:cover !important; background-attachment:fixed !important; }'
         )
         styles.append('.menu-principal-moderno { background:transparent !important; }')
-    if HEX6.fullmatch(row.menu_color_boton):
-        styles.append(f'{scope} .btn-agregar {{ background-color:{row.menu_color_boton} !important; }}')
-    radius = min(30, max(0, int(row.menu_borde_px)))
-    styles.append(f'{scope} .tarjeta-producto {{ border-radius:{radius}px !important; overflow:hidden; }}')
-    shadow = '0 8px 25px rgba(0,0,0,.22)' if row.menu_sombra_tarjetas else 'none'
-    styles.append(f'{scope} .tarjeta-producto {{ box-shadow:{shadow} !important; }}')
-    btn_radius = ('999px' if row.menu_boton_estilo == 'redondo' else '3px' if row.menu_boton_estilo == 'recto' else f'{radius}px')
-    styles.append(f'{scope} .btn-agregar {{ border-radius:{btn_radius} !important; }}')
-    if row.menu_tarjetas_iguales:
-        styles.append(f'''
-{scope} .menu-horizontal > .tarjeta-producto,
-{scope} .productos-grid > .tarjeta-producto,
-{scope} .menu-grid > .tarjeta-producto,
-{scope} .grid-productos > .tarjeta-producto {{
-    display:flex !important; flex-direction:column !important; height:auto !important;
-    align-self:stretch; min-height:100%;
-}}
-{scope} .menu-grid {{ align-items:stretch; }}
-{scope} .tarjeta-producto .tarjeta-imagen {{ width:100%; flex-shrink:0; overflow:hidden; }}
-{scope} .tarjeta-producto .tarjeta-imagen img {{ width:100%; height:180px; object-fit:cover; display:block; }}
-{scope} .tarjeta-producto .tarjeta-cuerpo {{ flex:1 0 auto; display:flex; flex-direction:column; }}
-{scope} .tarjeta-producto .tarjeta-cuerpo h3 {{ line-height:1.3; min-height:2.6em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }}
-{scope} .tarjeta-producto .descripcion {{ line-height:1.4; min-height:4.2em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }}
-{scope} .tarjeta-producto .tarjeta-pie {{ margin-top:auto !important; display:flex; flex-direction:column; justify-content:flex-end; gap:9px; width:100%; }}
-{scope} .tarjeta-producto .btn-agregar {{ width:100%; min-height:38px; }}
-@media(max-width:600px) {{ {scope} .tarjeta-producto .tarjeta-imagen img {{ height:155px; }} }}
-''')
+    # R25G2: geometria antigua exclusivamente para el menu Original.
+    legacy_geometry = row.menu_diseno == 'original'
+    if legacy_geometry:
+        if HEX6.fullmatch(row.menu_color_boton):
+            styles.append(f'{scope} .btn-agregar {{ background-color:{row.menu_color_boton} !important; }}')
+        radius = min(30, max(0, int(row.menu_borde_px)))
+        styles.append(f'{scope} .tarjeta-producto {{ border-radius:{radius}px !important; overflow:hidden; }}')
+        shadow = '0 8px 25px rgba(0,0,0,.22)' if row.menu_sombra_tarjetas else 'none'
+        styles.append(f'{scope} .tarjeta-producto {{ box-shadow:{shadow} !important; }}')
+        btn_radius = ('999px' if row.menu_boton_estilo == 'redondo' else '3px' if row.menu_boton_estilo == 'recto' else f'{radius}px')
+        styles.append(f'{scope} .btn-agregar {{ border-radius:{btn_radius} !important; }}')
+        if row.menu_tarjetas_iguales:
+            styles.append(f'''
+    {scope} .menu-horizontal > .tarjeta-producto,
+    {scope} .productos-grid > .tarjeta-producto,
+    {scope} .menu-grid > .tarjeta-producto,
+    {scope} .grid-productos > .tarjeta-producto {{
+        display:flex !important; flex-direction:column !important; height:auto !important;
+        align-self:stretch; min-height:100%;
+    }}
+    {scope} .menu-grid {{ align-items:stretch; }}
+    {scope} .tarjeta-producto .tarjeta-imagen {{ width:100%; flex-shrink:0; overflow:hidden; }}
+    {scope} .tarjeta-producto .tarjeta-imagen img {{ width:100%; height:180px; object-fit:cover; display:block; }}
+    {scope} .tarjeta-producto .tarjeta-cuerpo {{ flex:1 0 auto; display:flex; flex-direction:column; }}
+    {scope} .tarjeta-producto .tarjeta-cuerpo h3 {{ line-height:1.3; min-height:2.6em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }}
+    {scope} .tarjeta-producto .descripcion {{ line-height:1.4; min-height:4.2em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }}
+    {scope} .tarjeta-producto .tarjeta-pie {{ margin-top:auto !important; display:flex; flex-direction:column; justify-content:flex-end; gap:9px; width:100%; }}
+    {scope} .tarjeta-producto .btn-agregar {{ width:100%; min-height:38px; }}
+    @media(max-width:600px) {{ {scope} .tarjeta-producto .tarjeta-imagen img {{ height:155px; }} }}
+    ''')
     # Compatibilidad visual: aplica el tema aunque el menú no use las clases antiguas.
     # El JS añade sf6a-menu solamente en la portada del menú público.
     generic = '.sf6a-menu .producto-card, .sf6a-menu .card-producto, .sf6a-menu .menu-card, .sf6a-menu .producto-tarjeta'
@@ -255,19 +275,85 @@ def menu_tema_css(request):
         f'body.sf6a-menu main .producto-card h3, body.sf6a-menu main .card-producto h3, body.sf6a-menu main .menu-card h3 {{ font-size:{int(row.menu_producto_px)}px !important; }}',
         f'body.sf6a-menu main .producto-card .descripcion, body.sf6a-menu main .card-producto .descripcion {{ font-size:{int(row.menu_descripcion_px)}px !important; }}',
         f'body.sf6a-menu main .producto-card .precio, body.sf6a-menu main .card-producto .precio {{ font-size:{int(row.menu_precio_px)}px !important; }}',
-        f'{generic} {{ border-radius:{radius}px !important; box-shadow:{shadow} !important; overflow:hidden; }}',
     ])
-    if HEX6.fullmatch(row.menu_color_boton):
-        styles.append(f'body.sf6a-menu main .btn-agregar, body.sf6a-menu main .agregar-producto {{ background-color:{row.menu_color_boton} !important; border-radius:{btn_radius} !important; }}')
-    if row.menu_tarjetas_iguales:
-        styles.append('''
-.sf6a-menu .productos-grid > .producto-card, .sf6a-menu .productos-grid > .card-producto,
-.sf6a-menu .menu-grid > .producto-card, .sf6a-menu .menu-grid > .card-producto {
-  display:flex !important;flex-direction:column !important;align-self:stretch;height:100%;
-}
-.sf6a-menu .producto-card img, .sf6a-menu .card-producto img {object-fit:cover;}
-.sf6a-menu .producto-card .btn-agregar, .sf6a-menu .card-producto .btn-agregar {margin-top:auto;}
-''')
+    if legacy_geometry:
+        styles.append(f'{generic} {{ border-radius:{radius}px !important; box-shadow:{shadow} !important; overflow:hidden; }}')
+        if HEX6.fullmatch(row.menu_color_boton):
+            styles.append(f'body.sf6a-menu main .btn-agregar, body.sf6a-menu main .agregar-producto {{ background-color:{row.menu_color_boton} !important; border-radius:{btn_radius} !important; }}')
+        if row.menu_tarjetas_iguales:
+            styles.append('''
+    .sf6a-menu .productos-grid > .producto-card, .sf6a-menu .productos-grid > .card-producto,
+    .sf6a-menu .menu-grid > .producto-card, .sf6a-menu .menu-grid > .card-producto {
+      display:flex !important;flex-direction:column !important;align-self:stretch;height:100%;
+    }
+    .sf6a-menu .producto-card img, .sf6a-menu .card-producto img {object-fit:cover;}
+    .sf6a-menu .producto-card .btn-agregar, .sf6a-menu .card-producto .btn-agregar {margin-top:auto;}
+    ''')
+    # R25B2: apply explicit brand colors only outside preset palettes.
+    custom = (row.color_principal, row.color_secundario, row.color_acento)
+    if row.colores_personalizados and all(HEX6.fullmatch(c or '') for c in custom):
+        primary, secondary, accent = custom
+        def readable_ink(hex_color):
+            channels = [int(hex_color[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            channels = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels]
+            return '#000' if sum(v*w for v,w in zip(channels, (.2126,.7152,.0722))) > .179 else '#fff'
+        on_primary, on_secondary = readable_ink(primary), readable_ink(secondary)
+        new = 'body[data-sf-menu-design][data-sf-scope="publico"][data-sf-theme][data-sf-menu-palette="existing"]'
+        original = 'body.sf-menu-qr-premium[data-sf-scope="publico"][data-sf-theme]:not([data-sf-menu-design])'
+        styles.append(f'{new} {{ --s25-button:{primary}; --s25-on:{on_primary}; --s25-cart:{secondary}; --s25-cart-ink:{on_secondary}; --s25-line:{accent}; }}')
+        styles.append(f'{original} {{ --sf-qr-acento:{primary}; }}')
+        styles.append(f'{original} .sf-qr-categorias button.is-active {{ background:{primary}!important; color:{on_primary}!important; border-color:{accent}!important; }}')
+        styles.append(f'{original} .menu-principal-moderno .tarjeta-producto .tarjeta-pie>.btn-agregar {{ background:{primary}!important; color:{on_primary}!important; }}')
+        styles.append(f'{original} .sf-qr-pedido-fijo {{ background:{secondary}!important; border-color:{accent}!important; }} {original} .sf-qr-pedido-fijo__abrir {{ background:transparent!important; color:{on_secondary}!important; }}')
+        styles.append(f'{original} .menu-principal-moderno .tarjeta-producto {{ border-color:{accent}!important; }}')
+        styles.append(f'{original} .menu-principal-moderno .tarjeta-producto .tarjeta-pie>.precio {{ color:var(--sf-qr-foreground)!important; }}')
+    # R25B3: typography is independent of the selected layout and palette.
+    # Use only server-defined font stacks and bounded integer sizes.
+    root = 'body[data-sf-scope="publico"] #sf-r25-menu-root'
+    hero = 'body[data-sf-scope="publico"] #sf-r25-menu-hero'
+    for selectors, field, low, high in (
+        (f'{hero} h1, {root} .seccion-titulo, {root} .menu-completo-header h2', 'menu_titulo_px', 20, 62),
+        (f'{root} .tarjeta-producto .tarjeta-cuerpo h3', 'menu_producto_px', 12, 30),
+        (f'{root} .tarjeta-producto .descripcion', 'menu_descripcion_px', 11, 24),
+        (f'{root} .tarjeta-producto .tarjeta-pie .precio', 'menu_precio_px', 12, 36),
+    ):
+        size = max(low, min(high, int(getattr(row, field))))
+        styles.append(f'{selectors} {{ font-size:{size}px !important; }}')
+    if font:
+        # IDs outrank the layout rules without disabling the original Elegance font.
+        styles.append(f'{root}, {hero}, {root} :is(h2,h3,p,span,button,input,select,label), {hero} :is(h1,p,span,a) {{ font-family:{font} !important; }}')
+        styles.append(f'{root} .tarjeta-producto .descripcion {{ font-family:{font} !important; }}')
+        styles.append(f'body[data-sf-scope="publico"]:has(#sf-r25-menu-root) :is(.navbar .logo-texto,.sf-qr-pedido-fijo__abrir) {{ font-family:{font} !important; }}')
+    # R25B4: independent geometry, strictly bounded values, public menu only.
+    scope4 = 'body[data-sf-scope="publico"] #sf-r25-menu-root'
+    photo_shape = row.menu_forma_foto
+    if photo_shape in ('square', 'rounded', 'circle'):
+        photo_radius = {'square': '0px', 'rounded': '16px', 'circle': '50%'}[photo_shape]
+        styles.append(f'{scope4} .tarjeta-producto > .tarjeta-imagen {{ aspect-ratio:1 !important; height:auto !important; min-height:0 !important; max-height:none !important; border-radius:{photo_radius} !important; }}')
+        styles.append(f'{scope4} .tarjeta-producto > .tarjeta-imagen img {{ border-radius:{photo_radius} !important; width:100% !important; height:100% !important; object-fit:cover !important; }}')
+        styles.append(f'{scope4} .sf-r25b4-detail img {{ border-radius:{photo_radius} !important; }}')
+    if not row.menu_formas_auto or row.menu_diseno == 'original':
+        radius4 = max(0, min(30, int(row.menu_borde_px)))
+        shadow4 = '0 5px 16px rgba(0,0,0,.16)' if row.menu_sombra_tarjetas else 'none'
+        # Elegance is a letter-style list, not a boxed card; radius and shadow apply to other designs.
+        styles.append(f'{scope4} .tarjeta-producto {{ border-radius:{radius4}px !important; box-shadow:{shadow4} !important; }}')
+        if row.menu_diseno == 'sterak_40':
+            styles.append(f'{scope4} .tarjeta-producto {{ border-radius:0 !important; box-shadow:none !important; }}')
+        if row.menu_boton_estilo == 'circular':
+            styles.append(f'{scope4} .tarjeta-producto .tarjeta-pie > .btn-agregar:not(:disabled) {{ border-radius:50% !important; min-width:44px !important; width:44px !important; height:44px !important; padding:0 !important; }}')
+        else:
+            button_radius4 = '999px' if row.menu_boton_estilo == 'redondo' else '3px' if row.menu_boton_estilo == 'recto' else f'{radius4}px'
+            styles.append(f'{scope4} .tarjeta-producto .tarjeta-pie > .btn-agregar {{ border-radius:{button_radius4} !important; }}')
+        # The explicit button color is independent of the layout palette.
+        if not row.menu_formas_auto and HEX6.fullmatch(row.menu_color_boton or ''):
+            color4 = row.menu_color_boton
+            rgb4 = [int(color4[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            rgb4 = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb4]
+            ink4 = '#000' if sum(v*w for v,w in zip(rgb4, (.2126,.7152,.0722))) > .179 else '#fff'
+            styles.append(f'{scope4} .tarjeta-producto .tarjeta-pie > .btn-agregar:not(:disabled), {scope4} .sf-r17-product-dialog > .btn-agregar:not(:disabled) {{ background:{color4} !important; color:{ink4} !important; }}')
+    # R25G3_ENTREGAS - retain explicit menu font in checkout.
+    if font:
+        styles.append(f'body[data-sf-scope="publico"] #modal-entrega, body[data-sf-scope="publico"] #modal-entrega :is(h2,h3,p,span,button,input,label,small,strong) {{ font-family:{font} !important; }}')
     response = HttpResponse('\n'.join(styles), content_type='text/css; charset=utf-8')
     response['Cache-Control'] = 'no-store'
     response['X-Content-Type-Options'] = 'nosniff'

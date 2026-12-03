@@ -232,7 +232,8 @@ def apply_snapshot(link, snapshot, token):
             'menu_producto_px','menu_descripcion_px','menu_precio_px','menu_color_fondo',
             'menu_color_boton','menu_portada_mime','menu_mostrar_portada',
             'menu_oscurecer','menu_tarjetas_iguales','menu_sombra_tarjetas',
-            'menu_borde_px','menu_boton_estilo','menu_mostrar_fotos')
+            'menu_borde_px','menu_boton_estilo','menu_mostrar_fotos',
+            'menu_diseno','menu_animaciones','menu_paleta_diseno','menu_formas_auto','menu_forma_foto')  # R25B4: visual preferences
         if brand_data:
             brand, _ = MarcaNegocio.objects.get_or_create(pk=1)
             # A pre-R17.5C.1 server has no mode field. Until it updates,
@@ -247,7 +248,13 @@ def apply_snapshot(link, snapshot, token):
                 datos_visual['tema_publico'] = datos_visual['tema_publico_preferido']
             for field in visual_fields:
                 if field in datos_visual:
-                    if field == 'menu_mostrar_fotos' and type(datos_visual[field]) is not bool:
+                    if field == 'menu_diseno' and datos_visual[field] not in ('original','sterak_20','sterak_25','sterak_30','sterak_40'):
+                        continue
+                    if field == 'menu_forma_foto' and datos_visual[field] not in ('auto','square','rounded','circle'):
+                        continue
+                    if field == 'menu_boton_estilo' and datos_visual[field] not in ('normal','redondo','recto','circular'):
+                        continue
+                    if field in ('menu_mostrar_fotos','menu_animaciones','menu_paleta_diseno','menu_formas_auto') and type(datos_visual[field]) is not bool:
                         continue
                     if field in ('tema_sistema','tema_publico') and datos_visual[field] not in TEMAS_VALIDOS:
                         continue
@@ -293,3 +300,15 @@ def run_sync():
         link.save(update_fields=['last_error'])
         DesktopSyncEvent.objects.create(ok=False, summary=message[:350])
         return False
+
+# STERAK_R25F4_CATALOGO
+# Keep the old implementation available for compatibility tests; never pull
+# over pending local changes automatically after installing R25F4.
+_legacy_run_sync_r25 = run_sync
+def run_sync():
+    if not getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        raise RuntimeError('Nunca sincronizar desde el servidor web.')
+    if not DesktopLink.objects.exists():
+        return False
+    from catalogo_r25.client import run_sync_r25
+    return run_sync_r25()

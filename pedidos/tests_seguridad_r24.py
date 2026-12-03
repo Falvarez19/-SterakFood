@@ -53,6 +53,33 @@ class MediaR24Tests(SimpleTestCase):
                 respuesta.close()
 
 
+    def test_r245_rechaza_archivo_disfrazado(self):
+        with TemporaryDirectory() as temp, override_settings(MEDIA_ROOT=temp):
+            root = Path(temp)
+            (root / 'productos_img').mkdir()
+            (root / 'productos_img' / 'falso.png').write_bytes(b'dato de prueba')
+            with self.assertRaises(Http404):
+                media_imagen(RequestFactory().get('/media/'), 'productos_img/falso.png')
+
+    def test_r245_rechaza_enlace_a_archivo_privado(self):
+        from pedidos.fotos_r174 import _read_original
+        with TemporaryDirectory() as temp, override_settings(MEDIA_ROOT=temp):
+            root = Path(temp)
+            (root / 'productos_img').mkdir()
+            private = root / 'privado.png'
+            private.write_bytes(self.imagen().getvalue())
+            try:
+                (root / 'productos_img' / 'enlace.png').symlink_to(private)
+            except (OSError, NotImplementedError):
+                self.skipTest('El sistema no permite crear enlaces simbolicos.')
+            name = 'productos_img/enlace.png'
+            with self.assertRaises(Http404):
+                media_imagen(RequestFactory().get('/media/'), name)
+            with patch('pedidos.fotos_r174._neon', return_value=False):
+                with self.assertRaises(Http404):
+                    _read_original(name)
+
+
 class SeguridadR24Tests(TestCase):
     def setUp(self):
         cache.clear()

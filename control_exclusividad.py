@@ -24,6 +24,32 @@ def _puerto_abierto(port: int = 8765) -> bool:
         return s.connect_ex(('127.0.0.1', port)) == 0
 
 
+def _r247_system_powershell():
+    # Obtener la carpeta de sistema de Windows, sin buscar en PATH ni cwd.
+    import ctypes
+    buf = ctypes.create_unicode_buffer(32768)
+    length = ctypes.windll.kernel32.GetSystemDirectoryW(buf, len(buf))
+    if not 0 < length < len(buf):
+        raise OSError('No se pudo identificar el directorio de sistema de Windows.')
+    root = Path(buf.value)
+    if not root.is_absolute():
+        raise OSError('Directorio de sistema no valido.')
+    return root / 'WindowsPowerShell' / 'v1.0' / 'powershell.exe'
+
+
+def _r247_powershell_candidates():
+    yield str(_r247_system_powershell())
+    # Fallback para instalaciones estandar de PowerShell 7. Nunca usar PATH.
+    for key in ('ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)'):
+        raw = os.environ.get(key)
+        if raw:
+            root = Path(raw)
+            if root.is_absolute():
+                exe = root / 'PowerShell' / '7' / 'pwsh.exe'
+                if exe.is_file():
+                    yield str(exe)
+
+
 def _listado_procesos_windows() -> list[dict]:
     # Get-CimInstance permite ver las lineas de comando; tasklist NO las incluye.
     ps = r"""
@@ -36,7 +62,7 @@ $items = @(Get-CimInstance Win32_Process | Where-Object {
 ConvertTo-Json -InputObject $items -Compress -Depth 3
 """
     result = None
-    for executable in ('powershell.exe', 'pwsh.exe'):
+    for executable in _r247_powershell_candidates():
         try:
             result = subprocess.run(
                 [executable, '-NoProfile', '-NonInteractive', '-Command', ps],

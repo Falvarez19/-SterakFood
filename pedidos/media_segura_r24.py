@@ -33,26 +33,47 @@ def validar_imagen(archivo, nombre, max_bytes=8*1024*1024, max_pixels=16_000_000
         archivo.seek(0)
 
 
-@require_safe
-def media_imagen(request, path):
+def ruta_publica_local(path):
     # Solo directorios públicos; no permitir rutas absolutas, traversal,
     # archivos ocultos, certificados ni respaldos aunque estén en MEDIA_ROOT.
     rel = PurePosixPath(path)
     if (not rel.parts or rel.is_absolute() or '\\' in path or '\x00' in path
+            or ':' in path or any(ord(c) < 32 for c in path)
             or len(path) > 480 or any(p.startswith('.') for p in rel.parts)
             or rel.parts[0] not in ('productos_img', 'popup')
             or len(rel.parts) < 2 or rel.suffix.lower() not in FORMATS):
         raise Http404('Imagen no disponible')
-    root = Path(settings.MEDIA_ROOT).resolve()
-    allowed = root / rel.parts[0]
-    target = (root / path).resolve()
-    if not target.is_relative_to(allowed) or not target.is_file():
-        raise Http404('Imagen no disponible')
+    try:
+        root = Path(settings.MEDIA_ROOT).resolve()
+        allowed = root / rel.parts[0]
+        candidate = root.joinpath(*rel.parts)
+        target = candidate.resolve()
+        # Rechaza enlaces que cambian el destino, incluso dentro de MEDIA_ROOT.
+        if target != candidate or not target.is_relative_to(allowed) or not target.is_file():
+            raise Http404('Imagen no disponible')
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise Http404('Imagen no disponible') from exc
+    return target
+
+
+@require_safe
+def media_imagen(request, path):
+    target = ruta_publica_local(path)
     try:
         handle = target.open('rb')
     except OSError as exc:
         raise Http404('Imagen no disponible') from exc
-    response = FileResponse(handle, content_type=FORMATS[rel.suffix.lower()][1])
+    try:
+        # No confiar solo en el sufijo de archivos antiguos o copiados.
+        # Mantener el techo de 15 MiB del catalogo Neon para la lectura.
+        mime = validar_imagen(handle, target.name, max_bytes=15*1024*1024)
+    except (ValueError, OSError, SyntaxError) as exc:
+        handle.close()
+        raise Http404('Imagen no disponible') from exc
+    except Exception:
+        handle.close()
+        raise
+    response = FileResponse(handle, content_type=mime)
     response['X-Content-Type-Options'] = 'nosniff'
     response['Content-Security-Policy'] = "default-src 'none'; sandbox"
     response['Cache-Control'] = 'public, max-age=3600'

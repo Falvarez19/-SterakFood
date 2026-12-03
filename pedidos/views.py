@@ -485,13 +485,30 @@ def procesar_pedido(request):
     tipo_entrega = request.POST.get('tipo_entrega', 'mostrador')
     numero_mesa = request.POST.get('numero_mesa', '').strip()
     if (len(nombre) > 100 or len(telefono) > 20 or pago not in ('efectivo','mercadopago','nave')
-            or tipo_entrega not in ('mostrador','mesa','para_llevar') or len(numero_mesa) > 10):
+            or tipo_entrega not in ('mostrador','mesa','para_llevar','domicilio') or len(numero_mesa) > 10):
         return JsonResponse({'status':'error','mensaje':'Datos de pedido inválidos.'}, status=400)
     if tipo_entrega == 'mesa' and (not numero_mesa.isascii() or not numero_mesa.isdecimal() or not 1 <= int(numero_mesa) <= 200):
         return JsonResponse({'status':'error','mensaje':'Número de mesa inválido.'}, status=400)
+    # R25G3_ENTREGAS - validate only delivery here, preserve legacy clients.
+    info_entrega = None
+    if tipo_entrega == 'domicilio':
+        from entregas_r25.service import validate, phone_key, clean
+        try:
+            nombre = clean(nombre, 100, True)
+            telefono = phone_key(telefono)
+            info_entrega = validate(request.POST, 'domicilio', public=True)
+        except ValueError as exc:
+            return JsonResponse({'status':'error','mensaje':str(exc)}, status=400)
+    # R25G4_PAGOS: only new public orders; current settings on the server.
+    from entregas_r25.pagos import preferencias
+    if pago in ('mercadopago','efectivo') and not getattr(preferencias(),pago):
+        return JsonResponse({'status':'error','mensaje':'Este medio de pago no está disponible. Recargá el menú y elegí otro.'}, status=409)
     if pago == 'nave':
         return JsonResponse({'status':'error','mensaje':'Nave todavía no está habilitado para pagos online.'}, status=503)
-    if pago == 'mercadopago' and not all(os.environ.get(k, '').strip() for k in ('MP_ACCESS_TOKEN','MP_WEBHOOK_SECRET','MP_COLLECTOR_ID')):
+    # R25G6B_MP: resolve once before creating a new order.
+    from entregas_r25.mp_credenciales import credenciales_checkout
+    mp_cred = credenciales_checkout() if pago == 'mercadopago' else None
+    if pago == 'mercadopago' and mp_cred is None:
         return JsonResponse({'status':'error','mensaje':'Mercado Pago online no está configurado de forma segura.'}, status=503)
     puesto_slug = request.session.get('puesto_carrito')
     punto_venta = PuntoVenta.objects.filter(slug=puesto_slug, abierto=True).first() if puesto_slug else None
@@ -513,11 +530,16 @@ def procesar_pedido(request):
                 if not porcentaje.is_finite() or not 0 <= porcentaje < 100:
                     raise ValueError
                 total = (total * (1 - porcentaje / 100)).quantize(Decimal('.01'))
+            if info_entrega:
+                total += info_entrega['envio']
             if not 0 < total <= MAX_TOTAL:
                 raise ValueError
             pedido = Pedido.objects.create(estado='pendiente', total=total,
                 nombre_cliente=nombre, telefono_cliente=telefono, tipo_entrega=tipo_entrega,
                 numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta)
+            if info_entrega:
+                from entregas_r25.service import save_order
+                save_order(pedido, info_entrega, remember=False)
             DetallePedido.objects.bulk_create([
                 DetallePedido(pedido=pedido, producto=prod, cantidad=cant,
                               precio_unitario=precio, **campos)
@@ -534,7 +556,7 @@ def procesar_pedido(request):
     nave_url = None
     if pago == 'mercadopago':
         try:
-            sdk = mercadopago.SDK(os.environ["MP_ACCESS_TOKEN"])
+            sdk = mercadopago.SDK(mp_cred.access)
             host = request.get_host()
             preference_data = {
                 "items": [{"title": f"Pedido #{pedido.id}", "quantity": 1, "unit_price": float(pedido.total)}],
@@ -1273,6 +1295,7 @@ def api_pedidos_pendientes(request):
             'notas': notas_llevar,
             'alerta_celiaco': alerta_celiaco,
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
+            'modalidad': getattr(getattr(p,'entrega_r25',None),'modalidad',''),
             'mesa': p.numero_mesa if p.numero_mesa else '-',
             # La ticketera imprime MOZO con pedido['mozo']. Sin este campo
             # usaba siempre su valor de respaldo "CAJA", aunque la mesa

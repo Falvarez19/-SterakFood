@@ -9,3 +9,4 @@ Pillow>=10
 cryptography>=50.0.0,<51
 qrcode>=8
 python-escpos>=3
+defusedxml>=0.7.1,<1

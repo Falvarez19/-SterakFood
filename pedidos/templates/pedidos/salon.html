@@ -216,8 +216,9 @@
             <div id="pl-carrito" class="pl-carrito"><p>Elegí productos del menú público.</p></div>
             <div class="pl-datos">
               {# Paso 3B: mantener visibles los datos de uso diario. #}
+              <!-- R25G3_ENTREGAS -->
+              {% include 'pedidos/entrega_pos_r25g3.html' %}
               <div class="pl-fields">
-                <label>Nombre o referencia <input id="pl-cliente" maxlength="100" placeholder="Ej.: Juan / Pedido 17"></label>
                 <label>Cobro
                   <select id="pl-pago">
                     <option value="pendiente">Cobrar después</option>
@@ -234,9 +235,8 @@
               </label>
               {# Los campos opcionales siguen en el DOM: el JavaScript existente conserva sus IDs. #}
               <details class="pl-extras" id="pl-datos-adicionales">
-                <summary>Teléfono e indicaciones para cocina (opcionales)</summary>
+                <summary>Indicaciones para cocina (opcionales)</summary>
                 <div class="pl-extras-body">
-                  <label>Teléfono (opcional) <input id="pl-telefono" maxlength="20" placeholder="Para avisar cuando esté listo"></label>
                   <label class="pl-label">Indicaciones para cocina
                     <textarea id="pl-notas" rows="2" maxlength="350" placeholder="Ej.: sin cebolla, retirar en 15 minutos…"></textarea>
                   </label>
@@ -244,7 +244,7 @@
               </details>
             </div>
             <footer class="pl-checkout-footer">
-              <div class="pl-total"><span>Total del pedido</span><strong id="pl-total">$ 0</strong></div>
+              {% load entregas_r25 %}{% sf_delivery_fee as delivery_fee %}<small id="pl-envio-importe" data-fee="{{ delivery_fee }}" hidden></small><div class="pl-total"><span>Total del pedido</span><strong id="pl-total">$ 0</strong></div>
               <button type="button" id="pl-enviar" class="pl-enviar">🖨 Enviar a cocina</button>
               <p id="pl-aviso" class="pl-aviso" role="status" aria-live="polite"></p>
             </footer>

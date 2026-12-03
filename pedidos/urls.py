@@ -154,3 +154,12 @@ urlpatterns.append(path('salon/api/historial-ticket-6f12f/<int:pedido_id>/', _sf
 # STERAK_R16_3: archivo semanal central, solo propietario
 from .historial_semanal_r16 import corte_semanal as _r16_corte
 urlpatterns.append(path('salon/historial-semanal/', _r16_corte, name='corte_semanal_r16'))
+# R25G3_ENTREGAS
+from entregas_r25 import views as entregas_r25
+urlpatterns += [path('entregas/cliente/', entregas_r25.contacto, name='r25_contacto'), path('entregas/direcciones/', entregas_r25.direcciones, name='r25_direcciones')]
+# R25G4_PAGOS
+from entregas_r25 import pagos_views as _pagos_r25g4
+urlpatterns += [path('dashboard/medios-de-pago/', _pagos_r25g4.configurar, name='r25_pagos_configurar')]
+# R25G5_INTEGRACIONES
+from entregas_r25 import integraciones_views as _r25g5_integraciones
+urlpatterns += [path('dashboard/medios-de-pago/integraciones/', _r25g5_integraciones.configurar, name='r25_integraciones'), path('dashboard/medios-de-pago/integraciones/mp/callback/', _r25g5_integraciones.callback, name='r25_mp_callback')]

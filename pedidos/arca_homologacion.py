@@ -5,6 +5,8 @@ NO autentica, NO consulta cuentas y NO solicita CAE.
 """
 
 from xml.etree import ElementTree as ET
+from defusedxml.ElementTree import fromstring as safe_fromstring
+from defusedxml.common import DefusedXmlException
 
 import requests
 
@@ -53,8 +55,8 @@ def fedummy_homologacion():
     if len(respuesta.content) > 100_000:
         raise ArcaDiagnosticoError('La respuesta de ARCA supera el tamaño permitido.')
     try:
-        raiz = ET.fromstring(respuesta.content)
-    except ET.ParseError as exc:
+        raiz = safe_fromstring(respuesta.content)
+    except (ET.ParseError, DefusedXmlException) as exc:
         raise ArcaDiagnosticoError('ARCA devolvió una respuesta XML inválida.') from exc
 
     body = raiz.find(f'{{{_SOAP_NS}}}Body')

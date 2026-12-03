@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ restaurant_name }}{% endblock %}</title>
 
     {% if sf_tema_publico and request.GET.embed != "1" and request.GET.sf_modal != "1" %}<link rel="preload" as="image" href="{% static 'img/wok.gif' %}">{% endif %}
@@ -40,10 +40,11 @@
     <script>window.STERAK_CONTACT_WHATSAPP = "{{ restaurant_whatsapp|escapejs }}";</script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <!-- sf6f11-modal-impresoras -->
+<link rel="stylesheet" href="{% static 'css/checkout_r25g3.css' %}?v=3" data-r25g5="R25G5_INTEGRACIONES" data-r25g4="R25G4_PAGOS">
 </head>
 
 <!-- STERAK_R16_APARIENCIA -->
-<body{% if sf_tema_publico and request.GET.embed != "1" and request.GET.sf_modal != "1" %} class="bloquear-scroll"{% endif %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}">
+<body{% if sf_tema_publico and request.GET.embed != "1" and request.GET.sf_modal != "1" %} class="bloquear-scroll"{% endif %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
 <div id="sf-qr-tema-meta" data-tema="{{ tema_menu_publico|default:'oscuro' }}" data-pedidos="{{ buffet_habilitado|yesno:'1,0' }}" hidden></div>
     <!-- PANTALLA DE CARGA MODERNA - mantiene GIF y colores SterakFood -->
     {% if sf_tema_publico and request.GET.embed != "1" and request.GET.sf_modal != "1" %}
@@ -121,108 +122,15 @@
         </div>
     </div>
 
-    <div id="modal-entrega" class="modal-overlay" onclick="if(event.target === this) cerrarModalEntrega()">
-        <div class="modal-content">
-            <button class="btn-cerrar-modal" onclick="cerrarModalEntrega()">×</button>
-            <h2 class="modal-titulo">Completá tu pedido 🚀</h2>
-            
-            <form id="form-checkout" onsubmit="validarYEnviar(event)">
-                {% csrf_token %}
-                <div class="form-group">
-                    <label>Tu Nombre y Apellido:</label>
-                    <input type="text" id="nombre_cliente" class="input-grande" placeholder="Ej: Lionel Messi" required>
-                </div>
-
-                <h3 class="seccion-titulo">¿Cómo te lo entregamos?</h3>
-                <div class="opciones-grid">
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_entrega" value="mostrador" onchange="toggleFormularioMesa()" checked>
-                        <div class="opcion-contenido">
-                            <span class="emoji">🚶</span>
-                            <span class="texto">Retiro por Mostrador</span>
-                        </div>
-                    </label>
-                    
-                    <label class="opcion-card" id="label-mesa">
-                        <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
-                        <div class="opcion-contenido">
-                            <span class="emoji">🍽️</span>
-                            <span class="texto">Llevar a mi Mesa</span>
-                        </div>
-                    </label>
-                </div>
-
-                <div id="form-mesa" class="form-group oculto" style="margin-top: 15px;">
-                    <label>Número de Mesa:</label>
-                    <input type="text" id="numero_mesa" class="input-grande input-destacado" placeholder="Ej: 14">
-                    <label style="margin-top: 10px; display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                        <input type="checkbox" id="armar_mesa" style="width: 20px; height: 20px;">
-                        <span style="font-size: 0.9rem; color: var(--texto-mutado);">Falta armar la mesa (Cubiertos, pan, etc.)</span>
-                    </label>
-                </div>
-
-                <h3 class="seccion-titulo">¿Cómo vas a pagar?</h3>
-                <div class="opciones-grid">
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="mercadopago" onchange="toggleFormularioMesa()" checked>
-                        <div class="opcion-contenido">
-                            <span class="emoji">📱</span>
-                            <span class="texto">Mercado Pago</span>
-                        </div>
-                    </label>
-                    
-                    <label class="opcion-card" style="opacity: 0.5; cursor: not-allowed; filter: grayscale(100%);">
-                        <input type="radio" name="tipo_pago" value="nave" disabled>
-                        <div class="opcion-contenido">
-                            <span class="emoji">🏦</span>
-                            <span class="texto">MODO (Pausado)</span>
-                        </div>
-                    </label>
-
-                    <label class="opcion-card">
-                        <input type="radio" name="tipo_pago" value="efectivo" onchange="toggleFormularioMesa()">
-                        <div class="opcion-contenido">
-                            <span class="emoji">💵</span>
-                            <span class="texto">Efectivo en Caja</span>
-                        </div>
-                    </label>
-                </div>
-
-                <div id="form-telefono" class="form-group oculto" style="margin-top: 15px;">
-                    <label>Tu número de WhatsApp:</label>
-                    <input type="tel" id="telefono_cliente" class="input-grande" placeholder="Ej: 11 1234 5678">
-                </div>
-
-                <div class="form-group" style="margin-top: 20px;">
-                    <label>Comentarios extras (Opcional):</label>
-                    <input type="text" id="comentarios_pedido" class="input-grande" placeholder="Ej: Sin sal, aderezo aparte...">
-                </div>
-
-                <!-- 🔥 RECUADRO DE TOTAL Y DESCUENTO 🔥 -->
-                <div
-                    data-descuento-activo="{{ descuento_activo|yesno:'1,0' }}"
-                    data-descuento-porcentaje="{{ descuento_porcentaje|default:'10' }}"
-                    id="resumen-pago" style="margin-top: 20px; margin-bottom: 15px; background: rgba(0,0,0,0.02); padding: 15px; border-radius: 12px; border: 1px dashed var(--dorado-sanmartin); text-align: center;">
-                    <p style="margin: 0; color: var(--texto-mutado); font-weight: bold; text-transform: uppercase; font-size: 0.85rem;">Total a pagar</p>
-                    <h3 style="margin: 5px 0 0 0; font-size: 2rem; color: var(--verde-sanmartin);">
-                        <s id="modal-total-original" style="display: none; color: var(--texto-mutado); font-size: 1.2rem; margin-right: 10px;"></s>
-                        <span id="modal-total-final">$0.00</span>
-                    </h3>
-                    <div id="modal-descuento-aviso" style="display: none; margin-top: 8px; color: var(--dorado-sanmartin); font-weight: 800; font-size: 0.95rem; background: rgba(212, 163, 115, 0.15); padding: 4px 10px; border-radius: 20px;">
-                        🎉 ¡{{ descuento_porcentaje|default:'10' }}% OFF en Efectivo aplicado!
-                    </div>
-                </div>
-
-                <button type="submit" class="btn-pagar-block">Enviar Pedido 🚀</button>
-            </form>
-        </div>
-    </div>
+    <!-- R25G3_ENTREGAS -->
+    {% include 'pedidos/checkout_r25g3.html' %}
 
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=3b6ed2021ce1"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=r25b4"></script>
     {% block extra_js %}{% endblock %}
 <!-- sf6f11-modal-impresoras -->
+<script src="{% static 'script/checkout_r25g3.js' %}?v=1"></script>
 </body>
 </html>

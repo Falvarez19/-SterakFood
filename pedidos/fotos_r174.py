@@ -15,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from sf_neon_media.storage import validar_nombre
 from .foto_encoder_r174 import MAX_BYTES, SIZES, UnsupportedPhoto, encode_webp
+from .media_segura_r24 import ruta_publica_local
 
 log = logging.getLogger(__name__)
 PREFIX = 'productos_img/_sf174/'
@@ -46,6 +47,7 @@ def _source_info(name):
             raise FileNotFoundError(name)
         return row['sha256'], row['size_bytes']
     # Desktop uses FileSystemStorage in its own local profile.
+    ruta_publica_local(name)
     size = default_storage.size(name)
     stamp = default_storage.get_modified_time(name).isoformat()
     return stamp, size
@@ -54,7 +56,11 @@ def _key(name, revision, length, size):
     return hashlib.sha256(f'{VERSION}|{name}|{revision}|{length}|{size}'.encode('utf-8')).hexdigest()
 
 def _read_original(name):
-    with default_storage.open(name, 'rb') as source:
+    if _neon():
+        source = default_storage.open(name, 'rb')
+    else:
+        source = ruta_publica_local(name).open('rb')
+    with source:
         data = source.read(MAX_BYTES + 1)
     if not data or len(data) > MAX_BYTES:
         raise UnsupportedPhoto('Imagen demasiado grande o vacía.')
@@ -142,7 +148,7 @@ def foto_optimizada(request, size, path):
             response['X-Content-Type-Options'] = 'nosniff'
             return response
         data, key, _ = get_variant(name, size, source_info=info)
-    except FileNotFoundError:
+    except (FileNotFoundError, Http404):
         raise Http404 from None
     except Exception:
         # Unsupported, corrupt or temporarily unavailable derivative: preserve

@@ -169,13 +169,7 @@ def salon_layout_api(request):
         return _res({'status': 'error', 'mensaje': 'No autorizado.'}, 403)
     desktop = getattr(settings, 'STERAK_DESKTOP_MODE', False)
     if request.method == 'GET':
-        if desktop:
-            try:
-                result, code = _remoto('GET')
-                if code == 200 and result.get('status') == 'ok':
-                    return _res(_cachear_remoto(result), 200)
-            except Exception as exc:
-                LOG.warning('Lectura de plano: Render no disponible (%s)', type(exc).__name__)
+        # STERAK_R25F4_CATALOGO — local persistent layout, reconciled by catalog sync.
         row, _ = DistribucionSalon.objects.get_or_create(pk=1)
         return _res(_estado(row, sincronizacion='offline' if desktop else 'neon'))
     if len(request.body) > MAX_BODY:
@@ -185,15 +179,7 @@ def salon_layout_api(request):
         _validar(payload)
     except (TypeError, ValueError, UnicodeDecodeError) as exc:
         return _res({'status': 'error', 'mensaje': str(exc)}, 400)
-    if desktop:
-        try:
-            resultado, code = _remoto('POST', payload)
-            if code == 200 and resultado.get('status') == 'ok':
-                return _res(_cachear_remoto(resultado))
-            return _res(resultado, code)
-        except Exception as exc:
-            LOG.warning('Guardado de plano: Render no disponible (%s)', type(exc).__name__)
-            return _res({'status': 'error', 'mensaje': 'No hay conexión con Neon. Plano sin modificar.'}, 503)
+    # STERAK_R25F4_CATALOGO — local persistent layout, reconciled by catalog sync.
     resultado = _almacenar(payload)
     return _res(resultado, 409 if resultado['status'] == 'conflicto' else 200)
 

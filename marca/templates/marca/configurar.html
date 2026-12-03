@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">Volver al panel</a>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=r25b4"><link rel="stylesheet" href="{% static 'css/menu_diseno_preview_r25.css' %}?v=r25a2"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
 {% block content %}
 <div class="sf-brand sf-brand--5f">
   <header class="sf-brand__header">
@@ -20,6 +20,8 @@
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><small>Menú público</small><strong>Wi-Fi de invitados</strong><small>Red, contraseña y QR</small></a>
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><small>Solo propietario</small><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
   </div>
+  <!-- R25G4_PAGOS -->
+  <p><a class="btn-nav-ghost" href="{% url 'pedidos:r25_pagos_configurar' %}">Configurar medios de pago</a></p>
   <form method="post" enctype="multipart/form-data" id="sf-marca-form">
     {% csrf_token %}
     <nav class="sf-brand__5f-tabs" aria-label="Apartados de Mi negocio" role="tablist">
@@ -103,6 +105,29 @@
 <option value="salvia" {% if marca_actual.tema_publico == 'salvia' %}selected{% endif %}>Salvia claro</option></select><small>Solo se aplica si elegís el modo independiente.</small></div>
           </div>
           <p class="sf6a-hint">Guardá el tema general desde la web si usás Desktop vinculado: la sincronización lo descarga. Los fondos, logos y tipografías personalizados del menú se conservan.</p>
+          <fieldset class="sf-r25-design">
+            <legend>Diseño del menú público</legend>
+            <div class="sf6a-group"><label for="sf-r25-diseno">Estilo y estructura</label>
+              <select name="menu_diseno" id="sf-r25-diseno">
+<option value="original" {% if marca_actual.menu_diseno == 'original' %}selected{% endif %}>Original</option>
+<option value="sterak_20" {% if marca_actual.menu_diseno == 'sterak_20' %}selected{% endif %}>Sterak 2.0 — Modern</option>
+<option value="sterak_25" {% if marca_actual.menu_diseno == 'sterak_25' %}selected{% endif %}>Sterak 2.5 — Creative</option>
+<option value="sterak_30" {% if marca_actual.menu_diseno == 'sterak_30' %}selected{% endif %}>Sterak 3.0 — Immersive</option>
+<option value="sterak_40" {% if marca_actual.menu_diseno == 'sterak_40' %}selected{% endif %}>Sterak 4.0 — Elegance</option>
+              </select><small>Cambia las formas, imágenes y distribución sin modificar el POS.</small>
+            </div>
+            <input type="hidden" name="menu_diseno_ajustes" value="1">
+            <label class="sf6a-check"><input type="checkbox" name="menu_paleta_diseno" {% if marca_actual.menu_paleta_diseno %}checked{% endif %}> Usar colores propios del diseño (desmarcá para conservar la paleta general)</label>
+            <label class="sf6a-check"><input type="checkbox" name="menu_animaciones" {% if marca_actual.menu_animaciones %}checked{% endif %}> Animaciones suaves (respeta la preferencia del dispositivo)</label>
+            <div class="sf-r25-preview" id="sf-r25-preview" data-layout="{{ marca_actual.menu_diseno }}" aria-hidden="true">
+              <div class="sf-r25-preview__head">Vista de estructura</div>
+              <div class="sf-r25-preview__list">
+                <div class="sf-r25-preview__item"><div class="sf-r25-preview__photo"></div><div class="sf-r25-preview__label">Producto · $1.500</div></div>
+                <div class="sf-r25-preview__item"><div class="sf-r25-preview__photo"></div><div class="sf-r25-preview__label">Producto · $2.000</div></div>
+              </div><div class="sf-r25-preview__cart"></div>
+            </div>
+            <small>La vista previa es esquemática. Guardá para ver el menú real con tus fotos y productos. En Desktop vinculado, guardá desde la web.</small>
+          </fieldset>
           <div class="sf-brand__colors">
             <label for="sf-principal"><span>Principal</span><input type="color" id="sf-principal" name="color_principal" value="{{ marca_actual.color_principal }}"></label>
             <label for="sf-secundario"><span>Secundario</span><input type="color" id="sf-secundario" name="color_secundario" value="{{ marca_actual.color_secundario }}"></label>
@@ -115,7 +140,7 @@
           <div class="sf-brand__section-head"><h2>Fuente y tamaño de letras</h2><p>Elegí una letra para el menú público, sin alterar el POS ni los tickets.</p></div>
           <div class="sf6a-controls">
             <div class="sf6a-group"><label for="sf6a-font">Tipo de letra</label><select id="sf6a-font" name="menu_fuente">
-              <option value="original" {% if marca_actual.menu_fuente == 'original' %}selected{% endif %}>Original de SterakFood</option>
+              <option value="original" {% if marca_actual.menu_fuente == 'original' %}selected{% endif %}>Automática según diseño</option>
               <option value="moderna" {% if marca_actual.menu_fuente == 'moderna' %}selected{% endif %}>Moderna</option>
               <option value="clasica" {% if marca_actual.menu_fuente == 'clasica' %}selected{% endif %}>Clásica</option>
               <option value="elegante" {% if marca_actual.menu_fuente == 'elegante' %}selected{% endif %}>Elegante</option>
@@ -149,11 +174,24 @@
         </section>
 
         <section class="sf-brand__section" data-sf5f-section="tarjetas" role="tabpanel" aria-labelledby="sf5f-tab-tarjetas" id="sf5f-panel-tarjetas">
-          <div class="sf-brand__section-head"><h2>Tarjetas y botones del menú</h2><p>Alineación uniforme de productos, precios, imágenes y botones.</p></div>
+          <div class="sf-brand__section-head"><h2>Tarjetas y botones del menú</h2><p>Elegí cómo se ven los productos. La vista previa cambia antes de guardar.</p></div>
+          <!-- R25B4: existing controls continue to post through the owner form. -->
+          <fieldset class="sf-r25b4-settings">
+            <legend>Forma de los productos</legend>
+            <label class="sf6a-check"><input type="checkbox" name="menu_formas_auto" {% if marca_actual.menu_formas_auto %}checked{% endif %}> Usar formas y botones propios del diseño</label>
+            <small>Desactivá esta opción si querés ajustar bordes, sombras y botones. La distribución del diseño se conserva.</small>
+            <input type="hidden" name="menu_formas_ajustes" value="1">
+            <div class="sf6a-group"><label for="sf-r25b4-photo">Forma de las fotos</label><select name="menu_forma_foto" id="sf-r25b4-photo">
+              <option value="auto" {% if marca_actual.menu_forma_foto == 'auto' %}selected{% endif %}>Automática según diseño</option>
+              <option value="square" {% if marca_actual.menu_forma_foto == 'square' %}selected{% endif %}>Cuadrada</option>
+              <option value="rounded" {% if marca_actual.menu_forma_foto == 'rounded' %}selected{% endif %}>Redondeada</option>
+              <option value="circle" {% if marca_actual.menu_forma_foto == 'circle' %}selected{% endif %}>Circular</option>
+            </select><small>Podés cambiar solo las fotos sin perder el diseño elegido.</small></div>
+          </fieldset>
           <div class="sf6a-controls">
             <div class="sf6a-group"><label for="sf6a-button-color">Color de botones Agregar</label><input type="color" id="sf6a-button-color" name="menu_color_boton" value="{{ marca_actual.menu_color_boton }}"></div>
             <div class="sf6a-group"><label for="sf6a-buttons">Formato de botones</label><select id="sf6a-buttons" name="menu_boton_estilo">
-              <option value="normal" {% if marca_actual.menu_boton_estilo == 'normal' %}selected{% endif %}>Redondeado</option><option value="redondo" {% if marca_actual.menu_boton_estilo == 'redondo' %}selected{% endif %}>Píldora</option><option value="recto" {% if marca_actual.menu_boton_estilo == 'recto' %}selected{% endif %}>Cuadrado</option>
+              <option value="normal" {% if marca_actual.menu_boton_estilo == 'normal' %}selected{% endif %}>Redondeado</option><option value="redondo" {% if marca_actual.menu_boton_estilo == 'redondo' %}selected{% endif %}>Píldora</option><option value="recto" {% if marca_actual.menu_boton_estilo == 'recto' %}selected{% endif %}>Cuadrado</option><option value="circular" {% if marca_actual.menu_boton_estilo == 'circular' %}selected{% endif %}>Circular (+)</option>
             </select></div>
             <div class="sf6a-group"><label for="sf6a-radius">Redondez de las tarjetas</label><div class="sf6a-inline"><input id="sf6a-radius" type="range" name="menu_borde_px" min="0" max="30" value="{{ marca_actual.menu_borde_px }}" data-sf6a-output="sf6a-radius-val"><output id="sf6a-radius-val">{{ marca_actual.menu_borde_px }} px</output></div></div>
           </div>
@@ -161,7 +199,7 @@
           <input type="hidden" name="menu_fotos_ajustes" value="1">
           <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_fotos" {% if marca_actual.menu_mostrar_fotos %}checked{% endif %}> Mostrar fotos de productos en el menú público</label>
           <p class="sf6a-hint">Si lo desactivás, las fotos quedan guardadas y el menú muestra solo texto, precios y opciones.</p>
-          <label class="sf6a-check"><input type="checkbox" name="menu_tarjetas_iguales" {% if marca_actual.menu_tarjetas_iguales %}checked{% endif %}> Alinear tarjetas, imágenes, precios y botones automáticamente</label>
+          <label class="sf6a-check"><input type="checkbox" name="menu_tarjetas_iguales" {% if marca_actual.menu_tarjetas_iguales %}checked{% endif %}> Alinear tarjetas, imágenes, precios y botones (menú Original)</label>
           <label class="sf6a-check"><input type="checkbox" name="menu_sombra_tarjetas" {% if marca_actual.menu_sombra_tarjetas %}checked{% endif %}> Mostrar sombras suaves en las tarjetas</label>
         </section>
       </div>
@@ -170,6 +208,11 @@
         <section class="sf-brand__preview-section">
           <h2>Vista previa</h2>
           <p>Así se verá la identidad dentro del sistema.</p>
+          <!-- R25B1_MI_NEGOCIO: preview only, never submits orders. -->
+          <div class="sf-r25b-view-tabs" id="sf-r25b-view-tabs" hidden role="group" aria-label="Elegí qué querés ver">
+            <button type="button" id="sf-r25b-show-menu" aria-pressed="true" aria-controls="sf-r25b-menu">Menú del cliente</button>
+            <button type="button" id="sf-r25b-show-pos" aria-pressed="false" aria-controls="sf-preview">Sistema de caja</button>
+          </div>
           <div class="sf-brand__preview" id="sf-preview">
             <div class="sf-brand__previewtop">
               <img id="sf-preview-logo" src="{% url 'marca:logo' %}" alt="Logo del negocio">
@@ -184,6 +227,17 @@
             </div>
           </div>
 
+          <div id="sf-r25b-menu" class="sf-r25b-menu" hidden data-layout="{{ marca_actual.menu_diseno }}" data-logo="{% url 'marca:logo' %}" data-light="{% url 'marca:logo_claro' %}" data-default-logo="{% static 'img/logo.png' %}" data-has-light="{{ marca_actual.logo_claro_png|yesno:'1,0' }}" data-sample="{% static 'img/r25b_sample0.jpg' %}" data-cover-mime="{{ marca_actual.menu_portada_mime }}" {% if marca_actual.menu_fondo_archivo %}data-background="{% url 'marca:menu_fondo_6a' %}"{% endif %} {% if marca_actual.menu_portada_archivo %}data-cover-url="{% url 'marca:menu_portada_6a' %}"{% endif %}>
+            <div class="sf-r25b-menu__brand"><img id="sf-r25b-logo" src="{% url 'marca:logo' %}" alt=""><strong id="sf-r25b-name">{{ marca_actual.nombre }}</strong></div>
+            <div class="sf-r25b-menu__hero"><div><strong>Nuestro menú</strong><small>Elegí tu plato favorito</small></div><img id="sf-r25b-cover" src="{% static 'img/r25b_sample0.jpg' %}" alt="Portada de ejemplo"></div>
+            <div class="sf-r25b-menu__categories" aria-label="Categorías de ejemplo"><span>Parrilla</span><span>Minutas</span><span>Bebidas</span></div>
+            <div class="sf-r25b-menu__grid">
+              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample1.jpg' %}" alt="Choripán de ejemplo"><div><h3>Choripán completo</h3><p>Con chimichurri casero.</p><div class="sf-r25b-menu__price"><span>$6.500</span><i aria-hidden="true">+</i></div></div></article>
+              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample2.jpg' %}" alt="Milanesa de ejemplo"><div><h3>Milanesa napolitana</h3><p>Con papas fritas.</p><div class="sf-r25b-menu__price"><span>$7.800</span><i aria-hidden="true">+</i></div></div></article>
+              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample3.jpg' %}" alt="Hamburguesa de ejemplo"><div><h3>Hamburguesa doble</h3><p>Con queso y vegetales.</p><div class="sf-r25b-menu__price"><span>$8.200</span><i aria-hidden="true">+</i></div></div></article>
+            </div>
+            <div class="sf-r25b-menu__cart"><span>Tu pedido · $14.300</span><span>Ver carrito →</span></div>
+          </div>
           <div class="sf6a-preview" id="sf6a-preview" {% if marca_actual.menu_fondo_archivo %}data-sf6a-background="{% url 'marca:menu_fondo_6a' %}"{% endif %}>
             <div class="sf6a-preview-inner">
               <h3 class="sf6a-preview-title">Nuestro menú</h3>
@@ -193,7 +247,7 @@
               </div>
             </div>
           </div>
-          <p class="sf-brand__hint">Vista previa del menú. Los cambios se publican al guardar.</p>
+          <p class="sf-brand__hint">Ejemplo ilustrativo con productos de muestra. Los cambios se aplican al guardar; en Desktop vinculado, guardá desde la web.</p>
         </section>
       </aside>
     </div>
@@ -204,4 +258,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'script/mi_negocio_r25b.js' %}?v=r25b4" defer></script><script src="{% static 'script/menu_diseno_preview_r25.js' %}?v=r25a2" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}

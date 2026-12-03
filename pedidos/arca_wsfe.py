@@ -10,6 +10,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from xml.etree import ElementTree as ET
+from defusedxml.ElementTree import fromstring as safe_fromstring
+from defusedxml.common import DefusedXmlException
 
 import requests
 from django.conf import settings
@@ -51,8 +53,8 @@ def _xml(data):
     try:
         if len(data) > 2_000_000:
             raise ArcaError('La respuesta de ARCA es demasiado grande.')
-        return ET.fromstring(data)
-    except ET.ParseError as exc:
+        return safe_fromstring(data)
+    except (ET.ParseError, DefusedXmlException) as exc:
         raise ArcaError('ARCA respondió un XML inválido.') from exc
 
 
@@ -65,7 +67,7 @@ def _soap_post(url, action, body_element):
     try:
         response = requests.post(url, data=payload,
             headers={'Content-Type':'text/xml; charset=utf-8', 'SOAPAction':f'"{action}"'},
-            timeout=(6, 20))
+            timeout=(6, 20), allow_redirects=False)
     except requests.RequestException as exc:
         # Could have been committed upstream. Callers treat a send failure as uncertain.
         raise ArcaIncierto('Sin respuesta de ARCA. Revisar comprobante antes de reenviar.') from exc

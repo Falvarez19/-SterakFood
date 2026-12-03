@@ -21,6 +21,13 @@ class MarcaNegocio(models.Model):
     tema_publico = models.CharField(max_length=12, choices=[('clasico', 'Oscuro clásico'), ('azulado', 'Oscuro azulado'), ('crema', 'Crema'), ('blanco', 'Blanco'), ('bosque', 'Verde bosque'), ('vino', 'Borgoña'), ('salvia', 'Salvia claro')], default="azulado")
     # R17.5C.1: one general palette by default; optional public override.
     tema_unificado = models.BooleanField(default=True)
+    # R25A_MENU_DISENO: estructura independiente de las paletas existentes.
+    menu_diseno = models.CharField(max_length=12, choices=[('original', 'Original'), ('sterak_20', 'Sterak 2.0 — Modern'), ('sterak_25', 'Sterak 2.5 — Creative'), ('sterak_30', 'Sterak 3.0 — Immersive'), ('sterak_40', 'Sterak 4.0 — Elegance')], default='original')
+    menu_animaciones = models.BooleanField(default=True)
+    menu_paleta_diseno = models.BooleanField(default=True)
+    # R25B4: geometry preference, separate from layout and palette.
+    menu_formas_auto = models.BooleanField(default=True)
+    menu_forma_foto = models.CharField(max_length=12, choices=[('auto', 'Según diseño'), ('square', 'Cuadrada'), ('rounded', 'Redondeada'), ('circle', 'Circular')], default='auto')
     menu_fuente = models.CharField(max_length=20, default='original')
     menu_titulo_px = models.PositiveSmallIntegerField(default=32)
     menu_producto_px = models.PositiveSmallIntegerField(default=17)

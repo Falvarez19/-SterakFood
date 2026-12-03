@@ -15,6 +15,15 @@ DEFAULTS = {
     'tema_publico': 'azulado',
     'tema_unificado': True,
     'menu_mostrar_fotos': True,
+    # R25A_MENU_DISENO
+    'menu_diseno': 'original',
+    'menu_animaciones': True,
+    'menu_paleta_diseno': True,
+    'menu_formas_auto': True,
+    'menu_forma_foto': 'auto',
+    'menu_boton_estilo': 'normal',  # R25B4: public button style
+    'menu_mostrar_portada': True,
+    'menu_portada_mime': '',
 }
 
 
@@ -52,6 +61,13 @@ def marca_context(request):
                 'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
                 'sf_tema_publico': publico}
     if publico and match.url_name == 'inicio':
+        diseno = marca.get('menu_diseno')
+        if diseno in ('sterak_20','sterak_25','sterak_30','sterak_40'):
+            contexto['sf_menu_diseno'] = diseno
+            if diseno != 'sterak_40' and marca.get('menu_mostrar_portada', True):
+                contexto['sf_menu_cover'] = MarcaNegocio.objects.filter(pk=1, menu_portada_archivo__isnull=False).exists()
+            if marca.get('menu_paleta_diseno', True):
+                contexto['sf_tema_base'] = 'dark' if diseno == 'sterak_30' else 'light'
         from .wifi_invitados import wifi_publica
         try:
             contexto['wifi_clientes'] = wifi_publica()

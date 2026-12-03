@@ -108,6 +108,10 @@ def _pedido_bytes(p, destino):
         lines = ['COMANDA PARA LLEVAR', 'PEDIDO #' + str(p.pk),
                  'FECHA: ' + fecha + '  HORA: ' + hora]
 
+    # R25G3_ENTREGAS - kitchen fallback.
+    if destino != 'caja' and p.tipo_entrega == 'para_llevar':
+        modalidad=getattr(getattr(p,'entrega_r25',None),'modalidad','')
+        if modalidad: lines.append('ENVIO A DOMICILIO' if modalidad=='domicilio' else 'RETIRA EN LOCAL')
     if p.numero_mesa:
         lines.append('MESA: ' + _texto(p.numero_mesa))
     if p.mozo:

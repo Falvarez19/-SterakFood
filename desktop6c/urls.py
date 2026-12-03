@@ -63,3 +63,11 @@ urlpatterns.append(path('api/v1/cobros-6f12f/estado/<uuid:operacion_id>/',
 # R19.2: cierre central solo para cajas gestionadas y autorizadas.
 from pedidos.cierre_sincronizado_r192 import cierre_desktop_api
 urlpatterns.append(path('api/v1/cierre-ventas-r192/', cierre_desktop_api, name='cierre_ventas_r192'))
+
+# STERAK_R25F4_CATALOGO
+from catalogo_r25 import api as _catalogo_r25
+urlpatterns += [path('api/v1/catalogo-r25/', _catalogo_r25.catalog, name='catalogo_r25'), path('api/v1/catalogo-r25/asset/<str:kind>/<int:pk>/', _catalogo_r25.asset, name='catalogo_r25_asset')]
+
+# STERAK_R25G8_AGENDA
+from entregas_r25.contact_api import contacts as _contacts_r25
+urlpatterns.append(path("api/v1/contactos-r25/", _contacts_r25, name="contactos_r25"))

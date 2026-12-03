@@ -49,7 +49,11 @@ def _ticket(pedido, detalles, nombre, ancho):
     def wrap(s):
         return textwrap.wrap(printing._texto(s),width=ancho) or ['']
     fecha,hora = printing._fecha_hora_ticket()
+    # R25G3_ENTREGAS: no address on kitchen ticket.
+    modalidad = getattr(getattr(pedido,'entrega_r25',None),'modalidad','')
     lines = ['COMANDA PARA LLEVAR', 'PEDIDO #'+str(pedido.pk)]
+    if modalidad:
+        lines.append('ENVIO A DOMICILIO' if modalidad=='domicilio' else 'RETIRA EN LOCAL')
     lines += wrap('DESTINO: '+nombre.upper())
     lines += wrap('FECHA: '+fecha+' HORA: '+hora)
     if pedido.nombre_cliente:

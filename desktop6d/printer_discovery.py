@@ -9,6 +9,20 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from pathlib import Path
+
+
+def _r247_system_powershell():
+    # Obtener la carpeta de sistema de Windows, sin buscar en PATH ni cwd.
+    import ctypes
+    buf = ctypes.create_unicode_buffer(32768)
+    length = ctypes.windll.kernel32.GetSystemDirectoryW(buf, len(buf))
+    if not 0 < length < len(buf):
+        raise OSError('No se pudo identificar el directorio de sistema de Windows.')
+    root = Path(buf.value)
+    if not root.is_absolute():
+        raise OSError('Directorio de sistema no valido.')
+    return root / 'WindowsPowerShell' / 'v1.0' / 'powershell.exe'
 
 
 def _clase_puerto(port):
@@ -55,7 +69,7 @@ def impresoras_instaladas():
             script = ("Get-CimInstance -ClassName Win32_Printer | "
                       "Select-Object Name,PortName,Network,Local | ConvertTo-Json -Compress")
             proc = subprocess.run(
-                ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script],
+                [str(_r247_system_powershell()), '-NoProfile', '-NonInteractive', '-Command', script],
                 capture_output=True, timeout=12,
             )
             if proc.returncode != 0:

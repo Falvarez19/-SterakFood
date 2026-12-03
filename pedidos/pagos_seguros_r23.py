@@ -63,11 +63,12 @@ def _firma_valida(request, secret, payment_id):
 def webhook(request):
     if request.method != 'POST':
         return JsonResponse({'error':'Método no permitido'}, status=405)
-    secret = os.environ.get('MP_WEBHOOK_SECRET', '').strip()
-    token = os.environ.get('MP_ACCESS_TOKEN', '').strip()
-    collector = os.environ.get('MP_COLLECTOR_ID', '').strip()
-    if not secret or not token or not re.fullmatch(r'[0-9]{1,30}', collector):
+    # R25G6B_MP: same resolver as checkout; keep R23 verification intact.
+    from entregas_r25.mp_credenciales import credenciales
+    cred = credenciales()
+    if cred is None:
         return JsonResponse({'error':'Integración de pago no configurada'}, status=503)
+    secret, token, collector = cred.webhook, cred.access, cred.collector
     if len(request.body) > 16384:
         return JsonResponse({'error':'Solicitud inválida'}, status=400)
     try:

@@ -335,7 +335,7 @@
                                         <strong>
                                             📍 Entrega:
                                         </strong>
-                                        {{ pedido.tipo_entrega }}
+                                        <!-- R25G3_ENTREGAS -->{% if pedido.entrega_r25 %}{{ pedido.entrega_r25.get_modalidad_display }}{% if pedido.entrega_r25.direccion %}<br>Dirección: {{ pedido.entrega_r25.direccion }}{% if pedido.entrega_r25.piso_depto %} · {{ pedido.entrega_r25.piso_depto }}{% endif %}{% endif %}{% else %}{{ pedido.tipo_entrega }}{% endif %}
                                         {% if pedido.numero_mesa %}
                                             (Mesa {{ pedido.numero_mesa }})
                                         {% endif %}

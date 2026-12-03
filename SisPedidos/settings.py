@@ -235,3 +235,9 @@ if PRODUCTION:
     # No incluir subdominios/preload sin confirmar control de todo el dominio.
     SECURE_HSTS_INCLUDE_SUBDOMAINS = False
     SECURE_HSTS_PRELOAD = False
+
+# STERAK_R25F4_CATALOGO
+if 'catalogo_r25.apps.CatalogoR25Config' not in INSTALLED_APPS:
+    INSTALLED_APPS += ['catalogo_r25.apps.CatalogoR25Config']
+# R25G3_ENTREGAS
+INSTALLED_APPS += ['entregas_r25']

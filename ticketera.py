@@ -10,7 +10,34 @@ from escpos.printer import Win32Raw, Network
 from PIL import Image, ImageDraw 
 import pystray 
 
-BASE_URL = os.environ.get("TICKETERA_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+def _ticketera_url_segura(raw):
+    from ipaddress import ip_address
+    from urllib.parse import urlsplit
+
+    value = str(raw or '').strip().rstrip('/')
+    if not value or any(ord(c) < 33 or ord(c) == 127 for c in value) or any(c in value for c in ('\\', '?', '#')):
+        raise ValueError('TICKETERA_BASE_URL invalida.')
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname
+        port = parts.port
+    except ValueError:
+        raise ValueError('TICKETERA_BASE_URL invalida.') from None
+    if not host or not parts.netloc or '@' in parts.netloc or port == 0:
+        raise ValueError('TICKETERA_BASE_URL invalida.')
+    if parts.scheme == 'https':
+        return value
+    if parts.scheme == 'http':
+        try:
+            local = ip_address(host).is_loopback
+        except ValueError:
+            local = host == 'localhost'
+        if local:
+            return value
+    raise ValueError('Ticketera remota requiere HTTPS. HTTP solo en loopback.')
+
+
+BASE_URL = _ticketera_url_segura(os.environ.get("TICKETERA_BASE_URL", "http://127.0.0.1:8000"))
 URL_PENDIENTES = f"{BASE_URL}/api/pedidos-pendientes/"
 URL_MARCAR = f"{BASE_URL}/api/marcar-impreso/"
 URL_TICKETS_CUENTA = f"{BASE_URL}/api/tickets-cuenta-pendientes/"
@@ -52,8 +79,13 @@ def imprimir_ticket(impresora, pedido, tipo_ticket, items):
     cliente = str(pedido.get('cliente', '')).upper()
     
     impresora.set(align='center', font='a', bold=True)
-    if entrega == 'para_llevar':
+    # R25G3_ENTREGAS - preserve routing, add delivery label only.
+    if entrega == 'domicilio':
+        impresora.text("ENVIO A DOMICILIO\n")
+    elif entrega == 'para_llevar':
+        modalidad=pedido.get('modalidad','')
         impresora.text("*** PARA LLEVAR ***\n")
+        if modalidad: impresora.text("ENVIO A DOMICILIO\n" if modalidad=='domicilio' else "RETIRA EN LOCAL\n")
         impresora.text(f"PEDIDO #{pedido.get('id', '')}\n")
     elif entrega == 'mesa':
         impresora.text("LLEVAR A:\n")
@@ -189,10 +221,17 @@ def imprimir_ticket_deuda(impresora, comprobante):
     impresora.cut()
 
 
+def _ticketera_respuesta_ok(response):
+    # Requests.raise_for_status no rechaza respuestas 3xx.
+    if not 200 <= response.status_code < 300:
+        raise requests.HTTPError('Respuesta HTTP no exitosa: ' + str(response.status_code))
+    return response
+
+
 def imprimir_pendientes_cuenta():
     cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
-    respuesta = requests.get(URL_TICKETS_CUENTA, headers=cabeceras, timeout=10)
-    respuesta.raise_for_status()
+    respuesta = requests.get(URL_TICKETS_CUENTA, headers=cabeceras, timeout=10, allow_redirects=False)
+    _ticketera_respuesta_ok(respuesta)
     datos = respuesta.json()
     for comprobante in datos.get('tickets', []):
         try:
@@ -203,9 +242,9 @@ def imprimir_pendientes_cuenta():
                 imp_caja.close()
             confirmado = requests.post(
                 f"{URL_MARCAR_CUENTA}{comprobante['id']}/",
-                headers=cabeceras, timeout=10,
+                headers=cabeceras, timeout=10, allow_redirects=False,
             )
-            confirmado.raise_for_status()
+            _ticketera_respuesta_ok(confirmado)
         except Exception as error:
             # Si falla la impresora, NO marcar impreso: queda en cola.
             print(f'Error imprimiendo ticket de deuda: {error}')
@@ -272,16 +311,16 @@ def imprimir_pendientes_fiscales():
     if not TICKETERA_PRINT_TOKEN:
         return   # No consultar cola fiscal sin token configurado.
     headers={'X-Ticketera-Token':TICKETERA_PRINT_TOKEN}
-    respuesta=requests.get(URL_FACTURAS,headers=headers,timeout=10)
-    respuesta.raise_for_status()
+    respuesta=requests.get(URL_FACTURAS,headers=headers,timeout=10,allow_redirects=False)
+    _ticketera_respuesta_ok(respuesta)
     for factura in respuesta.json().get('tickets',[]):
         try:
             impresora=Win32Raw(IMPRESORA_CAJA)
             try: imprimir_factura_fiscal(impresora,factura)
             finally: impresora.close()
             # ACK después de imprimir; si se pierde ACK podría reimprimirse.
-            ack=requests.post(f"{URL_FACTURAS_CONFIRMAR}{factura['id']}/",headers=headers,timeout=10)
-            ack.raise_for_status()
+            ack=requests.post(f"{URL_FACTURAS_CONFIRMAR}{factura['id']}/",headers=headers,timeout=10,allow_redirects=False)
+            _ticketera_respuesta_ok(ack)
         except Exception as exc:
             print(f'Error imprimiendo factura fiscal #{factura.get("id")}: {exc}')
 
@@ -333,7 +372,7 @@ def bucle_impresion():
                             # No perder una comanda para llevar si no se pudo imprimir.
                             # ATENCIÓN: corte de red entre impresión y confirmación puede causar duplicados.
                             continue
-                        requests.post(f"{URL_MARCAR}{pedido['id']}/", headers=cabeceras, timeout=10, allow_redirects=False).raise_for_status()
+                        _ticketera_respuesta_ok(requests.post(f"{URL_MARCAR}{pedido['id']}/", headers=cabeceras, timeout=10, allow_redirects=False))
         except Exception: 
             pass
         try:

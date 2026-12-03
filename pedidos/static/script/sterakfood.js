@@ -285,15 +285,8 @@ function toggleFormularioMesa() {
     const pagoEfectivo = document.querySelector('input[name="tipo_pago"]:checked');
     const formMesa = document.getElementById('form-mesa');
     const formTelefono = document.getElementById('form-telefono');
-    if (formTelefono) {
-        if (pagoEfectivo && pagoEfectivo.value === 'efectivo') {
-            formTelefono.classList.remove('oculto');
-            formTelefono.style.display = 'flex';
-        } else {
-            formTelefono.classList.add('oculto');
-            formTelefono.style.display = 'none';
-        }
-    }
+    // R25G3_ENTREGAS: phone lives in first step.
+    if (formTelefono) { formTelefono.classList.remove('oculto'); formTelefono.style.display = ''; }
     if (formMesa) {
         if (opcionMesa && opcionMesa.value === 'mesa') {
             formMesa.classList.remove('oculto');
@@ -332,6 +325,10 @@ function toggleFormularioMesa() {
         if(avisoDescuento) avisoDescuento.style.display = 'none';
         if(modalTotalOriginal) modalTotalOriginal.style.display = 'none';
     }
+    const envio = opcionMesa?.value === 'domicilio' ? Number(document.getElementById('form-checkout')?.dataset.fee || 0) : 0;
+    const importeEnvio = document.getElementById('sf-envio-importe');
+    if (importeEnvio) { importeEnvio.hidden = opcionMesa?.value !== 'domicilio'; importeEnvio.textContent = 'Envío: $' + envio.toFixed(2); }
+    totalFinal += envio;
     if (modalTotalFinal) {
         modalTotalFinal.innerText = '$' + totalFinal.toFixed(2);
     }
@@ -419,6 +416,10 @@ function validarYEnviar(event) {
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
+    if (tipoEntrega === 'domicilio') { formData.append('direccion',document.getElementById('sf-direccion').value.trim()); formData.append('piso_depto',document.getElementById('sf-piso').value.trim()); }
+    const checkoutSubmit=document.getElementById('sf-entrega-submit');
+    if(checkoutSubmit?.disabled)return;
+    if(checkoutSubmit)checkoutSubmit.disabled=true;
     fetch('/procesar/', {
         method: 'POST',
         body: formData,
@@ -444,7 +445,7 @@ function validarYEnviar(event) {
                     Swal.fire({ title: '¡MODO / Nave!', text: 'Estamos terminando de configurar la conexión con Nave.', icon: 'info', confirmButtonColor: '#103b70', background: 'var(--card-bg)', color: 'var(--text-color)' });
                 }
             } else if (tipoPago === 'efectivo') {
-                let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : `pedí para retirar en el mostrador`;
+                let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : (tipoEntrega === 'domicilio' ? 'pedí envío a domicilio' : 'pedí para retirar en el mostrador');
                 let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
                 let numeroBuffet = (window.STERAK_CONTACT_WHATSAPP || "").replace(/\D/g, "");
                 let linkWa = numeroBuffet ? `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}` : null;
@@ -471,7 +472,7 @@ function validarYEnviar(event) {
         }
     }).catch(error => {
         Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.', background: 'var(--card-bg)', color: 'var(--text-color)' });
-    });
+    }).finally(()=>{if(checkoutSubmit)checkoutSubmit.disabled=false;});
 }
 // ==========================================================================
 
@@ -7285,7 +7286,9 @@ window.addEventListener('message', function(event){
     }
     if (!cart.size) carrito.append(el('p','Todavía no hay productos. Elegí uno del menú de la izquierda.','pl-empty-cart'));
     $('pl-contador').textContent=unidades+' '+(unidades===1?'unidad':'unidades');
-    totalElemento.textContent=money(total);submit.disabled=busy||cart.size===0;
+    const envio=panel.querySelector('input[name="pl-modalidad"]:checked')?.value==='domicilio' ? Number($('pl-envio-importe')?.dataset.fee || 0) : 0;
+    if($('pl-envio-importe')) { $('pl-envio-importe').hidden=panel.querySelector('input[name="pl-modalidad"]:checked')?.value!=='domicilio'; $('pl-envio-importe').textContent='Envío: '+money(envio); }
+    totalElemento.textContent=money(total+(cart.size?envio:0));submit.disabled=busy||cart.size===0;
   }
   async function api(url,payload) {
     const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify(payload)});
@@ -7306,6 +7309,9 @@ window.addEventListener('message', function(event){
         const card=el('article',undefined,'pl-pedido');
         card.append(el('h4',`#${p.id} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
         if (p.aviso_celiaco) card.append(el('strong','⚠️ Contiene plato con aviso de celiaquía','pl-celiaco-chip'));
+        card.append(el('strong',p.modalidad==='domicilio'?'Envío a domicilio':'Retira en el local'));
+        if(p.direccion) card.append(el('small',p.direccion+(p.piso_depto?' · '+p.piso_depto:'')));
+        if(p.telefono) card.append(el('small','Tel.: '+p.telefono));
         if (p.notas) card.append(el('small',`Indicaciones: ${p.notas}`));
         card.append(el('div',money(Number(p.total))+(p.cobrado?` · ${p.pago}`:' · PENDIENTE'),'pl-pedido-total'));
         const actions=el('div',undefined,'pl-pedido-actions');
@@ -7361,6 +7367,7 @@ window.addEventListener('message', function(event){
     else close();
   }});
   pedidoCeliaco.addEventListener('change', renderCart);
+  panel.querySelectorAll('input[name="pl-modalidad"]').forEach(e=>e.addEventListener('change',renderCart));
   // Buscar sin sacar la mano del teclado. No interceptar teclas al cobrar
   // ni al escribir indicaciones para cocina.
   buscador.addEventListener('input', () => {
@@ -7400,15 +7407,18 @@ window.addEventListener('message', function(event){
   });
   submit.addEventListener('click',async()=>{
     if(busy||!cart.size)return;
+    if(!panel.querySelector('input[name="pl-modalidad"]:checked'))return notify('Elegí si retira o recibe a domicilio.',true);
     busy=true;submit.disabled=true;notify('Guardando pedido y preparando comanda…');
+    const modalidad=panel.querySelector('input[name="pl-modalidad"]:checked')?.value || 'retiro';
     const data={solicitud_id:solicitud,cliente:$('pl-cliente').value,telefono:$('pl-telefono').value,
+      modalidad,direccion:$('pl-direccion')?.value || '',piso_depto:$('pl-piso')?.value || '',recordar_cliente:!!$('pl-recordar')?.checked,
       notas:$('pl-notas').value,pago:$('pl-pago').value,
       items:[...cart.values()].map(i=>({producto_id:i.producto.id,cantidad:i.cantidad,
         opciones:i.opciones,aviso_celiaco:tieneAlertaCeliaco(i)}))};
     try {
       const result=await api(panel.dataset.createUrl,data);
       notify(`Pedido #${result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':'Enviado a la cola de cocina.'}`);
-      cart.clear();$('pl-cliente').value='';$('pl-telefono').value='';$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
+      cart.clear();$('pl-cliente').value='';$('pl-telefono').value='';window.sfR25ResetPosDelivery?.();$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
       solicitud=nuevaSolicitud();renderCart();await loadHistory();cambiarVista('historial');
     } catch(e){notify(e.message+' Podés reintentar sin duplicar el pedido.',true);}
     finally{busy=false;renderCart();}
@@ -9173,7 +9183,8 @@ window.addEventListener('message', function(event){
      b.addEventListener('click',()=>{
        const t=s.querySelector('.categoria-toggle');
        if(t&&!t.classList.contains('is-open'))t.click();
-       s.scrollIntoView({behavior:'smooth',block:'start'});
+       const sf25NoMotion = principal.dataset.r254Motion==='0' || document.body.dataset.sfMenuMotion==='0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; // R25B4: also original
+       s.scrollIntoView({behavior:sf25NoMotion?'instant':'smooth',block:'start'});  // R25A_MENU_DISENO
        nav.querySelectorAll('button').forEach(x=>x.classList.toggle('is-active',x===b));
      });
      if(!nav.children.length)b.classList.add('is-active');

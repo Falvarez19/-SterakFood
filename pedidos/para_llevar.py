@@ -134,6 +134,9 @@ def _serialize(p):
         'id': p.id,
         'cliente': p.nombre_cliente or 'Cliente sin nombre',
         'telefono': p.telefono_cliente or '',
+        'modalidad': getattr(getattr(p, 'entrega_r25', None), 'modalidad', 'retiro'),
+        'direccion': getattr(getattr(p, 'entrega_r25', None), 'direccion', ''),
+        'piso_depto': getattr(getattr(p, 'entrega_r25', None), 'piso_depto', ''),
         'notas': p.para_llevar.observaciones,
         'aviso_celiaco': any(i.aviso_celiaco for i in p.items.all()),
         'total': str(p.total),
@@ -155,7 +158,7 @@ def pedidos_para_llevar(request):
         qs = (Pedido.objects.filter(tipo_entrega='para_llevar', para_llevar__isnull=False)
               .filter(Q(archivado_ventas=False) | Q(estado__in=['pendiente', 'preparacion', 'listo']))
               .filter(Q(tipo_pago=SIN_COBRAR) | Q(estado__in=['pendiente', 'preparacion', 'listo']) | Q(fecha_creacion__gte=recientes))
-              .select_related('para_llevar').prefetch_related('items').order_by('-id')[:60])
+              .select_related('para_llevar', 'entrega_r25').prefetch_related('items').order_by('-id')[:60])
         return JsonResponse({'status': 'ok', 'pedidos': [_serialize(p) for p in qs],
                              'catalogo': [_serializar_catalogo(p) for p in _catalogo_publico()]})
 
@@ -206,7 +209,22 @@ def pedidos_para_llevar(request):
     except (TypeError, ValueError, OverflowError) as error:
         return JsonResponse({'status': 'error', 'mensaje': str(error) or 'Opciones inválidas.'}, status=400)
 
-    total = sum((linea['precio'] * linea['cantidad'] for linea in lineas.values()), Decimal('0.00'))
+    # R25G3_ENTREGAS - staff-entered customer data; never public lookup.
+    from entregas_r25.service import validate, phone_key, clean
+    try:
+        modalidad = data.get('modalidad', 'retiro')
+        info_entrega = validate(data, modalidad)
+        recordar = data.get('recordar_cliente', False)
+        if type(recordar) is not bool:
+            raise ValueError('Opción de guardado inválida.')
+        if modalidad == 'domicilio' or (recordar and data.get('telefono')):
+            clean(data.get('cliente',''),100,True)
+            data['telefono'] = phone_key(data.get('telefono',''))
+        if modalidad == 'domicilio' and not data.get('cliente'):
+            raise ValueError('Ingresá el nombre del cliente.')
+    except ValueError as exc:
+        return JsonResponse({'status':'error','mensaje':str(exc)},status=400)
+    total = sum((linea['precio'] * linea['cantidad'] for linea in lineas.values()), Decimal('0.00')) + info_entrega['envio']
     if not Decimal('0') < total <= Decimal('99999999.99'):
         return JsonResponse({'status': 'error', 'mensaje': 'El importe del pedido no es válido.'}, status=400)
     pago = str(data.get('pago') or 'pendiente').strip().lower()
@@ -229,6 +247,8 @@ def pedidos_para_llevar(request):
                 pedido=pedido, solicitud_id=solicitud, observaciones=notas,
                 fecha_cobro=timezone.now() if pago != SIN_COBRAR else None,
             )
+            from entregas_r25.service import save_order
+            save_order(pedido, info_entrega, remember=recordar)
             DetallePedido.objects.bulk_create([
                 DetallePedido(
                     pedido=pedido, producto=linea['producto'],
