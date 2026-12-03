@@ -34,9 +34,7 @@ CSRF_TRUSTED_ORIGINS += [
 ]
 
 if not SECRET_KEY:
-    if not DEBUG:
-        raise RuntimeError('Configurar SECRET_KEY en el entorno de producción.')
-    SECRET_KEY = 'django-insecure-solo-desarrollo-local-cambiar-antes-de-publicar'
+    raise RuntimeError('SECRET_KEY es obligatoria; configurar mediante el entorno.')
 
 # Application definition
 INSTALLED_APPS = [
@@ -196,13 +194,43 @@ if (not _sf_re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{3,63}', STERAK_ADMIN_PATH)
         or STERAK_ADMIN_PATH.lower() in {'admin', 'desktop', 'dashboard', 'mi-negocio', 'media', 'static', 'salon', 'menu', 'desktop-assets'}):
     raise ValueError('STERAK_ADMIN_PATH no válida o reservada.')
 
-# R20: HTTPS en Render, sin cambiar HTTP loopback de Desktop.
-if os.environ.get('RENDER', '').lower() == 'true' and os.environ.get('DJANGO_SETTINGS_MODULE', 'SisPedidos.settings') == 'SisPedidos.settings':
+# R24: perfil de producción explícito; Render lo activa automáticamente.
+# Desktop usa HTTP exclusivamente sobre loopback y configura su propio perfil.
+PRODUCTION = (
+    os.environ.get('DJANGO_SETTINGS_MODULE', 'SisPedidos.settings') == 'SisPedidos.settings'
+    and (os.environ.get('RENDER', '').lower() == 'true'
+         or os.environ.get('STERAK_PRODUCTION', '0') == '1')
+)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2_621_440
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
+DATA_UPLOAD_MAX_NUMBER_FILES = 10
+if PRODUCTION:
     if DEBUG:
-        raise RuntimeError('DEBUG no puede activarse en Render.')
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+        raise RuntimeError('DEBUG no puede activarse en producción.')
+    if len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5 or SECRET_KEY.startswith('django-insecure-'):
+        raise RuntimeError('Configurar una SECRET_KEY de producción suficientemente fuerte.')
+    # Solo nombres de host exactos; sin comodines, protocolos ni puertos.
+    import re
+    if not ALLOWED_HOSTS or any(not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?', h) or '..' in h for h in ALLOWED_HOSTS):
+        raise RuntimeError('ALLOWED_HOSTS debe contener hosts exactos.')
+    # Django valida Origin; el origen propio no necesita aparecer aquí.
+    CSRF_TRUSTED_ORIGINS = [o for o in CSRF_TRUSTED_ORIGINS if o.startswith('https://')]
+    if any('*' in o for o in CSRF_TRUSTED_ORIGINS):
+        raise RuntimeError('No se permiten orígenes CSRF comodín.')
+    if os.environ.get('RENDER', '').lower() == 'true':
+        # Render termina TLS en su proxy. No usar esta cabecera en servidores
+        # directos que no limpien cabeceras del cliente.
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = 3600
-    SECURE_CONTENT_TYPE_NOSNIFF = True
-    SECURE_REFERRER_POLICY = 'same-origin'
+    SECURE_HSTS_SECONDS = 31536000
+    # No incluir subdominios/preload sin confirmar control de todo el dominio.
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
