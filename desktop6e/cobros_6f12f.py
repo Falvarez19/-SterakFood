@@ -174,7 +174,7 @@ def _lineas_mesa(cuenta):
             raise RechazoCobro('Precio inválido o con más de dos decimales.')
         lineas.append((pid, str(item.get('codigo') or '')[:80], qty, precio))
         total += qty * precio
-    if total <= 0 or total > Decimal('999999999.99'):
+    if total <= 0 or total > Decimal('99999999.99'):
         raise RechazoCobro('Total de la comanda inválido.')
     return lineas, total
 
@@ -258,10 +258,12 @@ def _cobrar(data, instalacion, equipo):
         # Para aceptar este caso exigimos ademas código numérico canónico y
         # el mismo nombre que el producto oficial; códigos definidos en Neon
         # siempre siguen requiriendo coincidencia exacta.
-        for (pid, codigo, _, _), item in zip(lineas, cuenta['items']):
+        for (pid, codigo, _, precio), item in zip(lineas, cuenta['items']):
             producto = productos.get(pid)
             if not producto:
                 raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
+            if precio != producto.precio:
+                raise RechazoCobro('El precio del catálogo cambió. Revisá la comanda antes de cobrar.')
             codigo_web = str(producto.codigo_rapido or '')
             if codigo_web and codigo and codigo_web != codigo:
                 raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
