@@ -183,7 +183,7 @@
             {% for puesto in puestos %}
                 <button
                     class="btn-panel btn-gris"
-                    onclick="filtrarPedidos('{{ puesto.slug }}', this)"
+                    onclick="filtrarPedidos('{{ puesto.slug|escapejs }}', this)"
                     style="
                         min-width: max-content;
                         border-radius: 20px;
