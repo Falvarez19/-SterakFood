@@ -615,7 +615,8 @@ def login_dashboard(request):
     if request.session.get('dashboard_auth'):
         return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
     if request.method == 'POST':
-        if settings.PANEL_PIN and secrets.compare_digest(str(request.POST.get('pin', '')), settings.PANEL_PIN):
+        if settings.PANEL_PIN and secrets.compare_digest(str(request.POST.get('pin', '')).encode('utf-8'), settings.PANEL_PIN.encode('utf-8')):
+            request.session.cycle_key()
             request.session['dashboard_auth'] = True
             request.session.set_expiry(0)
             return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
@@ -1161,6 +1162,10 @@ def _opcion_sin_precio_cocina(texto):
 
 
 def api_pedidos_pendientes(request):
+    if request.method != 'GET':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    if not (request.session.get('dashboard_auth') or _token_ticketera_valido(request)):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sin autorización de impresión'}, status=403)
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
@@ -1252,8 +1257,18 @@ def api_pedidos_pendientes(request):
 
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
+    # Agente autenticado por token; sesión de navegador siempre con CSRF.
     if request.method != 'POST':
-        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    if _token_ticketera_valido(request):
+        return _marcar_impreso_autorizado(request, pedido_id)
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sin autorización de impresión'}, status=403)
+    from django.views.decorators.csrf import csrf_protect
+    return csrf_protect(_marcar_impreso_autorizado)(request, pedido_id)
+
+
+def _marcar_impreso_autorizado(request, pedido_id):
     try:
         pedido = Pedido.objects.get(id=pedido_id)
         if getattr(settings, 'STERAK_DESKTOP_MODE', False):
@@ -1293,7 +1308,6 @@ def seguimiento_pedido(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
-@csrf_exempt
 def actualizar_configuracion(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado. Volvé a iniciar sesión en el panel.'}, status=403)
@@ -1377,7 +1391,6 @@ def actualizar_configuracion(request):
 
 
 
-@csrf_exempt
 def subir_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1469,7 +1482,6 @@ def subir_popup_bienvenida(request):
     return redirect('pedidos:panel_control')
 
 
-@csrf_exempt
 def eliminar_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -2314,7 +2326,7 @@ def _token_ticketera_valido(request):
     if not token:
         return False  # el token es obligatorio para leer datos personales de la cola
     recibido = request.headers.get('X-Ticketera-Token', '')
-    return secrets.compare_digest(token, recibido)
+    return secrets.compare_digest(token.encode('utf-8'), recibido.encode('utf-8'))
 
 
 def _resumen_ticket_comprobante(comprobante, id_cola):
