@@ -91,7 +91,7 @@ def pair(request):
                     apply_snapshot(link, snapshot, token=key)
                 return redirect('desktop6c:pair')
             except Exception as exc:
-                error = f'No se pudo vincular: {str(exc)[:240]}'
+                error = 'No se pudo vincular. Revisá la URL, la clave y el estado del servidor.'
     return render(request, 'desktop6c/local_panel.html', {
         'link': link, 'error': error,
         'events': DesktopSyncEvent.objects.all()[:8],
