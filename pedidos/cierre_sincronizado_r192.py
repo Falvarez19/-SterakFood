@@ -10,7 +10,7 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_POST
 
 from pedidos.models import Pedido, CorteHistorialVentas
@@ -47,14 +47,20 @@ def _archivar(corte, qs):
     corte.confirmado = True
     corte.candidatos_locales = None
     corte.save(update_fields=['cantidad_pedidos', 'total_archivado', 'confirmado',
-                              'candidatos_locales', 'corte_remoto_id'])
+                              'candidatos_locales', 'corte_remoto_id', 'cantidad_remota'])
 
 
 def _acuse(corte):
-    return {'status': 'ok', 'operacion_id': str(corte.operacion_id),
+    data = {'status': 'ok', 'operacion_id': str(corte.operacion_id),
             'mensaje': 'Historial visible reiniciado. Los registros originales se conservan.',
             'corte_id': corte.pk, 'cantidad_archivada': corte.cantidad_pedidos,
             'total_archivado': str(corte.total_archivado)}
+    if corte.origen == 'r192_desktop':
+        data['corte_remoto_id'] = corte.corte_remoto_id
+        data['cantidad_archivada_local'] = corte.cantidad_pedidos
+        data['cantidad_archivada_central'] = corte.cantidad_remota
+        data['cantidad_archivada'] += corte.cantidad_remota
+    return data
 
 
 def archivar_central(operacion, origen):
@@ -124,12 +130,9 @@ def cerrar_desktop(operacion):
         corte = CorteHistorialVentas.objects.select_for_update().get(pk=corte.pk)
         if not corte.confirmado:
             corte.corte_remoto_id = remoto['corte_id']
+            corte.cantidad_remota = remoto['cantidad_archivada']
             _archivar(corte, candidatos().filter(pk__in=corte.candidatos_locales or []))
-        result = _acuse(corte)
-        result['cantidad_archivada_local'] = corte.cantidad_pedidos
-        result['cantidad_archivada_central'] = remoto['cantidad_archivada']
-        result['cantidad_archivada'] += remoto['cantidad_archivada']
-        return result
+        return _acuse(corte)
 
 
 @never_cache
@@ -148,13 +151,15 @@ def cierre_desktop_api(request):
         if not getattr(settings, 'STERAK_6F12F_COBROS_DIRECTOS', False) or not _disponible_r53(equipo):
             return respuesta({'status': 'error', 'mensaje': 'Caja no autorizada para cierre central.'}, 403)
         op = _datos(request, obligatorio=True)
-        return respuesta(archivar_central(op, 'r192_equipo_' + str(equipo).replace('-', '')[:24]))
+        return respuesta(archivar_central(op, 'pc_' + str(equipo).replace('-', '')))
     except RechazoCobro as exc:
         return respuesta({'status': 'error', 'mensaje': str(exc)}, exc.status)
     except (ValueError, TypeError, UnicodeError):
         return respuesta({'status': 'error', 'mensaje': 'Solicitud de cierre inválida.'}, 400)
 
 
+@never_cache
+@csrf_protect
 def cierre_operativo(request):
     if not request.session.get('dashboard_auth'):
         return respuesta({'status': 'error', 'mensaje': 'No autorizado'}, 403)
