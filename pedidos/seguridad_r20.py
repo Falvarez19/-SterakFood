@@ -29,9 +29,16 @@ class LimiteAccesoMiddleware:
             reverse('marca:acceso').rstrip('/'): 'propietario',
             reverse('admin:login').rstrip('/'): 'admin',
         }
+        rutas.update({
+            reverse('desktop6c:pair').rstrip('/'): 'vinculacion_local',
+            reverse('desktop6c:canjear_codigo').rstrip('/'): 'codigo_equipo',
+            reverse('pedidos:procesar_pedido').rstrip('/'): 'checkout',
+            reverse('pedidos:enviar_opinion').rstrip('/'): 'opinion',
+        })
         scope = rutas.get(path)
         if not scope:
             return self.get_response(request)
+        limit = {'checkout': 60, 'opinion': 30, 'codigo_equipo': 20}.get(scope, self.LIMIT)
         # Fixed window, shared by sessions; cookie deletion cannot reset it.
         source = request.META.get('REMOTE_ADDR', '') or 'unknown'
         digest = hashlib.sha256(source.encode('utf-8')).hexdigest()
@@ -45,7 +52,7 @@ class LimiteAccesoMiddleware:
             except ValueError:
                 return HttpResponse('Acceso temporalmente limitado.', status=429,
                                     headers={'Retry-After': str(self.WINDOW), 'Cache-Control': 'no-store'})
-        if count > self.LIMIT:
+        if count > limit:
             return HttpResponse('Demasiados intentos. Probá nuevamente en unos minutos.', status=429,
                                 headers={'Retry-After': str(self.WINDOW), 'Cache-Control': 'no-store'})
         return self.get_response(request)
