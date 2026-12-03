@@ -356,6 +356,12 @@ def agregar_al_carrito(request, producto_id):
     adicional = request.GET.get('adicional', '')
     hielo = request.GET.get('hielo', '')
     puesto_actual = request.GET.get('puesto')
+    from .pagos_seguros_r23 import validar_linea
+    try:
+        validar_linea(producto, {'cantidad':1, 'variante':variante, 'guarnicion':guarnicion,
+            'punto':punto, 'relleno':relleno, 'salsa':salsa, 'adicional':adicional, 'hielo':hielo}, puesto_actual)
+    except (ValueError, InvalidOperation):
+        return JsonResponse({'status':'error','mensaje':'Producto u opciones inválidas.'}, status=400)
     carrito = obtener_carrito_seguro(request)
     puestos_producto = producto.puntos_venta.values_list('slug', flat=True)
     if puesto_actual and puesto_actual not in puestos_producto:
@@ -369,8 +375,12 @@ def agregar_al_carrito(request, producto_id):
     if adicional: llave_str += f"_{adicional}"
     if hielo: llave_str += f"_{hielo}"
     if llave_str in carrito:
+        if carrito[llave_str]['cantidad'] >= 99:
+            return JsonResponse({'status':'error','mensaje':'Cantidad máxima alcanzada.'}, status=400)
         carrito[llave_str]['cantidad'] += 1
     else:
+        if len(carrito) >= 50:
+            return JsonResponse({'status':'error','mensaje':'Máximo de 50 líneas por pedido.'}, status=400)
         carrito[llave_str] = {
             'producto_id': producto_id,
             'cantidad': 1,
@@ -392,22 +402,10 @@ def ver_carrito(request):
     total_general = 0
     for llave, data in carrito.items():
         try:
-            prod = Producto.objects.get(id=int(data['producto_id']))
-            precio_base = float(prod.precio)
-            total_extras = 0
-            opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
-            for clave in opciones_elegidas:
-                texto_opcion = data.get(clave, '')
-                if texto_opcion:
-                    if "(+" in texto_opcion:
-                        precios_pos = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
-                        for p in precios_pos:
-                            total_extras += float(p)
-                    if "(-" in texto_opcion:
-                        precios_neg = re.findall(r'\(\-(\d+(?:\.\d+)?)\)', texto_opcion)
-                        for n in precios_neg:
-                            total_extras -= float(n)
-            precio_final = precio_base + total_extras
+            from .pagos_seguros_r23 import validar_linea
+            prod = Producto.objects.select_related('categoria').get(id=int(data['producto_id']))
+            _, _, precio_decimal = validar_linea(prod, data, request.session.get('puesto_carrito'))
+            precio_final = float(precio_decimal)
             sub = precio_final * data['cantidad']
             total_general += sub
             nombre_completo = prod.nombre
@@ -427,12 +425,14 @@ def ver_carrito(request):
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
             })
-        except Producto.DoesNotExist:
+        except (Producto.DoesNotExist, ValueError, TypeError, InvalidOperation, KeyError):
             pass
     return JsonResponse({'items': items, 'total_general': total_general})
 def sumar_carrito(request, llave):
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
+        if carrito[llave]['cantidad'] >= 99:
+            return JsonResponse({'status':'error','mensaje':'Cantidad máxima alcanzada.'}, status=400)
         carrito[llave]['cantidad'] += 1
         request.session['carrito'] = carrito
         request.session.modified = True
@@ -474,51 +474,56 @@ def procesar_pedido(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
     carrito = obtener_carrito_seguro(request)
     if not carrito: return JsonResponse({'status': 'error', 'mensaje': 'El carrito está vacío'})
-    nombre = request.POST.get('nombre_cliente', '')
-    telefono = request.POST.get('telefono_cliente', '')
+    from .pagos_seguros_r23 import validar_linea, MAX_TOTAL
+    nombre = request.POST.get('nombre_cliente', '').strip()
+    telefono = request.POST.get('telefono_cliente', '').strip()
     pago = request.POST.get('tipo_pago', 'mercadopago')
-    if pago == 'mercadopago' and not os.environ.get('MP_ACCESS_TOKEN'):
-        return JsonResponse({'status': 'error', 'mensaje': 'Mercado Pago no está configurado en el servidor.'}, status=503)
     tipo_entrega = request.POST.get('tipo_entrega', 'mostrador')
-    numero_mesa = request.POST.get('numero_mesa', '')
+    numero_mesa = request.POST.get('numero_mesa', '').strip()
+    if (len(nombre) > 100 or len(telefono) > 20 or pago not in ('efectivo','mercadopago','nave')
+            or tipo_entrega not in ('mostrador','mesa','para_llevar') or len(numero_mesa) > 10):
+        return JsonResponse({'status':'error','mensaje':'Datos de pedido inválidos.'}, status=400)
+    if tipo_entrega == 'mesa' and (not numero_mesa.isascii() or not numero_mesa.isdecimal() or not 1 <= int(numero_mesa) <= 200):
+        return JsonResponse({'status':'error','mensaje':'Número de mesa inválido.'}, status=400)
+    if pago == 'nave':
+        return JsonResponse({'status':'error','mensaje':'Nave todavía no está habilitado para pagos online.'}, status=503)
+    if pago == 'mercadopago' and not all(os.environ.get(k, '').strip() for k in ('MP_ACCESS_TOKEN','MP_WEBHOOK_SECRET','MP_COLLECTOR_ID')):
+        return JsonResponse({'status':'error','mensaje':'Mercado Pago online no está configurado de forma segura.'}, status=503)
     puesto_slug = request.session.get('puesto_carrito')
-    punto_venta = PuntoVenta.objects.filter(slug=puesto_slug).first() if puesto_slug else None
-    estado_inicial = 'pendiente'
-    pedido = Pedido.objects.create(
-        estado=estado_inicial, total=0, nombre_cliente=nombre, telefono_cliente=telefono,
-        tipo_entrega=tipo_entrega, numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta
-    )
-    total_pedido = 0
-    for llave, data in carrito.items():
-        prod = get_object_or_404(Producto, id=int(data['producto_id']))
-        total_extras = 0
-        opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
-        for clave in opciones_elegidas:
-            texto_opcion = data.get(clave, '')
-            if texto_opcion:
-                if "(+" in texto_opcion:
-                    precios_pos = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
-                    for p in precios_pos:
-                        total_extras += float(p)
-                if "(-" in texto_opcion:
-                    precios_neg = re.findall(r'\(\-(\d+(?:\.\d+)?)\)', texto_opcion)
-                    for n in precios_neg:
-                        total_extras -= float(n)
-        precio_final_item = float(prod.precio) + total_extras
-        total_pedido += precio_final_item * data['cantidad']
-        DetallePedido.objects.create(
-            pedido=pedido, producto=prod, cantidad=data['cantidad'], precio_unitario=precio_final_item,
-            variante_elegida=data.get('variante', ''), guarnicion_elegida=data.get('guarnicion', ''),
-            punto_coccion_elegido=data.get('punto', ''), relleno_elegido=data.get('relleno', ''),
-            salsa_elegida=data.get('salsa', ''), adicional_elegido=data.get('adicional', ''),
-            hielo_elegido=data.get('hielo', '')
-        )
-    # Descuento en efectivo configurable desde el panel.
-    if pago == 'efectivo' and descuento_efectivo_vigente(config):
-        porcentaje = float(getattr(config, 'descuento_efectivo_porcentaje', 10) or 0)
-        total_pedido = float(total_pedido) * (1 - (porcentaje / 100))
-    pedido.total = total_pedido
-    pedido.save()
+    punto_venta = PuntoVenta.objects.filter(slug=puesto_slug, abierto=True).first() if puesto_slug else None
+    if puesto_slug and not punto_venta:
+        return JsonResponse({'status':'error','mensaje':'El mostrador está cerrado.'}, status=409)
+    if not 1 <= len(carrito) <= 50:
+        return JsonResponse({'status':'error','mensaje':'Cantidad de productos inválida.'}, status=400)
+    try:
+        with transaction.atomic():
+            filas = []
+            total = Decimal('0.00')
+            for datos in carrito.values():
+                producto = Producto.objects.select_related('categoria').get(pk=int(datos['producto_id']))
+                cantidad, campos, precio = validar_linea(producto, datos, puesto_slug)
+                filas.append((producto, cantidad, campos, precio))
+                total += precio * cantidad
+            if pago == 'efectivo' and descuento_efectivo_vigente(config):
+                porcentaje = Decimal(str(getattr(config, 'descuento_efectivo_porcentaje', 10) or 0))
+                if not porcentaje.is_finite() or not 0 <= porcentaje < 100:
+                    raise ValueError
+                total = (total * (1 - porcentaje / 100)).quantize(Decimal('.01'))
+            if not 0 < total <= MAX_TOTAL:
+                raise ValueError
+            pedido = Pedido.objects.create(estado='pendiente', total=total,
+                nombre_cliente=nombre, telefono_cliente=telefono, tipo_entrega=tipo_entrega,
+                numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta)
+            DetallePedido.objects.bulk_create([
+                DetallePedido(pedido=pedido, producto=prod, cantidad=cant,
+                              precio_unitario=precio, **campos)
+                for prod, cant, campos, precio in filas])
+    except (Producto.DoesNotExist, ValueError, TypeError, KeyError, InvalidOperation):
+        return JsonResponse({'status':'error','mensaje':'El menú cambió o el carrito contiene datos inválidos. Revisá el pedido.'}, status=400)
+    # Preserve access in this customer's session, not via a guessable ID.
+    ids = list(request.session.get('pedidos_propios_r23', []))[-99:]
+    ids.append(pedido.pk)
+    request.session['pedidos_propios_r23'] = ids
     request.session['carrito'] = {}
     request.session.modified = True
     mp_id = None
@@ -539,32 +544,8 @@ def procesar_pedido(request):
             }
             res = sdk.preference().create(preference_data)
             mp_id = res.get("response", {}).get("id")
-        except Exception as e: print(f"Error MP: {e}")
-    elif pago == 'nave':
-        try:
-            host = request.get_host()
-            TOKEN_NAVE = "TU_TOKEN_SECRETO_DE_NAVE_ACA"
-            headers = {
-                "Authorization": f"Bearer {TOKEN_NAVE}",
-                "Content-Type": "application/json"
-            }
-            payload = {
-                "external_reference": str(pedido.id),
-                "title": f"{_nombre_comercial()} - Pedido #{pedido.id}",
-                "total_amount": float(pedido.total),
-                "currency": "ARS",
-                "webhook_url": f"https://{host}/webhook-nave/",
-                "success_url": f"https://{host}/exito-nave/{pedido.id}/"
-            }
-            url_api_nave = "https://api.nave.mobi/v1/checkout"
-            res_nave = requests.post(url_api_nave, json=payload, headers=headers, timeout=10)
-            if res_nave.status_code in [200, 201]:
-                datos_nave = res_nave.json()
-                nave_url = datos_nave.get("checkout_url")
-            else:
-                print(f"Error en API Nave: {res_nave.text}")
-        except Exception as e:
-            print(f"Error de conexión con Nave: {e}")
+        except Exception:
+            logging.getLogger(__name__).warning("Mercado Pago: no se pudo crear la preferencia")
     return JsonResponse({
         'status': 'ok',
         'pedido_id': pedido.id,
@@ -573,37 +554,26 @@ def procesar_pedido(request):
     })
 @csrf_exempt
 def webhook_mercadopago(request):
-    if request.method == 'POST':
-        try:
-            data = json.loads(request.body)
-            if data.get("action") == "payment.created" or data.get("type") == "payment":
-                payment_id = data.get("data", {}).get("id")
-                token_mp = os.environ.get("MP_ACCESS_TOKEN", "")
-                if not token_mp:
-                    return JsonResponse({'error': 'Mercado Pago no configurado'}, status=503)
-                headers = {"Authorization": f"Bearer {token_mp}"}
-                mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
-                pago_info = mp_response.json()
-                if pago_info.get("status") == "approved":
-                    pedido_id = pago_info.get("external_reference")
-                    pedido = Pedido.objects.get(id=pedido_id)
-                    if pedido.estado == 'pendiente':
-                        pedido.estado = 'preparacion'
-                        pedido.mercado_pago_id = str(payment_id)
-                        pedido.save()
-            return JsonResponse({"status": "ok"}, status=200)
-        except Exception as e: return JsonResponse({"error": str(e)}, status=500)
-    return JsonResponse({"error": "Método no permitido"}, status=405)
+    from .pagos_seguros_r23 import webhook
+    return webhook(request)
+
+
+def _pedido_visible(request, pedido_id):
+    if not request.session.get('dashboard_auth') and pedido_id not in request.session.get('pedidos_propios_r23', []):
+        raise Http404('Pedido no disponible.')
+    return get_object_or_404(Pedido, id=pedido_id)
+
+
 def pago_exitoso(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    pedido = _pedido_visible(request, pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 @csrf_exempt
 def webhook_nave(request):
     if request.method == 'POST':
-        return JsonResponse({"status": "ok"}, status=200)
+        return JsonResponse({'error':'Integración no habilitada'}, status=503)
     return JsonResponse({"error": "Método no permitido"}, status=405)
 def pago_exitoso_nave(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    pedido = _pedido_visible(request, pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 # ==========================================================================
 # MÓDULO 4: PANEL DE CONTROL DE ADMINISTRACIÓN
@@ -1354,7 +1324,7 @@ def _marcar_impreso_autorizado(request, pedido_id):
 
 def estado_pedido_api(request, pedido_id):
     try:
-        pedido = Pedido.objects.get(id=pedido_id)
+        pedido = _pedido_visible(request, pedido_id)
         return JsonResponse({
             'success': True,
             'estado': pedido.estado,
@@ -1364,7 +1334,7 @@ def estado_pedido_api(request, pedido_id):
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
 def seguimiento_pedido(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    pedido = _pedido_visible(request, pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
 def actualizar_configuracion(request):
