@@ -3568,7 +3568,7 @@ function eliminarOpinion(opinionId, url) {
             items.forEach(function (item) {
                 total += Number(item.precio || 0) * Number(item.cantidad || 0);
             });
-            var seleccionada = numero === String(mesaActual || "");
+            var seleccionada = ocupada && modalEstaAbierto() && numero === String(mesaActual || "");
             boton.classList.toggle("mesa-ocupada", ocupada);
             boton.classList.toggle("is-ocupada", ocupada);
             boton.classList.toggle("mesa-seleccionada", seleccionada);
@@ -6871,12 +6871,21 @@ document.addEventListener('DOMContentLoaded', function () {
     window.smSolicitarReinicioHistorial=async function(url){
         var token=csrfToken();
         if(!url||!token)throw new Error('Falta la dirección de cierre o el token de seguridad. Recargá el panel.');
+        // Persistir la operación hasta recibir un acuse, incluso si se recarga.
+        var clave='sf.cierre.ventas.r192';
+        var operacion=localStorage.getItem(clave);
+        if(!operacion){
+            if(!window.crypto || !window.crypto.randomUUID)throw new Error('El navegador no admite identificadores seguros de cierre.');
+            operacion=window.crypto.randomUUID();
+            localStorage.setItem(clave,operacion);
+        }
         var r=await fetch(url,{method:'POST',credentials:'same-origin',
             headers:{'Content-Type':'application/json','X-CSRFToken':token},
-            body:JSON.stringify({confirmacion:'REINICIAR'})
+            body:JSON.stringify({confirmacion:'REINICIAR',operacion_id:operacion})
         });
         var d=await r.json();
         if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'Error al reiniciar');
+        if(localStorage.getItem(clave)===operacion)localStorage.removeItem(clave);
         return d;
     };
     window.smReiniciarHistorialVentas=function(url,alTerminar,boton){

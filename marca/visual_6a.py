@@ -125,6 +125,8 @@ def cambios_visuales(request, registro):
     if 'menu_ajustes_6a' in request.POST:
         for key in ('menu_tarjetas_iguales', 'menu_sombra_tarjetas', 'menu_mostrar_portada'):
             changes[key] = request.POST.get(key) == 'on'
+    if request.POST.get('menu_fotos_ajustes') == '1':
+        changes['menu_mostrar_fotos'] = request.POST.get('menu_mostrar_fotos') == 'on'
     estilo = request.POST.get('menu_boton_estilo')
     if estilo is not None:
         if estilo not in ('normal', 'redondo', 'recto'):

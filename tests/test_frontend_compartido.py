@@ -88,3 +88,21 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn("estadoGuardado.setAttribute('aria-label', mensaje);", js)
         self.assertIn("indicarRespaldo('Recuperando comandas de esta PC...', false, true);", js)
         self.assertIn('.sm-local-save.is-error .sf-respaldo-detalle{display:inline}', css)
+
+
+    def test_configuracion_compacta_y_estados_mesa(self):
+        base = (ROOT / 'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
+        css = (ROOT / 'pedidos/static/css/configuracion_compacta.css').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        self.assertIn("{% static 'css/configuracion_compacta.css' %}", base)
+        self.assertIn('.sf-brand--5f .sf-brand__preview-column{position:static}', css)
+        self.assertIn('.sf-brand--5f .sf-brand__footer{position:static', css)
+        self.assertIn('var seleccionada = ocupada && modalEstaAbierto()', js)
+        self.assertIn(':not(.mesa-ocupada):not(.is-ocupada){background:var(--card-bg)', css)
+        self.assertIn('#eab308', css)
+        self.assertIn('#10b981', css)
+
+    def test_admin_configurable_no_ruta_anterior(self):
+        urls = (ROOT / 'SisPedidos/urls.py').read_text(encoding='utf-8')
+        self.assertIn("path(settings.STERAK_ADMIN_PATH + '/', admin.site.urls)", urls)
+        self.assertNotIn("path('admin/', admin.site.urls)", urls)

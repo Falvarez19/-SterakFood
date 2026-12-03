@@ -232,7 +232,7 @@ def apply_snapshot(link, snapshot, token):
             'menu_producto_px','menu_descripcion_px','menu_precio_px','menu_color_fondo',
             'menu_color_boton','menu_portada_mime','menu_mostrar_portada',
             'menu_oscurecer','menu_tarjetas_iguales','menu_sombra_tarjetas',
-            'menu_borde_px','menu_boton_estilo')
+            'menu_borde_px','menu_boton_estilo','menu_mostrar_fotos')
         if brand_data:
             brand, _ = MarcaNegocio.objects.get_or_create(pk=1)
             # A pre-R17.5C.1 server has no mode field. Until it updates,
@@ -247,6 +247,8 @@ def apply_snapshot(link, snapshot, token):
                 datos_visual['tema_publico'] = datos_visual['tema_publico_preferido']
             for field in visual_fields:
                 if field in datos_visual:
+                    if field == 'menu_mostrar_fotos' and type(datos_visual[field]) is not bool:
+                        continue
                     if field in ('tema_sistema','tema_publico') and datos_visual[field] not in TEMAS_VALIDOS:
                         continue
                     setattr(brand, field, datos_visual[field])

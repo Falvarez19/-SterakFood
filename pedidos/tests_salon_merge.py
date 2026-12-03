@@ -4,11 +4,13 @@ No llama ARCA, servicios externos ni impresoras.
 """
 import json
 from decimal import Decimal
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from .models import Categoria, Producto, Pedido, OperacionCobroSalon, Configuracion
 
 
+# These tests exercise the local closing contract, independently of config.json.
+@override_settings(STERAK_6F12E_PILOTO=False, STERAK_6F12F_R52_DESKTOP=False)
 class IntegracionSalonSterakTests(TestCase):
     def setUp(self):
         self.client = Client()

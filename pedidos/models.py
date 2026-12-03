@@ -376,6 +376,11 @@ class CorteHistorialVentas(models.Model):
     cantidad_pedidos = models.PositiveIntegerField(default=0)
     total_archivado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     origen = models.CharField(max_length=40, default='panel')
+    operacion_id = models.UUIDField(null=True, blank=True, unique=True)
+    confirmado = models.BooleanField(default=True)
+    candidatos_locales = models.JSONField(null=True, blank=True, editable=False)
+    corte_remoto_id = models.PositiveBigIntegerField(null=True, blank=True)
+    cantidad_remota = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ['-fecha', '-id']

@@ -14,6 +14,7 @@ DEFAULTS = {
     'tema_sistema': 'clasico',
     'tema_publico': 'azulado',
     'tema_unificado': True,
+    'menu_mostrar_fotos': True,
 }
 
 

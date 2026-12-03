@@ -1546,6 +1546,8 @@ def api_resumen_ventas(request):
     # una cuenta del salón siguen quedando afuera del cierre.
     pedidos_validos = (
         Pedido.objects
+        .filter(archivado_ventas=False)
+        .filter(Q(estado__in=['listo', 'entregado']) | Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
         .exclude(estado='cancelado')
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_pago='pendiente_para_llevar')
@@ -2408,7 +2410,7 @@ def pedidos_del_panel():
     """
     return (
         Pedido.objects
-        .filter(archivado_ventas=False)
+        .filter(Q(archivado_ventas=False) | Q(tipo_entrega='para_llevar', estado__in=['pendiente', 'preparacion', 'listo']))
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_entrega='mesa', nombre_cliente__istartswith='POS SALON')
     )
@@ -2491,50 +2493,8 @@ def saldar_cuenta_corriente(request, cuenta_id):
 
 # reiniciar_historial_ventas
 def reiniciar_historial_ventas(request):
-    """Archive completed sales in reports, without deleting any financial records.
-
-    NEVER touches CuentaCorriente, MovimientoCuentaCorriente, their comprobantes,
-    active web orders or print statuses. Does not erase fiscal documents or CAE.
-    """
-    if not request.session.get('dashboard_auth'):
-        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
-    if request.method != 'POST':
-        return JsonResponse({'status': 'error', 'mensaje': 'Se requiere POST'}, status=405)
-    try:
-        data = json.loads(request.body.decode('utf-8') or '{}')
-    except (ValueError, UnicodeDecodeError):
-        return JsonResponse({'status': 'error', 'mensaje': 'Datos inválidos'}, status=400)
-    if data.get('confirmacion') != 'REINICIAR':
-        return JsonResponse({'status': 'error', 'mensaje': 'Escribí REINICIAR para confirmar'}, status=400)
-
-    # Only completed and cancelled orders get hidden from current history.
-    # Pending/in-preparation web orders remain available to kitchen and staff.
-    with transaction.atomic():
-        candidatos = (Pedido.objects.select_for_update()
-                      .filter(archivado_ventas=False,
-                              estado__in=['listo', 'entregado', 'cancelado'])
-                      .exclude(tipo_pago__in=['ticket_salon_temporal', 'pendiente_para_llevar']))
-        # Lock and enumerate completed records to keep amount/count consistent.
-        # No aggregate over SELECT FOR UPDATE (PostgreSQL disallows that combination).
-        cantidad = 0
-        total = Decimal('0.00')
-        for estado, monto in candidatos.values_list('estado', 'total').iterator(chunk_size=500):
-            cantidad += 1
-            if estado != 'cancelado':
-                total += monto or Decimal('0.00')
-        # Keep even empty reset events to provide a reliable audit trail.
-        corte = CorteHistorialVentas.objects.create(
-            cantidad_pedidos=cantidad, total_archivado=total,
-            origen='salon_o_panel')
-        candidatos.update(archivado_ventas=True, corte_ventas=corte)
-
-    return JsonResponse({
-        'status': 'ok',
-        'mensaje': 'Se reinició el historial visible de ventas. Los originales y cuentas corrientes siguen guardados.',
-        'corte_id': corte.pk,
-        'cantidad_archivada': cantidad,
-        'total_archivado': str(total),
-    })
+    from .cierre_sincronizado_r192 import cierre_operativo
+    return cierre_operativo(request)
 
 
 

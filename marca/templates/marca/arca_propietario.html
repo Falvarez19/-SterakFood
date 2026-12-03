@@ -10,7 +10,7 @@
     <div>
       <span class="sf-arca__eyebrow">STERAKFOOD · SOLO PROPIETARIO</span>
       <h1>Configuración fiscal (ARCA)</h1>
-      <p>Configuración fiscal desde Mi negocio. Las comprobaciones son de lectura; el ensayo 5H puede solicitar CAE únicamente de HOMOLOGACIÓN.</p>
+      <p>Cargá los datos y el certificado, verificá ARCA y activá cuando corresponda.</p>
     </div>
     <a class="sf-arca__back" href="{% url 'marca:configurar' %}">Volver a Mi negocio</a>
   </header>
@@ -26,7 +26,7 @@
         <label>Condición frente al IVA <select name="condicion_iva">
           {% for value, title in condiciones_iva %}<option value="{{ value }}" {% if fiscal.condicion_iva == value %}selected{% endif %}>{{ title }}</option>{% endfor %}
         </select></label>
-        <label>Punto de venta (referencia, no habilita emisión) <input name="punto_venta_referencia" type="number" min="1" max="99999" value="{{ fiscal.punto_venta_referencia|default_if_none:'' }}"></label>
+        <label>Punto de venta autorizado <input name="punto_venta_referencia" type="number" min="1" max="99999" value="{{ fiscal.punto_venta_referencia|default_if_none:'' }}"></label>
         <label class="sf-arca__wide">Domicilio fiscal <input name="domicilio_fiscal" maxlength="220" value="{{ fiscal.domicilio_fiscal }}"></label>
         <div class="sf-arca__actions"><button type="submit">Guardar datos fiscales</button></div>
       </form>
@@ -126,7 +126,7 @@
   <!-- STERAKFOOD_5A_PANEL_ARCA_AUTOGESTION -->
   <section class="sf-arca__section sf-arca__selfservice" aria-labelledby="sf-arca-5a-titulo">
     <h2 id="sf-arca-5a-titulo">Alta de facturación desde Mi negocio</h2>
-    <p class="sf-arca__hint">Solo el propietario puede cargar certificados. Primero autorizá el punto de venta y el certificado en ARCA. Después, cargalos y comprobá aquí, sin CMD.</p>
+    <p class="sf-arca__hint">Cargá el certificado autorizado y comprobá la conexión. Solo el propietario puede hacerlo.</p>
     {% if not boveda_5a %}
       <p class="sf-arca__warning"><strong>Bóveda sin configurar.</strong> El administrador de la instalación debe definir una sola vez la clave persistente <code>STERAK_ARCA_VAULT_KEY</code> en el servidor. Hasta entonces la carga se mantiene deshabilitada. No compartas esa clave por el chat.</p>
     {% endif %}
@@ -181,7 +181,7 @@
               <input type="hidden" name="entorno" value="{{ cred.entorno }}">
               <button type="submit" class="sf-arca__btn-outline">Comprobar autorización ARCA</button>
             </form>
-            {% if not cred.activa and fiscal.condicion_iva == 'ri' or fiscal.condicion_iva == 'monotributo' %}
+            {% if not cred.activa %}{% if fiscal.condicion_iva == 'ri' or fiscal.condicion_iva == 'monotributo' %}
             <form method="post" action="{% url 'marca:arca_activar_5a' %}">{% csrf_token %}
               <input type="hidden" name="entorno" value="{{ cred.entorno }}">
               <label class="sf-arca__confirmar"><input type="checkbox" name="confirmo" value="SI" required> Soy el propietario y quiero activar emisión manual</label>
@@ -190,7 +190,7 @@
               {% endif %}
               <button type="submit">Activar facturación</button>
             </form>
-            {% endif %}
+            {% endif %}{% endif %}
             {% if cred.activa %}
               <form method="post" action="{% url 'marca:arca_desactivar_5a' %}">{% csrf_token %}
                 <input type="hidden" name="entorno" value="{{ cred.entorno }}">

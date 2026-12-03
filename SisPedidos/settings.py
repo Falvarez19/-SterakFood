@@ -187,3 +187,10 @@ STERAK_6F12F_COBROS_DIRECTOS = os.environ.get('STERAK_6F12F_COBROS_DIRECTOS', '0
 STERAK_6F12F_R53_PILOTO_EQUIPO = os.environ.get('STERAK_6F12F_R53_PILOTO_EQUIPO', '').strip().lower()
 STERAK_6F12F_R53_PILOTO_MESA = os.environ.get('STERAK_6F12F_R53_PILOTO_MESA', '').strip()
 
+
+# Ruta técnica configurable por instalación. No sustituye autenticación ni permisos.
+import re as _sf_re
+STERAK_ADMIN_PATH = os.environ.get('STERAK_ADMIN_PATH', 'nextComp').strip('/')
+if (not _sf_re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{3,63}', STERAK_ADMIN_PATH)
+        or STERAK_ADMIN_PATH.lower() in {'admin', 'desktop', 'dashboard', 'mi-negocio', 'media', 'static', 'salon', 'menu', 'desktop-assets'}):
+    raise ValueError('STERAK_ADMIN_PATH no válida o reservada.')

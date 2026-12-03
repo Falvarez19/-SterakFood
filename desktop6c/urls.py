@@ -59,3 +59,7 @@ urlpatterns.append(path('api/v1/historial-ticket-6f12f/<int:pedido_id>/', _sf12f
 from desktop6e.estado_cobro_servidor_r52 import estado_cobro_desktop_api_r52 as _r52_estado
 urlpatterns.append(path('api/v1/cobros-6f12f/estado/<uuid:operacion_id>/',
                         _r52_estado, name='cobros_estado_r52'))
+
+# R19.2: cierre central solo para cajas gestionadas y autorizadas.
+from pedidos.cierre_sincronizado_r192 import cierre_desktop_api
+urlpatterns.append(path('api/v1/cierre-ventas-r192/', cierre_desktop_api, name='cierre_ventas_r192'))

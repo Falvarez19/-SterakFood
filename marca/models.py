@@ -32,6 +32,7 @@ class MarcaNegocio(models.Model):
     menu_portada_archivo = models.BinaryField(null=True, blank=True, editable=False)
     menu_portada_mime = models.CharField(max_length=32, blank=True, default='')
     menu_mostrar_portada = models.BooleanField(default=True)
+    menu_mostrar_fotos = models.BooleanField(default=True)
     menu_oscurecer = models.PositiveSmallIntegerField(default=40)
     menu_tarjetas_iguales = models.BooleanField(default=True)
     menu_sombra_tarjetas = models.BooleanField(default=True)

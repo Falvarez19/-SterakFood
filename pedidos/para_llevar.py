@@ -153,7 +153,8 @@ def pedidos_para_llevar(request):
     if request.method == 'GET':
         recientes = timezone.now() - timedelta(days=1)
         qs = (Pedido.objects.filter(tipo_entrega='para_llevar', para_llevar__isnull=False)
-              .filter(Q(tipo_pago=SIN_COBRAR) | Q(fecha_creacion__gte=recientes))
+              .filter(Q(archivado_ventas=False) | Q(estado__in=['pendiente', 'preparacion', 'listo']))
+              .filter(Q(tipo_pago=SIN_COBRAR) | Q(estado__in=['pendiente', 'preparacion', 'listo']) | Q(fecha_creacion__gte=recientes))
               .select_related('para_llevar').prefetch_related('items').order_by('-id')[:60])
         return JsonResponse({'status': 'ok', 'pedidos': [_serialize(p) for p in qs],
                              'catalogo': [_serializar_catalogo(p) for p in _catalogo_publico()]})
