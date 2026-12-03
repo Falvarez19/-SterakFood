@@ -1,7 +1,6 @@
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 # SISTEMA SM: rutas de la aplicación Pedidos
 from django.views.generic import TemplateView
-from django.contrib import admin
 from django.urls import path
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
 app_name = 'pedidos'
@@ -32,7 +31,6 @@ urlpatterns = [
     # ==========================================
     # 1. RUTAS PÚBLICAS (CLIENTES)
     # ==========================================
-    path('admin/', admin.site.urls),
     path('', views.bienvenida, name='bienvenida'),
     path('menu/', views.inicio, name='inicio'),
     path('opinion/enviar/', views.enviar_opinion, name='enviar_opinion'),
