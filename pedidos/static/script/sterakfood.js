@@ -1353,7 +1353,7 @@ function procesarCambioEstado(elemento, nuevoEstado) {
     const textoOriginal = elemento.innerHTML;
     elemento.innerHTML = '⏳...';
     elemento.style.pointerEvents = 'none';
-    fetch(url, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
+    fetch(url, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':obtenerCsrfDashboard()}}).then(res=>{if(!res.ok)throw new Error('Operación no autorizada o inválida');return res;})
     .then(res => res.json())
     .then(data => {
         if(data.status === 'ok') {
@@ -1480,7 +1480,7 @@ function editarPrecioAjax(event, form) {
 
 function cambiarDisponibilidadAjax(event, el) {
     event.preventDefault();
-    fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
+    fetch(el.href, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':obtenerCsrfDashboard()}}).then(res=>{if(!res.ok)throw new Error('Operación no autorizada o inválida');return res;})
     .then(res => res.json())
     .then(data => {
         const fila = el.closest('.fila-producto-menu') || el.closest('tr');
@@ -1521,7 +1521,7 @@ function eliminarProductoAjax(event, el) {
         color: 'var(--text-color)'
     }).then((result) => {
         if (!result.isConfirmed) return;
-        fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
+        fetch(el.href, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':obtenerCsrfDashboard()}}).then(res=>{if(!res.ok)throw new Error('Operación no autorizada o inválida');return res;})
         .then(() => {
             const fila = el.closest('.fila-producto-menu') || el.closest('tr');
             if (!fila) return;
@@ -1542,7 +1542,7 @@ function eliminarProductoAjax(event, el) {
 }
 function ejecutarAjax(event, el) {
     event.preventDefault();
-    fetch(el.href, { headers: {'X-Requested-With': 'XMLHttpRequest'} })
+    fetch(el.href, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':obtenerCsrfDashboard()}}).then(res=>{if(!res.ok)throw new Error('Operación no autorizada o inválida');return res;})
     .then(response => response.json())
     .then(data => {
         const estaAbierto = data.esta_abierto;
