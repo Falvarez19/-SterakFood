@@ -86,7 +86,7 @@ function agregarAlCarrito(productoId) {
             }
         }
     }
-    fetch(`/carrito/agregar/${productoId}/?puesto=${puesto}`)
+    fetch(`/carrito/agregar/${productoId}/?puesto=${encodeURIComponent(puesto||'')}`, {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}})
         .then(respuesta => respuesta.json())
         .then(datos => {
             if(datos.status === 'ok') {
@@ -117,29 +117,32 @@ function cargarDetalleCarrito() {
                 document.getElementById('carrito-precio-total').innerText = '0.00';
             } else {
                 datos.items.forEach(item => {
-                    contenedor.innerHTML += `
-                        <div class="item-carrito">
-                            <div class="item-info">
-                                <h4>${item.nombre}</h4>
-                                <div class="control-cantidad">
-                                    <button type="button" class="btn-cantidad" onclick="restarItem('${item.llave}')">-</button>
-                                    <span class="cantidad-numero">${item.cantidad}</span>
-                                    <button type="button" class="btn-cantidad" onclick="sumarItem('${item.llave}')">+</button>
-                                </div>
-                            </div>
-                            <div class="item-acciones">
-                                <span class="item-precio">$${item.subtotal}</span>
-                                <button type="button" class="btn-eliminar" onclick="eliminarItem('${item.llave}')">🗑️ Quitar</button>
-                            </div>
-                        </div>
-                    `;
+                    const fila=document.createElement('div');
+                    fila.className='item-carrito';
+                    const info=document.createElement('div'); info.className='item-info';
+                    const titulo=document.createElement('h4'); titulo.textContent=String(item.nombre||'');
+                    const cantidad=document.createElement('div'); cantidad.className='control-cantidad';
+                    const boton=(texto,clase,accion)=>{
+                        const b=document.createElement('button'); b.type='button'; b.className=clase;
+                        b.textContent=texto; b.addEventListener('click',accion); return b;
+                    };
+                    const numero=document.createElement('span'); numero.className='cantidad-numero';
+                    numero.textContent=String(item.cantidad);
+                    cantidad.append(boton('-','btn-cantidad',()=>restarItem(item.llave)),numero,
+                                    boton('+','btn-cantidad',()=>sumarItem(item.llave)));
+                    info.append(titulo,cantidad);
+                    const acciones=document.createElement('div'); acciones.className='item-acciones';
+                    const precio=document.createElement('span'); precio.className='item-precio';
+                    precio.textContent='$'+String(item.subtotal);
+                    acciones.append(precio,boton('🗑️ Quitar','btn-eliminar',()=>eliminarItem(item.llave)));
+                    fila.append(info,acciones); contenedor.append(fila);
                 });
                 document.getElementById('carrito-precio-total').innerText = parseFloat(datos.total_general).toFixed(2);
             }
         });
 }
 function sumarItem(llave) {
-    fetch(`/carrito/sumar/${llave}/`).then(res => res.json()).then(datos => {
+    fetch(`/carrito/sumar/${encodeURIComponent(llave)}/`, {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}}).then(res => res.json()).then(datos => {
         if(datos.status === 'ok') {
             document.getElementById('badge-contador').innerText = datos.total_items;
             cargarDetalleCarrito();
@@ -147,7 +150,7 @@ function sumarItem(llave) {
     });
 }
 function restarItem(llave) {
-    fetch(`/carrito/restar/${llave}/`).then(res => res.json()).then(datos => {
+    fetch(`/carrito/restar/${encodeURIComponent(llave)}/`, {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}}).then(res => res.json()).then(datos => {
         if(datos.status === 'ok') {
             document.getElementById('badge-contador').innerText = datos.total_items;
             cargarDetalleCarrito();
@@ -155,7 +158,7 @@ function restarItem(llave) {
     });
 }
 function eliminarItem(llave) {
-    fetch(`/carrito/eliminar/${llave}/`).then(res => res.json()).then(datos => {
+    fetch(`/carrito/eliminar/${encodeURIComponent(llave)}/`, {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}}).then(res => res.json()).then(datos => {
         if(datos.status === 'ok') {
             document.getElementById('badge-contador').innerText = datos.total_items;
             cargarDetalleCarrito();
@@ -174,7 +177,7 @@ function vaciarCarritoTotal() {
         cancelButtonText: 'Cancelar'
     }).then((result) => {
         if (result.isConfirmed) {
-            fetch('/carrito/limpiar/').then(res => res.json()).then(datos => {
+            fetch('/carrito/limpiar/', {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}}).then(res => res.json()).then(datos => {
                 if(datos.status === 'ok') {
                     document.getElementById('badge-contador').innerText = '0';
                     cargarDetalleCarrito();
@@ -1143,9 +1146,7 @@ function agregarConOpciones(
         'Cargando...';
     boton.disabled =
         true;
-    fetch(
-        urlFinal
-    )
+    fetch(urlFinal, {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}})
         .then(
             response =>
                 response.json()
