@@ -292,7 +292,8 @@ def bucle_impresion():
     global sistema_activo
     while sistema_activo:
         try:
-            res = requests.get(URL_PENDIENTES, timeout=10)
+            cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
+            res = requests.get(URL_PENDIENTES, headers=cabeceras, timeout=10, allow_redirects=False)
             if res.status_code == 200:
                 datos = res.json()
                 if datos.get('status') == 'ok' and datos.get('pedidos'):
@@ -332,7 +333,7 @@ def bucle_impresion():
                             # No perder una comanda para llevar si no se pudo imprimir.
                             # ATENCIÓN: corte de red entre impresión y confirmación puede causar duplicados.
                             continue
-                        requests.post(f"{URL_MARCAR}{pedido['id']}/", timeout=10)
+                        requests.post(f"{URL_MARCAR}{pedido['id']}/", headers=cabeceras, timeout=10, allow_redirects=False).raise_for_status()
         except Exception: 
             pass
         try:
