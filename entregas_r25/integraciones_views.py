@@ -11,6 +11,7 @@ from django.shortcuts import redirect,render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods, require_GET
 from marca.views import autorizado
 from .models import IntegracionPago, IntentoOAuthPago
@@ -56,6 +57,7 @@ def _response(request, error='', code=200):
     return response
 
 
+@xframe_options_sameorigin
 @never_cache
 @require_http_methods(['GET','POST'])
 def configurar(request):
