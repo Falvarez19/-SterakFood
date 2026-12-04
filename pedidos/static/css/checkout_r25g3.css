@@ -15,3 +15,20 @@ body[data-sf-menu-design="sterak_40"] #modal-entrega .sf-entrega-sheet{--checkou
 .sf-pay-logo{width:52px!important;height:44px!important;min-height:44px!important;padding:4px;box-sizing:border-box;background:#fff;border-radius:9px;flex:none}.sf-pay-logo img{width:100%;height:100%;object-fit:contain}.sf-pagos-config{max-width:720px;margin:24px auto;padding:20px;color:var(--text-color,inherit)}.sf-pagos-config form{display:grid;gap:12px}.sf-pagos-row{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;gap:14px;align-items:center;padding:14px;background:var(--card-bg);border:1px solid var(--borde,#65717c);border-radius:12px}.sf-pagos-row small{display:block;margin-top:4px;line-height:1.35}.sf-pagos-row input{appearance:none;display:block;width:44px;height:26px;border:1px solid #8793a1;border-radius:20px;background:#6c7784;cursor:pointer;position:relative}.sf-pagos-row input:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white}.sf-pagos-row input:checked{background:#16724c}.sf-pagos-row input:checked:before{left:21px}.sf-pagos-row input:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 /* R25G5_INTEGRACIONES */
 .sf-integraciones{display:grid;gap:16px}.sf-int-card{display:grid;gap:12px;border:1px solid var(--borde,#8793a1);border-radius:12px;padding:18px;background:var(--card-bg);min-width:0}.sf-int-card header{display:flex;align-items:center;gap:12px}.sf-int-card h2,.sf-int-card p{margin:0}.sf-int-card details{border-top:1px solid var(--borde,#8793a1);padding-top:12px}.sf-int-card summary{cursor:pointer;padding:8px 0;font-weight:600}.sf-int-card form{margin:8px 0;display:grid;gap:10px}.sf-int-card label{display:grid;gap:5px}.sf-int-card input:not([type=checkbox]){width:100%;min-width:0;min-height:44px;padding:10px;border:1px solid var(--borde,#8793a1);border-radius:8px;background:var(--card-bg);color:var(--text-color,inherit);box-sizing:border-box}.sf-int-primary{min-height:44px;border:1px solid #007cb9;border-radius:9px;background:#007cb9;color:white;font-weight:600;padding:10px;cursor:pointer}.sf-int-card a{overflow-wrap:anywhere}.sf-int-card :focus-visible{outline:3px solid currentColor;outline-offset:3px}
+
+/* Medios de pago: configuración compacta, sin tarjetas ni márgenes grandes. */
+.sf-pagos-config.sf-pagos-compactos{max-width:800px;margin:8px auto;padding:10px}
+.sf-pagos-compactos .sf-pagos-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.sf-pagos-compactos h1{font-size:1.15rem;margin:0}
+.sf-pagos-compactos p{font-size:.8rem;margin:3px 0;color:var(--texto-mutado)}
+.sf-pagos-compactos form{gap:5px}
+.sf-pagos-compactos .sf-pagos-label{font-size:.76rem;font-weight:650;padding:8px 2px 3px;color:var(--texto-mutado)}
+.sf-pagos-compactos .sf-pagos-row{grid-template-columns:42px minmax(0,1fr) auto 44px;gap:9px;padding:7px 10px;border-radius:5px;min-height:52px}
+.sf-pagos-compactos .sf-pay-logo{width:42px!important;height:32px!important;min-height:32px!important;border-radius:4px;padding:3px}
+.sf-pagos-compactos strong{font-size:.9rem}
+.sf-pagos-compactos .sf-pagos-row small{font-size:.74rem;margin:2px 0;color:var(--texto-mutado)}
+.sf-pagos-compactos .sf-pagos-link{font-size:.76rem;border:1px solid var(--borde);padding:5px 8px;border-radius:4px;text-decoration:none;color:var(--text-color)}
+.sf-pagos-compactos .sf-pagos-link:hover{border-color:var(--dorado-sanmartin)}
+.sf-pagos-compactos .sf-pagos-percent{font-weight:650;text-align:center;font-size:.86rem}
+.sf-pagos-compactos .sf-pagos-footer{display:flex;justify-content:flex-end;padding-top:5px}
+@media(max-width:500px){.sf-pagos-compactos .sf-pagos-row{grid-template-columns:32px minmax(0,1fr) auto 44px;gap:5px;padding:6px}.sf-pagos-compactos .sf-pay-logo{width:32px!important}.sf-pagos-compactos .sf-pagos-link{padding:4px}}
