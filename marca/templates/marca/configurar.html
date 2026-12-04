@@ -8,7 +8,7 @@
   <header class="sf-brand__header">
     <div>
       <h1>Mi negocio</h1>
-      <p>Identidad, menú, Wi-Fi y facturación del restaurante.</p>
+      <p>Identidad, menú, pagos, Wi-Fi y facturación.</p>
     </div>
     <span class="sf-brand__owner">Configuración del propietario</span>
   </header>
@@ -19,9 +19,8 @@
     <div class="sf-brand__5f-tile"><small>Nombre corto</small><strong>{{ marca_actual.nombre_corto }}</strong></div>
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><small>Menú público</small><strong>Wi-Fi de invitados</strong><small>Red, contraseña y QR</small></a>
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><small>Solo propietario</small><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
+    <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}"><small>Pagos y descuentos</small><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>
   </div>
-  <!-- R25G4_PAGOS -->
-  <p><a class="btn-nav-ghost" href="{% url 'pedidos:r25_pagos_configurar' %}">Configurar medios de pago</a></p>
   <form method="post" enctype="multipart/form-data" id="sf-marca-form">
     {% csrf_token %}
     <nav class="sf-brand__5f-tabs" aria-label="Apartados de Mi negocio" role="tablist">
