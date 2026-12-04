@@ -167,10 +167,16 @@ def cambios_visuales(request, registro):
     return changes
 
 
-def _registro():
+def _registro(*fields, fondo_flag=False):
     from .models import MarcaNegocio
+    from django.db.models import Exists
     try:
-        return MarcaNegocio.objects.filter(pk=1).first()
+        qs = MarcaNegocio.objects.filter(pk=1)
+        if fields:
+            qs = qs.only(*fields)
+        if fondo_flag:
+            qs = qs.annotate(sf_has_fondo=Exists(MarcaNegocio.objects.filter(pk=1, menu_fondo_archivo__isnull=False).exclude(menu_fondo_archivo=b'')))
+        return qs.first()
     except (OperationalError, ProgrammingError):
         return None
 
@@ -185,7 +191,7 @@ def _respuesta_imagen(contenido, mime):
 @never_cache
 @require_GET
 def menu_fondo(request):
-    row = _registro()
+    row = _registro('menu_fondo_archivo')
     if row and row.menu_fondo_archivo:
         return _respuesta_imagen(row.menu_fondo_archivo, 'image/webp')
     return HttpResponse(status=404)
@@ -194,7 +200,7 @@ def menu_fondo(request):
 @never_cache
 @require_GET
 def menu_portada(request):
-    row = _registro()
+    row = _registro('menu_portada_archivo', 'menu_mostrar_portada', 'menu_portada_mime')
     if row and row.menu_portada_archivo and row.menu_mostrar_portada:
         mime = row.menu_portada_mime if row.menu_portada_mime in ('image/webp', 'image/gif') else 'image/webp'
         return _respuesta_imagen(row.menu_portada_archivo, mime)
@@ -204,7 +210,13 @@ def menu_portada(request):
 @never_cache
 @require_GET
 def menu_tema_css(request):
-    row = _registro()
+    # No transferir los logos, el GIF o el fondo binario al generar texto CSS.
+    row = _registro('menu_fuente', 'menu_titulo_px', 'menu_producto_px',
+                    'menu_descripcion_px', 'menu_precio_px', 'menu_color_fondo',
+                    'menu_oscurecer', 'menu_diseno', 'menu_color_boton', 'menu_borde_px',
+                    'menu_sombra_tarjetas', 'menu_boton_estilo', 'menu_tarjetas_iguales',
+                    'color_principal', 'color_secundario', 'color_acento', 'colores_personalizados',
+                    'menu_forma_foto', 'menu_formas_auto', fondo_flag=True)
     if not row:
         return HttpResponse('/* Sin ajustes de menú 6A. */', content_type='text/css; charset=utf-8')
     font = FONT_STACKS.get(row.menu_fuente)
@@ -221,9 +233,9 @@ def menu_tema_css(request):
     )
     for selector, px in sizes:
         styles.append(f'{selector} {{ font-size:{int(px)}px !important; }}')
-    if not row.menu_fondo_archivo and HEX6.fullmatch(row.menu_color_fondo) and row.menu_color_fondo.upper() != '#121212':
+    if not row.sf_has_fondo and HEX6.fullmatch(row.menu_color_fondo) and row.menu_color_fondo.upper() != '#121212':
         styles.append(f'body[data-sf-scope="publico"][data-sf-theme][data-theme] {{ background-color:{row.menu_color_fondo} !important; background-image:none !important; }}')
-    if row.menu_fondo_archivo:
+    if row.sf_has_fondo:
         opacity = min(85, max(0, int(row.menu_oscurecer))) / 100
         fondo_url = reverse('marca:menu_fondo_6a')
         # El encabezado usa Fondo, no la portada ni una foto del catálogo.
