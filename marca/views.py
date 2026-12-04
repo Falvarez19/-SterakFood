@@ -12,6 +12,7 @@ from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
 from .context_processors import datos_marca, DEFAULTS
@@ -55,11 +56,18 @@ def _leer_png(fichero):
         raise ValueError('No se pudo leer la imagen. Probá otra imagen PNG, JPG o WebP.') from exc
 
 
+def _marca_destino(request, nombre):
+    url = reverse(nombre)
+    if request.GET.get('sf_modal') == '1':
+        url += '?sf_modal=1'
+    return redirect(url)
+
+
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def configurar(request):
     if not autorizado(request):
-        return redirect('marca:acceso')
+        return _marca_destino(request, 'marca:acceso')
     registro, _ = MarcaNegocio.objects.get_or_create(pk=1)
     if request.method == 'POST':
         try:
@@ -95,7 +103,7 @@ def configurar(request):
             )
             registro.save()
             messages.success(request, 'Personalización guardada. Recargá el panel para ver los cambios.')
-            return redirect('marca:configurar')
+            return _marca_destino(request, 'marca:configurar')
         except ValueError as exc:
             messages.error(request, str(exc))
     return render(request, 'marca/configurar.html', {'marca_actual': registro})
@@ -169,6 +177,7 @@ def manifiesto(request):
 
 
 # STERAKFOOD_4B_ACCESO_PROPIETARIO_START
+@xframe_options_sameorigin
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def acceso(request):
@@ -181,7 +190,7 @@ def acceso(request):
     from django.contrib.auth.forms import AuthenticationForm
 
     if autorizado(request):
-        return redirect('marca:configurar')
+        return _marca_destino(request, 'marca:configurar')
     form = AuthenticationForm(request=request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
         usuario = form.get_user()
@@ -189,7 +198,7 @@ def acceso(request):
             iniciar_sesion(request, usuario)
             return redirect('marca:configurar')
         form.add_error(None, 'Esta cuenta no tiene permiso para administrar la identidad del negocio.')
-    return render(request, 'marca/acceso.html', {'form': form})
+    return render(request, 'marca/acceso.html', {'form': form, 'sf_modal': request.GET.get('sf_modal') == '1'})
 # STERAKFOOD_4B_ACCESO_PROPIETARIO_END
 
 # STERAKFOOD_PASO_4E_ARCA_SOLO_PROPIETARIO
