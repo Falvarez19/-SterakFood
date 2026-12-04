@@ -75,3 +75,7 @@ try:
         json.loads(LOCAL_CONFIG.read_text(encoding='utf-8')).get('cobros_online_r52', False) is True)
 except (ValueError, OSError):
     STERAK_6F12F_R52_DESKTOP = False
+
+
+# R25L: después de vincular, solo el propietario validado por la web.
+AUTHENTICATION_BACKENDS = ['desktop6c.owner_identity.DesktopOwnerBackend']
