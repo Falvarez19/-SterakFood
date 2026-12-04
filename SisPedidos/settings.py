@@ -241,3 +241,10 @@ if 'catalogo_r25.apps.CatalogoR25Config' not in INSTALLED_APPS:
     INSTALLED_APPS += ['catalogo_r25.apps.CatalogoR25Config']
 # R25G3_ENTREGAS
 INSTALLED_APPS += ['entregas_r25']
+
+# R26: compresión de CSS/JS en collectstatic, sin cambiar las URLs existentes.
+# Solo producción web; se conserva el backend de imágenes de Neon.
+if PRODUCTION:
+    STORAGES = {**globals().get('STORAGES', {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    }), 'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'}}
