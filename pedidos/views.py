@@ -206,6 +206,8 @@ def bienvenida(request):
     })
 @never_cache
 def inicio(request, carta_preview=False):
+    from time import perf_counter
+    started = perf_counter()
     config = obtener_configuracion()
     buffet_habilitado = not carta_preview and pedidos_online_habilitados(config)
     descuento_activo = descuento_efectivo_vigente(config)
@@ -300,10 +302,12 @@ def inicio(request, carta_preview=False):
         if getattr(config, 'mostrar_promociones', True)
         else Producto.objects.none()
     )
+    # Resolver las imágenes de bienvenida una sola vez y solo si se usan.
+    popup_urls = bienvenida_popup_urls() if not carta_preview and getattr(config, 'mostrar_bienvenida', False) else []
     # ==========================================================
     # RENDER
     # ==========================================================
-    return render(
+    response = render(
         request,
         'pedidos/inicio.html',
         {
@@ -325,15 +329,17 @@ def inicio(request, carta_preview=False):
             **({'wifi_clientes': None} if carta_preview else {}),
             'mostrar_opiniones': not carta_preview and getattr(config, 'mostrar_opiniones', True),
             'mostrar_google_reviews': not carta_preview and getattr(config, 'mostrar_google_reviews', True),
-            'welcome_modal_enabled': not carta_preview and getattr(config, 'mostrar_bienvenida', False) and bienvenida_disponible(),
-            'bienvenida_popup_url': bienvenida_popup_url(),
-            'bienvenida_popup_urls': bienvenida_popup_urls(),
+            'welcome_modal_enabled': bool(popup_urls),
+            'bienvenida_popup_url': popup_urls[0]['url'] if popup_urls else '',
+            'bienvenida_popup_urls': popup_urls,
             'salon_habilitado': getattr(config, 'salon_habilitado', True),
             'cierre_automatico_en_curso': cierre_automatico_en_curso(config),
             'google_review_url': getattr(settings, 'GOOGLE_REVIEW_URL', ''),
             'tema_menu_publico': ((DistribucionSalon.objects.filter(pk=1).values_list('mesas', flat=True).first() or {}).get('__config__', {}).get('tema_menu', 'oscuro')),
         }
     )
+    response['Server-Timing'] = f'app;dur={(perf_counter() - started) * 1000:.1f}'
+    return response
 # ==========================================================================
 # MÓDULO 2: LÓGICA INTERNA DEL CARRITO DE COMPRAS (SESIONES)
 # ==========================================================================
