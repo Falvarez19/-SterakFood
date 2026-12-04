@@ -9237,6 +9237,7 @@ window.addEventListener('message', function(event){
   let currentKind = '';
   let transition = false;
   let loginPending = false;
+  let cancelLogin = false;
 
   function refreshCsrf() {
     const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
@@ -9305,17 +9306,16 @@ window.addEventListener('message', function(event){
         const doc = iframe.contentDocument;
         if (!doc || !doc.head) return;
         if (overlay.hidden) return;
-        loginPending = false;
-        overlay.querySelector('.sf-admin-flotante__cerrar').disabled = false;
         if (currentKind === 'mi_negocio') refreshCsrf();
         const ownerLogin = doc.querySelector('[data-sf-access-window="owner"]');
         overlay.classList.toggle('sf-access-compact', Boolean(ownerLogin));
         if (ownerLogin) {
           ownerLogin.querySelector('input[name="username"]')?.focus();
-          ownerLogin.querySelector('form')?.addEventListener('submit', function () {
-            loginPending = true;
-            overlay.querySelector('.sf-admin-flotante__cerrar').disabled = true;
-          }, {once: true});
+          const form = ownerLogin.querySelector('form');
+          if (form && !form.dataset.sfAjaxOwner) {
+            form.dataset.sfAjaxOwner = '1';
+            form.addEventListener('submit', submitOwner, true);
+          }
         }
         const css = doc.createElement('style');
         css.id = 'sf-admin-flotante-frame-css';
@@ -9332,13 +9332,91 @@ window.addEventListener('message', function(event){
       } catch (_) { /* La pantalla completa siempre está disponible como alternativa. */ }
     });
   }
+  function hideWindow() {
+    overlay.hidden = true;
+    overlay.classList.remove('sf-access-compact');
+    iframe.removeAttribute('src');
+    document.body.style.overflow = oldOverflow;
+    if (opener && opener.isConnected) opener.focus();
+    opener = null;
+    currentKind = '';
+  }
+  async function submitOwner(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (loginPending || transition || overlay.hidden) return;
+    const form = event.currentTarget;
+    const doc = form.ownerDocument;
+    const button = form.querySelector('button[type=submit]');
+    const password = form.querySelector('input[name=password]');
+    let status = doc.getElementById('sf-owner-feedback');
+    if (!status) {
+      status = doc.createElement('p');
+      status.id = 'sf-owner-feedback';
+      status.className = 'sf-access-note';
+      status.setAttribute('role', 'status');
+      form.prepend(status);
+    }
+    loginPending = true;
+    cancelLogin = false;
+    if (button) { button.disabled = true; button.textContent = 'Verificando...'; }
+    status.textContent = 'Verificando credenciales...';
+    status.className = 'sf-access-note';
+    const slow = window.setTimeout(() => {
+      if (loginPending && !cancelLogin) status.textContent = 'La respuesta está demorando. Podés cerrar esta ventana y seguir operando.';
+    }, 12000);
+    let unknown = false;
+    try {
+      const token = refreshCsrf() || form.querySelector('[name=csrfmiddlewaretoken]')?.value;
+      const response = await fetch(form.action, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        redirect: 'error', body: new FormData(form),
+        headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': token}
+      });
+      refreshCsrf();
+      if (cancelLogin) return;
+      if (response.status === 429) throw Error('Demasiados intentos. Volvé a intentar en unos minutos.');
+      if (response.status === 403) throw Error('La sesión de seguridad venció. Cerrá y volvé a abrir Mi negocio.');
+      const data = await response.json().catch(() => null);
+      if (response.status === 401) throw Error(data?.error || 'Usuario o contraseña incorrectos.');
+      if (!response.ok || !data?.ok || typeof data.next !== 'string') {
+        unknown = true;
+        throw Error('No se pudo completar el acceso. Cerrá y volvé a intentar.');
+      }
+      const next = new URL(data.next, document.baseURI);
+      if (next.origin !== window.location.origin) {
+        unknown = true;
+        throw Error('Respuesta de acceso inválida.');
+      }
+      iframe.src = next.href;
+    } catch (error) {
+      if (!cancelLogin) {
+        status.className = 'sf-access-errors';
+        status.textContent = error.message || 'No se pudo verificar el acceso.';
+        if (password) { password.value = ''; password.focus(); }
+      }
+      // An interrupted transport may have set the session cookie before failing.
+      if (error instanceof TypeError) unknown = true;
+    } finally {
+      window.clearTimeout(slow);
+      if (cancelLogin || unknown) {
+        transition = true;
+        try { await revokeOwner(); }
+        catch (_) { ownerError(); }
+        finally { transition = false; }
+      }
+      loginPending = false;
+      cancelLogin = false;
+      if (button) { button.disabled = false; button.textContent = 'Ingresar'; }
+    }
+  }
   function open(anchor) {
     const kind = anchor.getAttribute(ATTR);
     if (!labels[kind]) return false;
     let url;
     try { url = new URL(anchor.href, document.baseURI); } catch (_) { return false; }
     if (url.origin !== window.location.origin) return false;
-    if (transition || (overlay && !overlay.hidden)) return true;
+    if (transition || loginPending || (overlay && !overlay.hidden)) return true;
     create();
     function show() {
       currentKind = kind;
@@ -9367,23 +9445,22 @@ window.addEventListener('message', function(event){
     return true;
   }
   async function close() {
-    if (!overlay || overlay.hidden || transition || loginPending) return;
+    if (!overlay || overlay.hidden || transition) return;
+    if (loginPending) {
+      // Keep the POS usable; the outstanding login is revoked once it returns.
+      // No new owner modal can open until that revocation has completed.
+      cancelLogin = true;
+      hideWindow();
+      return;
+    }
+    const owner = currentKind === 'mi_negocio';
     transition = true;
-    const button = overlay.querySelector('.sf-admin-flotante__cerrar');
-    button.disabled = true;
+    hideWindow();
     try {
-      if (currentKind === 'mi_negocio') await revokeOwner();
-      overlay.hidden = true;
-      overlay.classList.remove('sf-access-compact');
-      iframe.removeAttribute('src');
-      document.body.style.overflow = oldOverflow;
-      if (opener && opener.isConnected) opener.focus();
-      opener = null;
-      currentKind = '';
+      if (owner) await revokeOwner();
     } catch (_) {
       ownerError();
     } finally {
-      button.disabled = false;
       transition = false;
     }
   }
