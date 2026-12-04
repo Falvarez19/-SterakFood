@@ -84,13 +84,19 @@ class AccessMiddleware:
     def __call__(self, request):
         request.sf_auth_unified = enabled()
         request.sf_auth_role = ''
+        if not request.sf_auth_unified and request.session.pop('r25j_identity', False):
+            # Rollback must not turn a cashier's former identity into full PIN access.
+            request.session.pop('dashboard_auth', None)
         if request.sf_auth_unified:
             request.sf_auth_role = role(request.user)
             if request.sf_auth_role:
                 if request.session.get('dashboard_auth') is not True:
                     request.session['dashboard_auth'] = True
+                if request.session.get('r25j_identity') is not True:
+                    request.session['r25j_identity'] = True
             else:
                 request.session.pop('dashboard_auth', None)
+                request.session.pop('r25j_identity', None)
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
@@ -136,6 +142,7 @@ def unified_login(request):
         if user_role:
             login(request, user)
             request.session['dashboard_auth'] = True
+            request.session['r25j_identity'] = True
             request.session.set_expiry(0)
             return redirect(_destination(request, user_role))
         form.add_error(None, 'Esta cuenta no tiene acceso operativo.')
