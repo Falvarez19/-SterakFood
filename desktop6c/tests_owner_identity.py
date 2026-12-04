@@ -102,6 +102,20 @@ class DesktopOwnerTests(TestCase):
         self.assertEqual(self.client.post(reverse('marca:cerrar_propietario')).status_code,204)
         self.assertTrue(self.client.session['dashboard_auth'])
 
+    def test_linked_desktop_ajax_login_and_close(self):
+        session = self.client.session
+        session['dashboard_auth'] = True
+        session.save()
+        with patch('desktop6c.owner_identity.validate_remote', return_value=self.data):
+            r = self.client.post(self.url + '&sf_ajax=1', {'username':'owner-web','password':SECRET})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()['ok'])
+        self.assertTrue(self.client.session['dashboard_auth'])
+        self.assertEqual(self.client.get(r.json()['next']).status_code, 200)
+        self.assertEqual(self.client.post(reverse('marca:cerrar_propietario')).status_code, 204)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertTrue(self.client.session['dashboard_auth'])
+
     def test_offline_before_first_validation_denied(self):
         with patch('desktop6c.owner_identity.validate_remote',side_effect=OfflineNetwork):
             self.assertIsNone(authenticate(username='owner-web',password=SECRET))
