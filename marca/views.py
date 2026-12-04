@@ -177,6 +177,15 @@ def acceso(request):
     NO sustituir por el PIN del cajero: identidad visual y logos son ajustes
     de propietario. La sesión utiliza autenticación Django estándar + CSRF.
     """
+    from pedidos.acceso_r25j import enabled
+    if enabled():
+        from django.urls import reverse
+        if autorizado(request):
+            return redirect('marca:configurar')
+        if request.sf_auth_role == 'cashier':
+            from pedidos.acceso_r25j import denied
+            return denied()
+        return redirect(reverse('pedidos:login_dashboard') + '?next=' + reverse('marca:configurar'))
     from django.contrib.auth import login as iniciar_sesion
     from django.contrib.auth.forms import AuthenticationForm
 
