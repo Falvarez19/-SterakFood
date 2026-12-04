@@ -105,3 +105,25 @@ class CompactAccessTests(TestCase):
         self.assertEqual(self.client.post(endpoint).status_code,204)
         self.assertEqual(self.client.post(endpoint).status_code,204)
         self.assertTrue(self.client.session.get('dashboard_auth'))
+
+    def test_modal_ajax_bad_password_returns_visible_error(self):
+        r = self.client.post(self.owner_login+'?sf_modal=1',
+            {'username':self.owner.username,'password':'incorrecta'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(r.status_code,401)
+        self.assertFalse(r.json()['ok'])
+        self.assertIn('error',r.json())
+        self.assertNotIn('_auth_user_id',self.client.session)
+
+    def test_modal_ajax_success_preserves_pos_and_closes(self):
+        self.client.post(self.pin, {'pin':'482761'})
+        r = self.client.post(self.owner_login+'?sf_modal=1',
+            {'username':self.owner.username,'password':self.password},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json(),{'ok':True,'next':self.config+'?sf_modal=1'})
+        self.assertTrue(self.client.session.get('dashboard_auth'))
+        self.assertEqual(self.client.get(r.json()['next']).status_code,200)
+        self.assertEqual(self.client.post(reverse('marca:cerrar_propietario')).status_code,204)
+        self.assertNotIn('_auth_user_id',self.client.session)
+        self.assertTrue(self.client.session.get('dashboard_auth'))
