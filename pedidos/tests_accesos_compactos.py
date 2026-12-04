@@ -227,3 +227,23 @@ class CompactAccessTests(TestCase):
             self.assertEqual(third.content, b'foto-b')
             self.assertNotEqual(first['ETag'], third['ETag'])
             self.assertEqual(variant.call_count, 2)
+
+    def test_r26_carrito_agrupa_consultas_sin_aceptar_precio_cliente(self):
+        from pedidos.models import Categoria, Producto
+        from pedidos.views import ver_carrito
+        from django.test import RequestFactory
+        categoria = Categoria.objects.create(nombre='R26 cafe')
+        producto = Producto.objects.create(nombre='R26 cafe', categoria=categoria, precio=120)
+        request = RequestFactory().get('/carrito/ver/')
+        request.session = {'carrito': {
+            'a': {'producto_id': producto.pk, 'cantidad': 2, 'precio': 1},
+            'b': {'producto_id': producto.pk, 'cantidad': 1, 'precio': 1},
+            'invalido': {'producto_id': producto.pk, 'cantidad': 100},
+            'faltante': {'producto_id': 2**62, 'cantidad': 1},
+        }}
+        import json
+        with self.assertNumQueries(1):
+            response = ver_carrito(request)
+        data = json.loads(response.content)
+        self.assertEqual(data['total_general'], 360.0)
+        self.assertEqual(len(data['items']), 2)
