@@ -1,0 +1,29 @@
+/* Accesos clásicos: una ventana, controles nativos, sin teclado virtual. */
+*{box-sizing:border-box}
+.sf-access-page{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#15191e;color:#e9edf1;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+.sf-access-window{width:min(100%,350px);border:1px solid #424951;background:#252a31;border-radius:5px;overflow:hidden}
+.sf-access-titlebar{display:flex;align-items:center;gap:9px;padding:10px 15px;background:#30363e;border-bottom:1px solid #424951;font-size:13px;font-weight:600;color:#e6e8eb}
+.sf-access-titlebar svg{width:17px;height:17px;flex:none;color:#ef883d}
+.sf-access-body{padding:24px}
+.sf-access-brand{font-size:18px;letter-spacing:.055em;font-weight:750;margin:0 0 20px;color:#f0f2f4}
+.sf-access-brand span{color:#f2853b}
+.sf-access-body label{display:block;margin:0 0 6px;font-size:13px;font-weight:550}
+.sf-access-body input:not([type=hidden]){display:block;width:100%;height:38px;padding:8px 10px;margin:0 0 15px;background:#171b20;color:#f5f6f8;border:1px solid #626a74;border-radius:3px;font:inherit}
+.sf-access-body input:focus{outline:2px solid #e78745;outline-offset:1px}
+.sf-access-body button{width:100%;height:38px;margin-top:4px;border:1px solid #c3682d;border-radius:3px;background:#df792f;color:#151515;font:600 14px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.sf-access-body button:hover{background:#ee8d44}
+.sf-access-body button:focus-visible,.sf-access-body a:focus-visible{outline:2px solid #f8a56a;outline-offset:3px}
+.sf-access-pin{letter-spacing:.12em}
+.sf-access-errors,.sf-access-body .errorlist{font-size:13px;color:#ffb7aa;margin:0 0 12px;padding-left:0;list-style:none}
+.sf-access-note{color:#aeb7c1;font-size:12px;margin:14px 0 0}
+.sf-access-note a{color:#e3e7eb}
+.sf-access-embedded{min-height:0;padding:0;background:#252a31}
+.sf-access-embedded .sf-access-window{width:100%;border:0;border-radius:0}
+.sf-access-embedded .sf-access-titlebar,.sf-access-embedded .sf-access-brand{display:none}
+.sf-access-embedded .sf-access-body{padding:18px 22px}
+#sf-admin-flotante.sf-access-compact .sf-admin-flotante__panel{width:min(390px,calc(100vw - 24px));height:min(365px,calc(100dvh - 24px))}
+#sf-admin-flotante.sf-access-compact .sf-admin-flotante__cabecera{min-height:43px;padding:7px 12px;flex-direction:row;align-items:center}
+#sf-admin-flotante.sf-access-compact .sf-admin-flotante__mini,#sf-admin-flotante.sf-access-compact #sf-admin-flotante-subtitulo{display:none}
+#sf-admin-flotante.sf-access-compact h2{font-size:14px}
+#sf-admin-flotante.sf-access-compact .sf-admin-flotante__botones{width:auto}
+#sf-admin-flotante .sf-admin-flotante__completa[hidden]{display:none!important}
