@@ -76,3 +76,22 @@ body[data-sf-scope="publico"][data-sf-menu-design]:has(#sf-r25-menu-root) #sf-r2
 @keyframes r254-dialog-in{from{opacity:.3;translate:0 10px;}to{opacity:1;translate:0 0;}}
 body[data-sf-scope="publico"]:has(#sf-r25-menu-root[data-r254-motion="0"]) :is(#sf-r25-menu-root,#sf-r25-menu-root *,#carrito-sidebar,#modal-entrega,#modal-entrega .modal-content,.sf-qr-pedido-fijo,.sf-qr-pedido-fijo__abrir,#carrito-overlay){animation:none!important;transition:none!important;scroll-behavior:auto!important;}
 @media(prefers-reduced-motion:reduce){body[data-sf-scope="publico"]:has(#sf-r25-menu-root) :is(#sf-r25-menu-root,#sf-r25-menu-root *,#carrito-sidebar,#modal-entrega,#modal-entrega .modal-content,.sf-qr-pedido-fijo,.sf-qr-pedido-fijo__abrir,#carrito-overlay){animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
+
+/* Cabecera común: imagen Fondo de Mi negocio, con respaldo original. */
+body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {
+  background: linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))), var(--sf-hero-fondo,url('../img/fondo-buffet.png')) center / cover no-repeat !important;
+  color:#fff!important; border-radius:20px!important; overflow:hidden;
+  min-height:0!important; height:auto!important; padding:clamp(18px,3vw,34px)!important;
+}
+body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-content {min-height:0!important;height:auto!important; background:transparent!important;gap:16px;}
+body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto :is(h1,p,.hero-kicker) {color:#fff!important;text-shadow:0 1px 5px #000b;}
+body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto>p {display:block!important;}
+body[data-sf-scope="publico"] #sf-r25-menu-hero .sf-r25-hero-photo {display:none!important;}
+@media(max-width:768px){
+ body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {margin:10px 10px 16px!important;padding:20px 16px!important;}
+ body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-content {flex-direction:column!important;text-align:center;gap:8px;}
+ body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto {text-align:center;}
+ body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto h1 {font-size:clamp(1.35rem,5vw,1.8rem)!important;line-height:1.15!important;}
+ body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto>p {font-size:.95rem!important;line-height:1.4!important;}
+ body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-logo-side {display:none!important;}
+}
