@@ -27,6 +27,9 @@ def _desktop_only():
 def home(request):
     if not _desktop_only():
         return redirect('desktop6c:web_keys')
+    from pedidos.acceso_r25j import enabled
+    if enabled() and DesktopLink.objects.exists():
+        return redirect('pedidos:salon')
     return redirect('desktop6c:pair')
 
 
