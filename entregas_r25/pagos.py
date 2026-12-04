@@ -1,7 +1,7 @@
 """Preferences for new public orders only; never change existing payments."""
 import os
 from django.db import models
-from .models import PreferenciasPago
+from .models import PreferenciasPago, AjustesTicketEfectivo
 
 
 def preferencias():
@@ -21,3 +21,8 @@ def disponibles():
 
 def permitido(medio):
     return disponibles().get(medio,False)
+
+
+def descuento_ticket_activo():
+    """Solo la oferta de efectivo en el control de mesa sin cobrar."""
+    return AjustesTicketEfectivo.objects.filter(pk=1, activo=True).exists()
