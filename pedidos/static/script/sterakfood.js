@@ -9383,6 +9383,7 @@ window.addEventListener('message', function(event){
         unknown = true;
         throw Error('No se pudo completar el acceso. Cerrá y volvé a intentar.');
       }
+      if (cancelLogin) return;
       const next = new URL(data.next, document.baseURI);
       if (next.origin !== window.location.origin) {
         unknown = true;
