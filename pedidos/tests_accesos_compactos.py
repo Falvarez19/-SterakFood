@@ -143,3 +143,23 @@ class CompactAccessTests(TestCase):
         self.assertTrue(r.context['carta_preview'])
         self.assertEqual(self.client.session['carrito'], {'test': {'cantidad': 2}})
         self.assertEqual(self.client.post(url).status_code, 405)
+
+    def test_cabecera_menu_usa_fondo_y_no_portada(self):
+        from marca.models import MarcaNegocio
+        marca, _ = MarcaNegocio.objects.get_or_create(pk=1)
+        marca.menu_fondo_archivo = b'background-test'
+        marca.menu_portada_archivo = b'cover-test'
+        marca.menu_portada_mime = 'image/webp'
+        for diseno in ('original', 'sterak_20', 'sterak_25', 'sterak_30', 'sterak_40'):
+            marca.menu_diseno = diseno
+            marca.save()
+            with self.subTest(diseno=diseno):
+                response = self.client.get(reverse('pedidos:inicio'))
+                self.assertContains(response, 'id="sf-r25-menu-hero"')
+                self.assertNotContains(response, 'class="sf-r25-hero-photo"')
+                css = self.client.get(reverse('marca:menu_tema_css_6a'))
+                self.assertContains(css, '--sf-hero-fondo: url("' + reverse('marca:menu_fondo_6a') + '")')
+        marca.menu_fondo_archivo = None
+        marca.save()
+        css = self.client.get(reverse('marca:menu_tema_css_6a'))
+        self.assertNotContains(css, '--sf-hero-fondo')
