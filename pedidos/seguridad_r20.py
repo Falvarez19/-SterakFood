@@ -32,6 +32,7 @@ class LimiteAccesoMiddleware:
         rutas.update({
             reverse('desktop6c:pair').rstrip('/'): 'vinculacion_local',
             reverse('desktop6c:canjear_codigo').rstrip('/'): 'codigo_equipo',
+            reverse('desktop6c:verify_owner').rstrip('/'): 'propietario_equipo',
             reverse('pedidos:procesar_pedido').rstrip('/'): 'checkout',
             reverse('pedidos:enviar_opinion').rstrip('/'): 'opinion',
         })
