@@ -127,3 +127,19 @@ class CompactAccessTests(TestCase):
         self.assertEqual(self.client.post(reverse('marca:cerrar_propietario')).status_code,204)
         self.assertNotIn('_auth_user_id',self.client.session)
         self.assertTrue(self.client.session.get('dashboard_auth'))
+
+    @override_settings(STERAK_DESKTOP_MODE=True)
+    def test_carta_local_solo_consulta(self):
+        url = reverse('pedidos:carta_pos') + '?sf_modal=1'
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.post(self.pin, {'pin':'482761'})
+        session = self.client.session
+        session['carrito'] = {'test': {'cantidad': 2}}
+        session.save()
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['X-Frame-Options'], 'SAMEORIGIN')
+        self.assertFalse(r.context['buffet_habilitado'])
+        self.assertTrue(r.context['carta_preview'])
+        self.assertEqual(self.client.session['carrito'], {'test': {'cantidad': 2}})
+        self.assertEqual(self.client.post(url).status_code, 405)
