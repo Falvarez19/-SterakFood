@@ -20,6 +20,7 @@
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><small>Menú público</small><strong>Wi-Fi de invitados</strong><small>Red, contraseña y QR</small></a>
     <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><small>Solo propietario</small><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
   </div>
+  {% if request.sf_auth_unified %}<p><a class="btn-nav-ghost" href="{% url 'marca:r25j_usuarios' %}">Administrar usuarios del POS</a></p>{% endif %}
   <!-- R25G4_PAGOS -->
   <p><a class="btn-nav-ghost" href="{% url 'pedidos:r25_pagos_configurar' %}">Configurar medios de pago</a></p>
   <form method="post" enctype="multipart/form-data" id="sf-marca-form">
