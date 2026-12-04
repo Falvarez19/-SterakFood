@@ -135,7 +135,9 @@ def tema_css(request):
 
 def _entregar_logo(campo, fallback):
     try:
-        row = MarcaNegocio.objects.filter(pk=1).first()
+        # El logo no necesita descargar el fondo o el GIF de portada.
+        campos = ('logo_png', 'logo_claro_png') if campo == 'logo_claro_png' else ('logo_png',)
+        row = MarcaNegocio.objects.filter(pk=1).only(*campos).first()
     except (OperationalError, ProgrammingError):
         row = None
     contenido = getattr(row, campo, None) if row else None
