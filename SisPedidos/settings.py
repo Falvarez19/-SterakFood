@@ -48,6 +48,8 @@ INSTALLED_APPS = [
     'marca',
 ]
 
+STERAK_AUTH_R25J = os.environ.get('STERAK_AUTH_R25J', '0').strip() == '1'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -57,6 +59,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'pedidos.seguridad_r20.PrivacidadOperativaMiddleware',
     'pedidos.seguridad_r20.LimiteAccesoMiddleware',
+    'pedidos.acceso_r25j.AccessMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
