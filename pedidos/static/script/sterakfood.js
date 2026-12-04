@@ -9269,12 +9269,17 @@ window.addEventListener('message', function(event){
       try {
         const doc = iframe.contentDocument;
         if (!doc || !doc.head) return;
+        const ownerLogin = doc.querySelector('[data-sf-access-window="owner"]');
+        overlay.classList.toggle('sf-access-compact', Boolean(ownerLogin));
+        if (ownerLogin) {
+          ownerLogin.querySelector('input[name="username"]')?.focus();
+        }
         const css = doc.createElement('style');
         css.id = 'sf-admin-flotante-frame-css';
         css.textContent =
           'body{min-height:0!important;overflow:auto!important;}' +
           'body>.navbar,body>#pantalla-carga,.navbar{display:none!important;}' +
-          'main{width:100%!important;max-width:none!important;padding:8px 12px!important;min-width:0!important;}' +
+          'main:not(.sf-access-window){width:100%!important;max-width:none!important;padding:8px 12px!important;min-width:0!important;}' +
           '.sf-op,.sf-mi-negocio,.sf9-wrap{max-width:none!important;margin:0!important;}' +
           '@media(max-width:750px){main{padding:4px!important;}}';
         if (!doc.getElementById(css.id)) doc.head.appendChild(css);
@@ -9296,6 +9301,8 @@ window.addEventListener('message', function(event){
     overlay.querySelector('#sf-admin-flotante-titulo').textContent = labels[kind].title;
     overlay.querySelector('#sf-admin-flotante-subtitulo').textContent = labels[kind].subtitle;
     overlay.querySelector('.sf-admin-flotante__completa').href = url.href;
+    overlay.querySelector('.sf-admin-flotante__completa').hidden = kind === 'mi_negocio';
+    overlay.classList.toggle('sf-access-compact', kind === 'mi_negocio');
     url.searchParams.set('sf_modal', '1');
     const herramientas = document.getElementById('salon-menu-herramientas');
     if (herramientas) herramientas.open = false;
@@ -9308,6 +9315,7 @@ window.addEventListener('message', function(event){
   function close() {
     if (!overlay || overlay.hidden) return;
     overlay.hidden = true;
+    overlay.classList.remove('sf-access-compact');
     iframe.removeAttribute('src');
     document.body.style.overflow = oldOverflow;
     if (opener && opener.isConnected) opener.focus();
