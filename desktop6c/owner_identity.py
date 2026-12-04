@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_variables, sensitive_post_parameters
 from .api import _authenticate
 from .models import DesktopLink, DesktopRegisteredDevice, WebInstallation, OwnerOfflineIdentity
 from .security import clean_server_url, decrypt_token, TOKEN_RE
@@ -46,6 +47,8 @@ def valid_input(username, password):
 @csrf_exempt
 @never_cache
 @require_POST
+@sensitive_post_parameters()
+@sensitive_variables('data', 'user')
 def verify_owner(request):
     if getattr(settings, 'STERAK_DESKTOP_MODE', False) or not request.is_secure():
         return reply(403, error='Acceso no autorizado.')
@@ -96,6 +99,7 @@ class RemoteDenied(Exception):
         self.status = status
 
 
+@sensitive_variables('password', 'token', 'headers', 'raw', 'data')
 def validate_remote(link, device, username, password):
     try:
         base = clean_server_url(link.server_url)
@@ -160,6 +164,7 @@ def disable_identity(identity):
             verified_at=identity.verified_at).update(verifier='', verified_at=None)
 
 
+@sensitive_variables('password', 'verifier')
 def cache_owner(link, device, data, password):
     # Use a dedicated local principal, not an existing employee/bootstrap user.
     with transaction.atomic():
@@ -193,6 +198,7 @@ def cache_owner(link, device, data, password):
 
 class DesktopOwnerBackend(ModelBackend):
     """Only linked owner credentials can grant the local superuser session."""
+    @sensitive_variables('password')
     def authenticate(self, request, username=None, password=None, **kwargs):
         username = username if username is not None else kwargs.get(get_user_model().USERNAME_FIELD)
         link = DesktopLink.objects.first()
