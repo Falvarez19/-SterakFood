@@ -192,7 +192,7 @@ def acceso(request):
     ajax = request.method == 'POST' and request.GET.get('sf_modal') == '1' and request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     if autorizado(request):
         if ajax:
-            return JsonResponse({'ok': True})
+            return JsonResponse({'ok': True, 'next': reverse('marca:configurar') + '?sf_modal=1'})
         return _marca_destino(request, 'marca:configurar')
     form = AuthenticationForm(request=request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -204,7 +204,7 @@ def acceso(request):
                 request.session['dashboard_auth'] = True
                 request.session.set_expiry(0)
             if ajax:
-                return JsonResponse({'ok': True})
+                return JsonResponse({'ok': True, 'next': reverse('marca:configurar') + '?sf_modal=1'})
             return _marca_destino(request, 'marca:configurar')
         form.add_error(None, 'Esta cuenta no tiene permiso para administrar la identidad del negocio.')
     if ajax:
