@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
     <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=0660ac5c6c0f">
-    <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}">
+    <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=r25l3">
     {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
 
@@ -62,7 +62,7 @@
     {% endif %}
     <nav class="navbar">
         <div class="nav-container">
-            <a href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}" class="marca">
+            <a {% if sm_local_mode and not sf_tema_publico %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}"{% endif %} class="marca">
                 <img src="{% url 'marca:logo' %}" alt="Logo de {{ restaurant_name }}" class="nav-logo logo-dark">
                 <img src="{% url 'marca:logo_claro' %}" alt="" class="nav-logo logo-light">
                 <span class="logo-texto">{{ restaurant_name }}</span>
@@ -132,7 +132,7 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=r25l2-acceso"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=r25l3-acceso-carta"></script>
     {% block extra_js %}{% endblock %}
 <!-- sf6f11-modal-impresoras -->
 <script src="{% static 'script/checkout_r25g3.js' %}?v=1"></script>
