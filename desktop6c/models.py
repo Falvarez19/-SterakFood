@@ -73,3 +73,15 @@ class DesktopRegisteredDevice(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
 
+
+
+class OwnerOfflineIdentity(models.Model):
+    """Identidad local exclusiva de un equipo vinculado; nunca se sincroniza al servidor."""
+    id = models.BigAutoField(primary_key=True)
+    installation = models.UUIDField()
+    device = models.UUIDField()
+    remote_owner_id = models.CharField(max_length=100)
+    username = models.CharField(max_length=150)
+    verifier = models.CharField(max_length=255, blank=True, default='', editable=False)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    local_user = models.OneToOneField('auth.User', on_delete=models.PROTECT)
