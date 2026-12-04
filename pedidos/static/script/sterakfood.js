@@ -7093,7 +7093,7 @@ window.addEventListener('message', function(event){
     $('pl-tab-historial').setAttribute('aria-pressed', String(historia));
     if (!historia) $('pl-buscar').focus();
   }
-  const csrf = document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]')?.value || '';
+  const csrf = () => document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]')?.value || '';
   const NOMBRES = [
     ['variante', 'Variante'], ['guarnicion', 'Guarnición'],
     ['punto', 'Punto de cocción'], ['relleno', 'Relleno'],
@@ -7291,7 +7291,7 @@ window.addEventListener('message', function(event){
     totalElemento.textContent=money(total+(cart.size?envio:0));submit.disabled=busy||cart.size===0;
   }
   async function api(url,payload) {
-    const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify(payload)});
+    const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
     const data=await response.json();
     if (!response.ok || data.status!=='ok') throw new Error(data.mensaje||'No se pudo completar la operación.');
     return data;
@@ -9234,6 +9234,41 @@ window.addEventListener('message', function(event){
   let iframe = null;
   let opener = null;
   let oldOverflow = '';
+  let currentKind = '';
+  let transition = false;
+  let loginPending = false;
+
+  function refreshCsrf() {
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    if (!match) return '';
+    const token = decodeURIComponent(match[1]);
+    function refresh(doc) {
+      doc?.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach(input => {
+        input.value = token;
+      });
+    }
+    refresh(document);
+    document.querySelectorAll('iframe').forEach(frame => {
+      try { refresh(frame.contentDocument); } catch (_) {}
+    });
+    return token;
+  }
+
+  async function revokeOwner() {
+    const form = document.getElementById('sf-owner-session-form');
+    const token = refreshCsrf() || form?.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    if (!form || !token) throw Error('No se encontró la sesión operativa.');
+    const response = await fetch(form.action, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: {'X-CSRFToken': token}
+    });
+    if (response.status !== 204) throw Error('No se pudo cerrar la sesión administrativa.');
+    refreshCsrf();
+  }
+
+  function ownerError() {
+    window.alert('No se pudo verificar el acceso de propietario. Revisá la conexión con SterakFood y volvé a intentar.');
+  }
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
     mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' },
@@ -9269,10 +9304,18 @@ window.addEventListener('message', function(event){
       try {
         const doc = iframe.contentDocument;
         if (!doc || !doc.head) return;
+        if (overlay.hidden) return;
+        loginPending = false;
+        overlay.querySelector('.sf-admin-flotante__cerrar').disabled = false;
+        if (currentKind === 'mi_negocio') refreshCsrf();
         const ownerLogin = doc.querySelector('[data-sf-access-window="owner"]');
         overlay.classList.toggle('sf-access-compact', Boolean(ownerLogin));
         if (ownerLogin) {
           ownerLogin.querySelector('input[name="username"]')?.focus();
+          ownerLogin.querySelector('form')?.addEventListener('submit', function () {
+            loginPending = true;
+            overlay.querySelector('.sf-admin-flotante__cerrar').disabled = true;
+          }, {once: true});
         }
         const css = doc.createElement('style');
         css.id = 'sf-admin-flotante-frame-css';
@@ -9295,31 +9338,54 @@ window.addEventListener('message', function(event){
     let url;
     try { url = new URL(anchor.href, document.baseURI); } catch (_) { return false; }
     if (url.origin !== window.location.origin) return false;
+    if (transition || (overlay && !overlay.hidden)) return true;
     create();
-    opener = anchor;
-    oldOverflow = document.body.style.overflow;
-    overlay.querySelector('#sf-admin-flotante-titulo').textContent = labels[kind].title;
-    overlay.querySelector('#sf-admin-flotante-subtitulo').textContent = labels[kind].subtitle;
-    overlay.querySelector('.sf-admin-flotante__completa').href = url.href;
-    overlay.querySelector('.sf-admin-flotante__completa').hidden = kind === 'mi_negocio';
-    overlay.classList.toggle('sf-access-compact', kind === 'mi_negocio');
-    url.searchParams.set('sf_modal', '1');
-    const herramientas = document.getElementById('salon-menu-herramientas');
-    if (herramientas) herramientas.open = false;
-    iframe.src = url.href;
-    overlay.hidden = false;
-    document.body.style.overflow = 'hidden';
-    overlay.querySelector('.sf-admin-flotante__cerrar').focus();
+    function show() {
+      currentKind = kind;
+      opener = anchor;
+      oldOverflow = document.body.style.overflow;
+      overlay.querySelector('#sf-admin-flotante-titulo').textContent = labels[kind].title;
+      overlay.querySelector('#sf-admin-flotante-subtitulo').textContent = labels[kind].subtitle;
+      overlay.querySelector('.sf-admin-flotante__completa').href = url.href;
+      overlay.querySelector('.sf-admin-flotante__completa').hidden = kind === 'mi_negocio';
+      overlay.classList.toggle('sf-access-compact', kind === 'mi_negocio');
+      url.searchParams.set('sf_modal', '1');
+      const herramientas = document.getElementById('salon-menu-herramientas');
+      if (herramientas) herramientas.open = false;
+      overlay.hidden = false;
+      document.body.style.overflow = 'hidden';
+      iframe.src = url.href;
+      overlay.querySelector('.sf-admin-flotante__cerrar').focus();
+    }
+    if (kind === 'mi_negocio') {
+      // Nunca reutilizar una identidad administrativa previa al abrir la ventana.
+      transition = true;
+      revokeOwner().then(show).catch(ownerError).finally(() => { transition = false; });
+    } else {
+      show();
+    }
     return true;
   }
-  function close() {
-    if (!overlay || overlay.hidden) return;
-    overlay.hidden = true;
-    overlay.classList.remove('sf-access-compact');
-    iframe.removeAttribute('src');
-    document.body.style.overflow = oldOverflow;
-    if (opener && opener.isConnected) opener.focus();
-    opener = null;
+  async function close() {
+    if (!overlay || overlay.hidden || transition || loginPending) return;
+    transition = true;
+    const button = overlay.querySelector('.sf-admin-flotante__cerrar');
+    button.disabled = true;
+    try {
+      if (currentKind === 'mi_negocio') await revokeOwner();
+      overlay.hidden = true;
+      overlay.classList.remove('sf-access-compact');
+      iframe.removeAttribute('src');
+      document.body.style.overflow = oldOverflow;
+      if (opener && opener.isConnected) opener.focus();
+      opener = null;
+      currentKind = '';
+    } catch (_) {
+      ownerError();
+    } finally {
+      button.disabled = false;
+      transition = false;
+    }
   }
   document.addEventListener('click', function (event) {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
