@@ -1,0 +1,29 @@
+{% extends 'pedidos/base.html' %}{% load static %}
+{% block title %}Usuarios · Mi negocio{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/acceso_r25j.css' %}">{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'marca:configurar' %}">Mi negocio</a>{% endblock %}
+{% block content %}
+<div class="sf-users">
+<h1>Usuarios del POS</h1><p>El propietario administra el negocio. Los cajeros operan mesas, pedidos, cobros e impresiones sin acceder a la configuración sensible.</p>
+<p>Las cuentas son propias de esta instalación. Las contraseñas no se sincronizan entre Web y Desktop.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<section><h2>Agregar cajero</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="create">
+{{ form.as_p }}
+<label>Tu contraseña de propietario <input type="password" name="owner_password" autocomplete="current-password" required></label>
+<button type="submit">Crear usuario</button></form></section>
+<section><h2>Cajeros</h2>
+{% for cajero in cajeros %}
+<article><h3>{{ cajero.username }} · {{ cajero.is_active|yesno:'Activo,Desactivado' }}</h3>
+<form method="post">{% csrf_token %}<input type="hidden" name="user_id" value="{{ cajero.pk }}"><input type="hidden" name="action" value="{{ cajero.is_active|yesno:'deactivate,activate' }}">
+<label>Tu contraseña de propietario <input type="password" name="owner_password" autocomplete="current-password" required></label>
+<button type="submit">{{ cajero.is_active|yesno:'Desactivar,Activar' }}</button></form>
+<details{% if selected.pk == cajero.pk %} open{% endif %}><summary>Cambiar contraseña del cajero</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="user_id" value="{{ cajero.pk }}"><input type="hidden" name="action" value="reset">
+{% if selected.pk == cajero.pk and reset_form %}{{ reset_form.as_p }}{% else %}
+<label>Nueva contraseña <input type="password" name="new_password1" autocomplete="new-password" required></label>
+<label>Repetir contraseña <input type="password" name="new_password2" autocomplete="new-password" required></label>{% endif %}
+<label>Tu contraseña de propietario <input type="password" name="owner_password" autocomplete="current-password" required></label>
+<button type="submit">Cambiar contraseña</button></form></details></article>
+{% empty %}<p>Todavía no hay cajeros.</p>{% endfor %}</section>
+</div>{% endblock %}
