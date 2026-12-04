@@ -12,5 +12,6 @@
 {% csrf_token %}<label for="id_username">Usuario</label>{{ form.username }}{{ form.username.errors }}
 <label for="id_password">Contraseña</label>{{ form.password }}{{ form.password.errors }}
 <button type="submit">Ingresar</button>
+{% if propietario_central %}<p class="sf-access-note">Usá tu usuario y contraseña de la web. La primera validación requiere internet.</p>{% endif %}
 </form>{% if not sf_modal %}<p class="sf-access-note"><a href="{% url 'pedidos:panel_control' %}">Volver al panel</a></p>{% endif %}
 </div></main></body></html>
