@@ -24,7 +24,7 @@ MAX_IMAGE_SIDE = 1024
 
 
 def autorizado(request):
-    # Web y Desktop usan la misma identidad de propietario de Django.
+    # Desktop vinculado valida la identidad web por su backend exclusivo.
     # El PIN operativo (dashboard_auth) nunca concede este permiso.
     return bool(request.user.is_authenticated and request.user.is_active
                 and request.user.is_superuser)
@@ -202,7 +202,13 @@ def acceso(request):
                 request.session.set_expiry(0)
             return _marca_destino(request, 'marca:configurar')
         form.add_error(None, 'Esta cuenta no tiene permiso para administrar la identidad del negocio.')
-    return render(request, 'marca/acceso.html', {'form': form, 'sf_modal': request.GET.get('sf_modal') == '1'})
+    # A linked Desktop may not authenticate with its old bootstrap password.
+    propietario_central = False
+    if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        from desktop6c.models import DesktopLink
+        propietario_central = DesktopLink.objects.exists()
+    return render(request, 'marca/acceso.html', {'form': form, 'sf_modal': request.GET.get('sf_modal') == '1',
+                                               'propietario_central': propietario_central})
 # STERAKFOOD_4B_ACCESO_PROPIETARIO_END
 
 @never_cache
