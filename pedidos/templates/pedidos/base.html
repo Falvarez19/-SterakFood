@@ -117,8 +117,12 @@
 
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
+    {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=r26-integral"></script>
+    {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
     <script src="{% static 'script/sterakfood.js' %}?v=r26-rendimiento"></script>
+    {% endif %}
     {% block extra_js %}{% endblock %}
 <!-- sf6f11-modal-impresoras -->
 <script src="{% static 'script/checkout_r25g3.js' %}?v=1"></script>
