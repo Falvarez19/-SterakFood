@@ -18,3 +18,5 @@
 .sf-users button,.sf-session-exit button{padding:8px 14px;border:1px solid var(--borde,#777);border-radius:6px;color:inherit;background:transparent;cursor:pointer}
 .sf-users .errorlist{color:#db5353}
 .sf-session-exit{display:inline-flex;margin:0;align-items:center}
+
+[hidden][aria-hidden=true].sf-r17-quick,[hidden][aria-hidden=true].salon-pos__menu-herramientas{display:none!important}
