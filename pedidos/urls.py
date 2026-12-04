@@ -65,6 +65,7 @@ urlpatterns = [
     path('salon/api/estado-enlace/', salon_layout.estado_enlace_salon, name='estado_enlace_salon'),
     path('salon/api/cobros-directos-pc/', salon_layout.cobros_directos_pc, name='cobros_directos_pc'),
     path('desktop/api/v1/distribucion-salon/', salon_layout.desktop_layout_api, name='desktop_layout_api'),
+    path('dashboard/carta/', xframe_options_sameorigin(views.carta_pos), name='carta_pos'),
     path('dashboard/menu/', xframe_options_sameorigin(views.panel_menu_ventana), name='panel_menu_ventana'),
     path('dashboard/', xframe_options_sameorigin(views.panel_control), name='panel_control'),
     path('dashboard/configuracion/actualizar/', views.actualizar_configuracion, name='actualizar_configuracion'),
