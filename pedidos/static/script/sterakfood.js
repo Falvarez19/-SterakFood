@@ -9273,6 +9273,7 @@ window.addEventListener('message', function(event){
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
     mi_negocio: { title: 'Mi negocio', subtitle: 'Identidad y personalización' },
+    carta: { title: 'Carta', subtitle: 'Vista de consulta · sin salir del POS' },
     menu: {title:'Menú y precios', subtitle:'Productos, precios y disponibilidad'},
     precios: {title:'Menú y precios', subtitle:'Productos, precios y disponibilidad'}
   };
@@ -9334,7 +9335,7 @@ window.addEventListener('message', function(event){
   }
   function hideWindow() {
     overlay.hidden = true;
-    overlay.classList.remove('sf-access-compact');
+    overlay.classList.remove('sf-access-compact', 'sf-carta-preview');
     iframe.removeAttribute('src');
     document.body.style.overflow = oldOverflow;
     if (opener && opener.isConnected) opener.focus();
@@ -9368,7 +9369,9 @@ window.addEventListener('message', function(event){
     let unknown = false;
     try {
       const token = refreshCsrf() || form.querySelector('[name=csrfmiddlewaretoken]')?.value;
-      const response = await fetch(form.action, {
+      const loginUrl = new URL(form.action, document.baseURI);
+      loginUrl.searchParams.set('sf_ajax', '1');
+      const response = await fetch(loginUrl.href, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         redirect: 'error', body: new FormData(form),
         headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': token}
@@ -9379,9 +9382,10 @@ window.addEventListener('message', function(event){
       if (response.status === 403) throw Error('La sesión de seguridad venció. Cerrá y volvé a abrir Mi negocio.');
       const data = await response.json().catch(() => null);
       if (response.status === 401) throw Error(data?.error || 'Usuario o contraseña incorrectos.');
+      if (response.status === 503 && data?.error) throw Error(data.error);
       if (!response.ok || !data?.ok || typeof data.next !== 'string') {
         unknown = true;
-        throw Error('No se pudo completar el acceso. Cerrá y volvé a intentar.');
+        throw Error('No se pudo completar el acceso (HTTP ' + response.status + '). Cerrá y volvé a intentar.');
       }
       if (cancelLogin) return;
       const next = new URL(data.next, document.baseURI);
@@ -9426,7 +9430,8 @@ window.addEventListener('message', function(event){
       overlay.querySelector('#sf-admin-flotante-titulo').textContent = labels[kind].title;
       overlay.querySelector('#sf-admin-flotante-subtitulo').textContent = labels[kind].subtitle;
       overlay.querySelector('.sf-admin-flotante__completa').href = url.href;
-      overlay.querySelector('.sf-admin-flotante__completa').hidden = kind === 'mi_negocio';
+      overlay.querySelector('.sf-admin-flotante__completa').hidden = kind === 'mi_negocio' || kind === 'carta';
+      overlay.classList.toggle('sf-carta-preview', kind === 'carta');
       overlay.classList.toggle('sf-access-compact', kind === 'mi_negocio');
       url.searchParams.set('sf_modal', '1');
       const herramientas = document.getElementById('salon-menu-herramientas');
