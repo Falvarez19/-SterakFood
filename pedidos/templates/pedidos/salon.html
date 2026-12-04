@@ -4,6 +4,7 @@
 {% load static %}
 
 {% block nav_acciones %}
+    {% if sm_local_mode %}<a href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta" class="btn-nav-ghost">Carta</a>{% endif %}
 
     <a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">
 
