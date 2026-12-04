@@ -27,6 +27,8 @@ def _desktop_only():
 def home(request):
     if not _desktop_only():
         return redirect('desktop6c:web_keys')
+    if DesktopLink.objects.exists():
+        return redirect('pedidos:salon')
     return redirect('desktop6c:pair')
 
 
