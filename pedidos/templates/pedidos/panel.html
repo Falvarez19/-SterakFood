@@ -7,7 +7,7 @@
 {% block title %}Panel | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}
     <a
-        href="{% url 'pedidos:inicio' %}"
+        {% if sm_local_mode %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}"{% endif %}
         class="btn-nav-ghost"
     >
         ← Ver Menú Público
@@ -126,7 +126,7 @@
                     <button type="button" onclick="abrirTab('menu', document.getElementById('btn-tab-menu'))">Editar menú</button>
                     <button type="button" onclick="abrirTab('config', document.getElementById('btn-tab-config'))">Herramientas y ajustes</button>
                     <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
-                    <a href="{% url 'pedidos:inicio' %}">Ver menú público</a>
+                    <a {% if sm_local_mode %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}"{% endif %}>Ver menú público</a>
                 </nav>
             </section>
         </section>
