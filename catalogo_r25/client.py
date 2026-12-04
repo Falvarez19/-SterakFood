@@ -16,7 +16,8 @@ class RemoteError(RuntimeError):
     def __init__(self,status):self.status=status;super().__init__('Servidor catálogo HTTP '+str(status))
 
 class Remote:
-    def __init__(self,link):
+    def __init__(self,link,session=None):
+        self.session=session
         self.link=link; self.base=clean_server_url(link.server_url)+'/desktop/api/v1/catalogo-r25/'
         device=Desktop6eDevice.objects.filter(pk=1).first()
         if not device:raise ValueError('Equipo no registrado')
@@ -24,7 +25,8 @@ class Remote:
         if not TOKEN_RE.fullmatch(token):raise ValueError('Credencial inválida')
         self.headers={'Authorization':'Bearer '+token,'X-Sterak-Device':str(device.uid),'X-Sterak-Installation':str(link.web_instance_id),'Accept':'application/json'}
     def request(self,method,url,limit,**kwargs):
-        with requests.request(method,url,headers=self.headers,timeout=(6,35),allow_redirects=False,stream=True,**kwargs) as r:
+        send = self.session.request if self.session is not None else requests.request
+        with send(method,url,headers=self.headers,timeout=(6,35),allow_redirects=False,stream=True,**kwargs) as r:
             if r.status_code!=200:raise RemoteError(r.status_code)
             b=bytearray()
             for chunk in r.iter_content(65536):
@@ -182,7 +184,10 @@ def run_sync_r25(resolve=None):
     if not c:return False
     with sync_lock(settings.DATA_DIR) as acquired:
         if not acquired:return False
-        try:issues=cycle(Remote(link),resolve)
+        try:
+            # Reutilizar conexiones HTTPS dentro de un único ciclo, nunca entre negocios.
+            with requests.Session() as session:
+                issues=cycle(Remote(link,session=session),resolve)
         except (RemoteError,ValueError,requests.RequestException,DatabaseError,OSError) as exc:issues=['Sincronización pendiente ('+type(exc).__name__+')']
         summary=('Catálogo bidireccional R25 OK' if not issues else f'Catálogo R25: {len(issues)} pendientes; revisar catalogo_r25 --status')
         link.last_error=summary if issues else ''
