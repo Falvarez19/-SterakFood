@@ -12374,3 +12374,57 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel .panel-inicio-v4__he
 body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool-ventana,.config-sistema) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:var(--bg-color)!important;color:var(--text-color)!important;border-color:var(--borde)!important;}
 /* Keep table states, fiscal warnings, payment statuses and the public palette independent. */
 /* STERAK_R17_4_1_TEMA_END */
+
+/* Cuentas: filas densas, detalle bajo demanda. Mantiene los formularios originales. */
+.sc-dialog__header{padding:9px 14px}
+.sc-dialog__header h2{font-size:1.1rem;margin:0}
+.sc-dialog__header p,.sc-dialog__kicker{display:none}
+.sc-dialog__close{width:32px;height:32px;border-radius:4px}
+.sc-dialog__content,.cuentas-ventana-body .cuentas-ventana-contenedor{padding:10px 12px}
+#tab-cuentas .cuentas-panel{gap:7px!important}
+#tab-cuentas .cuentas-panel__header{min-height:0!important;padding:7px 10px!important;border-radius:5px!important;background:var(--card-bg);gap:10px;display:flex!important;flex-direction:row}
+#tab-cuentas .cuentas-panel__header h2{font-size:1rem!important;margin:0!important}
+#tab-cuentas .cuentas-panel__header .categoria-kicker,#tab-cuentas .cuentas-panel__header p,.sc-dialog__content .cuentas-panel__header>div:first-child{display:none}
+#tab-cuentas .cuentas-resumen{gap:16px;justify-content:flex-end;margin-left:auto}
+#tab-cuentas .cuentas-resumen article{min-width:0!important;display:flex;align-items:center;gap:7px;padding:2px!important;background:none;border:0;border-radius:0!important}
+#tab-cuentas .cuentas-resumen small{font-size:.72rem;margin:0;text-transform:none}
+#tab-cuentas .cuentas-resumen strong{font-size:.92rem!important}
+#tab-cuentas .cuentas-toolbar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}
+#tab-cuentas .cuentas-quickbar{flex:0 0 auto;max-width:100%;gap:0!important}
+#tab-cuentas .cuentas-quickbar:has(details[open]){flex:1 1 100%}
+#tab-cuentas .cuentas-alta-acordeon{border-radius:5px}
+#tab-cuentas .cuentas-alta-toggle{padding:6px 10px;min-height:34px;gap:8px}
+#tab-cuentas .cuentas-alta-toggle strong{font-size:.82rem}
+#tab-cuentas .cuentas-alta-flecha{font-size:1rem}
+#tab-cuentas .cuentas-filtros{flex:1;min-width:260px;padding:3px 5px;border-radius:5px;gap:5px}
+#tab-cuentas .cuentas-filtros__buscador{flex:1 1 200px;padding:0 7px;border-radius:4px}
+#tab-cuentas #cuentas-buscar{height:29px!important}
+#tab-cuentas #cuentas-filtro-estado{height:30px;border-radius:4px;min-width:116px}
+#tab-cuentas .cuentas-filtros__limpiar{padding:5px 7px;border-radius:4px}
+#tab-cuentas .cuentas-columnas{display:grid;grid-template-columns:minmax(0,1fr) 100px 130px 28px;gap:10px;align-items:center;padding:5px 9px;color:var(--texto-mutado);font-size:.72rem;font-weight:650;border-bottom:1px solid var(--borde)}
+#tab-cuentas .cuentas-columnas span:nth-child(3){text-align:right}
+#tab-cuentas .cuentas-lista{gap:2px!important}
+#tab-cuentas .cuenta-card{border-radius:4px!important;box-shadow:none!important;padding:0!important}
+#tab-cuentas .cuenta-card__summary{display:grid!important;grid-template-columns:minmax(0,1fr) 28px!important;gap:10px!important;padding:5px 8px!important;min-height:35px;align-items:center}
+#tab-cuentas .cuenta-card__top{display:grid!important;grid-template-columns:minmax(0,1fr) 100px 130px!important;gap:10px!important;align-items:center!important;margin:0!important}
+#tab-cuentas .cuenta-card__persona{display:flex;flex-wrap:nowrap;min-width:0;gap:8px}
+#tab-cuentas .cuenta-card__persona h3{font-size:.85rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#tab-cuentas .cuenta-card__persona p{width:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tab-cuentas .cuenta-card__persona p:empty{display:none}
+#tab-cuentas .cuenta-card__estado{font-size:.68rem!important;padding:0;background:none;border-radius:0;letter-spacing:0;text-transform:none}
+#tab-cuentas .cuenta-card__saldo{text-align:right!important}
+#tab-cuentas .cuenta-card__saldo strong{font-size:.85rem!important;font-variant-numeric:tabular-nums}
+#tab-cuentas .cuenta-card__toggle{width:28px!important;padding:2px!important;border:0!important;background:transparent!important}
+#tab-cuentas .cuenta-card__toggle::after{content:"▾"!important}
+#tab-cuentas .cuenta-card[open] .cuenta-card__toggle::after{content:"▴"!important}
+#tab-cuentas .cuenta-card__body{padding:8px 10px!important}
+#tab-cuentas .cuenta-card[open]{margin-bottom:5px}
+@media(max-width:600px){
+#tab-cuentas .cuentas-columnas{grid-template-columns:minmax(0,1fr) 58px 84px 20px;gap:4px}
+#tab-cuentas .cuenta-card__summary{grid-template-columns:minmax(0,1fr) 20px!important;gap:4px!important}
+#tab-cuentas .cuenta-card__top{grid-template-columns:minmax(0,1fr) 58px 84px!important;gap:4px!important}
+#tab-cuentas .cuenta-card__persona p{display:none}
+#tab-cuentas .cuenta-card__toggle{width:20px!important}
+#tab-cuentas .cuentas-filtros{min-width:0;flex-basis:100%}
+#tab-cuentas .cuentas-resumen{gap:8px;flex-wrap:wrap}
+}
