@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile
 
 from django.conf import settings
 from django.core.exceptions import SuspiciousFileOperation
+from django.core.cache.backends.locmem import LocMemCache
 from django.core.files.storage import default_storage
 from django.http import Http404, HttpResponse, HttpResponseNotModified, HttpResponseRedirect
 from django.urls import reverse
@@ -20,6 +21,12 @@ from .media_segura_r24 import ruta_publica_local
 log = logging.getLogger(__name__)
 PREFIX = 'productos_img/_sf174/'
 VERSION = 'r174-v1'
+# Cache de derivados, independiente del rate limit y de las sesiones.
+# Máximo teórico: 64 x 160 KiB = 10 MiB de imágenes por proceso.
+_VARIANT_CACHE = LocMemCache('sf-r26-public-variants', {
+    'TIMEOUT': 600, 'OPTIONS': {'MAX_ENTRIES': 64},
+})
+
 
 def source_name(name):
     name = str(name)
@@ -141,13 +148,19 @@ def foto_optimizada(request, size, path):
         key = _key(name, info[0], info[1], size)
         etag = '"' + key + '"'
         incoming = parse_etags(request.headers.get('If-None-Match', ''))
-        if ('*' in incoming or any(tag.removeprefix('W/') == etag for tag in incoming)) and _variant_exists(key):
+        cached = _VARIANT_CACHE.get(key) if _neon() else None
+        if ('*' in incoming or any(tag.removeprefix('W/') == etag for tag in incoming)) and (cached is not None or _variant_exists(key)):
             response = HttpResponseNotModified()
             response['ETag'] = etag
             response['Cache-Control'] = 'public, max-age=3600'
             response['X-Content-Type-Options'] = 'nosniff'
             return response
-        data, key, _ = get_variant(name, size, source_info=info)
+        if cached is not None:
+            data = cached
+        else:
+            data, key, _ = get_variant(name, size, source_info=info)
+            if _neon() and len(data) <= 160 * 1024:
+                _VARIANT_CACHE.set(key, data)
     except (FileNotFoundError, Http404):
         raise Http404 from None
     except Exception:
