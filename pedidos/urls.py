@@ -163,3 +163,7 @@ urlpatterns += [path('dashboard/medios-de-pago/', _pagos_r25g4.configurar, name=
 # R25G5_INTEGRACIONES
 from entregas_r25 import integraciones_views as _r25g5_integraciones
 urlpatterns += [path('dashboard/medios-de-pago/integraciones/', _r25g5_integraciones.configurar, name='r25_integraciones'), path('dashboard/medios-de-pago/integraciones/mp/callback/', _r25g5_integraciones.callback, name='r25_mp_callback')]
+
+# R25J: cierre de sesión común (POST con CSRF).
+from .acceso_r25j import cerrar_sesion as _r25j_logout
+urlpatterns.append(path('dashboard/logout/', _r25j_logout, name='r25j_logout'))
