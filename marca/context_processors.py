@@ -55,12 +55,12 @@ def marca_context(request):
     # Sobrescribe el nombre genérico del contexto anterior sin modificar la vista.
     match = getattr(request, 'resolver_match', None)
     publico = bool(match and match.namespace == 'pedidos' and match.url_name in (
-        'bienvenida', 'inicio', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
+        'bienvenida', 'inicio', 'carta_pos', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
     tema = tema_efectivo(marca, publico)
     contexto = {'marca': marca, 'restaurant_name': marca['nombre'],
                 'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
                 'sf_tema_publico': publico}
-    if publico and match.url_name == 'inicio':
+    if publico and match.url_name in ('inicio', 'carta_pos'):
         diseno = marca.get('menu_diseno')
         if diseno in ('sterak_20','sterak_25','sterak_30','sterak_40'):
             contexto['sf_menu_diseno'] = diseno
