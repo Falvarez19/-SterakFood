@@ -27,3 +27,6 @@
 #sf-admin-flotante.sf-access-compact h2{font-size:14px}
 #sf-admin-flotante.sf-access-compact .sf-admin-flotante__botones{width:auto}
 #sf-admin-flotante .sf-admin-flotante__completa[hidden]{display:none!important}
+
+/* Carta POS: consulta compacta, sin sustituir la ventana del Salón. */
+#sf-admin-flotante.sf-carta-preview .sf-admin-flotante__panel{width:min(640px,calc(100vw - 24px));height:min(690px,calc(100dvh - 24px))}
