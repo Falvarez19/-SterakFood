@@ -13,7 +13,7 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from .context_processors import datos_marca, DEFAULTS
 from .models import MarcaNegocio
@@ -195,11 +195,34 @@ def acceso(request):
     if request.method == 'POST' and form.is_valid():
         usuario = form.get_user()
         if usuario.is_superuser and usuario.is_active:
+            pos_activo = request.session.get('dashboard_auth') is True
             iniciar_sesion(request, usuario)
+            if pos_activo:
+                request.session['dashboard_auth'] = True
+                request.session.set_expiry(0)
             return _marca_destino(request, 'marca:configurar')
         form.add_error(None, 'Esta cuenta no tiene permiso para administrar la identidad del negocio.')
     return render(request, 'marca/acceso.html', {'form': form, 'sf_modal': request.GET.get('sf_modal') == '1'})
 # STERAKFOOD_4B_ACCESO_PROPIETARIO_END
+
+@never_cache
+@require_POST
+def cerrar_propietario(request):
+    """Revoca la identidad Django, sin convertirla en autorización del POS."""
+    from django.contrib.auth import logout
+
+    pos_activo = request.session.get('dashboard_auth') is True
+    if request.user.is_authenticated or '_auth_user_id' in request.session:
+        # Django invalida la sesión anterior. Solo conservamos el permiso
+        # operativo que ya existía; nunca se concede a partir del propietario.
+        logout(request)
+        if pos_activo:
+            request.session['dashboard_auth'] = True
+            request.session.set_expiry(0)
+    if request.POST.get('volver') == 'panel':
+        return redirect('pedidos:panel_control')
+    return HttpResponse(status=204)
+
 
 # STERAKFOOD_PASO_4E_ARCA_SOLO_PROPIETARIO
 # Credenciales ARCA NUNCA se transmiten desde esta pagina ni se registran.
