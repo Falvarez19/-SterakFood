@@ -606,6 +606,9 @@ def pago_exitoso_nave(request, pedido_id):
 # ==========================================================================
 
 def login_dashboard(request):
+    from .acceso_r25j import enabled, unified_login
+    if enabled():
+        return unified_login(request)
     # La entrada desde el icono del escritorio debe seguir al Salon despues del PIN.
     # Solo aceptar una ruta interna fija, sin redirecciones abiertas.
     destino = request.GET.get('next') or request.POST.get('next')
