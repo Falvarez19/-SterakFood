@@ -12428,3 +12428,11 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
 #tab-cuentas .cuentas-filtros{min-width:0;flex-basis:100%}
 #tab-cuentas .cuentas-resumen{gap:8px;flex-wrap:wrap}
 }
+
+#tab-cuentas .cuentas-panel__atajos{gap:5px;margin:0}
+#tab-cuentas .cuentas-panel__atajo{padding:5px 9px;min-height:30px;border-radius:4px;font-size:.78rem}
+#tab-cuentas .cuentas-vacio{padding:15px 10px;border-radius:5px;box-shadow:none}
+#tab-cuentas .cuentas-vacio span{display:none}
+#tab-cuentas .cuentas-vacio strong{font-size:.9rem}
+#tab-cuentas .cuentas-vacio p{font-size:.78rem;margin:3px 0}
+#tab-cuentas .cuenta-card__estado{padding:0!important}
