@@ -71,3 +71,8 @@ urlpatterns += [path('api/v1/catalogo-r25/', _catalogo_r25.catalog, name='catalo
 # STERAK_R25G8_AGENDA
 from entregas_r25.contact_api import contacts as _contacts_r25
 urlpatterns.append(path("api/v1/contactos-r25/", _contacts_r25, name="contactos_r25"))
+
+
+# R25L: validación de propietario mediante equipo vinculado y HTTPS.
+from .owner_identity import verify_owner
+urlpatterns.append(path('api/v1/propietario/verificar/', verify_owner, name='verify_owner'))
