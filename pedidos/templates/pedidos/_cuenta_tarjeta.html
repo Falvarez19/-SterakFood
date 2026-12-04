@@ -3,21 +3,21 @@
                         <summary class="cuenta-card__summary">
                             <div class="cuenta-card__top">
                                 <div class="cuenta-card__persona">
-                                    <span class="cuenta-card__estado">{{ cuenta.estado_panel }}</span>
                                     <h3>{{ cuenta.nombre }}</h3>
                                     <p>
-                                        {% if cuenta.telefono %}📞 {{ cuenta.telefono }}{% else %}Sin teléfono{% endif %}
+                                        {% if cuenta.telefono %}{{ cuenta.telefono }}{% endif %}
                                         {% if cuenta.nota %} · {{ cuenta.nota }}{% endif %}
                                     </p>
                                 </div>
+                                <span class="cuenta-card__estado">{{ cuenta.estado_panel }}</span>
                                 <div class="cuenta-card__saldo">
                                     <small>Saldo</small>
                                     {% if cuenta.saldo_panel < 0 %}
-                                        <strong class="is-deuda">Debe ${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                        <strong class="is-deuda">${{ cuenta.saldo_abs|floatformat:0 }}</strong>
                                     {% elif cuenta.saldo_panel > 0 %}
-                                        <strong class="is-favor">A favor ${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                        <strong class="is-favor">${{ cuenta.saldo_abs|floatformat:0 }}</strong>
                                     {% else %}
-                                        <strong>Al día</strong>
+                                        <strong>$0</strong>
                                     {% endif %}
                                 </div>
                             </div>
