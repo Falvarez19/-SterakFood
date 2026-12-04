@@ -11,15 +11,15 @@ from pedidos.models import Categoria, Producto, PuntoVenta, Mozo, Configuracion,
 from pedidos.salon_layout import _validar
 from .models import Binding
 
-from entregas_r25.models import PreferenciasPago  # R25G4_PAGOS
-MODELS = {'pagos':PreferenciasPago,'categoria':Categoria,'puesto':PuntoVenta,'mozo':Mozo,'producto':Producto,'marca':MarcaNegocio,'config':Configuracion,'plano':DistribucionSalon}
+from entregas_r25.models import PreferenciasPago, AjustesTicketEfectivo  # R25G4_PAGOS
+MODELS = {'pagos':PreferenciasPago,'ticket_efectivo':AjustesTicketEfectivo,'categoria':Categoria,'puesto':PuntoVenta,'mozo':Mozo,'producto':Producto,'marca':MarcaNegocio,'config':Configuracion,'plano':DistribucionSalon}
 BRAND = ('nombre','nombre_corto','subtitulo','color_principal','color_secundario','color_acento','colores_personalizados','tema_sistema','tema_publico','tema_unificado','menu_fuente','menu_titulo_px','menu_producto_px','menu_descripcion_px','menu_precio_px','menu_color_fondo','menu_color_boton','menu_mostrar_portada','menu_mostrar_fotos','menu_oscurecer','menu_tarjetas_iguales','menu_sombra_tarjetas','menu_borde_px','menu_boton_estilo','menu_diseno','menu_animaciones','menu_paleta_diseno','menu_formas_auto','menu_forma_foto')
 CONFIG = ('numero_mesas_visibles','salon_habilitado','buffet_habilitado','mostrar_promociones','mostrar_opiniones','mostrar_google_reviews','mostrar_bienvenida')
 OPTIONS = ('variantes','guarniciones','puntos_coccion','rellenos','salsas','adicionales','opcion_hielo')
-FIELDS = {'pagos':('mercadopago','efectivo','mostrar_modo'),'categoria':('nombre',),'puesto':('nombre','slug','telefono','abierto'),'mozo':('nombre',),'producto':('nombre','codigo_rapido','descripcion','precio','disponible','en_promocion','orden')+OPTIONS,'marca':BRAND,'config':CONFIG,'plano':('modo','mesas')}
+FIELDS = {'pagos':('mercadopago','efectivo','mostrar_modo'),'ticket_efectivo':('activo',),'categoria':('nombre',),'puesto':('nombre','slug','telefono','abierto'),'mozo':('nombre',),'producto':('nombre','codigo_rapido','descripcion','precio','disponible','en_promocion','orden')+OPTIONS,'marca':BRAND,'config':CONFIG,'plano':('modo','mesas')}
 ASSETS = {'foto':('producto','imagen',8*1024*1024), 'logo':('marca','logo_png',2*1024*1024),'logo_claro':('marca','logo_claro_png',2*1024*1024),'fondo':('marca','menu_fondo_archivo',5*1024*1024),'portada':('marca','menu_portada_archivo',3*1024*1024)}
 KINDS = tuple(MODELS)+tuple(ASSETS)
-SINGLE = {'pagos','marca','config','plano','logo','logo_claro','fondo','portada'}
+SINGLE = {'pagos','ticket_efectivo','marca','config','plano','logo','logo_claro','fondo','portada'}
 class MissingMapping(ValueError): pass
 
 def sha(raw): return hashlib.sha256(raw).hexdigest()
