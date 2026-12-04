@@ -192,3 +192,38 @@ class CompactAccessTests(TestCase):
         self.assertNotIn('menu_portada_archivo', sql)
         self.assertNotIn('logo_png', sql)
         self.assertNotIn('logo_claro_png', sql)
+
+    def test_r26_bundle_publico_y_pos_independientes(self):
+        from generar_bundle_publico import FOLDER, bundle
+        source = (FOLDER / 'sterakfood.js').read_text(encoding='utf-8')
+        public = (FOLDER / 'sterakfood_publico.js').read_text(encoding='utf-8')
+        self.assertEqual(public, bundle(source))
+        self.assertLess(len(public), len(source) * .75)
+        self.assertContains(self.client.get(reverse('pedidos:inicio')), 'script/sterakfood_publico.js')
+        self.assertNotContains(self.client.get(reverse('pedidos:inicio')), 'script/sterakfood.js')
+        self.client.post(self.pin, {'pin': '482761'})
+        r = self.client.get(self.salon)
+        self.assertContains(r, 'script/sterakfood.js')
+        self.assertNotContains(r, 'script/sterakfood_publico.js')
+
+    def test_r26_fotos_cache_no_omite_revision(self):
+        from pedidos import fotos_r174 as fotos
+        from django.test import RequestFactory
+        request = RequestFactory().get('/catalogo/foto/320/productos_img/test.jpg')
+        name = 'productos_img/test.jpg'
+        fotos._VARIANT_CACHE.clear()
+        self.addCleanup(fotos._VARIANT_CACHE.clear)
+        with patch.object(fotos, '_neon', return_value=True), patch.object(
+                fotos, '_source_info', return_value=('revision-a', 100)) as info, patch.object(
+                fotos, 'get_variant', return_value=(b'foto-a', fotos._key(name, 'revision-a', 100, 320), False)) as variant:
+            first = fotos.foto_optimizada(request, 320, name)
+            second = fotos.foto_optimizada(request, 320, name)
+            self.assertEqual(first.content, second.content)
+            self.assertEqual(variant.call_count, 1)
+            self.assertEqual(info.call_count, 2)
+            info.return_value = ('revision-b', 100)
+            variant.return_value = (b'foto-b', fotos._key(name, 'revision-b', 100, 320), False)
+            third = fotos.foto_optimizada(request, 320, name)
+            self.assertEqual(third.content, b'foto-b')
+            self.assertNotEqual(first['ETag'], third['ETag'])
+            self.assertEqual(variant.call_count, 2)
