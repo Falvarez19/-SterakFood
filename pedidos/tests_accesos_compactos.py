@@ -3,7 +3,7 @@ import secrets
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False,
@@ -64,3 +64,44 @@ class CompactAccessTests(TestCase):
         with patch('desktop6c.views.DesktopLink.objects.exists',return_value=False):
             r = self.client.get(reverse('desktop6c:home'))
         self.assertRedirects(r,reverse('desktop6c:pair'),fetch_redirect_response=False)
+
+    def test_close_owner_keeps_pos_and_requires_credentials_again(self):
+        self.client.post(self.pin, {'pin':'482761','next':self.salon})
+        self.client.post(self.owner_login+'?sf_modal=1',
+                         {'username':self.owner.username,'password':self.password})
+        self.assertIn('_auth_user_id',self.client.session)
+        old_key = self.client.session.session_key
+        endpoint = reverse('marca:cerrar_propietario')
+        self.assertEqual(self.client.post(endpoint).status_code,204)
+        self.assertNotIn('_auth_user_id',self.client.session)
+        self.assertNotEqual(self.client.session.session_key,old_key)
+        self.assertTrue(self.client.session.get('dashboard_auth'))
+        self.assertRedirects(self.client.get(self.config+'?sf_modal=1'),
+                             self.owner_login+'?sf_modal=1',fetch_redirect_response=False)
+        self.assertContains(self.client.get(self.owner_login+'?sf_modal=1'),'name="password"')
+
+    def test_logout_without_pos_cannot_grant_pin_permission(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.post(reverse('marca:cerrar_propietario')).status_code,204)
+        self.assertNotIn('_auth_user_id',self.client.session)
+        self.assertFalse(self.client.session.get('dashboard_auth'))
+
+    def test_close_owner_requires_post_and_csrf(self):
+        endpoint = reverse('marca:cerrar_propietario')
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.owner)
+        self.assertEqual(client.get(endpoint).status_code,405)
+        self.assertEqual(client.post(endpoint).status_code,403)
+        self.assertIn('_auth_user_id',client.session)
+        client.get(self.pin)
+        # The login form issues a cookie; an actual protected POST is required.
+        token = client.cookies['csrftoken'].value
+        self.assertEqual(client.post(endpoint, HTTP_X_CSRFTOKEN=token).status_code,204)
+        self.assertNotIn('_auth_user_id',client.session)
+
+    def test_repeated_close_without_owner_preserves_existing_pin(self):
+        self.client.post(self.pin, {'pin':'482761'})
+        endpoint = reverse('marca:cerrar_propietario')
+        self.assertEqual(self.client.post(endpoint).status_code,204)
+        self.assertEqual(self.client.post(endpoint).status_code,204)
+        self.assertTrue(self.client.session.get('dashboard_auth'))
