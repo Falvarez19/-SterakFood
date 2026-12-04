@@ -7,7 +7,7 @@
 <!-- STERAKFOOD_6A_PERSONALIZACION_VISUAL -->
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=r25b3">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=r25b4">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=r25l4-fondo">
 <span id="sf-menu-visual-config" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{% url 'marca:logo' %}" hidden></span>
 
     {% if welcome_modal_enabled and bienvenida_popup_urls %}
@@ -98,15 +98,6 @@
                 </a>
                 {% endif %}
             </div>
-            {% if sf_menu_diseno and sf_menu_diseno != 'sterak_40' and marca.menu_mostrar_portada %}
-              {% if sf_menu_cover and marca.menu_portada_mime != 'image/gif' %}
-                <img class="sf-r25-hero-photo" src="{% url 'marca:menu_portada_6a' %}" alt="{{ restaurant_name }}" decoding="async">
-              {% elif sf_menu_cover and marca.menu_animaciones %}
-                <picture class="sf-r25-hero-photo"><source media="(prefers-reduced-motion: no-preference)" srcset="{% url 'marca:menu_portada_6a' %}"><img src="{% url 'marca:logo' %}" alt="{{ restaurant_name }}" decoding="async"></picture>
-              {% elif marca.menu_mostrar_fotos and productos.0.imagen %}
-                <img class="sf-r25-hero-photo" src="{{ productos.0.imagen|foto_320 }}" alt="{{ productos.0.nombre }}" decoding="async">
-              {% endif %}
-            {% endif %}
             <div class="hero-logo-side">
                 <img
                     src="{% url 'marca:logo' %}"
