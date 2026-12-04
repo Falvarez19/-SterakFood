@@ -196,7 +196,7 @@ def acceso(request):
         usuario = form.get_user()
         if usuario.is_superuser and usuario.is_active:
             iniciar_sesion(request, usuario)
-            return redirect('marca:configurar')
+            return _marca_destino(request, 'marca:configurar')
         form.add_error(None, 'Esta cuenta no tiene permiso para administrar la identidad del negocio.')
     return render(request, 'marca/acceso.html', {'form': form, 'sf_modal': request.GET.get('sf_modal') == '1'})
 # STERAKFOOD_4B_ACCESO_PROPIETARIO_END
