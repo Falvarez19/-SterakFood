@@ -404,10 +404,21 @@ def ver_carrito(request):
     carrito = obtener_carrito_seguro(request)
     items = []
     total_general = 0
+    # Una consulta de productos para todo el carrito; la validación de precio,
+    # disponibilidad, mostrador y opciones permanece por cada línea.
+    from .pagos_seguros_r23 import validar_linea
+    ids = set()
+    for data in carrito.values():
+        try:
+            pk = int(data['producto_id'])
+            if 0 < pk < 2**63:
+                ids.add(pk)
+        except (KeyError, ValueError, TypeError, OverflowError):
+            continue
+    productos = Producto.objects.select_related('categoria').in_bulk(ids)
     for llave, data in carrito.items():
         try:
-            from .pagos_seguros_r23 import validar_linea
-            prod = Producto.objects.select_related('categoria').get(id=int(data['producto_id']))
+            prod = productos[int(data['producto_id'])]
             _, _, precio_decimal = validar_linea(prod, data, request.session.get('puesto_carrito'))
             precio_final = float(precio_decimal)
             sub = precio_final * data['cantidad']
@@ -429,7 +440,7 @@ def ver_carrito(request):
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
             })
-        except (Producto.DoesNotExist, ValueError, TypeError, InvalidOperation, KeyError):
+        except (Producto.DoesNotExist, ValueError, TypeError, InvalidOperation, KeyError, OverflowError):
             pass
     return JsonResponse({'items': items, 'total_general': total_general})
 def sumar_carrito(request, llave):
