@@ -189,7 +189,10 @@ def acceso(request):
     from django.contrib.auth import login as iniciar_sesion
     from django.contrib.auth.forms import AuthenticationForm
 
+    ajax = request.method == 'POST' and request.GET.get('sf_modal') == '1' and request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     if autorizado(request):
+        if ajax:
+            return JsonResponse({'ok': True})
         return _marca_destino(request, 'marca:configurar')
     form = AuthenticationForm(request=request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -200,8 +203,12 @@ def acceso(request):
             if pos_activo:
                 request.session['dashboard_auth'] = True
                 request.session.set_expiry(0)
+            if ajax:
+                return JsonResponse({'ok': True})
             return _marca_destino(request, 'marca:configurar')
         form.add_error(None, 'Esta cuenta no tiene permiso para administrar la identidad del negocio.')
+    if ajax:
+        return JsonResponse({'ok': False, 'error': 'Usuario o contraseña incorrectos, o acceso no disponible. Verificá tus credenciales de la web.'}, status=401)
     # A linked Desktop may not authenticate with its old bootstrap password.
     propietario_central = False
     if getattr(settings, 'STERAK_DESKTOP_MODE', False):
