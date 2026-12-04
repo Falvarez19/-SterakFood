@@ -189,13 +189,24 @@ def acceso(request):
     from django.contrib.auth import login as iniciar_sesion
     from django.contrib.auth.forms import AuthenticationForm
 
-    ajax = request.method == 'POST' and request.GET.get('sf_modal') == '1' and request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    ajax = (request.method == 'POST' and request.GET.get('sf_modal') == '1'
+            and (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                 or request.GET.get('sf_ajax') == '1'))
     if autorizado(request):
         if ajax:
             return JsonResponse({'ok': True, 'next': reverse('marca:configurar') + '?sf_modal=1'})
         return _marca_destino(request, 'marca:configurar')
     form = AuthenticationForm(request=request, data=request.POST or None)
-    if request.method == 'POST' and form.is_valid():
+    try:
+        valid = request.method == 'POST' and form.is_valid()
+    except (OperationalError, ProgrammingError) as exc:
+        # Never log submitted credentials. Fail closed on database errors.
+        import logging
+        logging.getLogger(__name__).error('Acceso propietario: error de base (%s)', type(exc).__name__)
+        if ajax:
+            return JsonResponse({'ok': False, 'error': 'No se pudo guardar la identidad. Revisá el diagnóstico del sistema.'}, status=503)
+        return HttpResponse('No se pudo validar el acceso. Revisá el diagnóstico.', status=503)
+    if valid:
         usuario = form.get_user()
         if usuario.is_superuser and usuario.is_active:
             pos_activo = request.session.get('dashboard_auth') is True
