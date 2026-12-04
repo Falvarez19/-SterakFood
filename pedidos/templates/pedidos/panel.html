@@ -49,7 +49,7 @@
                 <button type="button" class="sf-panel-nav__subitem" id="btn-tab-mostradores" onclick="abrirTab('mostradores', this)">Mostradores</button>
                 <button type="button" class="sf-panel-nav__subitem" id="btn-tab-opiniones" onclick="abrirTab('opiniones', this)">Opiniones{% if opiniones_no_leidas %} ({{ opiniones_no_leidas }}){% endif %}</button>
                 <button type="button" class="sf-panel-nav__subitem" id="btn-tab-config" onclick="abrirTab('config', this)">Herramientas</button>
-                <a class="sf-panel-nav__subitem" href="{% url 'marca:configurar' %}">Mi negocio</a>
+                <a class="sf-panel-nav__subitem" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
             </div>
         </div>
     </nav>
@@ -125,7 +125,7 @@
                 <nav class="sf-dash-home__links" aria-label="Accesos administrativos">
                     <button type="button" onclick="abrirTab('menu', document.getElementById('btn-tab-menu'))">Editar menú</button>
                     <button type="button" onclick="abrirTab('config', document.getElementById('btn-tab-config'))">Herramientas y ajustes</button>
-                    <a href="{% url 'marca:configurar' %}">Mi negocio</a>
+                    <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
                     <a href="{% url 'pedidos:inicio' %}">Ver menú público</a>
                 </nav>
             </section>
@@ -586,7 +586,7 @@
                 <a href="{% url 'pedidos:configuracion_operativa' %}">
                     <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span>Operación del restaurante</span></b><small>Mesas visibles y mozos</small>
                 </a>
-                <a href="{% url 'marca:configurar' %}">
+                <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">
                     <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l2-6h14l2 6v10H3zM3 10h18M9 20v-6h6v6"/></svg></span><span>Mi negocio</span></b><small>Cambiar nombre, logos y paleta de colores</small>
                 </a>
                 <a href="#sm-ajustes-sistema">
