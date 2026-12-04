@@ -1,0 +1,16 @@
+{% load static %}
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ingresar · SterakFood</title>
+<link rel="stylesheet" href="{% static 'css/acceso_r25j.css' %}">
+</head><body class="sf-auth-page"><main class="sf-auth-box">
+<div class="sf-auth-brand">STERAK<span>FOOD</span></div>
+<h1>Iniciar sesión</h1><p>Ingresá con tu usuario y contraseña.</p>
+<form method="post" action="{% url 'pedidos:login_dashboard' %}" autocomplete="on">
+{% csrf_token %}<input type="hidden" name="next" value="{{ destino }}">
+{{ form.non_field_errors }}
+<label for="id_username">Usuario</label>{{ form.username }}{{ form.username.errors }}
+<label for="id_password">Contraseña</label>{{ form.password }}{{ form.password.errors }}
+<button type="submit">Ingresar</button>
+</form><p class="sf-auth-note">Acceso de propietario o cajero.</p>
+</main></body></html>
