@@ -5552,6 +5552,8 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     function iniciarSistemaSMFinal() {
+        // El catálogo público no necesita observar mutaciones ni filtros del POS.
+        if (document.body?.dataset.sfScope === 'publico') return;
         ocultarCabeceraComandaSM();
         aplicarFiltroMenuSM();
 
