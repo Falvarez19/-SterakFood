@@ -163,3 +163,32 @@ class CompactAccessTests(TestCase):
         marca.save()
         css = self.client.get(reverse('marca:menu_tema_css_6a'))
         self.assertNotContains(css, '--sf-hero-fondo')
+
+    def test_menu_r26_sin_pantalla_bloqueante_y_con_medicion(self):
+        r = self.client.get(reverse('pedidos:inicio'))
+        self.assertContains(r, 'id="sf-r25-menu-hero"')
+        self.assertNotContains(r, 'id="pantalla-carga"')
+        self.assertNotContains(r, 'img/wok.gif')
+        self.assertRegex(r['Server-Timing'], r'^app;dur=\d+\.\d+$')
+
+    def test_r26_css_no_descarga_imagenes_binarias(self):
+        from marca.models import MarcaNegocio
+        from marca.visual_6a import menu_tema_css
+        from django.test import RequestFactory
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        marca, _ = MarcaNegocio.objects.get_or_create(pk=1)
+        marca.menu_fondo_archivo = b'fondo-test'
+        marca.menu_portada_archivo = b'portada-test'
+        marca.logo_png = b'logo-test'
+        marca.save()
+        request = RequestFactory().get(reverse('marca:menu_tema_css_6a'))
+        with CaptureQueriesContext(connection) as queries:
+            response = menu_tema_css(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'--sf-hero-fondo:', response.content)
+        self.assertEqual(len(queries), 1)
+        sql = queries[0]['sql'].lower()
+        self.assertNotIn('menu_portada_archivo', sql)
+        self.assertNotIn('logo_png', sql)
+        self.assertNotIn('logo_claro_png', sql)
