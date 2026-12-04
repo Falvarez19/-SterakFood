@@ -20,6 +20,10 @@ class PreferenciasPago(models.Model):
     mercadopago = models.BooleanField(default=True)
     efectivo = models.BooleanField(default=True)
     mostrar_modo = models.BooleanField(default=False)
+class AjustesTicketEfectivo(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    activo = models.BooleanField(default=False)
+
 # R25G5_INTEGRACIONES
 class IntegracionPago(models.Model):
     proveedor = models.CharField(max_length=15, primary_key=True, choices=[('mercadopago','Mercado Pago'),('modo','MODO')])
