@@ -198,7 +198,7 @@ def ticket_desktop_80mm(p):
 
 
 def ticket_web_80mm(impresora, pedido):
-    """Control 80mm de ticketera.py antigua; conserva el descuento histórico del cobro."""
+    """Control 80mm; el importe registrado no se vuelve a descontar."""
     datos = []
     for item in pedido.get('items_caja', []) or []:
         descripcion = _limpio(item.get('descripcion', ''))
