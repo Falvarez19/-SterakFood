@@ -1229,6 +1229,8 @@ def api_pedidos_pendientes(request):
         from desktop6d.models import ImpresionLocal6D
         gestionados = ImpresionLocal6D.objects.filter(tipo='pedido').exclude(comanda_b64='').values('referencia_id')
         pedidos_nuevos = pedidos_nuevos.exclude(pk__in=gestionados)
+    from entregas_r25.pagos import descuento_ticket_activo
+    oferta_efectivo = descuento_ticket_activo()
     data = []
     for p in pedidos_nuevos:
         es_para_llevar = p.tipo_entrega == 'para_llevar'
@@ -1272,7 +1274,6 @@ def api_pedidos_pendientes(request):
             meta = getattr(p, 'para_llevar', None)
             notas_llevar = meta.observaciones if meta else ''
         es_ticket_salon = (p.tipo_pago == 'ticket_salon_temporal')
-        from entregas_r25.pagos import descuento_ticket_activo
         es_solo_cuenta = cache.get(f'solo_cuenta_{p.id}') or es_ticket_salon
         if es_solo_cuenta:
             items_cocina = []
@@ -1304,7 +1305,7 @@ def api_pedidos_pendientes(request):
             'mozo': str(getattr(p, 'mozo', '') or '').strip(),
             'pago': ('NO PAGADO' if p.tipo_pago == 'pendiente_para_llevar' else p.tipo_pago.upper() if p.tipo_pago else 'EFECTIVO'),
             'total': f"${p.total:.2f}",
-            'oferta_efectivo': es_ticket_salon and descuento_ticket_activo(),
+            'oferta_efectivo': es_ticket_salon and oferta_efectivo,
             'imprimir_ticket_cobro': imprimir_cobro,
             'items_caja': items_caja,
             'items_cocina': items_cocina,
