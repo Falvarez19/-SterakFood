@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>{% block title %}Buffet Club San Martín{% endblock %}</title>
 
-    <link rel="preload" as="image" href="{% static 'img/corriendo.gif' %}">
+    <link rel="preload" as="image" href="{% static 'img/corriendo_sm_rendimiento.gif' %}">
     
     <link rel="icon" href="{% static 'img/logo.png' %}" type="image/png">
     <link rel="stylesheet" href="{% static 'css/style.css' %}?v=sm-unificado-20261118">
@@ -32,7 +32,7 @@
         }
     </script>
 
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{% static 'vendor/sweetalert2.all.min.js' %}"></script>
 </head>
 
 <body class="bloquear-scroll">
@@ -40,7 +40,7 @@
     <div id="pantalla-carga">
         <div class="loader-container-sm">
             <div class="loader-sanmartin"></div>
-            <img src="{% static 'img/corriendo.gif' %}" alt="Cargando..." class="loader-gif-sm">
+            <img src="{% static 'img/corriendo_sm_rendimiento.gif' %}" alt="Cargando..." class="loader-gif-sm">
         </div>
         <div class="texto-carga">
             CARGANDO <span id="carga-porcentaje">0%</span>
@@ -215,7 +215,7 @@
     </div>
 
     <!-- 🔥 ACORDATE QUE CAMBIAMOS LA VERSIÓN A v=21 ACÁ ABAJO 🔥 -->
-    <script src="{% static 'script/script.js' %}?v=sm-separacion-fiscal-20261113-2"></script>
+    <script src="{% static 'script/script.js' %}?v=sm-rendimiento1-r2"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

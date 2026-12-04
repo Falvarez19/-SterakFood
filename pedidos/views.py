@@ -204,6 +204,8 @@ def bienvenida(request):
     })
 @never_cache
 def inicio(request):
+    from time import perf_counter
+    inicio_medicion = perf_counter()
     config = obtener_configuracion()
     buffet_habilitado = pedidos_online_habilitados(config)
     descuento_activo = descuento_efectivo_vigente(config)
@@ -301,7 +303,8 @@ def inicio(request):
     # ==========================================================
     # RENDER
     # ==========================================================
-    return render(
+    popup_urls = bienvenida_popup_urls() if getattr(config, 'mostrar_bienvenida', False) else []
+    response = render(
         request,
         'pedidos/inicio.html',
         {
@@ -321,14 +324,16 @@ def inicio(request):
             'mostrar_promociones': getattr(config, 'mostrar_promociones', True),
             'mostrar_opiniones': getattr(config, 'mostrar_opiniones', True),
             'mostrar_google_reviews': getattr(config, 'mostrar_google_reviews', True),
-            'welcome_modal_enabled': getattr(config, 'mostrar_bienvenida', False) and bienvenida_disponible(),
-            'bienvenida_popup_url': bienvenida_popup_url(),
-            'bienvenida_popup_urls': bienvenida_popup_urls(),
+            'welcome_modal_enabled': bool(popup_urls),
+            'bienvenida_popup_url': popup_urls[0]['url'] if popup_urls else '',
+            'bienvenida_popup_urls': popup_urls,
             'salon_habilitado': getattr(config, 'salon_habilitado', True),
             'cierre_automatico_en_curso': cierre_automatico_en_curso(config),
             'google_review_url': getattr(settings, 'GOOGLE_REVIEW_URL', ''),
         }
     )
+    response['Server-Timing'] = f'app;dur={(perf_counter() - inicio_medicion) * 1000:.1f}'
+    return response
 # ==========================================================================
 # MÓDULO 2: LÓGICA INTERNA DEL CARRITO DE COMPRAS (SESIONES)
 # ==========================================================================
@@ -387,9 +392,21 @@ def ver_carrito(request):
     carrito = obtener_carrito_seguro(request)
     items = []
     total_general = 0
+    # Una consulta por lote; se conserva el cálculo original de precios y extras.
+    ids = set()
+    for data in carrito.values():
+        try:
+            pk = int(data['producto_id'])
+            if 0 < pk < 2**63:
+                ids.add(pk)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+    productos = Producto.objects.in_bulk(ids)
     for llave, data in carrito.items():
         try:
-            prod = Producto.objects.get(id=int(data['producto_id']))
+            prod = productos.get(int(data['producto_id']))
+            if prod is None:
+                continue
             precio_base = float(prod.precio)
             total_extras = 0
             opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
@@ -424,7 +441,7 @@ def ver_carrito(request):
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
             })
-        except Producto.DoesNotExist:
+        except (Producto.DoesNotExist, KeyError, TypeError, ValueError, OverflowError):
             pass
     return JsonResponse({'items': items, 'total_general': total_general})
 def sumar_carrito(request, llave):

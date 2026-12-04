@@ -3,40 +3,16 @@
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', function() {
-    const porcentajeEl = document.getElementById('carga-porcentaje');
+    // SM Rendimiento 1: la interfaz ya está lista; no esperar todas las fotos.
     const preloader = document.getElementById('pantalla-carga');
-    if (!preloader) {
-        document.body.classList.remove('bloquear-scroll');
-        return;
-    }
-    let progreso = 0;
-    let finalizado = false;
-    const intervalo = setInterval(() => {
-        if (!porcentajeEl || finalizado) return;
-        if (progreso < 90) {
-            progreso += Math.floor(Math.random() * 12) + 4;
-            if (progreso > 90) progreso = 90;
-            porcentajeEl.textContent = progreso + '%';
-        }
-    }, 90);
-    window.addEventListener('load', function() {
-        if (finalizado) return;
-        finalizado = true;
-        clearInterval(intervalo);
-        if (porcentajeEl) {
-            porcentajeEl.textContent = '100%';
-        }
-        setTimeout(() => {
-            preloader.style.opacity = '0';
-            preloader.style.visibility = 'hidden';
-            document.body.classList.remove('bloquear-scroll');
-            setTimeout(() => {
-                if (preloader.parentNode) {
-                    preloader.remove();
-                }
-            }, 600);
-        }, 250);
-    });
+    const porcentajeEl = document.getElementById('carga-porcentaje');
+    if (porcentajeEl) porcentajeEl.textContent = '100%';
+    document.body.classList.remove('bloquear-scroll');
+    if (!preloader) return;
+    preloader.style.pointerEvents = 'none';
+    preloader.style.opacity = '0';
+    preloader.style.visibility = 'hidden';
+    window.setTimeout(function () { preloader.remove(); }, 600);
 });
 // ==========================================================================
 // # MÓDULO 1: GESTIÓN DEL CARRITO DE COMPRAS Y SESIÓN
@@ -4926,6 +4902,8 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     function iniciarSistemaSMFinal() {
+        // El filtro administrativo no tiene trabajo en la carta de clientes.
+        if (document.querySelector('.menu-principal-moderno')) return;
         ocultarCabeceraComandaSM();
         aplicarFiltroMenuSM();
 
