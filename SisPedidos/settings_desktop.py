@@ -75,3 +75,10 @@ try:
         json.loads(LOCAL_CONFIG.read_text(encoding='utf-8')).get('cobros_online_r52', False) is True)
 except (ValueError, OSError):
     STERAK_6F12F_R52_DESKTOP = False
+
+# R25J: activación local explícita, persistente en el perfil de esta instalación.
+try:
+    STERAK_AUTH_R25J = STERAK_AUTH_R25J or (
+        LOCAL_CONFIG.is_file() and json.loads(LOCAL_CONFIG.read_text(encoding='utf-8')).get('acceso_unificado_r25j') is True)
+except (ValueError, OSError):
+    pass
