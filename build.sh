@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -e
 pip install -r requirements.txt
+# R25J: gate antes de tocar Neon. El proceso de tests no hereda
+# DATABASE_URL, claves de producción, flags fiscales ni tokens.
+env -i PATH="$PATH" HOME="${HOME:-/tmp}" SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(60))')" DEBUG=False python manage.py test pedidos.tests_accesos_compactos --noinput --settings=SisPedidos.settings
 python manage.py collectstatic --noinput
 python manage.py migrate --noinput
