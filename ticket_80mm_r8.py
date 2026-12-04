@@ -76,7 +76,7 @@ def _fila_producto(cantidad, nombre, unitario, importe):
 
 def preparar_lineas(mesa, mozo, detalles, total, momento=None, nombre_cliente='',
                     titulo='CONTROL DE MESA', observaciones='', pago='',
-                    descuento_efectivo_finde=False):
+                    descuento_efectivo_finde=False, oferta_efectivo=False):
     """Devuelve pares (estilo, línea) sin realizar operaciones sobre la BD."""
     ahora = momento or datetime.now()
     lineas = [
@@ -114,7 +114,12 @@ def preparar_lineas(mesa, mozo, detalles, total, momento=None, nombre_cliente=''
     lineas.append(('normal', '-' * ANCHO))
 
     total_num = _numero(total)
-    if descuento_efectivo_finde and 'EFECTIVO' in str(pago).upper() and ahora.weekday() >= 5 and 12 <= ahora.hour < 15:
+    if oferta_efectivo:
+        descuento = (total_num * Decimal('0.10')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        lineas.append(('total', _par('TOTAL', _moneda(total_num))))
+        lineas.append(('normal', _par('DESC. 10% EFECTIVO', '-' + _moneda(descuento))))
+        lineas.append(('total', _par('TOTAL SI PAGA EFECTIVO', _moneda(total_num - descuento))))
+    elif descuento_efectivo_finde and 'EFECTIVO' in str(pago).upper() and ahora.weekday() >= 5 and 12 <= ahora.hour < 15:
         descuento = (total_num * Decimal('0.10')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
         lineas.append(('normal', _par('SUBTOTAL', _moneda(total_num))))
         lineas.append(('normal', _par('DESC. 10% EFECTIVO', '-' + _moneda(descuento))))
@@ -178,12 +183,16 @@ def ticket_desktop_80mm(p):
     if getattr(p, 'tipo_entrega', None) == 'para_llevar':
         extra = getattr(p, 'para_llevar', None)
         observaciones = getattr(extra, 'observaciones', '') if extra else ''
+    oferta = False
+    if getattr(p, 'tipo_pago', '') == 'ticket_salon_temporal':
+        from entregas_r25.pagos import descuento_ticket_activo
+        oferta = descuento_ticket_activo()
     plan = preparar_lineas(
         mesa=getattr(p, 'numero_mesa', ''), mozo=getattr(p, 'mozo', ''),
         detalles=items, total=p.total, momento=momento,
         nombre_cliente=getattr(p, 'nombre_cliente', ''),
         titulo=('CONTROL PARA LLEVAR' if getattr(p, 'tipo_entrega', None) == 'para_llevar' else 'CONTROL DE MESA'),
-        observaciones=observaciones,
+        observaciones=observaciones, oferta_efectivo=oferta,
     )
     return _raw_espos(plan)
 
@@ -206,7 +215,9 @@ def ticket_web_80mm(impresora, pedido):
     plan = preparar_lineas(
         mesa=pedido.get('mesa', ''), mozo=pedido.get('mozo') or 'CAJA',
         detalles=datos, total=pedido.get('total', 0), momento=momento,
-        titulo=titulo, pago=pedido.get('pago', ''), descuento_efectivo_finde=True,
+        titulo=titulo, pago=pedido.get('pago', ''),
+        oferta_efectivo=pedido.get('oferta_efectivo') is True,
+        descuento_efectivo_finde=False,
     )
     # Python-escpos: utiliza su API de texto, sin tocar impresiones fiscales.
     impresora.text('\x1b\x40')
