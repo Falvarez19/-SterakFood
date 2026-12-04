@@ -226,6 +226,8 @@ def menu_tema_css(request):
     if row.menu_fondo_archivo:
         opacity = min(85, max(0, int(row.menu_oscurecer))) / 100
         fondo_url = reverse('marca:menu_fondo_6a')
+        # El encabezado usa Fondo, no la portada ni una foto del catálogo.
+        styles.append(f'#sf-r25-menu-hero {{ --sf-hero-fondo: url("{fondo_url}"); --sf-hero-sombra: {max(0.45, opacity):.2f}; }}')
         # Solo se carga este CSS en inicio.html: no modifica el POS ni el panel.
         styles.append(
             'body[data-sf-scope="publico"][data-sf-theme][data-theme] { '
