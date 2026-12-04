@@ -27,6 +27,7 @@ class LimiteAccesoMiddleware:
         rutas = {
             reverse('pedidos:login_dashboard').rstrip('/'): 'pin',
             reverse('marca:acceso').rstrip('/'): 'propietario',
+            reverse('marca:r25j_usuarios').rstrip('/'): 'usuarios_propietario',
             reverse('admin:login').rstrip('/'): 'admin',
         }
         rutas.update({
