@@ -5,11 +5,11 @@
 
 {% block nav_acciones %}
 
-    <a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">
+    {% if request.sf_auth_role != 'cashier' %}<a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">
 
         ← Volver al Panel
 
-    </a>
+    </a>{% endif %}
 
 {% endblock %}
 
@@ -48,7 +48,7 @@
     data-reset-sales-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
     data-fiscal-draft-url="{% url 'pedidos:fiscal_guardar_borrador' %}"
     data-fiscal-emit-url="{% url 'pedidos:fiscal_emitir_manual' %}"
-    data-fiscal-emission-enabled="{{ fiscal_emision_activa|yesno:'1,0' }}"
+    data-fiscal-emission-enabled="{% if request.sf_auth_role == 'cashier' %}0{% else %}{{ fiscal_emision_activa|yesno:'1,0' }}{% endif %}"
     data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"
     {% if sf12e_desktop %}data-sf12e-desktop="1"{% endif %}
     {# SF_6F12F_R52_ONLINE: el navegador muestra si el puente está preparado #}
@@ -74,7 +74,7 @@
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             {% if sf12e_desktop %}<p style="color:#ff9b43;font-weight:700">MESAS COMPARTIDAS · Cobros segun autorizacion de esta caja</p>{% endif %}
-            <a class="sf5j-link" href="{% url 'pedidos:fiscal_historial_5j' %}" style="font-size:.85rem;color:inherit;text-decoration:underline">Ver historial fiscal / CAE</a>
+            {% if request.sf_auth_role != 'cashier' %}<a class="sf5j-link" href="{% url 'pedidos:fiscal_historial_5j' %}" style="font-size:.85rem;color:inherit;text-decoration:underline">Ver historial fiscal / CAE</a>{% endif %}
 
 
         </div>
@@ -121,11 +121,11 @@
             <button type="button" id="salon-abrir-cuentas" class="salon-pos__atajo salon-pos__atajo--cuentas"
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog"
                     title="Abrir cuentas sin salir del Salón"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Cuentas</span></button>
-            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="mozos"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg><span>Mozos</span></button>
-            <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_menu_ventana' %}"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h8m4 1 4-4 2 2-4 4-3 1z"/></svg><span>Menú y precios</span></a>
-            <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="producto"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/></svg><span>Agregar producto</span></button>
+            <button type="button" {% if request.sf_auth_role == 'cashier' %}hidden aria-hidden="true"{% endif %} class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="mozos"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg><span>Mozos</span></button>
+            <a {% if request.sf_auth_role == 'cashier' %}hidden aria-hidden="true"{% endif %} class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_menu_ventana' %}"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h8m4 1 4-4 2 2-4 4-3 1z"/></svg><span>Menú y precios</span></a>
+            <button type="button" {% if request.sf_auth_role == 'cashier' %}hidden aria-hidden="true"{% endif %} class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="producto"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/></svg><span>Agregar producto</span></button>
         </div>
-        <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
+        <details {% if request.sf_auth_role == 'cashier' %}hidden aria-hidden="true"{% endif %} class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
             <summary>⚙ Herramientas <span aria-hidden="true">▾</span></summary>
             <div class="salon-pos__herramientas-grid" aria-label="Herramientas del Salón">
                 <button type="button" class="salon-pos__herramienta-boton"
@@ -448,7 +448,7 @@
             <span class="sf-vistas-mesa__kicker">Visualización</span>
             <button type="button" data-sf-vista="cuadros" aria-pressed="true">▦ Cuadros numerados</button>
             <button type="button" data-sf-vista="plano" aria-pressed="false">◉ Plano visual</button>
-            <a href="{% url 'pedidos:configuracion_operativa' %}#editor-salon" title="Editar posiciones, formas y cantidad de mesas">⚙ Editar plano</a>
+            {% if request.sf_auth_role != 'cashier' %}<a href="{% url 'pedidos:configuracion_operativa' %}#editor-salon" title="Editar posiciones, formas y cantidad de mesas">⚙ Editar plano</a>{% endif %}
         </div>
         <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Cobrar · <kbd>**</kbd> Fiscal manual · <kbd>F2</kbd> Dividir</p>
         <!-- STERAKFOOD_PASO2A_FILTROS_V2: filtros VISUALES, nunca modifican cuentas. -->
