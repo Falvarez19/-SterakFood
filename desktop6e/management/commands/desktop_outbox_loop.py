@@ -2,6 +2,7 @@
 import time
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections
 from desktop6e.sender import enviar_pendientes, ReceptorNoListo
 from desktop6e.reconcile import reconcile
 
@@ -14,6 +15,7 @@ class Command(BaseCommand):
             raise RuntimeError('No ejecutar en Render.')
         self.stdout.write('6E: cola persistente iniciada. Envío desactivado por defecto.')
         while True:
+            close_old_connections()
             try:
                 reconcile()
                 info=enviar_pendientes(limite=20,habilitacion_requerida=True)
@@ -24,4 +26,6 @@ class Command(BaseCommand):
                 self.stderr.write('6E: '+str(exc)[:190])
             except Exception as exc:
                 self.stderr.write('6E: error local de cola ('+exc.__class__.__name__+').')
+            finally:
+                close_old_connections()
             time.sleep(120)
