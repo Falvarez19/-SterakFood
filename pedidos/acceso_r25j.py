@@ -84,20 +84,26 @@ class AccessMiddleware:
     def __call__(self, request):
         request.sf_auth_unified = enabled()
         request.sf_auth_role = ''
-        if not request.sf_auth_unified and request.session.pop('r25j_identity', False):
-            # Rollback must not turn a cashier's former identity into full PIN access.
-            request.session.pop('dashboard_auth', None)
-        if request.sf_auth_unified:
-            request.sf_auth_role = role(request.user)
-            if request.sf_auth_role:
-                if request.session.get('dashboard_auth') is not True:
-                    request.session['dashboard_auth'] = True
-                if request.session.get('r25j_identity') is not True:
-                    request.session['r25j_identity'] = True
-            else:
+        if not request.sf_auth_unified:
+            if request.session.pop('r25j_identity', False):
                 request.session.pop('dashboard_auth', None)
-                request.session.pop('r25j_identity', None)
-        return self.get_response(request)
+            return self.get_response(request)
+        request.sf_auth_role = role(request.user)
+        # Invalidate the old PIN session. The compatibility bit exists only in
+        # memory during this request, never in the saved Django session.
+        # Django 5.2 SessionBase._session is the loaded dict; using it here
+        # avoids a database write on every read-only POS polling request.
+        request.session.pop('dashboard_auth', None)
+        request.session.pop('r25j_identity', None)
+        loaded = request.session._session
+        if request.sf_auth_role:
+            loaded['dashboard_auth'] = True
+        try:
+            return self.get_response(request)
+        finally:
+            loaded.pop('dashboard_auth', None)
+            request.session.pop('dashboard_auth', None)
+            request.session.pop('r25j_identity', None)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         if not request.sf_auth_unified or request.sf_auth_role != 'cashier':
@@ -141,8 +147,6 @@ def unified_login(request):
         user_role = role(user)
         if user_role:
             login(request, user)
-            request.session['dashboard_auth'] = True
-            request.session['r25j_identity'] = True
             request.session.set_expiry(0)
             return redirect(_destination(request, user_role))
         form.add_error(None, 'Esta cuenta no tiene acceso operativo.')
