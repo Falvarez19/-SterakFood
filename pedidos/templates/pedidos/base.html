@@ -9,13 +9,21 @@
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
     <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=r25k-cuentas">
+    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
+    {% endif %}
     <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
+    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=0660ac5c6c0f">
+    {% endif %}
+    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=r25l3">
+    {% endif %}
     {% block extra_css %}{% endblock %}
+    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
+    {% endif %}
 
     <link rel="manifest" href="{% url 'marca:manifiesto' %}">
     <meta name="theme-color" content="#0a0b0d">
