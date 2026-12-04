@@ -3,6 +3,7 @@
 {% block title %}Menú {{ puesto_activo.nombre }} | {{ restaurant_name }}{% endblock %}
 {% block extra_css %}{% if wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=4911cfb4aa0e">{% endif %}{% endblock %}
 {% block content %}
+{% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
 <!-- STERAKFOOD_6A_PERSONALIZACION_VISUAL -->
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=r25b3">{% endif %}
@@ -65,7 +66,7 @@
         </div>
     </div>
     {% endif %}
-    {% if not buffet_habilitado %}
+    {% if not buffet_habilitado and not carta_preview %}
     <div class="aviso-pedidos-pausados">
         ⚠️ LOS PEDIDOS POR EL CELULAR ESTÁN DESACTIVADOS POR ALTA DEMANDA
     </div>
