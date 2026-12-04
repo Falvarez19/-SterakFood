@@ -44,3 +44,6 @@ urlpatterns = [
     path('logo-claro.png', views.logo_claro, name='logo_claro'),
     path('manifest.webmanifest', views.manifiesto, name='manifiesto'),
 ]
+
+from pedidos.acceso_r25j import usuarios as _r25j_usuarios
+urlpatterns.append(path('usuarios/', _r25j_usuarios, name='r25j_usuarios'))
