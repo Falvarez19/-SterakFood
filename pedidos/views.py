@@ -205,9 +205,9 @@ def bienvenida(request):
         'buffet_habilitado': buffet_habilitado
     })
 @never_cache
-def inicio(request):
+def inicio(request, carta_preview=False):
     config = obtener_configuracion()
-    buffet_habilitado = pedidos_online_habilitados(config)
+    buffet_habilitado = not carta_preview and pedidos_online_habilitados(config)
     descuento_activo = descuento_efectivo_vigente(config)
     # ==========================================================
     # MOSTRADOR ACTUAL
@@ -252,7 +252,7 @@ def inicio(request):
                 'nombre'
             )
         )
-        if (
+        if not carta_preview and (
             request.session.get(
                 'puesto_carrito'
             )
@@ -321,9 +321,11 @@ def inicio(request):
                 Mozo.objects.all().order_by('nombre'),
             'descuento_porcentaje': getattr(config, 'descuento_efectivo_porcentaje', 10),
             'mostrar_promociones': getattr(config, 'mostrar_promociones', True),
-            'mostrar_opiniones': getattr(config, 'mostrar_opiniones', True),
-            'mostrar_google_reviews': getattr(config, 'mostrar_google_reviews', True),
-            'welcome_modal_enabled': getattr(config, 'mostrar_bienvenida', False) and bienvenida_disponible(),
+            'carta_preview': carta_preview,
+            **({'wifi_clientes': None} if carta_preview else {}),
+            'mostrar_opiniones': not carta_preview and getattr(config, 'mostrar_opiniones', True),
+            'mostrar_google_reviews': not carta_preview and getattr(config, 'mostrar_google_reviews', True),
+            'welcome_modal_enabled': not carta_preview and getattr(config, 'mostrar_bienvenida', False) and bienvenida_disponible(),
             'bienvenida_popup_url': bienvenida_popup_url(),
             'bienvenida_popup_urls': bienvenida_popup_urls(),
             'salon_habilitado': getattr(config, 'salon_habilitado', True),
@@ -2876,3 +2878,13 @@ def estado_ticket_salon(request):
     }})
 
 
+
+
+@never_cache
+def carta_pos(request):
+    """Vista local de consulta; no altera carrito, mesas ni pedidos."""
+    if not getattr(settings, 'STERAK_DESKTOP_MODE', False) or not request.session.get('dashboard_auth'):
+        return HttpResponse('Acceso no autorizado.', status=403)
+    if request.method != 'GET':
+        return HttpResponse(status=405, headers={'Allow': 'GET'})
+    return inicio(request, carta_preview=True)
