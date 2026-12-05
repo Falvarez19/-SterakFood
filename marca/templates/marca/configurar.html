@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
 {% block nav_acciones %}<form method="post" action="{% url 'marca:cerrar_propietario' %}">{% csrf_token %}<input type="hidden" name="volver" value="panel"><button type="submit" class="btn-nav-ghost">Volver al panel</button></form>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=r25b4"><link rel="stylesheet" href="{% static 'css/menu_diseno_preview_r25.css' %}?v=r25a2"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=r25b6"><link rel="stylesheet" href="{% static 'css/menu_diseno_preview_r25.css' %}?v=r25a2"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
 {% block content %}
 <div class="sf-brand sf-brand--5f">
   <header class="sf-brand__header">
@@ -257,4 +257,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'script/mi_negocio_r25b.js' %}?v=r25b4" defer></script><script src="{% static 'script/menu_diseno_preview_r25.js' %}?v=r25a2" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'script/mi_negocio_r25b.js' %}?v=r25b6" defer></script><script src="{% static 'script/menu_diseno_preview_r25.js' %}?v=r25a2" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}

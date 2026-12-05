@@ -58,6 +58,7 @@
 .sf-r25b-menu[data-palette=existing] .sf-r25b-menu__categories span:first-child{border-color:var(--pline);}
 .sf-r25b-menu[data-layout=sterak_30][data-has-background="1"] :is(.sf-r25b-menu__brand,.sf-r25b-menu__hero,.sf-r25b-menu__item){background:color-mix(in srgb,var(--pc) 64%,transparent);backdrop-filter:blur(9px);}
 .sf-r25b-menu[data-layout=sterak_30][data-has-background="1"] .sf-r25b-menu__cart{background:color-mix(in srgb,var(--pcart) 80%,transparent);backdrop-filter:blur(9px);}
+.sf-r25b-menu[data-has-background="1"] .sf-r25b-menu__hero{background:color-mix(in srgb,var(--pc) 55%,transparent);}
 .sf-r25b-bg-shortcut{display:block;min-height:44px;padding:9px 14px;border:1px solid var(--ux-line,#596677);border-radius:8px;background:var(--ux-panel,#222d39);color:inherit;font:inherit;font-weight:600;cursor:pointer;margin:8px 0;}
 .sf-r25b-bg-shortcut[hidden]{display:none!important;}.sf-r25b-bg-shortcut:focus-visible{outline:2px solid #ff9b53;outline-offset:3px;}
 

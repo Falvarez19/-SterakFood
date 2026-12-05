@@ -78,7 +78,19 @@ const custom=customPalette();if(!own&&custom){p[4]=custom[0];p[5]=ink(custom[0])
 menu.style.setProperty("--pcart-ink",own||!custom?"#fff":ink(custom[1]));menu.dataset.layout=d;menu.dataset.palette=own?"preset":"existing";paletteNote.textContent=own?"Colores propios del diseño activos. Si elegís otro tema o modificás un color, pasás a tus colores.":"Usando el tema y los colores que elegiste abajo.";backgroundShortcut.hidden=d!=="sterak_30";choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.design===d)));['--pbg','--pc','--pt','--pm','--pa','--pon','--pline','--pcart'].forEach((k,i)=>menu.style.setProperty(k,p[i]));
 const bg=local('archivo_fondo_menu')||(!field('borrar_archivo_fondo_menu')?.checked?urls.bg:'');const opacity=Math.min(.85,Math.max(0,Number(field('menu_oscurecer')?.value||0)/100));menu.style.backgroundImage=bg?`linear-gradient(rgba(0,0,0,${opacity}),rgba(0,0,0,${opacity})), url("${bg}")`:'';menu.dataset.hasBackground=bg?"1":"0";const bgColor=field('menu_color_fondo')?.value;if(!bg&&bgColor&&bgColor.toLowerCase()!=='#121212'&&/^#[0-9a-f]{6}$/i.test(bgColor))menu.style.backgroundColor=bgColor;else menu.style.backgroundColor='';
 const main=local('logo')||(!field('borrar_logo')?.checked?urls.logo:menu.dataset.defaultLogo);const isLight=own?d!=='sterak_30':lightThemes.has(theme);const alt=local('logo_claro')||(!field('borrar_logo_claro')?.checked&&menu.dataset.hasLight==='1'?urls.light:main);get('sf-r25b-logo').src=isLight?alt:main;if(logoMain)logoMain.src=main;if(logoLight)logoLight.src=alt;get('sf-r25b-name').textContent=field('nombre')?.value.trim()||'Mi restaurante';
-const cover=local('archivo_portada_menu'),gif=cover?field('archivo_portada_menu')?.files?.[0]?.type==='image/gif':menu.dataset.coverMime==='image/gif';const keep=field('menu_mostrar_portada')?.checked,allowMotion=field('menu_animaciones')?.checked&&!reduced.matches;const src=cover||(!field('borrar_archivo_portada_menu')?.checked?urls.cover:'')||menu.dataset.sample;const coverImg=get('sf-r25b-cover'),coverSrc=gif&&!allowMotion?menu.dataset.sample:src;if(coverImg.getAttribute('src')!==coverSrc)coverImg.src=coverSrc;menu.dataset.cover=keep?'1':'0';menu.dataset.photos=field('menu_mostrar_fotos')?.checked?'1':'0';
+ const coverImg=get('sf-r25b-cover');
+ const showCover=!bg&&field('menu_mostrar_portada')?.checked;
+ menu.dataset.cover=showCover?'1':'0';
+ if(showCover){
+  const cover=local('archivo_portada_menu');
+  const gif=cover?field('archivo_portada_menu')?.files?.[0]?.type==='image/gif':menu.dataset.coverMime==='image/gif';
+  const src=cover||(!field('borrar_archivo_portada_menu')?.checked?urls.cover:'')||menu.dataset.sample;
+  const coverSrc=gif?menu.dataset.sample:src;
+  if(coverImg.getAttribute('src')!==coverSrc)coverImg.src=coverSrc;
+ }else{
+  coverImg.removeAttribute('src');
+ }
+ menu.dataset.photos=field('menu_mostrar_fotos')?.checked?'1':'0';
 }
 const menuBtn=get('sf-r25b-show-menu'),posBtn=get('sf-r25b-show-pos');function view(kind){const publicMenu=kind==='menu';menu.hidden=!publicMenu;pos.hidden=publicMenu;menuBtn.setAttribute('aria-pressed',String(publicMenu));posBtn.setAttribute('aria-pressed',String(!publicMenu));}
 menuBtn.addEventListener('click',()=>view('menu'));posBtn.addEventListener('click',()=>view('pos'));
