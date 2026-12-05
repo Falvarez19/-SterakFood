@@ -3,7 +3,7 @@
          data-list-url="{% url 'pedidos:pedidos_para_llevar' %}{% if puesto_foodtruck %}?puesto=foodtruck{% endif %}"
          data-create-url="{% url 'pedidos:pedidos_para_llevar' %}{% if puesto_foodtruck %}?puesto=foodtruck{% endif %}"
          data-charge-template="{% url 'pedidos:cobrar_para_llevar' 999999 %}"
-         {% if puesto_foodtruck %}data-foodtruck="true" data-ticket-template="{% url 'pedidos:ticket_foodtruck' 999999 %}"
+         {% if puesto_foodtruck %}data-foodtruck="true" data-ticket-template="{% url 'pedidos:imprimir_foodtruck' 999999 %}"
          {% else %}data-fiscal-template="{% url 'pedidos:fiscal_facturar_para_llevar_5j' 999999 %}"{% endif %}
          data-status-template="{% url 'pedidos:estado_para_llevar' 999999 %}">
       <div class="pl-backdrop" data-pl-close></div>

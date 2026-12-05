@@ -1,7 +1,7 @@
 from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET
 
 from .models import Pedido, PuntoVenta
 
@@ -47,7 +47,7 @@ def caja_foodtruck(request):
 
 
 @never_cache
-@require_http_methods(['GET', 'POST'])
+@require_GET
 def ticket_foodtruck(request, pedido_id):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -55,7 +55,4 @@ def ticket_foodtruck(request, pedido_id):
                .exclude(estado='cancelado')
                .prefetch_related('items__producto'))
     pedido = get_object_or_404(pedidos, pk=pedido_id)
-    if request.method == 'POST':
-        pedidos.filter(pk=pedido.pk, impreso_caja=False).update(impreso_caja=True)
-        return redirect('pedidos:caja_foodtruck')
     return render(request, 'pedidos/ticket_foodtruck.html', {'pedido': pedido})

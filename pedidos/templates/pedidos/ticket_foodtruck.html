@@ -5,9 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ticket Foodtruck · Pedido {{ pedido.numero_mostrador|default:pedido.pk }}</title>
-  <link rel="stylesheet" href="{% static 'css/ticket_foodtruck.css' %}">
+  <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=foodtruck-usb">
 </head>
-<body>
+<body class="ticket-foodtruck-vista">
   <main class="ticket-pagina">
     <header class="ticket-cabecera">
       <a class="ticket-volver" href="{% url 'pedidos:caja_foodtruck' %}">← Caja Foodtruck</a>
@@ -53,15 +53,13 @@
             {% if pedido.impreso_caja %}Impresión confirmada{% else %}Pendiente de impresión{% endif %}
           </span>
         </div>
-        <p>Elegí la impresora del Foodtruck en el diálogo de impresión.</p>
-        <button class="ticket-boton ticket-boton--imprimir" type="button" onclick="window.print()">
-          {% if pedido.impreso_caja %}Reimprimir ticket{% else %}Imprimir ticket{% endif %}
-        </button>
-        {% if not pedido.impreso_caja %}
-          <form method="post">
-            {% csrf_token %}
-            <button class="ticket-boton ticket-boton--confirmar" type="submit">Confirmar que salió el ticket</button>
-          </form>
+        <p>El ticket sale por la impresora USB de Caja de la notebook del Foodtruck.</p>
+        <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}"{% if not foodtruck_offline %} target="_blank" rel="noopener"{% endif %}>
+          {% csrf_token %}
+          <button class="ticket-boton ticket-boton--imprimir" type="submit">Imprimir ticket</button>
+        </form>
+        {% if not foodtruck_offline %}
+          <button class="ticket-boton ticket-boton--confirmar" type="button" onclick="window.print()">Imprimir con diálogo</button>
         {% endif %}
       </aside>
     </div>

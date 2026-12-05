@@ -28,9 +28,11 @@
       <footer>
         <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
         {% if pedido.estado != 'cancelado' %}
-          <a class="caja-foodtruck__ticket" href="{% url 'pedidos:ticket_foodtruck' pedido.pk %}">
-            {% if pedido.impreso_caja %}Reimprimir ticket{% else %}Imprimir ticket{% endif %}
-          </a>
+          <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}" target="_blank" rel="noopener">
+            {% csrf_token %}
+            <button class="caja-foodtruck__ticket" type="submit">Imprimir ticket</button>
+          </form>
+          <a class="caja-foodtruck__ticket" href="{% url 'pedidos:ticket_foodtruck' pedido.pk %}">Ver ticket</a>
         {% endif %}
         {% if not pedido.para_llevar %}
           {% if pedido.estado == 'pendiente' %}

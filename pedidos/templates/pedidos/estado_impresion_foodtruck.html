@@ -1,0 +1,25 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Impresión Foodtruck</title>
+  <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=foodtruck-usb">
+</head>
+<body class="ticket-foodtruck-vista">
+  <main class="ticket-pagina">
+    <header class="ticket-cabecera">
+      <a class="ticket-volver" href="{% url 'pedidos:caja_foodtruck' %}">← Caja Foodtruck</a>
+      <h1>Impresión Foodtruck</h1>
+    </header>
+    <section class="ticket-impresion">
+      <p role="status">{{ mensaje }}</p>
+      {% if trabajo.estado == 'pendiente' or trabajo.estado == 'enviando' %}
+        <p>El agente local imprime en la USB configurada como Caja.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

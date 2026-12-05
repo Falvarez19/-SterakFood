@@ -1,8 +1,6 @@
 {% extends 'pedidos/base.html' %}
-{% load static %}
 {% block title %}Caja Foodtruck | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}<a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">Volver al panel</a>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/caja_foodtruck.css' %}?v=4">{% endblock %}
 {% block content %}
 <section class="caja-foodtruck">
   <header class="caja-foodtruck__cabecera">
@@ -22,4 +20,3 @@
   {% include 'pedidos/dialogo_para_llevar.html' %}
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'script/caja_foodtruck.js' %}?v=2" defer></script>{% endblock %}

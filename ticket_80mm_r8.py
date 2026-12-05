@@ -158,6 +158,27 @@ def _raw_espos(lineas):
     return bytes(datos)
 
 
+def ticket_foodtruck_80mm(p, local=False):
+    """Ticket de mostrador para la misma salida ESC/POS de Caja."""
+    numero = p.numero_mostrador or p.pk
+    lineas = [('titulo', 'BUFFET CLUB SAN MARTIN'), ('titulo', 'FOODTRUCK'),
+              ('titulo', f'PEDIDO {"LOCAL " if local else ""}{numero}'), ('normal', '')]
+    for item in p.items.all():
+        nombre = item.producto.nombre if item.producto else 'Producto'
+        lineas.extend(('normal', fila) for fila in _envolver(_limpio(f'{item.cantidad} x {nombre}'), 32))
+        for opcion in (item.variante_elegida, item.guarnicion_elegida, item.punto_coccion_elegido,
+                       item.relleno_elegido, item.salsa_elegida, item.adicional_elegido, item.hielo_elegido):
+            if opcion:
+                lineas.extend(('normal', fila) for fila in _envolver(_limpio(opcion), 32))
+        if item.aviso_celiaco:
+            lineas.append(('alerta', 'ATENCION: CELIACO'))
+    extra = getattr(p, 'para_llevar', None)
+    if extra and extra.observaciones:
+        lineas.extend(('normal', fila) for fila in _envolver(_limpio(extra.observaciones), 32))
+    lineas.extend([('normal', ''), ('total', f'TOTAL {_moneda(p.total)}'), ('aviso', 'TICKET NO FISCAL')])
+    return _raw_espos(lineas)
+
+
 def ticket_desktop_80mm(p):
     """Renderiza desde Pedido; no modifica su estado ni marca impreso."""
     from django.utils import timezone

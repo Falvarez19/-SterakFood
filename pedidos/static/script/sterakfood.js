@@ -7323,9 +7323,18 @@ window.addEventListener('message', function(event){
         card.append(el('div',money(Number(p.total))+(p.cobrado?` · ${p.pago}`:' · PENDIENTE'),'pl-pedido-total'));
         const actions=el('div',undefined,'pl-pedido-actions');
         if (foodtruck && p.estado !== 'cancelado') {
-          const ticket=el('a',p.impreso ? 'Reimprimir ticket' : 'Imprimir ticket','pl-pedido-ticket');
-          ticket.href=panel.dataset.ticketTemplate.replace('999999',p.id);
-          actions.append(ticket);
+          const form=el('form');
+          form.method='post';
+          form.action=panel.dataset.ticketTemplate.replace('999999',p.id);
+          form.target='_blank';
+          const token=el('input');
+          token.type='hidden';
+          token.name='csrfmiddlewaretoken';
+          token.value=csrf();
+          const ticket=el('button','Imprimir ticket','pl-pedido-ticket');
+          ticket.type='submit';
+          form.append(token,ticket);
+          actions.append(form);
         }
         if (!p.cobrado && p.estado!=='cancelado') {
           const select=el('select');
@@ -9478,3 +9487,72 @@ document.addEventListener('DOMContentLoaded', function(){
   else window.location.href='/dashboard/?tab=menu';
  });
 });
+
+/* Foodtruck: filtros, actualización del tablero y estados de pedidos. */
+(() => {
+  const pedidos = document.getElementById('caja-foodtruck-pedidos');
+  const estado = document.getElementById('caja-foodtruck-estado');
+  const csrf = document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]');
+  if (!pedidos || !estado || !csrf) return;
+  let ocupado = false;
+
+  async function actualizar(canal = pedidos.dataset.canal) {
+    const url = new URL(pedidos.dataset.url, window.location.origin);
+    url.searchParams.set('pedidos', '1');
+    url.searchParams.set('canal', canal);
+    const response = await fetch(url, {cache: 'no-store'});
+    if (!response.ok || response.redirected) throw new Error('No se pudo actualizar la lista de pedidos.');
+    pedidos.innerHTML = await response.text();
+    pedidos.dataset.canal = canal;
+    estado.textContent = '';
+  }
+
+  pedidos.addEventListener('click', async event => {
+    const filtro = event.target.closest('a[data-canal]');
+    if (filtro && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      if (ocupado) return;
+      ocupado = true;
+      const canal = filtro.dataset.canal;
+      try {
+        await actualizar(canal);
+        window.history.replaceState(null, '', filtro.href);
+        pedidos.querySelector('a[aria-current="true"]')?.focus();
+      } catch (error) {
+        estado.textContent = error.message;
+      } finally {
+        ocupado = false;
+      }
+      return;
+    }
+    const boton = event.target.closest('[data-pedido-accion]');
+    if (!boton || ocupado) return;
+    ocupado = boton.disabled = true;
+    estado.textContent = '';
+    try {
+      const response = await fetch(boton.dataset.pedidoAccion, {
+        method: 'POST',
+        headers: {'X-CSRFToken': csrf.value, 'X-Requested-With': 'XMLHttpRequest'}
+      });
+      const data = await response.json();
+      if (!response.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se pudo cambiar el estado.');
+      await actualizar();
+    } catch (error) {
+      estado.textContent = error.message;
+    } finally {
+      ocupado = boton.disabled = false;
+    }
+  });
+
+  window.setInterval(async () => {
+    if (ocupado || document.hidden || pedidos.contains(document.activeElement)) return;
+    ocupado = true;
+    try {
+      await actualizar();
+    } catch (error) {
+      estado.textContent = error.message;
+    } finally {
+      ocupado = false;
+    }
+  }, 12000);
+})();
