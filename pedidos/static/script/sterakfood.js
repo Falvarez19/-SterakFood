@@ -7309,7 +7309,8 @@ window.addEventListener('message', function(event){
       if (!Array.isArray(data.pedidos) || !data.pedidos.length) {historial.append(el('p','Todavía no hay pedidos.'));return;}
       data.pedidos.forEach(p=>{
         const card=el('article',undefined,'pl-pedido');
-        card.append(el('h4',`#${p.id} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
+        const etiqueta = p.numero_mostrador ? `Pedido ${p.numero_mostrador}` : `#${p.id}`;
+        card.append(el('h4',`${etiqueta} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
         if (p.aviso_celiaco) card.append(el('strong','⚠️ Contiene plato con aviso de celiaquía','pl-celiaco-chip'));
         card.append(el('strong',p.modalidad==='domicilio'?'Envío a domicilio':'Retira en el local'));
         if(p.direccion) card.append(el('small',p.direccion+(p.piso_depto?' · '+p.piso_depto:'')));
@@ -7419,7 +7420,7 @@ window.addEventListener('message', function(event){
         opciones:i.opciones,aviso_celiaco:tieneAlertaCeliaco(i)}))};
     try {
       const result=await api(panel.dataset.createUrl,data);
-      notify(`Pedido #${result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':'Enviado a la cola de cocina.'}`);
+      notify(`Pedido ${result.numero_mostrador ?? '#' + result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':'Enviado a la cola de cocina.'}`);
       cart.clear();$('pl-cliente').value='';$('pl-telefono').value='';window.sfR25ResetPosDelivery?.();$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
       solicitud=nuevaSolicitud();renderCart();await loadHistory();cambiarVista('historial');
     } catch(e){notify(e.message+' Podés reintentar sin duplicar el pedido.',true);}

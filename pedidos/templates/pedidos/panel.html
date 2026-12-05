@@ -480,6 +480,9 @@
                     >
                         {{ puesto.abierto|yesno:"Cerrar Mostrador,Abrir Mostrador" }}
                     </a>
+                    {% if puesto.slug == 'foodtruck' %}
+                        <a href="{% url 'pedidos:caja_foodtruck' %}" class="btn-panel btn-azul">Abrir caja Foodtruck</a>
+                    {% endif %}
                 </div>
             {% endfor %}
         </div>

@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .models import Configuracion, DetallePedido, Pedido, PedidoParaLlevar, Producto, PuntoVenta
+from .mostrador import FOODTRUCK, tomar_numero
 from .fotos_r174 import foto_url
 
 PAGOS = ('efectivo', 'debito', 'mercadopago')
@@ -44,7 +45,7 @@ def _opciones_producto(producto):
     }
 
 
-def _catalogo_publico():
+def _catalogo_publico(puesto=None):
     """Productos del menú que ve el cliente, nunca exclusivos de Salón.
 
     Cuando hay puntos de venta abiertos, solo los productos publicados en
@@ -54,6 +55,8 @@ def _catalogo_publico():
     productos = Producto.objects.filter(disponible=True).exclude(
         categoria__nombre='Salon'
     ).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
+    if puesto is not None:
+        return productos.filter(puntos_venta=puesto) if puesto.abierto else productos.none()
     abiertos = PuntoVenta.objects.filter(abierto=True)
     if PuntoVenta.objects.exists():
         productos = productos.filter(puntos_venta__in=abiertos).distinct()
@@ -132,6 +135,7 @@ def _leer_json(request):
 def _serialize(p):
     return {
         'id': p.id,
+        'numero_mostrador': p.numero_mostrador,
         'cliente': p.nombre_cliente or 'Cliente sin nombre',
         'telefono': p.telefono_cliente or '',
         'modalidad': getattr(getattr(p, 'entrega_r25', None), 'modalidad', 'retiro'),
@@ -153,14 +157,19 @@ def pedidos_para_llevar(request):
     acceso = _autorizado(request)
     if acceso is not None:
         return acceso
+    puesto = None
+    if request.GET.get('puesto') == FOODTRUCK:
+        puesto = PuntoVenta.objects.filter(slug=FOODTRUCK).first()
+        if puesto is None:
+            return JsonResponse({'status': 'error', 'mensaje': 'El Foodtruck no está configurado.'}, status=404)
     if request.method == 'GET':
         recientes = timezone.now() - timedelta(days=1)
-        qs = (Pedido.objects.filter(tipo_entrega='para_llevar', para_llevar__isnull=False)
+        qs = (Pedido.objects.filter(tipo_entrega='para_llevar', para_llevar__isnull=False, punto_venta=puesto)
               .filter(Q(archivado_ventas=False) | Q(estado__in=['pendiente', 'preparacion', 'listo']))
               .filter(Q(tipo_pago=SIN_COBRAR) | Q(estado__in=['pendiente', 'preparacion', 'listo']) | Q(fecha_creacion__gte=recientes))
               .select_related('para_llevar', 'entrega_r25').prefetch_related('items').order_by('-id')[:60])
         return JsonResponse({'status': 'ok', 'pedidos': [_serialize(p) for p in qs],
-                             'catalogo': [_serializar_catalogo(p) for p in _catalogo_publico()]})
+                             'catalogo': [_serializar_catalogo(p) for p in _catalogo_publico(puesto)]})
 
     data = _leer_json(request)
     if data is None:
@@ -171,7 +180,10 @@ def pedidos_para_llevar(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Falta identificador de operación.'}, status=400)
     previa = PedidoParaLlevar.objects.filter(solicitud_id=solicitud).select_related('pedido').first()
     if previa:
+        if previa.pedido.punto_venta_id != (puesto.pk if puesto else None):
+            return JsonResponse({'status': 'error', 'mensaje': 'La operación pertenece a otro mostrador.'}, status=409)
         return JsonResponse({'status': 'ok', 'pedido_id': previa.pedido_id,
+                             'numero_mostrador': previa.pedido.numero_mostrador,
                              'mensaje': 'Este pedido ya estaba guardado. No se duplicó.', 'duplicado': True})
 
     items = data.get('items')
@@ -179,7 +191,7 @@ def pedidos_para_llevar(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Agregá entre 1 y 50 productos.'}, status=400)
     # Cada combinación elegida es una línea diferente: milanesa común y
     # napolitana no deben fusionarse ni perder sus preferencias al imprimir.
-    productos_publicos = {p.pk: p for p in _catalogo_publico()}
+    productos_publicos = {p.pk: p for p in _catalogo_publico(puesto)}
     lineas = {}
     try:
         for fila in items:
@@ -241,7 +253,8 @@ def pedidos_para_llevar(request):
             pedido = Pedido.objects.create(
                 estado='preparacion', tipo_entrega='para_llevar', tipo_pago=pago,
                 nombre_cliente=nombre, telefono_cliente=telefono, total=total,
-                punto_venta=None, numero_mesa=None, impreso_caja=False,
+                punto_venta=puesto, numero_mostrador=tomar_numero(puesto),
+                numero_mesa=None, impreso_caja=False,
             )
             PedidoParaLlevar.objects.create(
                 pedido=pedido, solicitud_id=solicitud, observaciones=notas,
@@ -261,13 +274,16 @@ def pedidos_para_llevar(request):
                 from desktop6d.ruteo_r175b import crear_trabajos
                 crear_trabajos(pedido)
     except IntegrityError:
-        previa = PedidoParaLlevar.objects.filter(solicitud_id=solicitud).first()
+        previa = PedidoParaLlevar.objects.filter(solicitud_id=solicitud).select_related('pedido').first()
         if previa:
+            if previa.pedido.punto_venta_id != (puesto.pk if puesto else None):
+                return JsonResponse({'status': 'error', 'mensaje': 'La operación pertenece a otro mostrador.'}, status=409)
             return JsonResponse({'status': 'ok', 'pedido_id': previa.pedido_id,
+                                 'numero_mostrador': previa.pedido.numero_mostrador,
                                  'mensaje': 'Pedido ya creado. No se duplicó.', 'duplicado': True})
         raise
 
-    return JsonResponse({'status': 'ok', 'pedido_id': pedido.id,
+    return JsonResponse({'status': 'ok', 'pedido_id': pedido.id, 'numero_mostrador': pedido.numero_mostrador,
                          'mensaje': 'Pedido enviado a la cola de impresión.', 'duplicado': False}, status=201)
 
 

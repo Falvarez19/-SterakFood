@@ -1,0 +1,40 @@
+.caja-foodtruck {
+  width: min(100% - 2rem, 92rem);
+  margin: 1rem auto;
+}
+
+.caja-foodtruck__cabecera,
+.caja-foodtruck__pedido header,
+.caja-foodtruck__pedido footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+
+.caja-foodtruck__cabecera h1,
+.caja-foodtruck__pedido h2 {
+  margin: 0;
+}
+
+.caja-foodtruck__cabecera .pl-enviar {
+  width: auto;
+}
+
+.caja-foodtruck__pedidos {
+  display: grid;
+  gap: .85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.caja-foodtruck__pedido {
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: .75rem;
+}
+
+.caja-foodtruck__pedido ul {
+  margin: .5rem 0;
+  padding-inline-start: 1.2rem;
+}

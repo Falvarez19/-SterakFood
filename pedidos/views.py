@@ -553,9 +553,11 @@ def procesar_pedido(request):
                 total += info_entrega['envio']
             if not 0 < total <= MAX_TOTAL:
                 raise ValueError
+            from .mostrador import tomar_numero
             pedido = Pedido.objects.create(estado='pendiente', total=total,
                 nombre_cliente=nombre, telefono_cliente=telefono, tipo_entrega=tipo_entrega,
-                numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta)
+                numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta,
+                numero_mostrador=tomar_numero(punto_venta))
             if info_entrega:
                 from entregas_r25.service import save_order
                 save_order(pedido, info_entrega, remember=False)

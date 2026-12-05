@@ -1,0 +1,30 @@
+<div class="caja-foodtruck__pedidos">
+  {% for pedido in pedidos %}
+    <article class="caja-foodtruck__pedido">
+      <header>
+        <h2>Pedido {% if pedido.numero_mostrador %}{{ pedido.numero_mostrador }}{% else %}#{{ pedido.pk }}{% endif %}</h2>
+        <span>{% if pedido.para_llevar %}Venta directa{% else %}Online{% endif %}</span>
+      </header>
+      <p>{{ pedido.get_estado_display }} · {{ pedido.fecha_creacion|date:"H:i" }}</p>
+      <ul>
+        {% for item in pedido.items.all %}
+          <li>{{ item.cantidad }} × {{ item.producto.nombre }}</li>
+        {% endfor %}
+      </ul>
+      <footer>
+        <strong>${{ pedido.total }}</strong>
+        {% if not pedido.para_llevar %}
+          {% if pedido.estado == 'pendiente' %}
+            <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}">Preparar</button>
+          {% elif pedido.estado == 'preparacion' %}
+            <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'listo' %}">Marcar listo</button>
+          {% elif pedido.estado == 'listo' %}
+            <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'entregado' %}">Entregar</button>
+          {% endif %}
+        {% endif %}
+      </footer>
+    </article>
+  {% empty %}
+    <p>Todavía no hay pedidos del Foodtruck.</p>
+  {% endfor %}
+</div>
