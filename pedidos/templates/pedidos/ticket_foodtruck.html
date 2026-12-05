@@ -1,60 +1,69 @@
+{% load static %}
 <!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ticket Foodtruck · Pedido {{ pedido.numero_mostrador|default:pedido.pk }}</title>
-  <style>
-    @page { margin: 2mm; }
-    body { margin: 1rem; color: #171717; background: #fff; font: 15px system-ui, sans-serif; }
-    main { width: min(100%, 72mm); margin: 0 auto; }
-    header, .nota { text-align: center; }
-    h1 { margin: 0; font-size: 1.3rem; }
-    header p, .nota { margin: .35rem 0; }
-    ul { list-style: none; margin: .6rem 0; padding: .6rem 0; border-block: 1px dashed #454545; }
-    li + li { margin-top: .45rem; }
-    li small { display: block; padding-left: 1.15rem; overflow-wrap: anywhere; }
-    .total { display: flex; justify-content: space-between; gap: .5rem; font-size: 1.15rem; }
-    .controles { margin-top: 1.2rem; display: grid; gap: .55rem; }
-    button, a { font: inherit; }
-    button { cursor: pointer; padding: .45rem; }
-    @media print {
-      body { margin: 0; font: 11pt monospace; }
-      .controles { display: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="{% static 'css/ticket_foodtruck.css' %}">
 </head>
 <body>
-  <main>
-    <header>
-      <h1>{{ restaurant_name }} · Foodtruck</h1>
-      <p><strong>Pedido {{ pedido.numero_mostrador|default:pedido.pk }}</strong></p>
-      <p>{{ pedido.fecha_creacion|date:"d/m/Y H:i" }} · {% if pedido.para_llevar %}Venta directa{% else %}Pedido online{% endif %}</p>
+  <main class="ticket-pagina">
+    <header class="ticket-cabecera">
+      <a class="ticket-volver" href="{% url 'pedidos:caja_foodtruck' %}">← Caja Foodtruck</a>
+      <h1>Ticket del pedido</h1>
     </header>
-    <ul>
-      {% for item in pedido.items.all %}
-        <li>
-          {{ item.cantidad }} × {{ item.producto.nombre|default:"Producto" }}
-          {% if item.variante_elegida %}<small>{{ item.variante_elegida }}</small>{% endif %}
-          {% if item.guarnicion_elegida %}<small>{{ item.guarnicion_elegida }}</small>{% endif %}
-          {% if item.punto_coccion_elegido %}<small>Punto: {{ item.punto_coccion_elegido }}</small>{% endif %}
-          {% if item.relleno_elegido %}<small>{{ item.relleno_elegido }}</small>{% endif %}
-          {% if item.salsa_elegida %}<small>{{ item.salsa_elegida }}</small>{% endif %}
-          {% if item.adicional_elegido %}<small>{{ item.adicional_elegido }}</small>{% endif %}
-          {% if item.hielo_elegido %}<small>{{ item.hielo_elegido }}</small>{% endif %}
-          {% if item.aviso_celiaco %}<small><strong>Atención: indicación para celíaco</strong></small>{% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-    {% if pedido.para_llevar.observaciones %}<p>{{ pedido.para_llevar.observaciones }}</p>{% endif %}
-    <div class="total"><strong>Total del pedido</strong><strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong></div>
-    <p class="nota">Ticket no fiscal</p>
-    <div class="controles">
-      <button type="button" onclick="window.print()">Imprimir en la USB del Foodtruck</button>
-      {% if not pedido.impreso_caja %}
-        <form method="post">{% csrf_token %}<button type="submit">Confirmar que salió el ticket</button></form>
-      {% endif %}
-      <a href="{% url 'pedidos:caja_foodtruck' %}">Volver a Caja Foodtruck</a>
+    <div class="ticket-distribucion">
+      <article class="ticket-papel" aria-label="Vista previa del ticket">
+        <header class="ticket-marca">
+          <img class="ticket-escudo" src="{% url 'marca:logo' %}" alt="" width="44" height="44">
+          <p>{{ restaurant_name }}</p>
+          <p>Foodtruck</p>
+        </header>
+        <div class="ticket-identidad">
+          <h2>Pedido {% if foodtruck_offline %}local {% endif %}{{ pedido.numero_mostrador|default:pedido.pk }}</h2>
+          <p>{% if pedido.para_llevar %}Venta directa{% else %}Pedido online{% endif %} · {{ pedido.fecha_creacion|date:"d/m/Y H:i" }}</p>
+        </div>
+        <ul class="ticket-items">
+          {% for item in pedido.items.all %}
+            <li>
+              <span class="ticket-cantidad">{{ item.cantidad }}×</span>
+              <div>
+                <strong>{{ item.producto.nombre|default:"Producto" }}</strong>
+                {% if item.variante_elegida %}<small>{{ item.variante_elegida }}</small>{% endif %}
+                {% if item.guarnicion_elegida %}<small>{{ item.guarnicion_elegida }}</small>{% endif %}
+                {% if item.punto_coccion_elegido %}<small>Punto: {{ item.punto_coccion_elegido }}</small>{% endif %}
+                {% if item.relleno_elegido %}<small>{{ item.relleno_elegido }}</small>{% endif %}
+                {% if item.salsa_elegida %}<small>{{ item.salsa_elegida }}</small>{% endif %}
+                {% if item.adicional_elegido %}<small>{{ item.adicional_elegido }}</small>{% endif %}
+                {% if item.hielo_elegido %}<small>{{ item.hielo_elegido }}</small>{% endif %}
+                {% if item.aviso_celiaco %}<small><strong>Atención: indicación para celíaco</strong></small>{% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if pedido.para_llevar.observaciones %}<p class="ticket-observaciones">{{ pedido.para_llevar.observaciones }}</p>{% endif %}
+        <div class="ticket-total"><span>Total del pedido</span><strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong></div>
+        <p class="ticket-nota">Ticket no fiscal</p>
+      </article>
+      <aside class="ticket-impresion" aria-labelledby="ticket-titulo-impresion">
+        <div class="ticket-impresion-cabecera">
+          <h2 id="ticket-titulo-impresion">Impresión USB</h2>
+          <span class="ticket-estado" data-impreso="{{ pedido.impreso_caja|yesno:'si,no' }}">
+            {% if pedido.impreso_caja %}Impresión confirmada{% else %}Pendiente de impresión{% endif %}
+          </span>
+        </div>
+        <p>Elegí la impresora del Foodtruck en el diálogo de impresión.</p>
+        <button class="ticket-boton ticket-boton--imprimir" type="button" onclick="window.print()">
+          {% if pedido.impreso_caja %}Reimprimir ticket{% else %}Imprimir ticket{% endif %}
+        </button>
+        {% if not pedido.impreso_caja %}
+          <form method="post">
+            {% csrf_token %}
+            <button class="ticket-boton ticket-boton--confirmar" type="submit">Confirmar que salió el ticket</button>
+          </form>
+        {% endif %}
+      </aside>
     </div>
   </main>
 </body>
