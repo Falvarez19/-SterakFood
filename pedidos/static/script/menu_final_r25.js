@@ -17,7 +17,8 @@ function start(){
    if(desc&&!desc.hidden&&desc.textContent.trim()){const p=document.createElement('p');p.textContent=desc.textContent.trim();detail.append(p);}
    if(detail.children.length)head.after(detail);
   };
-  add?.addEventListener('click',build);if(dialog.open)build();
+  const trigger=card.querySelector('.sf-r17-preview-trigger')||add;
+  trigger?.addEventListener('click',build);if(dialog.open)build();
  }
  root.querySelectorAll('.tarjeta-producto').forEach(enhance);
  // Label controls without changing the original handlers or payment validation.

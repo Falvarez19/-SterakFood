@@ -14,7 +14,7 @@
                       {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}tarjeta-con-fondo{% endif %}
                       {% if 'foodtruck' in slug_lower %}proximamente-card{% endif %}"
                style="
-                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% static 'img/fondo-buffet.png' %}');{% endif %}
+                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% if sf_bienvenida_fondo %}{% url 'marca:menu_fondo_6a' %}{% else %}{% static 'img/fondo-buffet.png' %}{% endif %}');{% endif %}
                       {% if 'foodtruck' in slug_lower %}pointer-events: none; opacity: 0.6; filter: grayscale(80%); cursor: not-allowed;{% endif %}
                "
             >

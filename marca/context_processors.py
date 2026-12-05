@@ -60,6 +60,13 @@ def marca_context(request):
     contexto = {'marca': marca, 'restaurant_name': marca['nombre'],
                 'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
                 'sf_tema_publico': publico}
+    if publico and match.url_name == 'bienvenida':
+        try:
+            contexto['sf_bienvenida_fondo'] = MarcaNegocio.objects.filter(
+                pk=1, menu_fondo_archivo__isnull=False
+            ).exclude(menu_fondo_archivo=b'').exists()
+        except (OperationalError, ProgrammingError):
+            contexto['sf_bienvenida_fondo'] = False
     if publico and match.url_name in ('inicio', 'carta_pos'):
         diseno = marca.get('menu_diseno')
         if diseno in ('sterak_20','sterak_25','sterak_30','sterak_40'):

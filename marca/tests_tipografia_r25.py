@@ -24,6 +24,11 @@ class TipografiaR25Tests(TestCase):
         self.marca.save()
         self.assertNotIn('font-family:', self.css())
 
+    def test_marca_con_tamanos_predeterminados_preserva_tipografia_del_diseno(self):
+        self.marca.menu_diseno = 'original'
+        self.marca.save()
+        self.assertNotIn('font-size:', self.css())
+
     def test_tamanos_personalizados(self):
         for field, value in [('menu_titulo_px',41),('menu_producto_px',23),('menu_descripcion_px',19),('menu_precio_px',29)]:
             setattr(self.marca, field, value)

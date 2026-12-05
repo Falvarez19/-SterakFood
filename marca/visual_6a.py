@@ -6,6 +6,7 @@ No modifica POS ni la configuración fiscal.
 from __future__ import annotations
 import io
 import re
+from django.conf import settings
 from django.db.utils import OperationalError, ProgrammingError
 from django.http import HttpResponse, HttpResponseRedirect
 from django.templatetags.static import static
@@ -225,14 +226,18 @@ def menu_tema_css(request):
     if font:
         styles.append(f'{scope}, .hero-menu-moderno {{ font-family:{font} !important; }}')
         styles.append(f'{scope} button, {scope} input, {scope} select {{ font-family:{font} !important; }}')
-    sizes = (
-        ('.hero-menu-moderno h1, .menu-principal-moderno .seccion-titulo, .menu-principal-moderno .categoria-encabezado h2', row.menu_titulo_px),
-        (f'{scope} .tarjeta-cuerpo h3, {scope} .tarjeta-producto h3', row.menu_producto_px),
-        (f'{scope} .tarjeta-producto .descripcion', row.menu_descripcion_px),
-        (f'{scope} .tarjeta-producto .precio', row.menu_precio_px),
-    )
-    for selector, px in sizes:
-        styles.append(f'{selector} {{ font-size:{int(px)}px !important; }}')
+    sizes = {
+        'menu_titulo_px': '.hero-menu-moderno h1, .menu-principal-moderno .seccion-titulo, .menu-principal-moderno .categoria-encabezado h2',
+        'menu_producto_px': f'{scope} .tarjeta-cuerpo h3, {scope} .tarjeta-producto h3',
+        'menu_descripcion_px': f'{scope} .tarjeta-producto .descripcion',
+        'menu_precio_px': f'{scope} .tarjeta-producto .precio',
+    }
+    custom_sizes = {
+        field: int(getattr(row, field)) for field in sizes
+        if row.menu_diseno != 'original' or getattr(row, field) != row._meta.get_field(field).default
+    }
+    for field, px in custom_sizes.items():
+        styles.append(f'{sizes[field]} {{ font-size:{px}px !important; }}')
     if not row.sf_has_fondo and HEX6.fullmatch(row.menu_color_fondo) and row.menu_color_fondo.upper() != '#121212':
         styles.append(f'body[data-sf-scope="publico"][data-sf-theme][data-theme] {{ background-color:{row.menu_color_fondo} !important; background-image:none !important; }}')
     if row.sf_has_fondo:
@@ -240,6 +245,7 @@ def menu_tema_css(request):
         fondo_url = reverse('marca:menu_fondo_6a')
         # El encabezado usa Fondo, no la portada ni una foto del catálogo.
         styles.append(f'#sf-r25-menu-hero {{ --sf-hero-fondo: url("{fondo_url}"); --sf-hero-sombra: {max(0.45, opacity):.2f}; }}')
+    if row.sf_has_fondo and not settings.STERAK_MENU_FONDO_SOLO_ENCABEZADO:
         # Solo se carga este CSS en inicio.html: no modifica el POS ni el panel.
         styles.append(
             'body[data-sf-scope="publico"][data-sf-theme][data-theme] { '
@@ -284,12 +290,14 @@ def menu_tema_css(request):
     generic = '.sf6a-menu .producto-card, .sf6a-menu .card-producto, .sf6a-menu .menu-card, .sf6a-menu .producto-tarjeta'
     if font:
         styles.append(f'body.sf6a-menu main, body.sf6a-menu main button {{ font-family:{font} !important; }}')
-    styles.extend([
-        f'body.sf6a-menu main h2 {{ font-size:{int(row.menu_titulo_px)}px !important; }}',
-        f'body.sf6a-menu main .producto-card h3, body.sf6a-menu main .card-producto h3, body.sf6a-menu main .menu-card h3 {{ font-size:{int(row.menu_producto_px)}px !important; }}',
-        f'body.sf6a-menu main .producto-card .descripcion, body.sf6a-menu main .card-producto .descripcion {{ font-size:{int(row.menu_descripcion_px)}px !important; }}',
-        f'body.sf6a-menu main .producto-card .precio, body.sf6a-menu main .card-producto .precio {{ font-size:{int(row.menu_precio_px)}px !important; }}',
-    ])
+    compat_sizes = {
+        'menu_titulo_px': 'body.sf6a-menu main h2',
+        'menu_producto_px': 'body.sf6a-menu main .producto-card h3, body.sf6a-menu main .card-producto h3, body.sf6a-menu main .menu-card h3',
+        'menu_descripcion_px': 'body.sf6a-menu main .producto-card .descripcion, body.sf6a-menu main .card-producto .descripcion',
+        'menu_precio_px': 'body.sf6a-menu main .producto-card .precio, body.sf6a-menu main .card-producto .precio',
+    }
+    for field, px in custom_sizes.items():
+        styles.append(f'{compat_sizes[field]} {{ font-size:{px}px !important; }}')
     if legacy_geometry:
         styles.append(f'{generic} {{ border-radius:{radius}px !important; box-shadow:{shadow} !important; overflow:hidden; }}')
         if HEX6.fullmatch(row.menu_color_boton):
@@ -331,7 +339,9 @@ def menu_tema_css(request):
         (f'{root} .tarjeta-producto .descripcion', 'menu_descripcion_px', 11, 24),
         (f'{root} .tarjeta-producto .tarjeta-pie .precio', 'menu_precio_px', 12, 36),
     ):
-        size = max(low, min(high, int(getattr(row, field))))
+        if field not in custom_sizes:
+            continue
+        size = max(low, min(high, custom_sizes[field]))
         styles.append(f'{selectors} {{ font-size:{size}px !important; }}')
     if font:
         # IDs outrank the layout rules without disabling the original Elegance font.

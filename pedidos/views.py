@@ -739,9 +739,14 @@ def panel_control(request):
             Q(tipo_pago__in=['mercadopago', 'nave'])
             & Q(estado='pendiente')
         )
+        .select_related('punto_venta')
+        .prefetch_related('items__producto')
         .order_by('-fecha_creacion')
     )
-    productos = Producto.objects.all().order_by('categoria__nombre', 'orden', 'nombre')
+    productos = (
+        Producto.objects.select_related('categoria').prefetch_related('puntos_venta')
+        .order_by('categoria__nombre', 'orden', 'nombre')
+    )
     filtro_categoria = request.GET.get('categoria')
     filtro_puesto = request.GET.get('puesto')
     if filtro_categoria:
