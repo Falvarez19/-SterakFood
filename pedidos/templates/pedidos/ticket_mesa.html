@@ -5,9 +5,9 @@
     <title>Ticket Mesa {{ pedido.numero_mesa|default:"Mostrador" }}</title>
     <style>
         /* 🔥 REGLAS ESTRICTAS PARA IMPRESORA TÉRMICA 80MM 🔥 */
-        @page {
-            size: 80mm auto;
-            margin: 0;
+        @page { 
+            size: 80mm auto; 
+            margin: 0; 
         }
         body {
             font-family: 'Courier New', Courier, monospace;
@@ -23,6 +23,7 @@
         .linea { border-bottom: 1px dashed #000; margin: 6px 0; }
         .flex-between { display: flex; justify-content: space-between; }
         h2, h3 { margin: 2px 0; font-size: 14px; font-weight: bold; }
+        
         .item-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3px;}
         .item-qty { width: 20px; font-weight: bold;}
         .item-name { flex: 1; padding-right: 5px; text-transform: uppercase;}
@@ -31,12 +32,15 @@
     </style>
 </head>
 <body onload="window.print()">
+    
     <div class="centrado">
         <h2>MESA {{ pedido.numero_mesa|default:"-" }}</h2>
         <h3>C{{ pedido.id|stringformat:"010d" }}</h3>
         <h3>{{ pedido.tipo_entrega|upper }}</h3>
     </div>
+    
     <div class="linea"></div>
+    
     <div class="flex-between">
         <span>{{ fecha }}</span>
         <span>{{ hora }}</span>
@@ -45,7 +49,9 @@
         <span>Cliente:</span>
         <span>{{ pedido.nombre_cliente|default:"-"|truncatechars:15 }}</span>
     </div>
+    
     <div class="linea"></div>
+    
     {% for item in items_ticket %}
     <div class="item-row">
         <span class="item-qty">{{ item.cantidad }}</span>
@@ -58,14 +64,20 @@
         <span class="item-price">${{ item.subtotal }}</span>
     </div>
     {% endfor %}
+    
     <div class="linea"></div>
+    
     <h2 class="centrado" style="font-size: 16px;">TOTAL ${{ pedido.total }}</h2>
+    
     <div class="linea"></div>
+
+    
     <br>
     <div class="centrado" style="font-size: 10px;">
         *** TICKET NO VALIDO COMO FACTURA ***
     </div>
     <br>
+
     <!-- Se cierra sola la pestaña tras imprimir -->
     <script>
         window.onafterprint = function() {

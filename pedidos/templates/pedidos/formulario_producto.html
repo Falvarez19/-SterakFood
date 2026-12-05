@@ -3,11 +3,11 @@
 {% block title %}{{ accion }} | Panel{% endblock %}
 
 {% block nav_acciones %}
-    <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu" class="btn-nav-ghost">← Volver al Menú</a>
+    <a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">← Volver al Tablero</a>
 {% endblock %}
 
 {% block content %}
-<div class="container dash-container producto-form-page">
+<div class="container dash-container producto-form-page sf175c3-product-page">
     <div class="producto-form-card">
         <div class="producto-form-header">
             <div>
@@ -17,7 +17,7 @@
                     <p>Guardá el producto y vas a quedar en esta misma pantalla para poder cargar el siguiente.</p>
                 {% endif %}
             </div>
-            <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu" class="producto-form-volver">← Volver al Menú</a>
+            <a href="{% url 'pedidos:panel_control' %}" class="producto-form-volver">← Menú del Dashboard</a>
         </div>
 
         {% if messages %}
@@ -40,7 +40,7 @@
 
             <div class="producto-form-grid">
                 <section class="producto-form-seccion">
-                    <h3>Datos principales</h3>
+                    <h3>Datos básicos</h3>
 
                     <label class="producto-form-campo">
                         <span>Nombre</span>
@@ -80,22 +80,13 @@
 
                     <label class="producto-form-campo">
                         <span>Imagen</span>
-                        {% if producto.imagen %}
-                            <img src="{{ producto.imagen.url }}" alt="Imagen actual" class="producto-form-imagen-actual">
-                        {% endif %}
+                        <img {% if producto.imagen %}src="{{ producto.imagen.url }}"{% else %}hidden{% endif %} alt="Vista previa del producto" class="producto-form-imagen-actual" id="sf175c3-image-preview">
                         {{ form.imagen }}
                     </label>
-
-                    <div class="producto-form-campo producto-form-campo--puestos-bajo">
-                        <span>Puntos de venta</span>
-                        <div class="producto-form-puestos">
-                            {{ form.puntos_venta }}
-                        </div>
-                    </div>
                 </section>
 
                 <section class="producto-form-seccion">
-                    <h3>Estado y venta</h3>
+                    <h3>Disponibilidad y venta</h3>
 
                     <div class="producto-form-switches">
                         <label class="producto-form-switch">
@@ -117,14 +108,21 @@
                         {% endif %}
                     </div>
 
-
+                    <fieldset class="producto-form-campo producto-form-campo--puestos">
+                        <legend>Puntos de venta</legend>
+                        <div class="producto-form-puestos sf-puestos-checks">
+                            {% for opcion in form.puntos_venta %}
+                                <label class="sf-puesto-check">{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label>
+                            {% empty %}
+                                <p>No hay puntos de venta configurados.</p>
+                            {% endfor %}
+                        </div>
+                        {{ form.puntos_venta.errors }}
+                    </fieldset>
                 </section>
 
-                <section class="producto-form-seccion producto-form-seccion--personalizacion">
-                    <div class="producto-form-seccion-titulo">
-                        <h3>Personalización</h3>
-                        <small>Opcional</small>
-                    </div>
+                <details class="producto-form-seccion producto-form-seccion--personalizacion"{% if form.errors or producto %} open{% endif %}>
+                    <summary class="producto-form-seccion-titulo"><strong>Opciones del producto</strong><small>Opcional · desplegar</small></summary>
                     <p class="producto-form-ayuda">Separá las opciones con comas. Ej: Papas, Ensalada.</p>
 
                     <label class="producto-form-campo">
@@ -155,67 +153,16 @@
                         <span>Opción de hielo</span>
                         {{ form.opcion_hielo }}
                     </label>
-                </section>
+                </details>
             </div>
 
             <div class="producto-form-footer">
-                <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu" class="producto-form-btn producto-form-btn--cancelar">Cancelar</a>
+                {% if request.GET.embed == '1' %}<button type="button" class="producto-form-btn producto-form-btn--cancelar" id="sf-r173-cerrar-producto">Cancelar</button>{% else %}<a href="{% url 'pedidos:panel_control' %}" class="producto-form-btn producto-form-btn--cancelar">Cancelar</a>{% endif %}
                 <button type="submit" class="producto-form-btn producto-form-btn--guardar">
-                    {% if producto %}💾 Guardar cambios{% else %}💾 Guardar y cargar otro{% endif %}
+                    {% if producto %}Guardar cambios{% else %}Guardar y cargar otro{% endif %}
                 </button>
             </div>
         </form>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-(function(){
-  if (window.self === window.top || new URLSearchParams(location.search).get('embed') !== '1') return;
-  document.body.classList.add('producto-embebido');
-  var form = document.querySelector('.producto-form');
-  if (!form) return;
-  var cancelar = document.querySelector('.producto-form-btn--cancelar');
-  if (cancelar) cancelar.addEventListener('click', function(event) {
-    event.preventDefault();
-    window.parent.postMessage({tipo:'sm-producto-cerrar'}, location.origin);
-  });
-  form.addEventListener('submit', async function(event){
-    event.preventDefault();
-    if (!form.reportValidity()) return;
-    var boton = form.querySelector('button[type="submit"]');
-    boton.disabled = true;
-    var texto = boton.textContent;
-    boton.textContent = 'Guardando...';
-    var aviso = document.getElementById('sm-producto-guardado-ajax');
-    if (!aviso) {
-      aviso = document.createElement('div');
-      aviso.id = 'sm-producto-guardado-ajax';
-      aviso.setAttribute('role','status');
-      aviso.className = 'producto-form-alerta';
-      form.before(aviso);
-    }
-    aviso.textContent = '';
-    try {
-      var res = await fetch(form.action || location.pathname, {method:'POST', credentials:'same-origin',
-        headers:{'X-Requested-With':'XMLHttpRequest'}, body:new FormData(form)});
-      var data = await res.json().catch(function(){return {};});
-      if (!res.ok || data.status !== 'ok') throw Error(data.mensaje || 'No se pudo guardar.');
-      aviso.className='producto-form-alerta producto-form-alerta--ok';
-      aviso.textContent='✓ Producto guardado. Podés agregar otro.';
-      if (window.parent !== window) window.parent.postMessage({tipo:'sm-producto-guardado',producto:data.producto},location.origin);
-      form.reset();
-      var nombre = form.querySelector('input[name="nombre"]');
-      if (nombre) nombre.focus({preventScroll:true});
-    } catch(err) {
-      aviso.className='producto-form-alerta producto-form-alerta--error';
-      aviso.textContent=err.message || 'Error de conexión. Reintentá.';
-    } finally {
-      boton.disabled = false;
-      boton.textContent = texto;
-    }
-  });
-})();
-</script>
 {% endblock %}

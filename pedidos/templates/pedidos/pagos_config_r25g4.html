@@ -1,0 +1,45 @@
+{% extends 'pedidos/base.html' %}{% load static %}
+{% block title %}Medios de pago{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'marca:configurar' %}{% if modal %}?sf_modal=1{% endif %}">Volver a Mi negocio</a>{% endblock %}
+{% block content %}
+<section class="sf-pagos-config sf-pagos-compactos">
+  <header class="sf-pagos-head">
+    <div><h1>Medios de pago</h1><p>Menú digital y control de mesa</p></div>
+    <a class="btn-nav-ghost" href="{% url 'marca:configurar' %}{% if modal %}?sf_modal=1{% endif %}">Volver</a>
+  </header>
+  {% if desktop %}<p class="sf-pagos-note">Las preferencias se sincronizan cuando el catálogo R25 está activo. Las credenciales se configuran exclusivamente en el servidor web.</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="formulario" value="r25g4">
+    <input type="hidden" name="ticket_configurado" value="1">
+    <div class="sf-pagos-label">Pedidos desde el menú digital</div>
+    <div class="sf-pagos-row">
+      <span class="sf-pay-logo"><img src="{% static 'img/pago_mercadopago.png' %}" alt=""></span>
+      <div><strong>Mercado Pago</strong><small>{% if desktop %}Configuración central{% elif mp_listo %}Credenciales de cobro disponibles{% else %}Integración de cobros pendiente{% endif %}</small></div>
+      <a class="sf-pagos-link" href="{% url 'pedidos:r25_integraciones' %}{% if modal %}?sf_modal=1{% endif %}#mercadopago">Configurar</a>
+      <input type="checkbox" role="switch" aria-label="Habilitar Mercado Pago en el menú digital" name="mercadopago" value="1" {% if pagos.mercadopago %}checked{% endif %}>
+    </div>
+    <div class="sf-pagos-row">
+      <span class="sf-pay-logo"><img src="{% static 'img/pago_modo.png' %}" alt=""></span>
+      <div><strong>MODO</strong><small>{% if desktop %}Configuración central{% elif modo_guardado %}Credenciales guardadas{% else %}Pendiente de vincular{% endif %} · Solo informativo</small></div>
+      <a class="sf-pagos-link" href="{% url 'pedidos:r25_integraciones' %}{% if modal %}?sf_modal=1{% endif %}#modo">Configurar</a>
+      <input type="checkbox" role="switch" aria-label="Mostrar MODO en el menú; no habilita cobros" name="mostrar_modo" value="1" {% if pagos.mostrar_modo %}checked{% endif %}>
+    </div>
+    <div class="sf-pagos-row">
+      <span class="sf-pay-logo"><img src="{% static 'img/pago_efectivo.png' %}" alt=""></span>
+      <div><strong>Efectivo</strong><small>Pago presencial o al recibir el pedido.</small></div>
+      <span></span>
+      <input type="checkbox" role="switch" aria-label="Habilitar efectivo en el menú digital" name="efectivo" value="1" {% if pagos.efectivo %}checked{% endif %}>
+    </div>
+    <div class="sf-pagos-label">Control de mesa · Ticket no fiscal</div>
+    <div class="sf-pagos-row">
+      <span class="sf-pagos-percent" aria-hidden="true">10%</span>
+      <div><strong>Descuento en efectivo</strong><small>Imprime el total normal y el total alternativo si paga en efectivo. No modifica la venta ni el descuento online.</small></div>
+      <span></span>
+      <input type="checkbox" role="switch" aria-label="Mostrar 10% de descuento en efectivo en el control de mesa" name="descuento_ticket_efectivo" value="1" {% if descuento_ticket_efectivo %}checked{% endif %}>
+    </div>
+    <p class="sf-pagos-note">MODO continúa sin cobros habilitados. Si desactivás todos los medios disponibles, el menú sigue visible pero no acepta pedidos nuevos.</p>
+    <div class="sf-pagos-footer"><button class="btn-nav-ghost" type="submit">Guardar cambios</button></div>
+  </form>
+</section>
+{% endblock %}

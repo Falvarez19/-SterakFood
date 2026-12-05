@@ -1,3 +1,4 @@
+from datetime import time
 # SISTEMA SM: modelos de datos del buffet
 from django.db import models
 # ==========================================
@@ -93,9 +94,8 @@ class Pedido(models.Model):
     def __str__(self):
         puesto = self.punto_venta.nombre if self.punto_venta else "General"
         return f"Pedido #{self.id} [{puesto}] - {self.get_estado_display()}"
-# ==========================================
-# MODELO: DETALLE PEDIDO (Cada ítem dentro del ticket)
-# ==========================================
+# Pedidos POS para llevar: metadata independiente y clave de idempotencia.
+# El Pedido existente sigue siendo la fuente de productos, importes y estados.
 class PedidoParaLlevar(models.Model):
     pedido = models.OneToOneField('Pedido', on_delete=models.CASCADE, related_name='para_llevar')
     solicitud_id = models.UUIDField(unique=True, db_index=True)
@@ -113,7 +113,6 @@ class PedidoParaLlevar(models.Model):
 # ==========================================
 # MODELO: DETALLE PEDIDO (Cada ítem dentro del ticket)
 # ==========================================
-
 class DetallePedido(models.Model):
     pedido = models.ForeignKey(Pedido, related_name='items', on_delete=models.CASCADE)
     producto = models.ForeignKey(Producto, on_delete=models.SET_NULL, null=True)
@@ -127,7 +126,8 @@ class DetallePedido(models.Model):
     salsa_elegida = models.CharField(max_length=100, blank=True, null=True)
     adicional_elegido = models.CharField(max_length=100, blank=True, null=True)
     hielo_elegido = models.CharField(max_length=100, blank=True, null=True)
-    aviso_celiaco = models.BooleanField(default=False)  # Alerta para cocina, no garantiza aptitud
+    # Atención alimentaria solicitada para ESTE plato. NO certifica que sea libre de gluten.
+    aviso_celiaco = models.BooleanField(default=False)
     def __str__(self):
         nombre = self.producto.nombre if self.producto else "Producto Eliminado"
         return f"{self.cantidad} x {nombre} (Pedido #{self.pedido.id})"
@@ -139,11 +139,13 @@ class Configuracion(models.Model):
     descuento_efectivo_activo = models.BooleanField(default=True, verbose_name="Descuento en efectivo")
     descuento_efectivo_porcentaje = models.PositiveSmallIntegerField(default=10, verbose_name="Porcentaje de descuento")
     cierre_automatico_activo = models.BooleanField(default=False, verbose_name="Cierre automático")
-    hora_cierre = models.TimeField(default='23:00', verbose_name="Hora de cierre")
+    hora_cierre = models.TimeField(default=time(23, 0), verbose_name="Hora de cierre")
     mostrar_promociones = models.BooleanField(default=True, verbose_name="Mostrar promociones")
-    mostrar_opiniones = models.BooleanField(default=True, verbose_name="Mostrar opiniones privadas")
+    mostrar_opiniones = models.BooleanField(default=True, verbose_name="Mostrar opiniones")
     mostrar_google_reviews = models.BooleanField(default=True, verbose_name="Mostrar Google Reviews")
     mostrar_bienvenida = models.BooleanField(default=False, verbose_name="Mostrar bienvenida")
+    # Paso 4A: limita solo la grilla visible. Nunca elimina cuentas de mesas.
+    numero_mesas_visibles = models.PositiveSmallIntegerField(default=100, verbose_name="Mesas visibles en Salón")
     salon_habilitado = models.BooleanField(default=True, verbose_name="Módulo Salón / Mesas")
 
     def __str__(self):
@@ -374,6 +376,11 @@ class CorteHistorialVentas(models.Model):
     cantidad_pedidos = models.PositiveIntegerField(default=0)
     total_archivado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     origen = models.CharField(max_length=40, default='panel')
+    operacion_id = models.UUIDField(null=True, blank=True, unique=True)
+    confirmado = models.BooleanField(default=True)
+    candidatos_locales = models.JSONField(null=True, blank=True, editable=False)
+    corte_remoto_id = models.PositiveBigIntegerField(null=True, blank=True)
+    cantidad_remota = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ['-fecha', '-id']
@@ -388,12 +395,20 @@ class CorteHistorialVentas(models.Model):
 class ConfiguracionImpresorasPOS(models.Model):
     nombre = models.CharField(max_length=80, default='Terminal principal')
     caja_windows = models.CharField(max_length=120, default='FACTURA_PYTHON')
-    ip_cocina = models.GenericIPAddressField(protocol='IPv4', default='192.168.200.250')
-    ip_barra = models.GenericIPAddressField(protocol='IPv4', default='192.168.200.198')
+    ip_cocina = models.GenericIPAddressField(protocol='IPv4', default='192.168.1.100')
+    ip_barra = models.GenericIPAddressField(protocol='IPv4', default='192.168.1.101')
     ancho_ticket = models.PositiveSmallIntegerField(default=32)
     token_hash = models.CharField(max_length=64, blank=True, default='')
     actualizado = models.DateTimeField(auto_now=True)
     ultima_conexion = models.DateTimeField(blank=True, null=True)
+
+    # STERAKFOOD_6F3_IMPRESORAS — rutas de impresión por sector
+    caja_modo = models.CharField(max_length=10, default='windows')
+    caja_ip = models.GenericIPAddressField(protocol='IPv4', blank=True, null=True, default=None)
+    cocina_modo = models.CharField(max_length=10, default='tcp')
+    cocina_windows = models.CharField(max_length=120, blank=True, default='')
+    barra_modo = models.CharField(max_length=10, default='tcp')
+    barra_windows = models.CharField(max_length=120, blank=True, default='')
 
     def __str__(self):
         return self.nombre
@@ -443,6 +458,13 @@ class FacturaFiscal(models.Model):
     vencimiento_cae = models.CharField(max_length=8, blank=True)
     url_qr = models.TextField(blank=True)
     observaciones = models.TextField(blank=True)
+    # 5J: información de receptor y origen inmutable asociada al CAE.
+    receptor_tipo_documento = models.PositiveSmallIntegerField(default=99)
+    receptor_numero_documento = models.CharField(max_length=20, default='0')
+    receptor_condicion_iva = models.PositiveSmallIntegerField(default=5)
+    receptor_nombre = models.CharField(max_length=150, blank=True, default='')
+    origen = models.CharField(max_length=20, choices=[('salon','Salón'),('para_llevar','Para llevar')], default='salon')
+    origen_pedido = models.ForeignKey('Pedido', on_delete=models.PROTECT, null=True, blank=True)
     impresion_confirmada = models.BooleanField(default=False, db_index=True)
     fecha_impresion = models.DateTimeField(null=True, blank=True)
     creado = models.DateTimeField(auto_now_add=True)
@@ -456,43 +478,37 @@ class FacturaFiscal(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.entorno}: B-{self.punto_venta:05d}-{(self.numero or 0):08d} {self.estado}"
+        letra = {1:'A',6:'B',11:'C'}.get(self.tipo_comprobante, str(self.tipo_comprobante))
+        return f"{self.entorno}: {letra}-{self.punto_venta:05d}-{(self.numero or 0):08d} {self.estado}"
 
 
-# UPDATE_ARCA_WEB_CONFIGURABLE_V1
-class PerfilARCAWeb(models.Model):
-    """Configuración del emisor en Render: persistente, no habilita emisión."""
-    razon_social = models.CharField(max_length=180, blank=True, default='')
-    cuit = models.CharField(max_length=11, blank=True, default='')
-    condicion_iva = models.CharField(max_length=20, default='ri')
-    punto_venta = models.PositiveIntegerField(default=0)
-    entorno = models.CharField(max_length=20, default='homologacion')
-    domicilio = models.CharField(max_length=220, blank=True, default='')
-    ingresos_brutos = models.CharField(max_length=60, blank=True, default='')
-    inicio_actividades = models.CharField(max_length=10, blank=True, default='')
-    certificado_cifrado = models.BinaryField(null=True, blank=True, editable=False)
-    cert_vencimiento = models.DateField(null=True, blank=True)
-    cert_asunto = models.CharField(max_length=250, blank=True, default='')
+class OperacionCobroSalon(models.Model):
+    """Registro idempotente de cierres de mesa (incluye cobros no fiados).
+
+    No almacena datos privados del cliente ni reemplaza al Pedido contable.
+    Evita duplicar la venta si la respuesta de Render se pierde al cobrar.
+    """
+    operacion_id = models.CharField(max_length=64, primary_key=True)
+    mesa = models.CharField(max_length=10)
+    tipo_pago = models.CharField(max_length=30)
+    firma = models.CharField(max_length=64)
+    respuesta = models.JSONField(default=dict)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Cobro idempotente de salón'
+        verbose_name_plural = 'Cobros idempotentes de salón'
+
+
+# STERAK_2026_SALON_PLANO — distribución visual, NO contiene ventas ni comandas.
+class DistribucionSalon(models.Model):
+    """Coordenadas y forma por número de mesa. La web es la autoridad del plano."""
+    id = models.BigAutoField(primary_key=True)
+    modo = models.CharField(max_length=10, choices=[('cuadros', 'Cuadros'), ('plano', 'Plano')], default='cuadros')
+    mesas = models.JSONField(default=dict)
+    version = models.PositiveBigIntegerField(default=0)
     actualizado = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = 'Perfil ARCA web (preparación, no emite)'
-
-    def __str__(self):
-        return self.razon_social or 'Perfil fiscal sin configurar'
-
-
-class EstadoImpresionSector(models.Model):
-    """Estado del agente Windows, no confirma recepción física del papel."""
-    SECTORES = [('cocina', 'Cocina'), ('barra', 'Barra'), ('caja', 'Caja')]
-    ESTADOS = [('ok', 'Enviado a la impresora'), ('error', 'Error de impresión')]
-    pedido = models.ForeignKey('Pedido', on_delete=models.CASCADE, related_name='impresion_sectores')
-    sector = models.CharField(max_length=12, choices=SECTORES)
-    estado = models.CharField(max_length=12, choices=ESTADOS)
-    detalle = models.CharField(max_length=240, blank=True, default='')
-    intentos = models.PositiveIntegerField(default=1)
-    actualizado = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        unique_together = [('pedido', 'sector')]
-        ordering = ['-actualizado']
+        verbose_name = 'Distribución visual del salón'
+        verbose_name_plural = 'Distribución visual del salón'

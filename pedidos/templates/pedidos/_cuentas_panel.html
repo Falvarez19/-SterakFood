@@ -25,10 +25,10 @@
             </div>
 
             <div id="cuentas-ajax-mensaje" role="status" aria-live="polite" class="cuentas-ajax-mensaje" hidden></div>
-            <div class="cuentas-quickbar">
+            <div class="cuentas-toolbar"><div class="cuentas-quickbar">
                 <details class="cuentas-alta-acordeon">
                     <summary class="cuentas-alta-toggle">
-                        <span><strong>＋ Nueva cuenta</strong><small>Crear una cuenta para otro cliente</small></span>
+                        <span><strong>＋ Nueva cuenta</strong></span>
                         <span class="cuentas-alta-flecha" aria-hidden="true">⌄</span>
                     </summary>
                 <form class="cuentas-form-card cuentas-form-card--simple" data-cuenta-ajax="1" action="{% url 'pedidos:crear_cuenta_corriente' %}" method="post">
@@ -94,6 +94,8 @@
                 <button id="cuentas-limpiar" class="cuentas-filtros__limpiar" type="button">Limpiar</button>
             </div>
 
+            </div>
+            <div class="cuentas-columnas" aria-hidden="true"><span>Cliente</span><span>Estado</span><span>Saldo</span><span></span></div>
             <div class="cuentas-lista">
                 {% for cuenta in cuentas_corrientes %}
                     {% include 'pedidos/_cuenta_tarjeta.html' %}

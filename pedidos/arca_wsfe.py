@@ -10,6 +10,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from xml.etree import ElementTree as ET
+from defusedxml.ElementTree import fromstring as safe_fromstring
+from defusedxml.common import DefusedXmlException
 
 import requests
 from django.conf import settings
@@ -51,8 +53,8 @@ def _xml(data):
     try:
         if len(data) > 2_000_000:
             raise ArcaError('La respuesta de ARCA es demasiado grande.')
-        return ET.fromstring(data)
-    except ET.ParseError as exc:
+        return safe_fromstring(data)
+    except (ET.ParseError, DefusedXmlException) as exc:
         raise ArcaError('ARCA respondió un XML inválido.') from exc
 
 
@@ -65,7 +67,7 @@ def _soap_post(url, action, body_element):
     try:
         response = requests.post(url, data=payload,
             headers={'Content-Type':'text/xml; charset=utf-8', 'SOAPAction':f'"{action}"'},
-            timeout=(6, 20))
+            timeout=(6, 20), allow_redirects=False)
     except requests.RequestException as exc:
         # Could have been committed upstream. Callers treat a send failure as uncertain.
         raise ArcaIncierto('Sin respuesta de ARCA. Revisar comprobante antes de reenviar.') from exc
@@ -80,6 +82,11 @@ def _soap_post(url, action, body_element):
 
 
 def _environment():
+    # STERAKFOOD_5A_BRIDGE_WSFE
+    from marca.arca_vault_5a import runtime_emision
+    _runtime_5a = runtime_emision()
+    if _runtime_5a is not None:
+        return _runtime_5a.entorno
     env = os.environ.get('ARCA_ENV', 'homologacion').strip().lower()
     if env not in URLS:
         raise ArcaError('ARCA_ENV debe ser homologacion o produccion.')
@@ -96,6 +103,10 @@ def _environment():
 
 
 def _credentials():
+    from marca.arca_vault_5a import runtime_emision
+    _runtime_5a = runtime_emision()
+    if _runtime_5a is not None:
+        return _runtime_5a.clave_privada, _runtime_5a.certificado
     raw = os.environ.get('ARCA_P12_BASE64','').strip()
     pwd = os.environ.get('ARCA_P12_PASSWORD','')
     if not raw:
@@ -115,6 +126,12 @@ def _credentials():
 
 
 def _get_token(env):
+    from marca.arca_vault_5a import runtime_emision, token_runtime_emision
+    _runtime_5a = runtime_emision()
+    if _runtime_5a is not None:
+        if _runtime_5a.entorno != env:
+            raise ArcaError('El entorno fiscal no coincide con la credencial activa.')
+        return token_runtime_emision(_runtime_5a)
     # No almacenar claves privadas ni certificados en DB o logs.
     wsaa_url, _ = URLS[env]
     cuit = os.environ.get('ARCA_CUIT','').strip()
@@ -198,7 +215,8 @@ def consultar(pv,tipo,numero):
     cae = _value(result,'CodAutorizacion')
     if not cae: return None
     return {'cae':cae,'vencimiento':_value(result,'FchVto'),'total':_value(result,'ImpTotal'),
-            'fecha':_value(result,'CbteFch'),'numero':int(numero)}
+            'fecha':_value(result,'CbteFch'),'numero':int(numero),
+            'doc_tipo':_value(result,'DocTipo'),'doc_nro':_value(result,'DocNro')}
 
 
 def emitir_factura_b(pv,numero,importe, fecha, iva_receptor=5):

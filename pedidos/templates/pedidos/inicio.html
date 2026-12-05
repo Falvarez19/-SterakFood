@@ -1,7 +1,14 @@
 {% extends 'pedidos/base.html' %}
-{% load static %}
-{% block title %}Menú {{ puesto_activo.nombre }} | Buffet Club San Martín{% endblock %}
+{% load static sf_fotos_r174 %}
+{% block title %}Menú {{ puesto_activo.nombre }} | {{ restaurant_name }}{% endblock %}
+{% block extra_css %}{% if wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=4911cfb4aa0e">{% endif %}{% endblock %}
 {% block content %}
+{% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
+<!-- STERAKFOOD_6A_PERSONALIZACION_VISUAL -->
+<link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
+{% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=r25b3">{% endif %}
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=r25l4-fondo">
+<span id="sf-menu-visual-config" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{% url 'marca:logo' %}" hidden></span>
 
     {% if welcome_modal_enabled and bienvenida_popup_urls %}
     <!-- # MODAL DE BIENVENIDA DEL MENÚ -->
@@ -19,7 +26,7 @@
             class="bienvenida-menu-modal__tarjeta"
             role="dialog"
             aria-modal="true"
-            aria-label="Bienvenida al Buffet Club San Martín"
+            aria-label="Bienvenida al {{ restaurant_name }}"
         >
             <button
                 type="button"
@@ -34,7 +41,7 @@
                 {% for imagen in bienvenida_popup_urls %}
                     <img
                         src="{{ imagen.url }}"
-                        alt="Bienvenida {{ forloop.counter }} del Buffet Club San Martín"
+                        alt="Bienvenida {{ forloop.counter }} del {{ restaurant_name }}"
                         class="bienvenida-menu-modal__imagen bienvenida-popup-slide {% if forloop.first %}is-active{% endif %}"
                     >
                 {% endfor %}
@@ -59,7 +66,7 @@
         </div>
     </div>
     {% endif %}
-    {% if not buffet_habilitado %}
+    {% if not buffet_habilitado and not carta_preview %}
     <div class="aviso-pedidos-pausados">
         ⚠️ LOS PEDIDOS POR EL CELULAR ESTÁN DESACTIVADOS POR ALTA DEMANDA
     </div>
@@ -72,19 +79,11 @@
     </div>
     {% endif %}
     <!-- # HERO -->
-    <header class="hero hero-menu-moderno sm-hero-con-fondo">
-        <img
-            class="sm-hero-foto"
-            src="{% static 'img/fondo-buffet.jpg' %}?v=sm-fondo-20261030"
-            alt=""
-            aria-hidden="true"
-            loading="eager"
-            decoding="async"
-        >
+    <header id="sf-r25-menu-hero" class="hero hero-menu-moderno">
         <div class="hero-content">
             <div class="hero-texto">
                 <span class="hero-kicker">
-                    BUFFET CLUB SAN MARTÍN
+                    {{ restaurant_name|upper }}
                 </span>
                 <h1>
                     {{ puesto_activo.nombre }}
@@ -92,16 +91,28 @@
                 <p>
                     Elegí lo que quieras. ¡Que tengas buen provecho!
                 </p>
+                {% if wifi_clientes %}
+                <a class="sf-wifi-trigger" href="{% url 'marca:wifi_publico' %}" data-wifi-open>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></svg>
+                    Conectate al Wi-Fi
+                </a>
+                {% endif %}
             </div>
             <div class="hero-logo-side">
                 <img
-                    src="{% static 'img/logo.png' %}"
-                    alt="Escudo Club San Martín"
+                    src="{% url 'marca:logo' %}"
+                    alt="Escudo {{ restaurant_name }}"
                 >
             </div>
         </div>
     </header>
-    <main class="container menu-principal-moderno">
+    {% if wifi_clientes %}
+    <dialog class="sf-wifi-dialog" id="sf-wifi-dialog" aria-labelledby="sf-wifi-titulo">
+        <div class="sf-wifi-cabecera"><h2 id="sf-wifi-titulo">Wi-Fi para clientes</h2><form method="dialog"><button class="sf-wifi-boton" type="submit" aria-label="Cerrar Wi-Fi">Cerrar</button></form></div>
+        {% include 'marca/wifi_datos.html' with wifi_modal=True %}
+    </dialog>
+    {% endif %}
+    <main id="sf-r25-menu-root" class="container menu-principal-moderno" data-r254-motion="{{ marca.menu_animaciones|yesno:'1,0' }}"{% if not marca.menu_formas_auto or marca.menu_diseno == 'original' %} data-r254-button="{{ marca.menu_boton_estilo }}"{% endif %}>
         {% regroup productos by categoria.nombre as categorias_lista %}
         {% if mostrar_promociones %}
         <!-- # PROMOCIONES -->
@@ -140,7 +151,7 @@
                             tarjeta-promo
                         "
                     >
-                        {% if producto.imagen %}
+                        {% if marca.menu_mostrar_fotos and producto.imagen %}
                         <div
                             class="
                                 tarjeta-imagen
@@ -151,13 +162,18 @@
                                 🔥 PROMO
                             </span>
                             <img
-                                src="{{ producto.imagen.url }}"
+                                src="{{ producto.imagen|foto_320 }}"
+                            srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
+                            sizes="(max-width: 768px) 148px, 320px"
                                 alt="{{ producto.nombre }}"
-                                loading="lazy"
+                                loading="lazy" decoding="async"
                             >
                         </div>
                         {% else %}
-                        <div class="sm-css-inicio-01"
+                        <div
+                            style="
+                                padding: 12px 15px 0;
+                            "
                         >
                             <span class="badge-popular">
                                 🔥 PROMO
@@ -168,13 +184,10 @@
                             <h3>
                                 {{ producto.nombre }}
                             </h3>
-                            <p class="descripcion">
-                                {{ producto.descripcion|default:""|truncatechars:60 }}
-                            </p>
+                            <p class="descripcion"{% if not producto.descripcion %} hidden{% endif %}>{{ producto.descripcion|default:""|truncatechars:60 }}</p>
                         </div>
                         <div class="tarjeta-pie">
-                            <span class="precio">
-                                ${{ producto.precio }}
+                            <span class="precio" data-precio-original="{{ producto.precio|floatformat:'2u' }}">${{ producto.precio|floatformat:"-2g" }}
                             </span>
                             <!-- # OPCIONES -->
                             <div
@@ -291,7 +304,7 @@
                 <button type="button" class="opinion-modal__cerrar" onclick="cerrarModalOpinion()">×</button>
                 <span class="categoria-kicker">QUEREMOS MEJORAR</span>
                 <h2>💬 Contanos qué pasó</h2>
-                <p class="opinion-modal__intro">Este comentario es privado y solamente lo verá el equipo del Buffet Club San Martín.</p>
+                <p class="opinion-modal__intro">Este comentario es privado y solamente lo verá el equipo del {{ restaurant_name }}.</p>
 
                 <form id="form-opinion" action="{% url 'pedidos:enviar_opinion' %}" method="POST">
                     {% csrf_token %}
@@ -396,12 +409,14 @@
             >
                 {% for producto in categoria.list %}
                 <article class="tarjeta-producto">
-                    {% if producto.imagen %}
+                    {% if marca.menu_mostrar_fotos and producto.imagen %}
                     <div class="tarjeta-imagen">
                         <img
-                            src="{{ producto.imagen.url }}"
+                            src="{{ producto.imagen|foto_320 }}"
+                            srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
+                            sizes="(max-width: 768px) 148px, 320px"
                             alt="{{ producto.nombre }}"
-                            loading="lazy"
+                            loading="lazy" decoding="async"
                         >
                     </div>
                     {% endif %}
@@ -409,13 +424,10 @@
                         <h3>
                             {{ producto.nombre }}
                         </h3>
-                        <p class="descripcion">
-                            {{ producto.descripcion|default:"" }}
-                        </p>
+                        <p class="descripcion"{% if not producto.descripcion %} hidden{% endif %}>{{ producto.descripcion|default:"" }}</p>
                     </div>
                     <div class="tarjeta-pie">
-                        <span class="precio">
-                            ${{ producto.precio }}
+                        <span class="precio" data-precio-original="{{ producto.precio|floatformat:'2u' }}">${{ producto.precio|floatformat:"-2g" }}
                         </span>
                         <!-- # OPCIONES -->
                         <div
@@ -505,3 +517,5 @@
         }
     </script>
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'script/menu_final_r25.js' %}?v=r25b4" defer></script>{% if wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=4283e3da5118" defer></script>{% endif %}{% endblock %}

@@ -1,141 +1,45 @@
 {% extends 'pedidos/base.html' %}
-{% load static %}
-{% block title %}Preparación fiscal | San Martín{% endblock %}
+{% block title %}Preparación fiscal | SterakFood{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:salon' %}">← Volver al Salón</a>{% endblock %}
 {% block content %}
-
-<section class="fiscal-ui">
-  <header class="fiscal-ui__hero">
-    <div>
-      <p class="fiscal-ui__eyebrow">FACTURACIÓN ARCA · MODO PREPARACIÓN</p>
-      <h1>Preparación fiscal del negocio</h1>
-      <p class="fiscal-ui__intro">Completá los datos del emisor y prepará la integración fiscal sin tocar la operación diaria del POS. Esta pantalla sirve para dejar todo listo antes de habilitar la emisión real.</p>
-    </div>
-    <div class="fiscal-ui__pill">No emite facturas</div>
+<section class="fiscal-prep">
+  <header class="fiscal-prep__cabecera">
+    <h1>🧾 Preparación fiscal</h1>
+    <p class="fiscal-prep__alerta"><strong>Modo preparación: NO emite facturas ni imprime comprobantes fiscales. La prueba de conexión solo consulta el estado de ARCA en homologación.</strong> Los borradores se utilizan únicamente para preparar la integración.</p>
   </header>
-
-  <div class="fiscal-ui__alert">
-    <strong>Importante:</strong> desde acá <strong>no se generan comprobantes fiscales</strong>, no se pide CAE y no se imprime ticket fiscal. La prueba de conexión solo revisa el estado técnico de ARCA en homologación.
-  </div>
-
-  {% for message in messages %}<p role="status" class="fiscal-ui__message">{{ message }}</p>{% endfor %}
-
-  <section class="fiscal-ui__quickgrid">
-    <article class="fiscal-ui__mini">
-      <h2>1. Cargá los datos</h2>
-      <p>Razón social, CUIT, IVA, domicilio y punto de venta de referencia.</p>
-    </article>
-    <article class="fiscal-ui__mini">
-      <h2>2. Probá conexión</h2>
-      <p>Podés comprobar el estado técnico de ARCA sin emitir ni autenticar.</p>
-    </article>
-    <article class="fiscal-ui__mini">
-      <h2>3. Activación futura</h2>
-      <p>Más adelante conectaremos certificado, WSFEv1 e impresión fiscal.</p>
-    </article>
+  {% for message in messages %}<p role="status" class="fiscal-prep__mensaje">{{ message }}</p>{% endfor %}
+  <section class="fiscal-prep__tarjeta">
+    <h2>Prueba de conexión ARCA — homologación</h2>
+    <p>Este botón consulta el estado técnico de WSFEv1 (FEDummy). <strong>No usa CUIT, no autentica, no solicita CAE y no genera facturas.</strong></p>
+    <form id="fiscal-probar-arca-form" method="post" action="{% url 'pedidos:fiscal_probar_conexion_arca' %}">
+      {% csrf_token %}
+      <button class="fiscal-prep__guardar" type="submit">Probar conexión con ARCA (sin emitir)</button>
+    </form>
+    <div id="fiscal-probar-arca-resultado" class="fiscal-prep__estado" role="status" aria-live="polite"></div>
+    <p class="fiscal-prep__nota">Para probar autenticación y permisos, necesitaremos un certificado de prueba propio del entorno WSASS. No sirve usar automáticamente el certificado de producción de DTMaxNet.</p>
   </section>
-
-  <div class="fiscal-ui__layout">
-    <section class="fiscal-ui__card fiscal-ui__card--main">
-      <div class="fiscal-ui__cardhead">
-        <div>
-          <h2>Datos fiscales del emisor</h2>
-          <p>Usá como referencia una factura o los datos administrativos actuales del negocio.</p>
-        </div>
-        <span class="fiscal-ui__badge">Paso principal</span>
-      </div>
-      <form method="post" class="fiscal-ui__form">
-        {% csrf_token %}
-        <label>
-          <span>Razón social</span>
-          <input name="razon_social" maxlength="180" value="{{ config_fiscal.razon_social }}" autocomplete="organization" placeholder="Ej.: Buffet Club San Martín">
-        </label>
-        <label>
-          <span>CUIT</span>
-          <input name="cuit" maxlength="13" inputmode="numeric" value="{{ config_fiscal.cuit }}" placeholder="11 dígitos, sin espacios">
-        </label>
-        <label>
-          <span>Condición frente al IVA</span>
-          <select name="condicion_iva">
-            {% for valor, etiqueta in condiciones_iva %}<option value="{{ valor }}" {% if valor == config_fiscal.condicion_iva %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
-          </select>
-        </label>
-        <label>
-          <span>Punto de venta (referencia)</span>
-          <input name="punto_venta_referencia" type="number" min="1" max="99999" value="{{ config_fiscal.punto_venta_referencia|default_if_none:'' }}" placeholder="Ej.: 5">
-        </label>
-        <label class="fiscal-ui__field--full">
-          <span>Domicilio fiscal</span>
-          <input name="domicilio_fiscal" maxlength="220" value="{{ config_fiscal.domicilio_fiscal }}" placeholder="Calle, número, ciudad">
-        </label>
-        <div class="fiscal-ui__actions fiscal-ui__field--full">
-          <button type="submit" class="fiscal-ui__button">Guardar datos</button>
-          <p>Guardar estos datos <strong>no habilita la facturación</strong>. Solo deja la configuración preparada.</p>
-        </div>
-      </form>
-    </section>
-
-    <aside class="fiscal-ui__side">
-      <section class="fiscal-ui__card">
-        <h2>Prueba de conexión ARCA</h2>
-        <p>Consulta el estado técnico de WSFEv1 (FEDummy). No usa tu CUIT, no autentica y no genera comprobantes.</p>
-        <form id="fiscal-probar-arca-form" method="post" action="{% url 'pedidos:fiscal_probar_conexion_arca' %}">
-          {% csrf_token %}
-          <button class="fiscal-ui__button fiscal-ui__button--secondary" type="submit">Probar conexión (sin emitir)</button>
-        </form>
-        <div id="fiscal-probar-arca-resultado" class="fiscal-ui__status" role="status" aria-live="polite"></div>
-      </section>
-
-      {% if sm_local_mode %}
-      <section class="fiscal-ui__card">
-        <h2>Configurar ARCA desde Windows</h2>
-        <p>Si querés preparar el certificado y los datos cifrados en esta PC, podés abrir el asistente local.</p>
-        <a class="fiscal-ui__linkbtn" href="{% url 'pedidos:arca_configurar_local' %}">🔐 Abrir configuración ARCA</a>
-      </section>
-      {% endif %}
-
-      <section class="fiscal-ui__card">
-        <h2>Qué falta para emitir de verdad</h2>
-        <ul class="fiscal-ui__checklist">
-          <li>Certificado digital válido</li>
-          <li>Conexión WSAA / WSFEv1</li>
-          <li>Punto de venta habilitado en ARCA</li>
-          <li>Pruebas de homologación</li>
-          <li>Confirmación final del propietario</li>
-        </ul>
-      </section>
-    </aside>
-  </div>
-
-  <section class="fiscal-ui__card fiscal-ui__card--table">
-    <div class="fiscal-ui__cardhead">
-      <div>
-        <h2>Borradores fiscales guardados</h2>
-        <p>Son referencias internas creadas al usar * o ** en el Salón. No tienen CAE y no equivalen a una factura emitida.</p>
-      </div>
-      <span class="fiscal-ui__badge fiscal-ui__badge--muted">Solo control interno</span>
-    </div>
-    <div class="fiscal-ui__tablewrap">
-      <table class="fiscal-ui__table">
-        <thead>
-          <tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Total estimado</th><th>Estado</th></tr>
-        </thead>
-        <tbody>
-          {% for b in borradores_fiscales %}
-          <tr>
-            <td>{{ b.fecha_creacion|date:'d/m/Y H:i' }}</td>
-            <td>{{ b.mesa }}</td>
-            <td>{{ b.mozo }}</td>
-            <td>${{ b.total_estimado }}</td>
-            <td><span class="fiscal-ui__rowtag">No emitido</span></td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="5" class="fiscal-ui__empty">Todavía no hay borradores guardados.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="fiscal-ui__footnote">Nunca cargues certificados, claves privadas ni contraseñas fiscales en GitHub o en formularios que no correspondan.</p>
+  <section class="fiscal-prep__tarjeta">
+    <h2>Datos fiscales del emisor</h2>
+    <p>Completá estos datos usando una factura de DTMaxNet. El punto de venta es solo una referencia; verificaremos su habilitación en ARCA antes de facturar.</p>
+    <form method="post" class="fiscal-prep__form">{% csrf_token %}
+      <label>Razón social <input name="razon_social" maxlength="180" value="{{ config_fiscal.razon_social }}" autocomplete="organization"></label>
+      <label>CUIT (11 números) <input name="cuit" maxlength="13" inputmode="numeric" value="{{ config_fiscal.cuit }}"></label>
+      <label>Condición frente al IVA <select name="condicion_iva">
+        {% for valor, etiqueta in condiciones_iva %}<option value="{{ valor }}" {% if valor == config_fiscal.condicion_iva %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+      </select></label>
+      <label>Punto de venta utilizado en DTMaxNet (referencia) <input name="punto_venta_referencia" type="number" min="1" max="99999" value="{{ config_fiscal.punto_venta_referencia|default_if_none:'' }}"></label>
+      <label>Domicilio fiscal <input name="domicilio_fiscal" maxlength="220" value="{{ config_fiscal.domicilio_fiscal }}"></label>
+      <button type="submit" class="fiscal-prep__guardar">Guardar datos (NO factura)</button>
+    </form>
+  </section>
+  <section class="fiscal-prep__tarjeta">
+    <h2>Borradores fiscales — sin CAE</h2>
+    <p>Al utilizar * o ** en el Salón, se guarda una copia preliminar y la mesa continúa abierta.</p>
+    <div class="fiscal-prep__tabla-wrap"><table class="fiscal-prep__tabla"><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Total estimado</th><th>Estado</th></tr></thead><tbody>
+      {% for b in borradores_fiscales %}<tr><td>{{ b.fecha_creacion|date:'d/m/Y H:i' }}</td><td>{{ b.mesa }}</td><td>{{ b.mozo }}</td><td>${{ b.total_estimado }}</td><td>NO EMITIDO</td></tr>
+      {% empty %}<tr><td colspan="5">Todavía no hay borradores.</td></tr>{% endfor %}
+    </tbody></table></div>
+    <p class="fiscal-prep__nota">Nunca cargues certificados .p12, contraseñas ni claves privadas en este formulario o en GitHub.</p>
   </section>
 </section>
 {% endblock %}

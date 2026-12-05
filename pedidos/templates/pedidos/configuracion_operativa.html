@@ -1,0 +1,121 @@
+{% extends 'pedidos/base.html' %}
+{% load static %}
+{% block title %}Configuración operativa | {{ restaurant_name }}{% endblock %}
+{% block nav_acciones %}
+  <a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">Volver al panel</a>
+{% endblock %}
+{% block extra_css %}
+{% endblock %}
+{% block content %}
+<div class="sf-op sf175c6-operacion" id="sf-operacion"
+  data-mesas-url="{% url 'pedidos:guardar_mesas_visibles' %}"
+  data-mozos-agregar="{% url 'pedidos:agregar_mozo' %}"
+  data-mozos-eliminar-patron="{% url 'pedidos:eliminar_mozo' 999999 %}">
+  <header class="sf-op__cabecera">
+    <div>
+      <span class="sf-op__kicker">STERAKFOOD · CONFIGURACIÓN</span>
+      <h1>Operación del restaurante</h1>
+      <p>Mesas y personal del restaurante.</p>
+    </div>
+    <nav class="sf-op__nav" aria-label="Accesos rápidos">
+      <a href="{% url 'pedidos:salon' %}">Ir a Salón</a>
+      <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
+    </nav>
+  </header>
+  <form class="sf-op__hidden" id="sf-op-csrf">{% csrf_token %}</form>
+  <div class="sf-op__columnas">
+    <section class="sf-op__seccion sf175c6-count" aria-labelledby="op-mesas-titulo">
+      <div class="sf-op__titulo"><h2 id="op-mesas-titulo">Mesas</h2><span>1—200</span></div>
+      <p>Elegí cuántas mesas aparecen en la grilla de Salón.</p>
+      <form id="op-mesas-form" class="sf-op__form-inline">
+        <label for="op-cantidad-mesas">Mesas visibles
+          <input id="op-cantidad-mesas" name="numero_mesas_visibles" type="number" min="1" max="200" step="1" value="{{ cantidad_mesas_visibles }}" required>
+        </label>
+        <button type="submit" class="sf-op__btn sf-op__btn--principal">Guardar</button>
+      </form>
+      <p class="sf-op__nota">No se borra ninguna cuenta al reducirlas. Las mesas anteriores fuera de la grilla siguen accesibles por <strong>Mesa rápida</strong>. Comprobá las mesas ocupadas antes de cambiar este valor.</p>
+      <p class="sf-op__respuesta" id="op-mesas-estado" aria-live="polite"></p>
+    </section>
+
+    {% if escritorio_desktop %}
+    <section class="sf-op__seccion" id="sf-cobros-pc" data-cobros-url="{% url 'pedidos:cobros_directos_pc' %}">
+      <div class="sf-op__titulo"><h2>Cobros directos en esta PC</h2><span>Online · Neon</span></div>
+      <p>Habilitá los cobros de Salón únicamente cuando Neon confirme identidad, permisos y sincronización. No permite cobros offline, parciales ni emisión fiscal.</p>
+      <p id="sf-cobros-pc-estado" class="sf-op__respuesta" aria-live="polite">Comprobando...</p>
+      <button type="button" class="sf-op__btn sf-op__btn--principal" id="sf-cobros-pc-activar">Habilitar cobros online</button>
+      <button type="button" class="sf-op__btn sf-op__btn--discreto" id="sf-cobros-pc-apagar">Deshabilitar cobros</button>
+      <p class="sf-op__nota">Los cambios se aplican al reiniciar Desktop. Render también debe tener autorizado el modo directo.</p>
+    </section>
+    {% endif %}
+
+    <section class="sf-op__seccion sf-op__seccion--layout" id="editor-salon" aria-labelledby="op-plano-titulo"
+             data-layout-url="{% url 'pedidos:salon_layout_api' %}">
+      <div class="sf-op__titulo"><h2 id="op-plano-titulo">Editor de salón</h2><span>Diseño de mesas y carta QR</span></div>
+      <p>Elegí la vista y seleccioná una mesa para cambiar su número o nombre. Guardá para aplicar al Salón.</p>
+      <div class="sf-plano-config__controles">
+        <label>Vista del Salón
+          <select id="sf-plano-modo"><option value="cuadros">Cuadros (nombres y números)</option><option value="plano">Plano visual</option></select>
+        </label>
+        <label>ID operativo (fijo)
+          <select id="sf-plano-mesa"></select>
+        </label>
+        <label>Número visible
+          <input id="sf-plano-numero-visible" type="number" min="1" max="99999" step="1" value="1">
+        </label>
+        <label>Nombre opcional
+          <input id="sf-plano-alias" type="text" maxlength="40" placeholder="Ej.: VIP / Ventana">
+        </label>
+        <label data-sf-solo-plano>Forma
+          <select id="sf-plano-forma"><option value="redonda">Redonda</option><option value="rectangular">Rectangular</option></select>
+        </label>
+        <label data-sf-solo-plano>Ancho
+          <input id="sf-plano-ancho" type="range" min="48" max="180" value="68">
+        </label>
+        <label data-sf-solo-plano>Alto
+          <input id="sf-plano-alto" type="range" min="45" max="120" value="60">
+        </label>
+        <label data-sf-solo-plano>Sillas
+          <select id="sf-plano-sillas"><option value="0">Sin sillas</option><option value="2">2 sillas</option><option value="4" selected>4 sillas</option><option value="6">6 sillas</option><option value="8">8 sillas</option><option value="10">10 sillas</option><option value="12">12 sillas</option></select>
+        </label>
+        <!-- STERAK_R16_APARIENCIA -->
+        <label hidden style="display:none!important" aria-hidden="true"><select id="sf-menu-tema"><option value="oscuro">Oscuro</option><option value="crema">Crema</option></select></label>
+        <p class="sf-r17-plan-help">El nombre reemplaza el número en la tarjeta; dejalo vacío para mostrar “Mesa” y su número visible.</p>
+      </div>
+      <div class="sf-plano-config__marco">
+        <div class="sf-plano-config__mapa" id="sf-plano-config-mapa" data-sf-modo-editor="cuadros" aria-label="Editor de mesas, nombres, formas y posiciones"></div>
+      </div>
+      <div class="sf-plano-config__acciones">
+        <button type="button" id="sf-plano-reintentar" class="sf-op__btn" hidden>Reintentar conexión</button>
+        <button type="button" id="sf-plano-agregar" class="sf-op__btn" disabled>+ Agregar mesa</button>
+        <button type="button" data-sf-solo-plano id="sf-plano-centrar" class="sf-op__btn sf-op__btn--discreto">Reacomodar posiciones</button>
+        <button type="button" id="sf-plano-guardar" class="sf-op__btn sf-op__btn--principal" disabled>Guardar distribución</button>
+      </div>
+      <p class="sf-op__respuesta" id="sf-plano-estado" aria-live="polite">Cargando distribución…</p>
+      <p class="sf-op__nota">El ID operativo no cambia. Se conservan comandas, QR, cobros e historial. Las mesas fuera de la grilla siguen accesibles por Mesa rápida.</p>
+      <p class="sf-op__nota">El diseño se comparte mediante Neon entre web y Desktop; sin conexión, Desktop usa la última copia disponible.</p>
+
+    </section>
+
+    <section class="sf-op__seccion sf175c6-staff" aria-labelledby="op-mozos-titulo">
+      <div class="sf-op__titulo"><h2 id="op-mozos-titulo">Mozos</h2><span id="op-mozos-total">{{ mozos_operativos|length }} registrados</span></div>
+      <p>El número es el identificador con el que podés seleccionarlo al abrir una mesa.</p>
+      <form id="op-mozos-form" class="sf-op__form-inline">
+        <label for="op-mozo-nombre">Nombre del mozo
+          <input type="text" id="op-mozo-nombre" name="nombre" maxlength="100" required autocomplete="off" placeholder="Ej.: Marcelo">
+        </label>
+        <button type="submit" class="sf-op__btn sf-op__btn--principal">Agregar</button>
+      </form>
+      <ul id="op-mozos-lista" class="sf-op__lista">
+        {% for mozo in mozos_operativos %}
+        <li data-mozo-id="{{ mozo.pk }}"><span><b>{{ mozo.pk }}.</b> {{ mozo.nombre }}</span><button type="button" class="sf-op__btn sf-op__btn--discreto" data-mozo-eliminar="{{ mozo.pk }}">Quitar</button></li>
+        {% endfor %}
+      </ul>
+      <p class="sf-op__nota">Quitar un mozo de la lista no cambia las ventas anteriores. Si está asignado a una mesa abierta, verificá esa mesa antes de quitarlo.</p>
+      <p class="sf-op__respuesta" id="op-mozos-estado" aria-live="polite"></p>
+    </section>
+  </div>
+
+</div>
+{% endblock %}
+{% block extra_js %}
+{% endblock %}

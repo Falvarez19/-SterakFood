@@ -33,3 +33,15 @@ class CuentasDentroDelSalonTests(TestCase):
         self.client.logout()
         res = self.client.get(reverse('pedidos:cuentas_ventana_salon'), HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertNotEqual(res.status_code, 200)
+
+    def test_diez_cuentas_compactas_con_movimientos_conservados(self):
+        from .models import CuentaCorriente, MovimientoCuentaCorriente
+        for i in range(10):
+            cuenta = CuentaCorriente.objects.create(nombre=f'Cliente prueba {i}')
+            MovimientoCuentaCorriente.objects.create(cuenta=cuenta, tipo='consumo', monto=-1000)
+        res = self.client.get(reverse('pedidos:cuentas_ventana_salon'), HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertContains(res, 'class="cuentas-columnas"')
+        self.assertContains(res, 'class="cuenta-card__summary"', count=10)
+        self.assertContains(res, 'class="cuenta-mov-form"', count=10)
+        self.assertEqual(CuentaCorriente.objects.count(),10)
+        self.assertEqual(MovimientoCuentaCorriente.objects.count(),10)

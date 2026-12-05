@@ -1,6 +1,6 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
-{% block title %}Bienvenido | Club San Martín{% endblock %}
+{% block title %}Bienvenido | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}{% endblock %}
 {% block content %}
 <div class="bienvenida-container">
@@ -14,7 +14,7 @@
                       {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}tarjeta-con-fondo{% endif %}
                       {% if 'foodtruck' in slug_lower %}proximamente-card{% endif %}"
                style="
-                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% static 'img/Buffet.jpg' %}');{% endif %}
+                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% if sf_bienvenida_fondo %}{% url 'marca:menu_fondo_6a' %}{% else %}{% static 'img/fondo-buffet.png' %}{% endif %}');{% endif %}
                       {% if 'foodtruck' in slug_lower %}pointer-events: none; opacity: 0.6; filter: grayscale(80%); cursor: not-allowed;{% endif %}
                "
             >
@@ -30,7 +30,7 @@
             </a>
             {% endwith %}
         {% empty %}
-            <p class="sm-css-bienvenida-01">No hay puestos configurados todavía.</p>
+            <p style="color: var(--texto-mutado); grid-column: 1 / -1;">No hay puestos configurados todavía.</p>
         {% endfor %}
     </div>
 </div>

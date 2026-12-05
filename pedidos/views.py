@@ -1,8 +1,9 @@
-from .seguridad_pos import requiere_rol, roles_configurados
 import secrets
+import hashlib
+import logging
+import uuid
 import unicodedata
 # SISTEMA SM: vistas, carrito, dashboard, impresión y APIs
-from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from datetime import datetime
 import json
@@ -13,7 +14,7 @@ import mercadopago
 import os
 import tarfile
 from django.db import connection, transaction
-from django.db.models import Q, Sum
+from django.db.models import Q, Sum, F
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
@@ -30,31 +31,32 @@ from .forms import ProductoForm
 from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
 from django.core.exceptions import PermissionDenied
 from django.contrib.staticfiles import finders
-from .models import CorteHistorialVentas, BorradorFiscal, ConfiguracionFiscal
+from .models import CorteHistorialVentas, BorradorFiscal, ConfiguracionFiscal, OperacionCobroSalon
 from uuid import UUID
 from django.db import IntegrityError
+from .models import RespaldoMesasLocal  # SterakFood 6D.7 - respaldo de mesas local
+from .models import DistribucionSalon  # UI salón y tema público: sin efectos en cobros
+from desktop6e.web_shared_salon_6f12d import (activo as _sf12d_activo, preparar_cobro as _sf12d_preparar, confirmar_cobro as _sf12d_confirmar, ConflictoWeb as _Sf12dConflicto)
 
 # ==========================================================================
 # CONFIGURACIÓN GLOBAL DEL SISTEMA
 # ==========================================================================
 
+def _nombre_comercial():
+    """Nombre vigente por instalación, para títulos de cobros y mensajes."""
+    from marca.context_processors import datos_marca
+    return datos_marca()['nombre']
 
 
-def _sm_instalador_pos_url():
-    """URL administrada en Render. No aceptar esquemas ni destinos inseguros."""
-    url = (os.environ.get('SM_DESKTOP_INSTALLER_URL') or '').strip()
-    if not url or len(url) > 2048 or any(ch.isspace() for ch in url):
-        return ''
+def _fiscal_5j_lista():
+    """No anunciar emisión si bóveda, tipo fiscal o activación no coinciden."""
     try:
-        parsed = urllib.parse.urlsplit(url)
-        if (parsed.scheme.lower() != 'https' or not parsed.hostname
-                or parsed.username or parsed.password):
-            return ''
-        if parsed.port not in (None, 443):
-            return ''
-    except ValueError:
-        return ''
-    return url
+        from marca.arca_vault_5a import runtime_emision
+        runtime=runtime_emision()
+        return runtime.entorno=='homologacion'
+    except Exception:
+        return False
+
 
 def obtener_configuracion():
     config, _ = Configuracion.objects.get_or_create(id=1)
@@ -203,11 +205,11 @@ def bienvenida(request):
         'buffet_habilitado': buffet_habilitado
     })
 @never_cache
-def inicio(request):
+def inicio(request, carta_preview=False):
     from time import perf_counter
-    inicio_medicion = perf_counter()
+    started = perf_counter()
     config = obtener_configuracion()
-    buffet_habilitado = pedidos_online_habilitados(config)
+    buffet_habilitado = not carta_preview and pedidos_online_habilitados(config)
     descuento_activo = descuento_efectivo_vigente(config)
     # ==========================================================
     # MOSTRADOR ACTUAL
@@ -252,7 +254,7 @@ def inicio(request):
                 'nombre'
             )
         )
-        if (
+        if not carta_preview and (
             request.session.get(
                 'puesto_carrito'
             )
@@ -300,10 +302,11 @@ def inicio(request):
         if getattr(config, 'mostrar_promociones', True)
         else Producto.objects.none()
     )
+    # Resolver las imágenes de bienvenida una sola vez y solo si se usan.
+    popup_urls = bienvenida_popup_urls() if not carta_preview and getattr(config, 'mostrar_bienvenida', False) else []
     # ==========================================================
     # RENDER
     # ==========================================================
-    popup_urls = bienvenida_popup_urls() if getattr(config, 'mostrar_bienvenida', False) else []
     response = render(
         request,
         'pedidos/inicio.html',
@@ -322,17 +325,20 @@ def inicio(request):
                 Mozo.objects.all().order_by('nombre'),
             'descuento_porcentaje': getattr(config, 'descuento_efectivo_porcentaje', 10),
             'mostrar_promociones': getattr(config, 'mostrar_promociones', True),
-            'mostrar_opiniones': getattr(config, 'mostrar_opiniones', True),
-            'mostrar_google_reviews': getattr(config, 'mostrar_google_reviews', True),
+            'carta_preview': carta_preview,
+            **({'wifi_clientes': None} if carta_preview else {}),
+            'mostrar_opiniones': not carta_preview and getattr(config, 'mostrar_opiniones', True),
+            'mostrar_google_reviews': not carta_preview and getattr(config, 'mostrar_google_reviews', True),
             'welcome_modal_enabled': bool(popup_urls),
             'bienvenida_popup_url': popup_urls[0]['url'] if popup_urls else '',
             'bienvenida_popup_urls': popup_urls,
             'salon_habilitado': getattr(config, 'salon_habilitado', True),
             'cierre_automatico_en_curso': cierre_automatico_en_curso(config),
             'google_review_url': getattr(settings, 'GOOGLE_REVIEW_URL', ''),
+            'tema_menu_publico': ((DistribucionSalon.objects.filter(pk=1).values_list('mesas', flat=True).first() or {}).get('__config__', {}).get('tema_menu', 'oscuro')),
         }
     )
-    response['Server-Timing'] = f'app;dur={(perf_counter() - inicio_medicion) * 1000:.1f}'
+    response['Server-Timing'] = f'app;dur={(perf_counter() - started) * 1000:.1f}'
     return response
 # ==========================================================================
 # MÓDULO 2: LÓGICA INTERNA DEL CARRITO DE COMPRAS (SESIONES)
@@ -346,6 +352,8 @@ def obtener_carrito_seguro(request):
         request.session.modified = True
     return carrito
 def agregar_al_carrito(request, producto_id):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     config = Configuracion.objects.first()
     if config and not config.buffet_habilitado:
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están desactivados temporalmente.'})
@@ -358,21 +366,25 @@ def agregar_al_carrito(request, producto_id):
     adicional = request.GET.get('adicional', '')
     hielo = request.GET.get('hielo', '')
     puesto_actual = request.GET.get('puesto')
+    from .pagos_seguros_r23 import validar_linea
+    try:
+        validar_linea(producto, {'cantidad':1, 'variante':variante, 'guarnicion':guarnicion,
+            'punto':punto, 'relleno':relleno, 'salsa':salsa, 'adicional':adicional, 'hielo':hielo}, puesto_actual)
+    except (ValueError, InvalidOperation):
+        return JsonResponse({'status':'error','mensaje':'Producto u opciones inválidas.'}, status=400)
     carrito = obtener_carrito_seguro(request)
     puestos_producto = producto.puntos_venta.values_list('slug', flat=True)
     if puesto_actual and puesto_actual not in puestos_producto:
         carrito = {}
-    llave_str = str(producto_id)
-    if variante: llave_str += f"_{variante}"
-    if guarnicion: llave_str += f"_{guarnicion}"
-    if punto: llave_str += f"_{punto}"
-    if relleno: llave_str += f"_{relleno}"
-    if salsa: llave_str += f"_{salsa}"
-    if adicional: llave_str += f"_{adicional}"
-    if hielo: llave_str += f"_{hielo}"
+    llave_str = hashlib.sha256(json.dumps([producto_id, variante, guarnicion, punto, relleno,
+                            salsa, adicional, hielo], ensure_ascii=False).encode('utf-8')).hexdigest()
     if llave_str in carrito:
+        if carrito[llave_str]['cantidad'] >= 99:
+            return JsonResponse({'status':'error','mensaje':'Cantidad máxima alcanzada.'}, status=400)
         carrito[llave_str]['cantidad'] += 1
     else:
+        if len(carrito) >= 50:
+            return JsonResponse({'status':'error','mensaje':'Máximo de 50 líneas por pedido.'}, status=400)
         carrito[llave_str] = {
             'producto_id': producto_id,
             'cantidad': 1,
@@ -392,36 +404,23 @@ def ver_carrito(request):
     carrito = obtener_carrito_seguro(request)
     items = []
     total_general = 0
-    # Una consulta por lote; se conserva el cálculo original de precios y extras.
+    # Una consulta de productos para todo el carrito; la validación de precio,
+    # disponibilidad, mostrador y opciones permanece por cada línea.
+    from .pagos_seguros_r23 import validar_linea
     ids = set()
     for data in carrito.values():
         try:
             pk = int(data['producto_id'])
             if 0 < pk < 2**63:
                 ids.add(pk)
-        except (KeyError, TypeError, ValueError, OverflowError):
+        except (KeyError, ValueError, TypeError, OverflowError):
             continue
-    productos = Producto.objects.in_bulk(ids)
+    productos = Producto.objects.select_related('categoria').in_bulk(ids)
     for llave, data in carrito.items():
         try:
-            prod = productos.get(int(data['producto_id']))
-            if prod is None:
-                continue
-            precio_base = float(prod.precio)
-            total_extras = 0
-            opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
-            for clave in opciones_elegidas:
-                texto_opcion = data.get(clave, '')
-                if texto_opcion:
-                    if "(+" in texto_opcion:
-                        precios_pos = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
-                        for p in precios_pos:
-                            total_extras += float(p)
-                    if "(-" in texto_opcion:
-                        precios_neg = re.findall(r'\(\-(\d+(?:\.\d+)?)\)', texto_opcion)
-                        for n in precios_neg:
-                            total_extras -= float(n)
-            precio_final = precio_base + total_extras
+            prod = productos[int(data['producto_id'])]
+            _, _, precio_decimal = validar_linea(prod, data, request.session.get('puesto_carrito'))
+            precio_final = float(precio_decimal)
             sub = precio_final * data['cantidad']
             total_general += sub
             nombre_completo = prod.nombre
@@ -441,18 +440,24 @@ def ver_carrito(request):
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
             })
-        except (Producto.DoesNotExist, KeyError, TypeError, ValueError, OverflowError):
+        except (Producto.DoesNotExist, ValueError, TypeError, InvalidOperation, KeyError, OverflowError):
             pass
     return JsonResponse({'items': items, 'total_general': total_general})
 def sumar_carrito(request, llave):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
+        if carrito[llave]['cantidad'] >= 99:
+            return JsonResponse({'status':'error','mensaje':'Cantidad máxima alcanzada.'}, status=400)
         carrito[llave]['cantidad'] += 1
         request.session['carrito'] = carrito
         request.session.modified = True
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def restar_del_carrito(request, llave):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
         if carrito[llave]['cantidad'] > 1:
@@ -464,6 +469,8 @@ def restar_del_carrito(request, llave):
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def eliminar_del_carrito(request, llave):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
         del carrito[llave]
@@ -472,6 +479,8 @@ def eliminar_del_carrito(request, llave):
     total_items = sum(item['cantidad'] for item in carrito.values()) if carrito else 0
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def limpiar_carrito(request):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if 'carrito' in request.session:
         del request.session['carrito']
         request.session.modified = True
@@ -481,63 +490,92 @@ def limpiar_carrito(request):
 # ==========================================================================
 
 def procesar_pedido(request):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     config = obtener_configuracion()
     if not pedidos_online_habilitados(config):
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
     carrito = obtener_carrito_seguro(request)
     if not carrito: return JsonResponse({'status': 'error', 'mensaje': 'El carrito está vacío'})
-    nombre = request.POST.get('nombre_cliente', '')
-    telefono = request.POST.get('telefono_cliente', '')
+    from .pagos_seguros_r23 import validar_linea, MAX_TOTAL
+    nombre = request.POST.get('nombre_cliente', '').strip()
+    telefono = request.POST.get('telefono_cliente', '').strip()
     pago = request.POST.get('tipo_pago', 'mercadopago')
-    if pago == 'mercadopago' and not os.environ.get('MP_ACCESS_TOKEN'):
-        return JsonResponse({'status': 'error', 'mensaje': 'Mercado Pago no está configurado en el servidor.'}, status=503)
     tipo_entrega = request.POST.get('tipo_entrega', 'mostrador')
-    numero_mesa = request.POST.get('numero_mesa', '')
+    numero_mesa = request.POST.get('numero_mesa', '').strip()
+    if (len(nombre) > 100 or len(telefono) > 20 or pago not in ('efectivo','mercadopago','nave')
+            or tipo_entrega not in ('mostrador','mesa','para_llevar','domicilio') or len(numero_mesa) > 10):
+        return JsonResponse({'status':'error','mensaje':'Datos de pedido inválidos.'}, status=400)
+    if tipo_entrega == 'mesa' and (not numero_mesa.isascii() or not numero_mesa.isdecimal() or not 1 <= int(numero_mesa) <= 200):
+        return JsonResponse({'status':'error','mensaje':'Número de mesa inválido.'}, status=400)
+    # R25G3_ENTREGAS - validate only delivery here, preserve legacy clients.
+    info_entrega = None
+    if tipo_entrega == 'domicilio':
+        from entregas_r25.service import validate, phone_key, clean
+        try:
+            nombre = clean(nombre, 100, True)
+            telefono = phone_key(telefono)
+            info_entrega = validate(request.POST, 'domicilio', public=True)
+        except ValueError as exc:
+            return JsonResponse({'status':'error','mensaje':str(exc)}, status=400)
+    # R25G4_PAGOS: only new public orders; current settings on the server.
+    from entregas_r25.pagos import preferencias
+    if pago in ('mercadopago','efectivo') and not getattr(preferencias(),pago):
+        return JsonResponse({'status':'error','mensaje':'Este medio de pago no está disponible. Recargá el menú y elegí otro.'}, status=409)
+    if pago == 'nave':
+        return JsonResponse({'status':'error','mensaje':'Nave todavía no está habilitado para pagos online.'}, status=503)
+    # R25G6B_MP: resolve once before creating a new order.
+    from entregas_r25.mp_credenciales import credenciales_checkout
+    mp_cred = credenciales_checkout() if pago == 'mercadopago' else None
+    if pago == 'mercadopago' and mp_cred is None:
+        return JsonResponse({'status':'error','mensaje':'Mercado Pago online no está configurado de forma segura.'}, status=503)
     puesto_slug = request.session.get('puesto_carrito')
-    punto_venta = PuntoVenta.objects.filter(slug=puesto_slug).first() if puesto_slug else None
-    estado_inicial = 'pendiente'
-    pedido = Pedido.objects.create(
-        estado=estado_inicial, total=0, nombre_cliente=nombre, telefono_cliente=telefono,
-        tipo_entrega=tipo_entrega, numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta
-    )
-    total_pedido = 0
-    for llave, data in carrito.items():
-        prod = get_object_or_404(Producto, id=int(data['producto_id']))
-        total_extras = 0
-        opciones_elegidas = ['variante', 'guarnicion', 'punto', 'relleno', 'salsa', 'adicional', 'hielo']
-        for clave in opciones_elegidas:
-            texto_opcion = data.get(clave, '')
-            if texto_opcion:
-                if "(+" in texto_opcion:
-                    precios_pos = re.findall(r'\(\+(\d+(?:\.\d+)?)\)', texto_opcion)
-                    for p in precios_pos:
-                        total_extras += float(p)
-                if "(-" in texto_opcion:
-                    precios_neg = re.findall(r'\(\-(\d+(?:\.\d+)?)\)', texto_opcion)
-                    for n in precios_neg:
-                        total_extras -= float(n)
-        precio_final_item = float(prod.precio) + total_extras
-        total_pedido += precio_final_item * data['cantidad']
-        DetallePedido.objects.create(
-            pedido=pedido, producto=prod, cantidad=data['cantidad'], precio_unitario=precio_final_item,
-            variante_elegida=data.get('variante', ''), guarnicion_elegida=data.get('guarnicion', ''),
-            punto_coccion_elegido=data.get('punto', ''), relleno_elegido=data.get('relleno', ''),
-            salsa_elegida=data.get('salsa', ''), adicional_elegido=data.get('adicional', ''),
-            hielo_elegido=data.get('hielo', '')
-        )
-    # Descuento en efectivo configurable desde el panel.
-    if pago == 'efectivo' and descuento_efectivo_vigente(config):
-        porcentaje = float(getattr(config, 'descuento_efectivo_porcentaje', 10) or 0)
-        total_pedido = float(total_pedido) * (1 - (porcentaje / 100))
-    pedido.total = total_pedido
-    pedido.save()
+    punto_venta = PuntoVenta.objects.filter(slug=puesto_slug, abierto=True).first() if puesto_slug else None
+    if puesto_slug and not punto_venta:
+        return JsonResponse({'status':'error','mensaje':'El mostrador está cerrado.'}, status=409)
+    if not 1 <= len(carrito) <= 50:
+        return JsonResponse({'status':'error','mensaje':'Cantidad de productos inválida.'}, status=400)
+    try:
+        with transaction.atomic():
+            filas = []
+            total = Decimal('0.00')
+            for datos in carrito.values():
+                producto = Producto.objects.select_related('categoria').get(pk=int(datos['producto_id']))
+                cantidad, campos, precio = validar_linea(producto, datos, puesto_slug)
+                filas.append((producto, cantidad, campos, precio))
+                total += precio * cantidad
+            if pago == 'efectivo' and descuento_efectivo_vigente(config):
+                porcentaje = Decimal(str(getattr(config, 'descuento_efectivo_porcentaje', 10) or 0))
+                if not porcentaje.is_finite() or not 0 <= porcentaje < 100:
+                    raise ValueError
+                total = (total * (1 - porcentaje / 100)).quantize(Decimal('.01'))
+            if info_entrega:
+                total += info_entrega['envio']
+            if not 0 < total <= MAX_TOTAL:
+                raise ValueError
+            pedido = Pedido.objects.create(estado='pendiente', total=total,
+                nombre_cliente=nombre, telefono_cliente=telefono, tipo_entrega=tipo_entrega,
+                numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta)
+            if info_entrega:
+                from entregas_r25.service import save_order
+                save_order(pedido, info_entrega, remember=False)
+            DetallePedido.objects.bulk_create([
+                DetallePedido(pedido=pedido, producto=prod, cantidad=cant,
+                              precio_unitario=precio, **campos)
+                for prod, cant, campos, precio in filas])
+    except (Producto.DoesNotExist, ValueError, TypeError, KeyError, InvalidOperation):
+        return JsonResponse({'status':'error','mensaje':'El menú cambió o el carrito contiene datos inválidos. Revisá el pedido.'}, status=400)
+    # Preserve access in this customer's session, not via a guessable ID.
+    ids = list(request.session.get('pedidos_propios_r23', []))[-99:]
+    ids.append(pedido.pk)
+    request.session['pedidos_propios_r23'] = ids
     request.session['carrito'] = {}
     request.session.modified = True
     mp_id = None
     nave_url = None
     if pago == 'mercadopago':
         try:
-            sdk = mercadopago.SDK(os.environ["MP_ACCESS_TOKEN"])
+            sdk = mercadopago.SDK(mp_cred.access)
             host = request.get_host()
             preference_data = {
                 "items": [{"title": f"Pedido #{pedido.id}", "quantity": 1, "unit_price": float(pedido.total)}],
@@ -551,32 +589,8 @@ def procesar_pedido(request):
             }
             res = sdk.preference().create(preference_data)
             mp_id = res.get("response", {}).get("id")
-        except Exception as e: print(f"Error MP: {e}")
-    elif pago == 'nave':
-        try:
-            host = request.get_host()
-            TOKEN_NAVE = "TU_TOKEN_SECRETO_DE_NAVE_ACA"
-            headers = {
-                "Authorization": f"Bearer {TOKEN_NAVE}",
-                "Content-Type": "application/json"
-            }
-            payload = {
-                "external_reference": str(pedido.id),
-                "title": f"Buffet SM - Pedido #{pedido.id}",
-                "total_amount": float(pedido.total),
-                "currency": "ARS",
-                "webhook_url": f"https://{host}/webhook-nave/",
-                "success_url": f"https://{host}/exito-nave/{pedido.id}/"
-            }
-            url_api_nave = "https://api.nave.mobi/v1/checkout"
-            res_nave = requests.post(url_api_nave, json=payload, headers=headers, timeout=10)
-            if res_nave.status_code in [200, 201]:
-                datos_nave = res_nave.json()
-                nave_url = datos_nave.get("checkout_url")
-            else:
-                print(f"Error en API Nave: {res_nave.text}")
-        except Exception as e:
-            print(f"Error de conexión con Nave: {e}")
+        except Exception:
+            logging.getLogger(__name__).warning("Mercado Pago: no se pudo crear la preferencia")
     return JsonResponse({
         'status': 'ok',
         'pedido_id': pedido.id,
@@ -585,49 +599,32 @@ def procesar_pedido(request):
     })
 @csrf_exempt
 def webhook_mercadopago(request):
-    if request.method == 'POST':
-        try:
-            data = json.loads(request.body)
-            if data.get("action") == "payment.created" or data.get("type") == "payment":
-                payment_id = data.get("data", {}).get("id")
-                token_mp = os.environ.get("MP_ACCESS_TOKEN", "")
-                if not token_mp:
-                    return JsonResponse({'error': 'Mercado Pago no configurado'}, status=503)
-                headers = {"Authorization": f"Bearer {token_mp}"}
-                mp_response = requests.get(f"https://api.mercadopago.com/v1/payments/{payment_id}", headers=headers)
-                pago_info = mp_response.json()
-                if pago_info.get("status") == "approved":
-                    pedido_id = pago_info.get("external_reference")
-                    pedido = Pedido.objects.get(id=pedido_id)
-                    if pedido.estado == 'pendiente':
-                        pedido.estado = 'preparacion'
-                        pedido.mercado_pago_id = str(payment_id)
-                        pedido.save()
-            return JsonResponse({"status": "ok"}, status=200)
-        except Exception as e: return JsonResponse({"error": str(e)}, status=500)
-    return JsonResponse({"error": "Método no permitido"}, status=405)
+    from .pagos_seguros_r23 import webhook
+    return webhook(request)
+
+
+def _pedido_visible(request, pedido_id):
+    if not request.session.get('dashboard_auth') and pedido_id not in request.session.get('pedidos_propios_r23', []):
+        raise Http404('Pedido no disponible.')
+    return get_object_or_404(Pedido, id=pedido_id)
+
+
 def pago_exitoso(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    pedido = _pedido_visible(request, pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 @csrf_exempt
 def webhook_nave(request):
     if request.method == 'POST':
-        return JsonResponse({"status": "ok"}, status=200)
+        return JsonResponse({'error':'Integración no habilitada'}, status=503)
     return JsonResponse({"error": "Método no permitido"}, status=405)
 def pago_exitoso_nave(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    pedido = _pedido_visible(request, pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 # ==========================================================================
 # MÓDULO 4: PANEL DE CONTROL DE ADMINISTRACIÓN
 # ==========================================================================
 
 def login_dashboard(request):
-    import time
-    fallos=int(request.session.get('sm_login_fallos') or 0)
-    bloqueo=float(request.session.get('sm_login_bloqueo') or 0)
-    if bloqueo > time.time():
-        messages.error(request, 'Demasiados intentos. Intentá de nuevo en unos minutos.')
-        return render(request, 'pedidos/login_dashboard.html', status=429)
     # La entrada desde el icono del escritorio debe seguir al Salon despues del PIN.
     # Solo aceptar una ruta interna fija, sin redirecciones abiertas.
     destino = request.GET.get('next') or request.POST.get('next')
@@ -635,23 +632,13 @@ def login_dashboard(request):
     if request.session.get('dashboard_auth'):
         return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
     if request.method == 'POST':
-        from .seguridad_pos import rol_de_pin
-        rol = rol_de_pin(request.POST.get('pin'))
-        if rol:
+        if settings.PANEL_PIN and secrets.compare_digest(str(request.POST.get('pin', '')).encode('utf-8'), settings.PANEL_PIN.encode('utf-8')):
             request.session.cycle_key()
-            request.session.pop('sm_login_fallos', None)
-            request.session.pop('sm_login_bloqueo', None)
             request.session['dashboard_auth'] = True
-            request.session['sm_rol_pos'] = rol
             request.session.set_expiry(0)
             return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
         else:
-            fallos+=1
-            request.session['sm_login_fallos']=fallos
-            if fallos>=5:
-                request.session['sm_login_bloqueo']=time.time()+300
-                request.session['sm_login_fallos']=0
-            messages.error(request, 'PIN incorrecto. Acceso denegado.')
+            messages.error(request, "PIN incorrecto. Acceso denegado.")
     return render(request, 'pedidos/login_dashboard.html', {'destino_salon': destino_salon})
 
 
@@ -714,7 +701,30 @@ def _preparar_cuentas_corrientes():
 
     return cuentas, total_deuda, total_favor
 
-from .impresoras_views import _url_agente_publicada
+@never_cache
+def panel_menu_ventana(request):
+    """Editor de catálogo sin cargar pedidos, ventas ni cuentas."""
+    if not request.session.get('dashboard_auth'):
+        return HttpResponse('Sesión vencida. Volvé al panel e iniciá sesión.', status=403)
+    if request.method != 'GET':
+        return HttpResponse(status=405)
+    catalogo = request.GET.get('catalogo', 'todos')
+    if catalogo not in ('todos', 'publico', 'salon'):
+        catalogo = 'todos'
+    productos = Producto.objects.select_related('categoria').prefetch_related('puntos_venta')
+    if catalogo == 'salon':
+        productos = productos.filter(categoria__nombre='Salon')
+    elif catalogo == 'publico':
+        productos = productos.exclude(categoria__nombre='Salon')
+    return render(request, 'pedidos/menu_admin_ventana.html', {
+        'productos': productos.order_by('categoria__nombre', 'orden', 'nombre'),
+        'puestos': PuntoVenta.objects.all(),
+        'categorias': Categoria.objects.all(),
+        'catalogo': catalogo,
+        'opciones_catalogo': [('todos','Todos'), ('publico','Menú público'), ('salon','Solo Salón')],
+        'modo_precios': request.GET.get('modo') == 'precios',
+    })
+
 
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
@@ -729,9 +739,14 @@ def panel_control(request):
             Q(tipo_pago__in=['mercadopago', 'nave'])
             & Q(estado='pendiente')
         )
+        .select_related('punto_venta')
+        .prefetch_related('items__producto')
         .order_by('-fecha_creacion')
     )
-    productos = Producto.objects.all().order_by('categoria__nombre', 'orden', 'nombre')
+    productos = (
+        Producto.objects.select_related('categoria').prefetch_related('puntos_venta')
+        .order_by('categoria__nombre', 'orden', 'nombre')
+    )
     filtro_categoria = request.GET.get('categoria')
     filtro_puesto = request.GET.get('puesto')
     if filtro_categoria:
@@ -752,7 +767,8 @@ def panel_control(request):
 
     ventas_hoy_total = (
         pedidos_hoy
-        .filter(estado__in=['listo', 'entregado'])
+        .filter(Q(estado__in=['listo', 'entregado']) | Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
+        .exclude(tipo_pago='pendiente_para_llevar')
         .aggregate(total=Sum('total'))
         .get('total')
         or 0
@@ -779,37 +795,37 @@ def panel_control(request):
         'cuentas_total_favor': cuentas_total_favor,
         'mozos': Mozo.objects.all().order_by('nombre'),
         'configuracion': config,
+        'sm_local_mode': bool(getattr(settings, 'SM_LOCAL_MODE', False)),
         'salon_habilitado': getattr(config, 'salon_habilitado', True),
         'welcome_image_available': bienvenida_disponible(),
         'welcome_image_url': bienvenida_popup_url(),
         'welcome_images': bienvenida_popup_urls(),
-        'sm_instalador_pos_url': _sm_instalador_pos_url(),
         'ventas_hoy_total': ventas_hoy_total,
         'pedidos_pendientes_count': pedidos_pendientes_count,
         'pedidos_preparacion_count': pedidos_preparacion_count,
         'pedidos_listos_count': pedidos_listos_count,
         'productos_activos_count': productos_activos_count,
         'productos_pausados_count': productos_pausados_count,
-        'sm_rol_pos': request.session.get('sm_rol_pos', 'propietario'),
-        'sm_roles_configurados': roles_configurados(),
-        'sm_impresion_legado_activa': os.environ.get('SM_LEGACY_PRINT_API', '1').strip().lower() in ('1','true','yes'),
-        'agente_impresion_web_disponible': (
-            bool(_url_agente_publicada()) or (Path(settings.BASE_DIR) / 'pedidos' / 'static' / 'descargas' / 'AgenteImpresionWeb-Setup.exe').is_file()
-        ),
     })
 
 
 def cuentas_ventana_salon(request):
-    """Cuentas corrientes como fragmento HTML dentro del Salón, sin iframe."""
+    """Cuentas corrientes embebidas en ventana de Salon: no carga el dashboard completo."""
     if not request.session.get('dashboard_auth'):
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({'status': 'error', 'mensaje': 'La sesión venció.'}, status=403)
         return redirect('pedidos:login_dashboard')
-    cuentas, deuda, favor = _preparar_cuentas_corrientes()
-    return render(request, 'pedidos/_cuentas_panel.html', {
-        'cuentas_corrientes': cuentas, 'cuentas_total_deuda': deuda,
-        'cuentas_total_favor': favor,
-    })
+    cuentas, total_deuda, total_favor = _preparar_cuentas_corrientes()
+    context = {
+        'cuentas_corrientes': cuentas,
+        'cuentas_total_deuda': total_deuda,
+        'cuentas_total_favor': total_favor,
+    }
+    # La ventana del Salón solicita solo el fragmento; no usar iframes
+    # (XFrameOptionsMiddleware de Django bloquea su renderizado).
+    template = ('pedidos/_cuentas_panel.html'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                else 'pedidos/cuentas_ventana.html')
+    return render(request, template, context)
+
 
 def crear_cuenta_corriente(request):
     sin_acceso = _acceso_cuentas(request)
@@ -892,7 +908,6 @@ def agregar_movimiento_cuenta(request, cuenta_id):
 
 
 
-@requiere_rol('propietario', 'administrador')
 def eliminar_movimiento_cuenta(request, movimiento_id):
     sin_acceso = _acceso_cuentas(request)
     if sin_acceso is not None:
@@ -910,7 +925,6 @@ def eliminar_movimiento_cuenta(request, movimiento_id):
 
 
 
-@requiere_rol('propietario', 'administrador')
 def eliminar_cuenta_corriente(request, cuenta_id):
     sin_acceso = _acceso_cuentas(request)
     if sin_acceso is not None:
@@ -925,8 +939,11 @@ def eliminar_cuenta_corriente(request, cuenta_id):
 
 
 
-@requiere_rol('propietario', 'administrador')
 def agregar_producto(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method not in ('GET','POST'):
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     # La categoría Salon siempre debe existir para los productos internos del POS.
     Categoria.objects.get_or_create(nombre='Salon')
 
@@ -955,6 +972,8 @@ def agregar_producto(request):
 
             # Después de guardar vuelve al mismo formulario vacío.
             # Esto agiliza la carga de varios productos seguidos.
+            if request.GET.get('embed') == '1':
+                return redirect(reverse('pedidos:agregar_producto') + '?embed=1')
             return redirect('pedidos:agregar_producto')
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             errores = [f'{campo}: {msg}' for campo, mensajes in form.errors.items() for msg in mensajes]
@@ -968,8 +987,11 @@ def agregar_producto(request):
     })
 
 
-@requiere_rol('propietario', 'administrador')
 def editar_producto(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method not in ('GET','POST'):
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     Categoria.objects.get_or_create(nombre='Salon')
     producto = get_object_or_404(Producto, id=producto_id)
     if request.method == 'POST':
@@ -997,42 +1019,71 @@ def editar_producto(request, producto_id):
     })
 
 
-@requiere_rol('propietario', 'administrador')
 def eliminar_producto(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     get_object_or_404(Producto, id=producto_id).delete()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok'})
     return redirect('pedidos:panel_control')
-@requiere_rol('propietario', 'administrador')
 def editar_precio(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if request.method == 'POST':
         prod = get_object_or_404(Producto, id=producto_id)
         precio_limpio = request.POST.get('precio', '').replace(',', '.')
-        prod.precio = precio_limpio
-        prod.save()
+        try:
+            valor = Decimal(precio_limpio)
+            if not valor.is_finite() or not Decimal('0') <= valor <= Decimal('99999999.99') or valor != valor.quantize(Decimal('.01')):
+                raise ValueError
+        except (InvalidOperation, ValueError):
+            return JsonResponse({'status':'error','mensaje':'Precio inválido'}, status=400)
+        prod.precio = valor
+        prod.save(update_fields=['precio'])
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             return JsonResponse({'status': 'ok'})
     return redirect('pedidos:panel_control')
-@requiere_rol('propietario', 'administrador')
 def cambiar_estado_puesto(request, puesto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     puesto = get_object_or_404(PuntoVenta, id=puesto_id)
     puesto.abierto = not puesto.abierto
     puesto.save()
     return JsonResponse({'esta_abierto': puesto.abierto})
-@requiere_rol('propietario', 'administrador')
 def cambiar_disponibilidad(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     prod = get_object_or_404(Producto, id=producto_id)
     prod.disponible = not prod.disponible
     prod.save()
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'disponible': prod.disponible})
     return redirect('pedidos:panel_control')
-@requiere_rol('propietario', 'administrador')
 def eliminar_pedido(request, pedido_id):
-    get_object_or_404(Pedido, id=pedido_id).delete()
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    pedido = get_object_or_404(Pedido, id=pedido_id)
+    if pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
+        return JsonResponse({'status':'error','mensaje':'No se elimina una venta o pedido procesado'}, status=409)
+    pedido.delete()
     return redirect('pedidos:panel_control')
-@requiere_rol('propietario', 'administrador')
 def eliminar_item_pedido(request, item_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     item = get_object_or_404(DetallePedido, id=item_id)
     pedido = item.pedido
+    if pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
+        return JsonResponse({'status':'error','mensaje':'No se modifica una venta o pedido procesado'}, status=409)
     item.delete()
     nuevo_total = sum((i.cantidad * i.precio_unitario) for i in pedido.items.all())
     if nuevo_total == 0: pedido.delete()
@@ -1040,12 +1091,25 @@ def eliminar_item_pedido(request, item_id):
         pedido.total = nuevo_total
         pedido.save()
     return redirect('pedidos:panel_control')
-@requiere_rol('propietario', 'administrador')
 def actualizar_producto_puestos(request, producto_id):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if request.method == 'POST': get_object_or_404(Producto, id=producto_id).puntos_venta.set(request.POST.getlist('puestos'))
     return redirect('pedidos:panel_control')
 def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     pedido = get_object_or_404(Pedido, id=pedido_id)
+    if nuevo_estado not in ('pendiente','preparacion','listo','entregado','cancelado'):
+        return JsonResponse({'status':'error','mensaje':'Estado inválido'}, status=400)
+    if pedido.archivado_ventas or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
+        return JsonResponse({'status':'error','mensaje':'Venta cerrada protegida'}, status=409)
+    if pedido.tipo_pago in ('mercadopago','nave') and pedido.estado == 'pendiente' and not pedido.mercado_pago_id and nuevo_estado not in ('pendiente','cancelado'):
+        return JsonResponse({'status':'error','mensaje':'Pago pendiente de confirmación'}, status=409)
     pedido.estado = nuevo_estado
     if nuevo_estado == 'preparacion':
         pedido.impreso_caja = False
@@ -1054,15 +1118,8 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
 def eliminar_todo_historial(request):
-    from .seguridad_pos import autorizado
-    if not autorizado(request, 'propietario', 'administrador'):
-        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
-
-    # Ruta histórica: NO se debe reiniciar el historial desde un enlace GET.
-    # Si alguien abre un marcador viejo, vuelve al panel sin ninguna mutación.
-    if request.method == 'GET':
-        return redirect('pedidos:panel_control')
-    # Compatibilidad para POST de clientes antiguos (misma validación CSRF, sesión y confirmación).
+    # Compatibility for old bookmarked route: NEVER delete order history on GET.
+    # Reset uses a POST+CSRF+explicit confirmation, keeping originals for audit.
     return reiniciar_historial_ventas(request)
 
 
@@ -1071,7 +1128,6 @@ def eliminar_todo_historial(request):
 # MOZOS / PERSONAL DE SALÓN
 # ==========================================================================
 
-@requiere_rol('propietario', 'administrador')
 def agregar_mozo(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -1099,7 +1155,6 @@ def agregar_mozo(request):
 
 
 
-@requiere_rol('propietario', 'administrador')
 def eliminar_mozo(request, mozo_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -1160,7 +1215,6 @@ def marcar_opinion_leida(request, opinion_id):
     return JsonResponse({'status': 'ok'})
 
 
-@requiere_rol('propietario', 'administrador')
 def eliminar_opinion(request, opinion_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
@@ -1186,25 +1240,21 @@ def _opcion_sin_precio_cocina(texto):
                   str(texto or '')).strip()
 
 
-def _acceso_impresion_heredada(request):
-    """Migración progresiva: cerrar la API vieja con SM_LEGACY_PRINT_API=0.
-
-    Los agentes nuevos utilizan /api/impresion-web/ con token propio.
-    """
-    import os
-    if os.environ.get('SM_LEGACY_PRINT_API', '1').strip().lower() in ('1', 'true', 'yes'):
-        return True
-    from .impresoras_views import _agente_web_autorizado
-    return _agente_web_autorizado(request)
-
-
 def api_pedidos_pendientes(request):
-    if not _acceso_impresion_heredada(request):
-        return JsonResponse({'status':'error', 'mensaje':'Agente antiguo deshabilitado. Instalá el agente web vinculado.'}, status=403)
+    if request.method != 'GET':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    if not (request.session.get('dashboard_auth') or _token_ticketera_valido(request)):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sin autorización de impresión'}, status=403)
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
     ).prefetch_related('items__producto__categoria').select_related('para_llevar')
+    if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        from desktop6d.models import ImpresionLocal6D
+        gestionados = ImpresionLocal6D.objects.filter(tipo='pedido').exclude(comanda_b64='').values('referencia_id')
+        pedidos_nuevos = pedidos_nuevos.exclude(pk__in=gestionados)
+    from entregas_r25.pagos import descuento_ticket_activo
+    oferta_efectivo = descuento_ticket_activo()
     data = []
     for p in pedidos_nuevos:
         es_para_llevar = p.tipo_entrega == 'para_llevar'
@@ -1271,6 +1321,7 @@ def api_pedidos_pendientes(request):
             'notas': notas_llevar,
             'alerta_celiaco': alerta_celiaco,
             'entrega': p.tipo_entrega.upper() if p.tipo_entrega else "MOSTRADOR",
+            'modalidad': getattr(getattr(p,'entrega_r25',None),'modalidad',''),
             'mesa': p.numero_mesa if p.numero_mesa else '-',
             # La ticketera imprime MOZO con pedido['mozo']. Sin este campo
             # usaba siempre su valor de respaldo "CAJA", aunque la mesa
@@ -1278,6 +1329,7 @@ def api_pedidos_pendientes(request):
             'mozo': str(getattr(p, 'mozo', '') or '').strip(),
             'pago': ('NO PAGADO' if p.tipo_pago == 'pendiente_para_llevar' else p.tipo_pago.upper() if p.tipo_pago else 'EFECTIVO'),
             'total': f"${p.total:.2f}",
+            'oferta_efectivo': es_ticket_salon and oferta_efectivo,
             'imprimir_ticket_cobro': imprimir_cobro,
             'items_caja': items_caja,
             'items_cocina': items_cocina,
@@ -1288,12 +1340,24 @@ def api_pedidos_pendientes(request):
 
 @csrf_exempt
 def api_marcar_impreso(request, pedido_id):
-    if not _acceso_impresion_heredada(request):
-        return JsonResponse({'status':'error','mensaje':'Agente antiguo deshabilitado.'},status=403)
+    # Agente autenticado por token; sesión de navegador siempre con CSRF.
     if request.method != 'POST':
-        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'})
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    if _token_ticketera_valido(request):
+        return _marcar_impreso_autorizado(request, pedido_id)
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'Sin autorización de impresión'}, status=403)
+    from django.views.decorators.csrf import csrf_protect
+    return csrf_protect(_marcar_impreso_autorizado)(request, pedido_id)
+
+
+def _marcar_impreso_autorizado(request, pedido_id):
     try:
         pedido = Pedido.objects.get(id=pedido_id)
+        if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+            from desktop6d.models import ImpresionLocal6D
+            if ImpresionLocal6D.objects.filter(tipo='pedido', referencia_id=pedido_id).exclude(comanda_b64='').exists():
+                return JsonResponse({'status':'error','mensaje':'Comanda gestionada por el agente local por destino.'}, status=409)
         # Los pedidos creados por el POS de Salón se usan únicamente como
         # cola de impresión y no deben aparecer en historial/cierre de caja.
         if pedido.tipo_pago == 'ticket_salon_temporal':
@@ -1314,7 +1378,7 @@ def api_marcar_impreso(request, pedido_id):
 
 def estado_pedido_api(request, pedido_id):
     try:
-        pedido = Pedido.objects.get(id=pedido_id)
+        pedido = _pedido_visible(request, pedido_id)
         return JsonResponse({
             'success': True,
             'estado': pedido.estado,
@@ -1324,15 +1388,10 @@ def estado_pedido_api(request, pedido_id):
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
 def seguimiento_pedido(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    pedido = _pedido_visible(request, pedido_id)
     return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
 
-@csrf_exempt
 def actualizar_configuracion(request):
-    from .seguridad_pos import autorizado
-    if not autorizado(request, 'propietario', 'administrador'):
-        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
-
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado. Volvé a iniciar sesión en el panel.'}, status=403)
 
@@ -1415,8 +1474,6 @@ def actualizar_configuracion(request):
 
 
 
-@csrf_exempt
-@requiere_rol('propietario', 'administrador')
 def subir_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1461,8 +1518,17 @@ def subir_popup_bienvenida(request):
                 return slot
         return None
 
-    # Validamos todo antes de guardar para no dejar cargas a medias.
+    # Validamos cantidad y contenido real antes de escribir.
+    if len(archivos) > POPUP_BIENVENIDA_MAX or len(archivos) > sum(not slot_ocupado(slot) for slot in range(1, POPUP_BIENVENIDA_MAX+1)):
+        messages.error(request, 'No hay espacio para esa cantidad de imágenes.')
+        return redirect('pedidos:panel_control')
+    from .media_segura_r24 import validar_imagen
     for archivo in archivos:
+        try:
+            validar_imagen(archivo, archivo.name, max_bytes=5*1024*1024)
+        except ValueError:
+            messages.error(request, 'Imagen inválida o demasiado grande.')
+            return redirect('pedidos:panel_control')
         extension = os.path.splitext(archivo.name)[1].lower().replace('.', '')
 
         if extension not in set(POPUP_BIENVENIDA_EXTS):
@@ -1491,7 +1557,7 @@ def subir_popup_bienvenida(request):
 
         # Importante: no borramos ni reemplazamos imágenes anteriores.
         # Solo guardamos en un slot vacío.
-        with open(ruta_final, 'wb+') as destino:
+        with open(ruta_final, 'xb') as destino:
             for chunk in archivo.chunks():
                 destino.write(chunk)
 
@@ -1508,8 +1574,6 @@ def subir_popup_bienvenida(request):
     return redirect('pedidos:panel_control')
 
 
-@csrf_exempt
-@requiere_rol('propietario', 'administrador')
 def eliminar_popup_bienvenida(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
@@ -1533,8 +1597,9 @@ def eliminar_popup_bienvenida(request):
     return redirect('pedidos:panel_control')
 
 
-@requiere_rol('propietario', 'administrador')
 def cambiar_estado_global(request):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     config = obtener_configuracion()
@@ -1542,6 +1607,8 @@ def cambiar_estado_global(request):
     config.save()
     return redirect('pedidos:panel_control')
 def ticket_mesa(request, pedido_id):
+    if request.method != 'POST':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'})
     pedido = get_object_or_404(Pedido, id=pedido_id)
@@ -1553,32 +1620,40 @@ def ticket_mesa(request, pedido_id):
 # MÓDULO 6: BACKUP
 # ==========================================================================
 
+@never_cache
 def descargar_backup_secreto(request):
-    from .seguridad_pos import autorizado
-    if not autorizado(request, 'propietario'):
-        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
-
-    if not request.session.get('dashboard_auth'):
-        raise Http404("No estás autorizado para descargar el respaldo.")
-    base_dir = settings.BASE_DIR
-    json_path = os.path.join(base_dir, 'backup_automatico.json')
-    tar_path = os.path.join(base_dir, 'backup_completo.tar.gz')
+    from marca.views import autorizado
+    from django.http import FileResponse
+    from tempfile import TemporaryDirectory, SpooledTemporaryFile
+    from pathlib import Path
+    if not autorizado(request):
+        raise Http404('Respaldo no disponible.')
+    if request.method != 'GET':
+        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    salida = SpooledTemporaryFile(max_size=8*1024*1024, mode='w+b')
     try:
-        with open(json_path, 'w', encoding='utf-8') as f:
-            call_command('dumpdata', 'pedidos', indent=4, stdout=f)
-        with tarfile.open(tar_path, "w:gz") as tar:
-            if os.path.exists(os.path.join(base_dir, 'media')):
-                tar.add(os.path.join(base_dir, 'media'), arcname='media')
-            if os.path.exists(json_path):
-                tar.add(json_path, arcname='backup.json')
-        if os.path.exists(tar_path):
-            with open(tar_path, 'rb') as fh:
-                response = HttpResponse(fh.read(), content_type="application/x-tar")
-                response['Content-Disposition'] = 'attachment; filename=backup_buffet_completo.tar.gz'
-                return response
-    except Exception as e:
-        print(f"Error generando backup: {e}")
-    raise Http404("Hubo un error al generar el archivo de respaldo.")
+        # Archivos temporales aislados por solicitud. No dejar respaldos
+        # persistentes en el directorio de código ni servir claves fiscales.
+        with TemporaryDirectory(prefix='sf-backup-') as temp:
+            ruta = Path(temp) / 'backup.json'
+            with ruta.open('w', encoding='utf-8') as handle:
+                call_command('dumpdata', 'pedidos', indent=4, stdout=handle)
+            with tarfile.open(fileobj=salida, mode='w:gz') as tar:
+                tar.add(ruta, arcname='backup.json')
+                media = Path(settings.MEDIA_ROOT)
+                if media.is_dir():
+                    tar.add(media, arcname='media', recursive=True)
+        salida.seek(0)
+        response = FileResponse(salida, as_attachment=True, filename='backup_buffet_completo.tar.gz',
+                                content_type='application/gzip')
+        response['Cache-Control'] = 'private, no-store'
+        return response
+    except Exception:
+        salida.close()
+        logging.getLogger(__name__).warning('No se pudo generar el respaldo de pedidos')
+        raise Http404('Respaldo no disponible.')
+
+
 # ==========================================================================
 # MÓDULO 7: CIERRE DE CAJA Y ESTADÍSTICAS POR MOSTRADOR
 # ==========================================================================
@@ -1592,13 +1667,14 @@ def api_resumen_ventas(request):
     pedidos_validos = (
         Pedido.objects
         .filter(archivado_ventas=False)
-        .filter(
-            Q(estado__in=['listo', 'entregado']) |
-            Q(estado='preparacion', tipo_entrega='para_llevar',
-              tipo_pago__in=['efectivo', 'debito', 'mercadopago'])
-        )
+        .filter(Q(estado__in=['listo', 'entregado']) | Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
+        .exclude(estado='cancelado')
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_pago='pendiente_para_llevar')
+        .exclude(
+            Q(tipo_pago__in=['mercadopago', 'nave'])
+            & Q(estado='pendiente')
+        )
     )
 
     datos_mostradores = []
@@ -1741,36 +1817,48 @@ def imprimir_ticket_salon(request):
         return JsonResponse({'status': 'ok', 'ticket_id': pedido.id, 'mensaje': 'Ticket enviado a la cola de la caja.'})
     except Exception as error:
         pedido.delete()
-        return JsonResponse({'status': 'error', 'mensaje': 'Error preparando el ticket: ' + str(error)}, status=500)
+        logging.getLogger(__name__).warning('Error preparando el ticket: %s', type(error).__name__)
+        return JsonResponse({'status': 'error', 'mensaje': 'No se pudo preparar el ticket.'}, status=500)
 
 
 
 
 def _salon_items_pedidos_web():
-    """Pending cash orders at a numbered table, excluding POS-origin transactions."""
-    pedidos = (Pedido.objects.filter(tipo_entrega='mesa', tipo_pago='efectivo')
-        .exclude(numero_mesa__isnull=True).exclude(numero_mesa__exact='')
-        .exclude(estado__in=['cancelado', 'entregado'])
-        .exclude(nombre_cliente__istartswith='POS SALON')
-        .prefetch_related('items__producto')
-        .order_by('fecha_creacion','id'))
+    """Pedidos QR de mesa aún abiertos, en una sola consulta liviana.
+
+    Importante: NO recortamos pedidos por fecha ni cantidad: un pedido sin
+    cobrar nunca debe desaparecer del Salón por una optimización.
+    """
+    filas = (
+        DetallePedido.objects.filter(
+            pedido__tipo_entrega='mesa', pedido__tipo_pago='efectivo',
+            cantidad__gt=0,
+        )
+        .exclude(pedido__numero_mesa__isnull=True)
+        .exclude(pedido__numero_mesa__exact='')
+        .exclude(pedido__estado__in=['cancelado', 'entregado'])
+        .exclude(pedido__nombre_cliente__istartswith='POS SALON')
+        .values(
+            'id', 'pedido_id', 'pedido__numero_mesa', 'producto_id',
+            'producto__codigo_rapido', 'producto__nombre',
+            'precio_unitario', 'cantidad',
+        )
+        .order_by('pedido__fecha_creacion', 'pedido_id', 'id')
+    )
     salida = []
-    for pedido in pedidos:
-        mesa = str(pedido.numero_mesa or '').strip()
-        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+    for fila in filas.iterator(chunk_size=500):
+        mesa = str(fila['pedido__numero_mesa'] or '').strip()
+        if not mesa.isdigit() or not 1 <= int(mesa) <= 200:
             continue
-        for detalle in pedido.items.all():
-            if detalle.cantidad <= 0:
-                continue
-            producto = detalle.producto
-            salida.append({
-                'mesa': str(int(mesa)), 'pedido_id': pedido.id,
-                'detalle_id': detalle.id, 'producto_id': producto.id if producto else 0,
-                'codigo': (producto.codigo_rapido or str(producto.pk)) if producto else '',
-                'nombre': producto.nombre if producto else 'Producto eliminado',
-                'precio': float(detalle.precio_unitario), 'cantidad': detalle.cantidad,
-                'origen': 'web',
-            })
+        pid_producto = fila['producto_id']
+        salida.append({
+            'mesa': str(int(mesa)), 'pedido_id': fila['pedido_id'],
+            'detalle_id': fila['id'], 'producto_id': pid_producto or 0,
+            'codigo': (fila['producto__codigo_rapido'] or str(pid_producto)) if pid_producto else '',
+            'nombre': fila['producto__nombre'] if pid_producto else 'Producto eliminado',
+            'precio': float(fila['precio_unitario']), 'cantidad': fila['cantidad'],
+            'origen': 'web',
+        })
     return salida
 
 
@@ -1789,7 +1877,6 @@ def salon_pedidos_web_api(request):
 
 
 
-@requiere_rol('propietario', 'administrador')
 def importar_codigos_salon(request):
     """Carga CSV solo en categoria Salon (no aparece en el menu publico)."""
     if not request.session.get('dashboard_auth'):
@@ -1801,6 +1888,8 @@ def importar_codigos_salon(request):
         messages.error(request, 'Seleccioná el CSV de los códigos del salón.')
         return redirect(reverse('pedidos:panel_control') + '?tab=config#sm-herramientas-central')
     try:
+        if not archivo.name.lower().endswith('.csv') or archivo.size > 2 * 1024 * 1024:
+            raise ValueError('Seleccioná un CSV de hasta 2 MB.')
         filas = leer_catalogo_salon(archivo.read())
         resultado = importar_catalogo_salon(filas)
         messages.success(request,
@@ -1857,7 +1946,6 @@ def catalogo_salon_api(request):
 
 
 
-@requiere_rol('propietario', 'administrador')
 def editar_producto_salon(request, producto_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'Sesión vencida.'}, status=403)
@@ -1944,7 +2032,8 @@ def editar_producto_salon(request, producto_id):
 def salon(request):
     if not request.session.get('dashboard_auth'):
         return redirect(reverse('pedidos:login_dashboard') + '?next=' + reverse('pedidos:salon'))
-    if not obtener_configuracion().salon_habilitado:
+    config = obtener_configuracion()
+    if not config.salon_habilitado:
         messages.warning(request, 'El módulo Salón / Mesas está desactivado desde Configuración.')
         return redirect('pedidos:panel_control')
     productos_bd = Producto.objects.filter(disponible=True).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
@@ -1961,11 +2050,20 @@ def salon(request):
             .annotate(saldo_pos=Sum('movimientos__monto'))
             .order_by('nombre', 'id')
     ]
+    # Paso 4A: solo cambia la cantidad de botones, no los datos de las cuentas.
+    numero_mesas_visibles = max(1, min(200, int(getattr(config, 'numero_mesas_visibles', 100))))
+    plano = DistribucionSalon.objects.filter(pk=1).values('modo', 'mesas').first()
     return render(request, 'pedidos/salon.html', {
-        'mesas': range(1,101), 'productos': productos_js,
+        'mesas': range(1, 201), 'cantidad_mesas_inicial': numero_mesas_visibles,
+        'plano_inicial': plano, 'productos': productos_js,
         'mozos': mozos_js, 'pedidos_web_salon': _salon_items_pedidos_web(),
         'cuentas_corrientes_pos': cuentas_credito_js,
-        'fiscal_emision_activa': os.environ.get('ARCA_FISCAL_ENABLED')=='1' and (os.environ.get('ARCA_ENV','homologacion')!='produccion' or os.environ.get('ARCA_PRODUCCION_CONFIRMADA')=='SI'),
+        'fiscal_emision_activa': _fiscal_5j_lista(),
+        'sm_local_mode': bool(getattr(settings, 'SM_LOCAL_MODE', False)),
+        'sf12d_web_shared': _sf12d_activo(),
+        'sf12e_desktop': bool(getattr(settings, 'STERAK_DESKTOP_MODE', False)
+                               and getattr(settings, 'STERAK_6F12E_PILOTO', False)),
+        'sf12f_r52_desktop_ready': bool(getattr(settings, 'STERAK_6F12F_R52_DESKTOP', False)),
     })
 
 
@@ -1976,13 +2074,45 @@ def salon(request):
 # ===========================================================================
 
 
+# Endpoint de consulta SOLO LECTURA para resolver cobros sin respuesta del navegador.
+# La confirmacion se guarda en la misma transaccion que los pedidos y las ventas.
+@never_cache
+def estado_cobro_salon(request):
+    if not request.session.get('dashboard_auth'):
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
+    if not obtener_configuracion().salon_habilitado:
+        return JsonResponse({'status': 'error', 'mensaje': 'Salón desactivado'}, status=403)
+    if request.method != 'GET':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    operacion_id = str(request.GET.get('operacion_id') or '').strip()
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
+        return JsonResponse({'status': 'error', 'mensaje': 'Identificador inválido'}, status=400)
+    if (getattr(settings, 'STERAK_DESKTOP_MODE', False)
+            and getattr(settings, 'STERAK_6F12E_PILOTO', False)):
+        from desktop6e.cobros_online_r52 import estado_cobro_desktop_r52
+        return estado_cobro_desktop_r52(operacion_id)
+    operacion = (OperacionCobroSalon.objects.filter(operacion_id=operacion_id)
+                 .values('respuesta').first())
+    if operacion and operacion['respuesta'] and operacion['respuesta'].get('status') == 'ok':
+        return JsonResponse({'status': 'ok', 'confirmado': True,
+                             'cobro': {**operacion['respuesta'], 'reintento': True}})
+    # No encontrado y aun sin completar se reportan igual: nunca inferir que
+    # el cobro NO ocurrio por una simple ausencia temporal en esta consulta.
+    return JsonResponse({'status': 'ok', 'confirmado': False})
+
+
 def cobrar_mesa_salon(request):
+    # SF_6F12F_R52_ONLINE: cobro Desktop sólo tras validar sesión y método.
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if not obtener_configuracion().salon_habilitado:
         return JsonResponse({'status':'error','mensaje':'Salón desactivado'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    if (getattr(settings, 'STERAK_DESKTOP_MODE', False)
+            and getattr(settings, 'STERAK_6F12E_PILOTO', False)):
+        from desktop6e.cobros_online_r52 import cobrar_desktop_r52
+        return cobrar_desktop_r52(request)
     try:
         data = json.loads(request.body.decode('utf-8') or '{}')
         mesa = str(data.get('mesa','')).strip()
@@ -1994,16 +2124,21 @@ def cobrar_mesa_salon(request):
             return JsonResponse({'status':'error', 'mensaje':
                 'La emisión fiscal todavía está en preparación. La mesa sigue abierta. '                 'Usá * o ** para guardar un borrador NO fiscal.'}, status=409)
         items = data.get('items', [])
-        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+        if not mesa.isdigit() or not (1 <= int(mesa) <= 200):
             raise ValueError('Mesa inválida.')
         mesa = str(int(mesa))
         if medio not in ('efectivo', 'mercadopago', 'debito', 'cuenta_corriente'):
             raise ValueError('Elegí un medio de pago válido.')
-        if not isinstance(items, list) or not items:
-            raise ValueError('No hay productos para cobrar.')
+        if not isinstance(items, list) or not 1 <= len(items) <= 200:
+            raise ValueError('La comanda está vacía o tiene demasiados productos.')
         es_cuenta_corriente = medio == 'cuenta_corriente'
         cuenta_credito_id = None
-        operacion_id = ''
+        operacion_id = str(data.get('operacion_id') or '').strip()
+        # Los nuevos clientes envían UUID para todos los medios de pago.
+        # Compatibilidad: clientes antiguos sin UUID pueden seguir cobrando,
+        # aunque no contarán con protección contra reintentos.
+        if operacion_id and not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
+            raise ValueError('El identificador del cobro no es válido.')
         if es_cuenta_corriente:
             if fiscal:
                 raise ValueError('El cierre fiscal no puede registrarse como cuenta corriente.')
@@ -2011,7 +2146,6 @@ def cobrar_mesa_salon(request):
                 cuenta_credito_id = int(data.get('cuenta_corriente_id') or 0)
             except (TypeError, ValueError):
                 raise ValueError('Elegí una persona para cargar la cuenta corriente.')
-            operacion_id = str(data.get('operacion_id') or '').strip()
             if cuenta_credito_id <= 0 or not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
                 raise ValueError('Falta cliente o identificador de cobro válido.')
     except (ValueError, UnicodeDecodeError, TypeError) as exc:
@@ -2044,6 +2178,30 @@ def cobrar_mesa_salon(request):
                 ).first()
                 if not cuenta_credito:
                     raise ValueError('La cuenta corriente no existe o está desactivada.')
+            operacion_cobro = None
+            if operacion_id:
+                # El hash impide reutilizar un mismo identificador con otra mesa
+                # u otros productos, incluso después de una reconexión.
+                firma_payload = hashlib.sha256(json.dumps({
+                    'mesa': mesa, 'tipo_pago': medio, 'mozo': mozo,
+                    'cuenta_corriente_id': cuenta_credito_id, 'items': items,
+                }, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+                operacion_cobro, creada = OperacionCobroSalon.objects.get_or_create(
+                    operacion_id=operacion_id, defaults={
+                        'mesa': mesa, 'tipo_pago': medio, 'firma': firma_payload,
+                    })
+                if not creada:
+                    if operacion_cobro.firma != firma_payload:
+                        raise ValueError('Este identificador de cobro pertenece a otra operación. Recargá el salón antes de reintentar.')
+                    if operacion_cobro.respuesta:
+                        return JsonResponse({**operacion_cobro.respuesta, 'reintento': True})
+                    return JsonResponse({'status': 'error', 'mensaje':
+                        'El cobro está en proceso. Consultá Ventas antes de volver a intentarlo.'}, status=409)
+            # SF_6F12D_WEB_SHARED: una sola caja cobra cada version de la mesa.
+            estado_compartido = None
+            cobrado_compartido = None
+            if _sf12d_activo():
+                estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items)
             filas_pos = []
             snapshot_items = []
             web_solicitados = {}
@@ -2113,12 +2271,28 @@ def cobrar_mesa_salon(request):
                     except (TypeError, ValueError, InvalidOperation):
                         raise ValueError('Precio o cantidad inválida.')
                     producto = Producto.objects.filter(pk=producto_id).first() if producto_id else None
+                    # Productos persistidos en el navegador pueden venir de
+                    # una versión vieja del catálogo. Antes de cobrar, validamos
+                    # el código y evitamos asociarlos a un producto equivocado.
+                    if producto and producto.codigo_rapido and codigo and str(producto.codigo_rapido) != codigo:
+                        producto = None
                     if producto is None and codigo:
-                        producto = Producto.objects.filter(codigo_rapido=codigo).first()
-                    if producto is None and codigo.isdigit():
+                        candidatos = list(Producto.objects.filter(codigo_rapido=codigo)[:2])
+                        if len(candidatos) > 1:
+                            raise ValueError(f'El código {codigo} está duplicado en el catálogo. Revisalo antes de cobrar.')
+                        if candidatos:
+                            producto = candidatos[0]
+                    if producto is None and codigo.isdigit() and not producto_id:
                         producto = Producto.objects.filter(pk=int(codigo)).first()
-                    if not producto or cantidad <= 0 or precio < 0:
-                        raise ValueError('Un producto del POS ya no es válido.')
+                    if not producto or not 1 <= cantidad <= 1000 or not precio.is_finite() or precio < 0:
+                        nombre = str(item.get('nombre') or codigo or 'sin nombre')[:70]
+                        raise ValueError(f'No se pudo identificar "{nombre}" en el catálogo actual. La mesa sigue abierta; actualizá el producto antes de cobrar.')
+                    # No permitir que el navegador establezca el precio de venta.
+                    if precio != producto.precio:
+                        raise ValueError('El precio del catálogo cambió. Revisá la comanda antes de cobrar.')
+                    if subtotal + producto.precio * cantidad > Decimal('99999999.99'):
+                        raise ValueError('Importe de comanda demasiado grande.')
+                    precio = producto.precio
                     DetallePedido.objects.create(pedido=pedido_pos, producto=producto,
                         cantidad=cantidad, precio_unitario=precio)
                     snapshot_items.append({
@@ -2218,26 +2392,43 @@ def cobrar_mesa_salon(request):
                     saldo_posterior=saldo_credito,
                 )
 
+            # El descuento de la mesa y la venta se confirman atomicos.
+            version_cobro_compartido = None
+            if estado_compartido is not None:
+                version_cobro_compartido = _sf12d_confirmar(
+                    estado_compartido, mesa, cobrado_compartido)
+            respuesta = {
+                'status': 'ok',
+                'pedido_id': pedido_pos.pk if pedido_pos else (cerrados[0] if cerrados else None),
+                'pedidos_web_cerrados': cerrados,
+                'total': float(total_cobrado),
+                'tipo_pago': medio,
+                'modo_fiscal': fiscal,
+                'mensaje': 'Consumo cargado en cuenta corriente.' if es_cuenta_corriente else 'Cobro registrado y mesa actualizada.',
+            }
+            if version_cobro_compartido is not None:
+                respuesta['web_shared_version'] = version_cobro_compartido
+            if es_cuenta_corriente:
+                respuesta.update({
+                    'cuenta_corriente_id': cuenta_credito.pk,
+                    'cuenta_corriente_nombre': cuenta_credito.nombre,
+                    'cuenta_saldo': float(saldo_credito),
+                    'comprobante_id': comprobante_credito.pk,
+                })
+            if operacion_cobro is not None:
+                operacion_cobro.respuesta = respuesta
+                operacion_cobro.save(update_fields=['respuesta'])
+
+    except _Sf12dConflicto as exc:
+        return JsonResponse({'status': 'error', 'mensaje': str(exc)}, status=409)
     except ValueError as exc:
         return JsonResponse({'status':'error','mensaje':str(exc)},status=400)
-    except Exception as exc:
-        return JsonResponse({'status':'error','mensaje':'No se pudo cerrar la mesa. Revisá los pedidos y probá otra vez.'},status=500)
-    respuesta = {
-        'status': 'ok',
-        'pedido_id': pedido_pos.pk if pedido_pos else (cerrados[0] if cerrados else None),
-        'pedidos_web_cerrados': cerrados,
-        'total': float(total_cobrado),
-        'tipo_pago': medio,
-        'modo_fiscal': fiscal,
-        'mensaje': 'Consumo cargado en cuenta corriente.' if es_cuenta_corriente else 'Cobro registrado y mesa actualizada.',
-    }
-    if es_cuenta_corriente:
-        respuesta.update({
-            'cuenta_corriente_id': cuenta_credito.pk,
-            'cuenta_corriente_nombre': cuenta_credito.nombre,
-            'cuenta_saldo': float(saldo_credito),
-            'comprobante_id': comprobante_credito.pk,
-        })
+    except Exception:
+        ref_error = uuid.uuid4().hex[:8].upper()
+        logging.getLogger(__name__).exception('Error al cerrar mesa POS ref=%s', ref_error)
+        return JsonResponse({'status':'error','mensaje':
+            'No se pudo cerrar la mesa. No borres sus productos. Revisá Render Logs con el código ' + ref_error,
+            'error_ref': ref_error}, status=500)
     return JsonResponse(respuesta)
 
 
@@ -2255,7 +2446,7 @@ def _token_ticketera_valido(request):
     if not token:
         return False  # el token es obligatorio para leer datos personales de la cola
     recibido = request.headers.get('X-Ticketera-Token', '')
-    return secrets.compare_digest(token, recibido)
+    return secrets.compare_digest(token.encode('utf-8'), recibido.encode('utf-8'))
 
 
 def _resumen_ticket_comprobante(comprobante, id_cola):
@@ -2351,7 +2542,7 @@ def pedidos_del_panel():
     """
     return (
         Pedido.objects
-        .filter(Q(archivado_ventas=False) | Q(estado__in=['pendiente', 'preparacion']) | Q(estado='listo', tipo_entrega='para_llevar'))
+        .filter(Q(archivado_ventas=False) | Q(tipo_entrega='para_llevar', estado__in=['pendiente', 'preparacion', 'listo']))
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_entrega='mesa', nombre_cliente__istartswith='POS SALON')
     )
@@ -2434,139 +2625,44 @@ def saldar_cuenta_corriente(request, cuenta_id):
 
 # reiniciar_historial_ventas
 def reiniciar_historial_ventas(request):
-    """Cierra caja y limpia el historial OPERATIVO, sin borrar contabilidad.
+    from .cierre_sincronizado_r192 import cierre_operativo
+    return cierre_operativo(request)
 
-    Todas las ventas finalizadas se archivan, sin filtrar por efectivo,
-    debito, Mercado Pago, facturada o no facturada. Una venta ya cobrada
-    de Para llevar tambien puede archivarse si sigue en preparacion; su
-    comanda debe continuar visible hasta que sea entregada.
-
-    No modifica movimientos, saldos ni comprobantes de Cuenta Corriente,
-    facturas/CAE de ARCA, mesas abiertas ni trabajos de impresion.
-    """
-    from .seguridad_pos import autorizado
-    if not autorizado(request, 'propietario', 'administrador'):
-        return JsonResponse({'status': 'error', 'mensaje': 'Requiere autorización de administrador para cerrar caja.'}, status=403)
-    if request.method != 'POST':
-        return JsonResponse({'status': 'error', 'mensaje': 'Se requiere POST'}, status=405)
-    try:
-        data = json.loads(request.body.decode('utf-8') or '{}')
-    except (ValueError, UnicodeDecodeError):
-        return JsonResponse({'status': 'error', 'mensaje': 'Datos invalidos'}, status=400)
-    if str(data.get('confirmacion') or '').strip().upper() != 'CERRAR':
-        return JsonResponse({'status': 'error', 'mensaje': 'Escribi CERRAR para confirmar'}, status=400)
-
-    # Una venta no se pierde por su medio de pago ni por tener factura fiscal.
-    # Los tickets temporales son controles de impresion, NO ventas.
-    # Los pedidos de Para llevar SIN COBRAR son deudas por cobrar: no archivarlos.
-    # Los QR pendientes/en preparacion quedan operativos, no se ocultan a cocina.
-    with transaction.atomic():
-        candidatos = (
-            Pedido.objects.select_for_update()
-            .filter(archivado_ventas=False)
-            .filter(
-                Q(estado__in=['listo', 'entregado', 'cancelado']) |
-                Q(estado='preparacion', tipo_entrega='para_llevar',
-                  tipo_pago__in=['efectivo', 'debito', 'mercadopago'])
-            )
-            .exclude(tipo_pago='ticket_salon_temporal')
-            .exclude(Q(tipo_pago='pendiente_para_llevar') & ~Q(estado='cancelado'))
-        )
-        cantidad = 0
-        total = Decimal('0.00')
-        for estado, monto in candidatos.values_list('estado', 'total').iterator(chunk_size=500):
-            cantidad += 1
-            if estado != 'cancelado':
-                total += monto or Decimal('0.00')
-
-        # SM_CORTE_FISCAL_TURNO_20261113
-        # Una factura con CAE emitida desde el corte anterior tambien requiere
-        # reiniciar el contador visual. Los comprobantes de ARCA no se tocan.
-        from .models import FacturaFiscal
-        ultimo_corte = (CorteHistorialVentas.objects.order_by('-fecha', '-pk')
-                        .values_list('fecha', flat=True).first())
-        hay_factura_nueva = FacturaFiscal.objects.filter(
-            creado__date=timezone.localdate(), estado='autorizada').exclude(cae='')
-        if ultimo_corte is not None:
-            hay_factura_nueva = hay_factura_nueva.filter(creado__gt=ultimo_corte)
-        corte_id = None
-        if cantidad or hay_factura_nueva.exists():
-            corte = CorteHistorialVentas.objects.create(
-                cantidad_pedidos=cantidad, total_archivado=total,
-                origen='cierre_caja_manual',
-            )
-            candidatos.update(archivado_ventas=True, corte_ventas=corte)
-            corte_id = corte.pk
-
-        # Ordenes sin terminar o por cobrar siguen disponibles para operar.
-        pendientes = (Pedido.objects.filter(archivado_ventas=False)
-                      .filter(estado__in=['pendiente', 'preparacion'])
-                      .exclude(tipo_pago='ticket_salon_temporal').count())
-
-    return JsonResponse({
-        'status': 'ok',
-        'mensaje': 'Caja cerrada. Historial de ventas limpiado; cuentas corrientes y facturas conservadas.',
-        'corte_id': corte_id,
-        'cantidad_archivada': cantidad,
-        'total_archivado': str(total),
-        'pendientes_conservados': pendientes,
-        'sin_cambios': corte_id is None,
-    })
 
 
 # salon_resumen_ventas_api
 def salon_resumen_ventas_api(request):
-    """Resúmenes separados: operaciones POS y facturas ARCA.
-
-    NO se resta un total del otro: todavía no existe vínculo por operación
-    entre Pedido y FacturaFiscal. No clasificar cobros como no facturados.
-    """
-    # SM_SEPARACION_POS_FISCAL_20261113
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
     if request.method != 'GET':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
     hoy = timezone.localdate()
+    # Los tickets de control no son ventas. Solo pedidos finalizados del día.
+    # Un pedido de cliente aún en preparación no se toma como cobrado.
     pedidos = (Pedido.objects.filter(fecha_creacion__date=hoy, archivado_ventas=False)
                .filter(Q(estado__in=['listo', 'entregado']) |
-                       Q(tipo_entrega='para_llevar') & ~Q(tipo_pago='pendiente_para_llevar'))
-               .exclude(tipo_pago='ticket_salon_temporal')
-               .exclude(tipo_pago='pendiente_para_llevar'))
-    # Ventas registradas en el POS (tambien pueden incluir cuentas corrientes).
-    # no usar este monto como 'no facturado' hasta conciliar pedido ↔ CAE.
-    total_pos = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
+                       Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
+               .exclude(tipo_pago__in=['ticket_salon_temporal', 'pendiente_para_llevar']))
+    total = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     salon = (pedidos.filter(tipo_entrega='mesa')
              .aggregate(importe=Sum('total'))['importe'] or Decimal('0.00'))
-
     from .models import FacturaFiscal
-    # Solo comprobantes con CAE en PRODUCCION son facturación fiscal real.
-    # Las pruebas de homologación se informan por separado, sin sumarlas.
-    fiscales = FacturaFiscal.objects.filter(creado__date=hoy, estado='autorizada').exclude(cae='')
-    ultimo_corte = (CorteHistorialVentas.objects.order_by('-fecha', '-pk')
-                    .values_list('fecha', flat=True).first())
-    if ultimo_corte is not None:
-        fiscales = fiscales.filter(creado__gt=ultimo_corte)
-    produccion = fiscales.filter(entorno='produccion')
-    homologacion = fiscales.filter(entorno='homologacion')
-    total_fiscal = produccion.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
-    total_prueba = homologacion.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
+    # Se muestra por separado: todavía NO se puede conciliar automáticamente
+    # factura contra cada cobro, porque las mesas actuales se guardan en navegador.
+    autorizadas = FacturaFiscal.objects.filter(creado__date=hoy, estado='autorizada')
+    importe_fiscal = autorizadas.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     return JsonResponse({
-        'status': 'ok', 'fecha': hoy.isoformat(),
-        # Campos compatibles con la pantalla actual:
-        'total_registrado': float(total_pos), 'total_salon': float(salon),
-        'total_facturado_fiscal': float(total_fiscal),
-        'cantidad_facturas_fiscales': produccion.count(),
-        # Nuevos campos explicitos. Nunca sumar ambos totales.
-        'total_cobros_pos_sin_conciliar': float(total_pos),
-        'total_fiscal_arca_produccion': float(total_fiscal),
-        'cantidad_fiscal_arca_produccion': produccion.count(),
-        'total_fiscal_arca_homologacion': float(total_prueba),
-        'cantidad_fiscal_arca_homologacion': homologacion.count(),
-        'ventas_sin_factura_confirmadas': None,
-        'conciliacion_pedido_factura_disponible': False,
-        'facturacion_fiscal_disponible': os.environ.get('ARCA_FISCAL_ENABLED') == '1',
-        'nota_fiscal': 'Caja POS y facturas con CAE se muestran por separado, sin sumarlas. Para distinguir ventas sin factura por operación falta vincular cada cobro con su CAE. Las facturas de prueba no son fiscales de producción.',
+        'status': 'ok',
+        'fecha': hoy.isoformat(),
+        'total_registrado': float(total),
+        'total_salon': float(salon),
+        'total_para_llevar': float(pedidos.filter(tipo_entrega='para_llevar').aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')),
+        'total_facturado_fiscal': float(importe_fiscal),
+        'cantidad_facturas_fiscales': autorizadas.count(),
+        'facturacion_fiscal_disponible': os.environ.get('ARCA_FISCAL_ENABLED')=='1',
+        'nota_fiscal': 'Facturas con CAE emitidas hoy. NO equivale a conciliación con cada cobro; consultá el historial fiscal.',
     })
+
 
 
 # _cuit_valido
@@ -2581,12 +2677,9 @@ def _cuit_valido(cuit):
 
 # fiscal_preparacion
 def fiscal_preparacion(request):
-    from .seguridad_pos import autorizado
-    if not autorizado(request, 'propietario', 'administrador'):
-        return JsonResponse({'status':'error', 'mensaje':'Acceso de administrador requerido.'}, status=403)
-
-    if not request.session.get('dashboard_auth'):
-        return redirect('pedidos:login_dashboard')
+    from marca.views import autorizado
+    if not autorizado(request):
+        return redirect('marca:acceso')
     config, _ = ConfiguracionFiscal.objects.get_or_create(pk=1)
     if request.method == 'POST':
         razon = (request.POST.get('razon_social') or '').strip()[:180]
@@ -2632,7 +2725,7 @@ def fiscal_guardar_borrador(request):
         data = json.loads(request.body.decode('utf-8'))
         identificador = UUID(str(data.get('operacion_id') or ''))
         mesa = str(data.get('mesa') or '').strip()
-        if not mesa.isdigit() or not (1 <= int(mesa) <= 100):
+        if not mesa.isdigit() or not (1 <= int(mesa) <= 200):
             raise ValueError('Mesa inválida.')
         mesa = str(int(mesa))
         items = data.get('items')
@@ -2679,8 +2772,9 @@ def fiscal_guardar_borrador(request):
 
 # fiscal_probar_conexion_arca
 def fiscal_probar_conexion_arca(request):
-    if not request.session.get('dashboard_auth'):
-        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado.'}, status=403)
+    from marca.views import autorizado
+    if not autorizado(request):
+        return JsonResponse({'status': 'error', 'mensaje': 'Solo propietario.'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido.'}, status=405)
     from .arca_homologacion import ArcaDiagnosticoError, fedummy_homologacion
@@ -2697,48 +2791,95 @@ def fiscal_probar_conexion_arca(request):
 
 
 # respaldo_mesas_local_api
+# STERAKFOOD_6F8_RESPALDO_SQLITE
+# CAS atómico sin pérdida de comandas: reintentos solo cuando SQLite indica busy/locked.
 def respaldo_mesas_local_api(request):
+    from django.db.utils import OperationalError as _SQLiteOperationalError
+    import time as _time
+    import logging as _logging
+    _log = _logging.getLogger(__name__)
     if not getattr(settings, 'SM_LOCAL_MODE', False):
         raise Http404
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
     if request.method not in ('GET', 'POST'):
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    # El guardado de mesas NUNCA responde "ok" si SQLite no confirmó la escritura.
+    # No se reintentan conflictos de versión (409): requieren recargar la ventana.
+    def _bloqueada(exc):
+        mensaje = str(exc).lower()
+        return 'locked' in mensaje or 'busy' in mensaje or 'ocupada' in mensaje
+
     if request.method == 'GET':
-        registro = RespaldoMesasLocal.objects.filter(pk=1).first()
-        return JsonResponse({'status': 'ok', 'version': registro.version if registro else 0,
-                             'cuentas': registro.datos if registro else {}})
+        for intento in range(3):
+            try:
+                registro = RespaldoMesasLocal.objects.filter(pk=1).first()
+                # SF_6F12E_PILOTO_LOCAL_STATUS
+                problema = None
+                if getattr(settings, 'STERAK_6F12E_PILOTO', False):
+                    from desktop6e.models import Desktop6f12SyncCheckpoint
+                    problema = Desktop6f12SyncCheckpoint.objects.filter(pk=1).first()
+                return JsonResponse({'status': 'ok', 'version': registro.version if registro else 0,
+                                     'cuentas': registro.datos if registro else {},
+                                     'sync_conflict': bool(problema and problema.conflict),
+                                     'sync_error': problema.last_error if problema and problema.conflict else ''})
+            except _SQLiteOperationalError as exc:
+                if not _bloqueada(exc):
+                    _log.exception('Respaldo de mesas GET: error de base')
+                    return JsonResponse({'status': 'error', 'mensaje': 'Error local al leer mesas'}, status=500)
+                if intento < 2:
+                    _time.sleep(.3 * (intento + 1))
+                    continue
+                _log.warning('Respaldo de mesas GET: SQLite ocupada tras reintentos')
+                return JsonResponse({'status':'error','mensaje':'SQLite ocupada; reintentá en unos segundos',
+                                     'reintentable':True},status=503)
+        raise RuntimeError('GET de respaldo sin resultado')
+
     if len(request.body) > 800_000:
-        return JsonResponse({'status': 'error', 'mensaje': 'Respaldo excesivo'}, status=413)
+        return JsonResponse({'status':'error','mensaje':'Respaldo excesivo'},status=413)
     try:
-        payload = json.loads(request.body)
-        cuentas = payload['cuentas']
-        version = payload['version']
-        if not isinstance(cuentas, dict) or not isinstance(version, int) or isinstance(version,bool) or version < 0:
+        payload=json.loads(request.body)
+        cuentas=payload['cuentas']
+        version=payload['version']
+        if not isinstance(cuentas,dict) or not isinstance(version,int) or isinstance(version,bool) or version<0:
             raise ValueError()
-        if len(cuentas) > 110 or any(
-            not str(m).isdigit() or not 1 <= int(m) <= 100 or
-            not isinstance(c, dict) or not isinstance(c.get('items', []), list) or
-            len(c.get('items', [])) > 250
-            for m, c in cuentas.items()
+        if len(cuentas)>200 or any(
+            not str(m).isdigit() or not 1<=int(m)<=200 or
+            not isinstance(c,dict) or not isinstance(c.get('items',[]),list) or
+            len(c.get('items',[]))>250
+            for m,c in cuentas.items()
         ):
             raise ValueError()
-    except (ValueError, KeyError, TypeError, UnicodeError):
-        return JsonResponse({'status': 'error', 'mensaje': 'Estado de mesas inválido'}, status=400)
-    # CAS: evita que otra pestaña sobrescriba silenciosamente consumos.
-    # La fila se crea solo una vez; en SQLite las escrituras son transaccionales.
-    try:
-        with transaction.atomic():
-            RespaldoMesasLocal.objects.get_or_create(pk=1)
-            actualizados = RespaldoMesasLocal.objects.filter(pk=1, version=version).update(
-                datos=cuentas, version=F('version') + 1, modificado=timezone.now()
-            )
-    except Exception:
-        return JsonResponse({'status': 'error', 'mensaje': 'Base local ocupada, reintentá'}, status=503)
-    if actualizados != 1:
-        return JsonResponse({'status': 'conflicto', 'mensaje': 'Otra ventana actualizó las mesas. Recargá para evitar sobrescribir.',}, status=409)
-    return JsonResponse({'status': 'ok', 'version': version+1})
+    except (ValueError,KeyError,TypeError,UnicodeError):
+        return JsonResponse({'status':'error','mensaje':'Estado de mesas inválido'},status=400)
 
+    for intento in range(3):
+        try:
+            with transaction.atomic():
+                RespaldoMesasLocal.objects.get_or_create(pk=1)
+                actualizados=RespaldoMesasLocal.objects.filter(pk=1,version=version).update(
+                    datos=cuentas,version=F('version')+1,modificado=timezone.now()
+                )
+            if actualizados!=1:
+                return JsonResponse({'status':'conflicto',
+                                     'mensaje':'Otra ventana actualizó las mesas. Recargá para evitar sobrescribir.'},
+                                    status=409)
+            return JsonResponse({'status':'ok','version':version+1})
+        except _SQLiteOperationalError as exc:
+            if not _bloqueada(exc):
+                _log.exception('Respaldo de mesas POST: error local de SQLite')
+                return JsonResponse({'status':'error','mensaje':'Error al guardar mesas en SQLite'},status=500)
+            if intento<2:
+                _time.sleep(.35*(intento+1))
+                continue
+            _log.warning('Respaldo de mesas POST: SQLite ocupada tras reintentos')
+            return JsonResponse({'status':'error','mensaje':'Base local ocupada; se reintentará el guardado',
+                                 'reintentable':True},status=503)
+        except Exception:
+            _log.exception('Respaldo de mesas POST: fallo inesperado')
+            return JsonResponse({'status':'error','mensaje':'Fallo de guardado local: revisar consola Desktop'},status=500)
+    raise RuntimeError('POST de respaldo sin resultado')
 
 
 # estado_ticket_salon
@@ -2762,3 +2903,13 @@ def estado_ticket_salon(request):
     }})
 
 
+
+
+@never_cache
+def carta_pos(request):
+    """Vista local de consulta; no altera carrito, mesas ni pedidos."""
+    if not getattr(settings, 'STERAK_DESKTOP_MODE', False) or not request.session.get('dashboard_auth'):
+        return HttpResponse('Acceso no autorizado.', status=403)
+    if request.method != 'GET':
+        return HttpResponse(status=405, headers={'Allow': 'GET'})
+    return inicio(request, carta_preview=True)

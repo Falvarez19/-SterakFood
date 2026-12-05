@@ -1,0 +1,161 @@
+"""R21: native Windows shell. No JS bridge, no browser launch, no DB changes."""
+import ctypes
+import hashlib
+import logging
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler
+
+ROOT = Path(__file__).resolve().parent.parent
+PORT = 8765
+BASE = f'http://127.0.0.1:{PORT}'
+URL = BASE + '/desktop/'
+SERVICES = (
+    ('servidor', ['-m', 'waitress', '--listen=127.0.0.1:8765', '--threads=4', 'SisPedidos.wsgi:application']),
+    ('catalogo', ['manage.py', 'desktop_sync_loop']),
+    ('impresoras', ['manage.py', 'desktop_print_loop']),
+    ('outbox', ['manage.py', 'desktop_outbox_loop']),
+    ('mesas', ['manage.py', 'desktop_mesas_sync_loop']),
+)
+
+
+def profile_dir(root=ROOT):
+    base = Path(os.environ.get('LOCALAPPDATA') or (Path.home() / '.local' / 'share'))
+    ident = hashlib.sha256(str(root.resolve()).casefold().encode('utf-8')).hexdigest()[:16]
+    return base / 'SterakFood' / 'Desktop' / ident
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def ready():
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(URL, timeout=1) as response:
+            return response.status == 200
+    except HTTPError as exc:
+        try:
+            return exc.code in (301, 302, 303, 307, 308) and exc.headers.get('Location', '').startswith('/')
+        finally:
+            exc.close()
+    except (URLError, OSError):
+        return False
+
+
+def native_message(text, error=True):
+    ctypes.windll.user32.MessageBoxW(None, text, 'SterakFood Desktop',
+                                   (0x10 if error else 0x30) | 0x10000)
+
+
+def commands(executable):
+    for name, args in SERVICES:
+        yield name, [str(executable), *args]
+
+
+def stop_children(children):
+    for _, proc in reversed(children):
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+    for _, proc in reversed(children):
+        try:
+            proc.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=4)
+
+
+def main():
+    if sys.platform != 'win32':
+        raise RuntimeError('Este lanzador requiere Windows.')
+    import win32api
+    import win32event
+    import win32job
+    import webview
+    from desktop6c.runner import port_open
+
+    data = profile_dir()
+    logs = data / 'Logs'
+    logs.mkdir(parents=True, exist_ok=True)
+    logpath = logs / ('desktop-' + time.strftime('%Y%m%d-%H%M%S') + '.log')
+    logging.basicConfig(filename=str(logpath), encoding='utf-8', level=logging.INFO)
+    children = []
+    mutex = job = None
+    stopping = threading.Event()
+    watcher = None
+    try:
+        # The fixed local port also requires one instance across project folders.
+        mutex = win32event.CreateMutex(None, False, r'Local\SterakFoodDesktop8765')
+        if win32api.GetLastError() == 183 or port_open(PORT):
+            native_message('SterakFood ya está abierto o el puerto local está ocupado. Cerrá la instancia anterior.')
+            return 1
+        # Kill child processes on abnormal parent termination as well as normal exit.
+        job = win32job.CreateJobObject(None, '')
+        info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
+        info['BasicLimitInformation']['LimitFlags'] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, info)
+        exe = Path(sys.executable).with_name('python.exe')
+        if not exe.is_file():
+            raise RuntimeError('No se encontró el runtime Python de SterakFood.')
+        env = os.environ.copy()
+        env['DJANGO_SETTINGS_MODULE'] = 'SisPedidos.settings_desktop'
+        env['PYTHONUNBUFFERED'] = '1'
+        # Existing profile and DB are untouched. No migrate or sync repair here.
+        with logpath.open('ab', buffering=0) as output:
+            for name, argv in commands(exe):
+                proc = subprocess.Popen(argv, cwd=str(ROOT), env=env,
+                    stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                    creationflags=subprocess.CREATE_NO_WINDOW)
+                children.append((name, proc))
+                win32job.AssignProcessToJobObject(job, int(proc._handle))
+                if name == 'servidor':
+                    deadline = time.monotonic() + 40
+                    while time.monotonic() < deadline:
+                        if proc.poll() is not None:
+                            raise RuntimeError('El servidor local no pudo iniciar.')
+                        if ready():
+                            break
+                        time.sleep(.25)
+                    else:
+                        raise RuntimeError('El servidor local no respondió.')
+            # User data folder unique to the existing installation. Preserve
+            # localStorage across restarts; never expose Python functions to JS.
+            webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
+            window = webview.create_window('SterakFood Desktop', URL, width=1280, height=800,
+                min_size=(900, 600), maximized=True, resizable=True, confirm_close=True,
+                background_color='#15191e', text_select=True)
+            def monitor():
+                while not stopping.wait(2):
+                    failed = [name for name, proc in children if proc.poll() is not None]
+                    if failed:
+                        logging.error('Servicios detenidos: %s', ', '.join(failed))
+                        native_message('Servicio detenido: ' + ', '.join(failed) +
+                            '. Revisá el estado de la operación antes de seguir. Cerrá y reiniciá SterakFood cuando sea seguro.\nDiagnóstico: ' + str(logpath), False)
+                        return
+            watcher = threading.Thread(target=monitor, daemon=True)
+            watcher.start()
+            webview.start(gui='edgechromium', debug=False, private_mode=False,
+                          storage_path=str(data / 'WebView2'))
+        return 0
+    except Exception:
+        logging.exception('No se pudo iniciar SterakFood')
+        native_message('No se pudo iniciar SterakFood. Comprobá WebView2 y las dependencias.\nDiagnóstico: ' + str(logpath))
+        return 2
+    finally:
+        stopping.set()
+        try:
+            stop_children(children)
+        finally:
+            if job is not None:
+                job.Close()
+            if mutex is not None:
+                mutex.Close()

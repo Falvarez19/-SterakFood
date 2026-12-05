@@ -1,7 +1,32 @@
-# SISTEMA SM: formularios de administración de productos
+# STERAKFOOD: formularios de administración de productos
 from django import forms
+from django.db import transaction
 from .models import Producto
 class ProductoForm(forms.ModelForm):
+    def clean_imagen(self):
+        imagen = self.cleaned_data.get('imagen')
+        if self.files.get('imagen'):
+            from .media_segura_r24 import validar_imagen
+            try:
+                validar_imagen(imagen, imagen.name)
+            except ValueError as exc:
+                raise forms.ValidationError(str(exc)) from exc
+        return imagen
+
+    def clean_precio(self):
+        precio = self.cleaned_data['precio']
+        if not precio.is_finite() or precio < 0:
+            raise forms.ValidationError('Precio inválido.')
+        return precio
+
+    def save(self, commit=True):
+        producto = super().save(commit=commit)
+        if commit and self.files.get('imagen') and producto.imagen:
+            from .fotos_r174 import warm_photo
+            imagen = producto.imagen
+            transaction.on_commit(lambda: warm_photo(imagen))
+        return producto
+
     class Meta:
         model = Producto
         fields = [
@@ -24,6 +49,7 @@ class ProductoForm(forms.ModelForm):
             'opcion_hielo',
         ]
         widgets = {
+            'puntos_venta': forms.CheckboxSelectMultiple(),
             'nombre': forms.TextInput(
                 attrs={
                     'class': 'form-control',

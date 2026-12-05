@@ -1,0 +1,50 @@
+{% extends 'pedidos/base.html' %}{% load static %}
+{% block title %}Integraciones de pago{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}">Volver a medios de pago</a>{% endblock %}
+{% block content %}
+<section class="sf-pagos-config sf-integraciones">
+  <h1>Integraciones de pago</h1><p>Configuración exclusiva del propietario. Las credenciales no se muestran después de guardarlas.</p>
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if desktop %}
+    <article class="sf-int-card"><h2>Configuración central</h2><p>Por seguridad, vinculá las cuentas desde la web HTTPS de tu restaurante. No guardamos estas claves en la computadora de caja.</p>
+    {% if web_link %}<a class="btn-nav-ghost" href="{{ web_link }}" target="_blank" rel="noopener noreferrer">Abrir configuración web</a>{% else %}<p>Primero vinculá esta computadora al servidor.</p>{% endif %}</article>
+  {% else %}
+    {% if not ready %}<p role="status">El servidor aún no tiene habilitada la bóveda cifrada de pagos. Solicitá su configuración al proveedor del sistema.</p>{% endif %}
+    <article class="sf-int-card" id="mercadopago">
+      <header><span class="sf-pay-logo"><img src="{% static 'img/pago_mercadopago.png' %}" alt=""></span><div><h2>Mercado Pago</h2><p>{% if mp %}{% if mp.vencido %}Autorización vencida{% elif mp.verificado %}Identidad de cuenta verificada{% else %}Requiere verificación{% endif %} · Cuenta {{ mp.cuenta }}{% else %}Sin configurar{% endif %}</p></div></header>
+      <p>Vinculá tu cuenta comercial o ingresá las credenciales de Checkout Pro. Esta pantalla no activa ni modifica el procesamiento de cobros existente.</p>
+      {% if mp.vence %}<p>Vencimiento de autorización: {{ mp.vence|date:'d/m/Y H:i' }}</p>{% endif %}
+      {% if oauth %}<form method="post" target="_blank" rel="noopener">{% csrf_token %}<button class="sf-int-primary" name="accion" value="mp_oauth">Vincular cuenta de Mercado Pago (autorización externa)</button></form>{% else %}<p>Vinculación OAuth pendiente de configurar en el servidor.</p>{% endif %}
+      {% if ready %}
+      <details><summary>Cargar credenciales manualmente</summary><form method="post" autocomplete="off">{% csrf_token %}
+        <label>Access Token<input name="access_token" type="password" maxlength="2048" required autocomplete="new-password"></label>
+        <label>Clave secreta de Webhooks<input name="webhook_secret" type="password" maxlength="512" required autocomplete="new-password"></label>
+        <label>Public Key (opcional)<input name="public_key" maxlength="512" autocomplete="off"></label>
+        <button class="sf-int-primary" name="accion" value="mp_manual">Verificar cuenta y guardar</button>
+      </form></details>
+      {% if mp %}<form method="post">{% csrf_token %}<button class="btn-nav-ghost" name="accion" value="mp_verify">Comprobar identidad de cuenta</button>{% if mp.origen == 'oauth' and oauth %}<button class="btn-nav-ghost" name="accion" value="mp_refresh">Renovar autorización</button>{% endif %}</form>
+      <details><summary>Quitar datos guardados</summary><form method="post">{% csrf_token %}<label><input type="checkbox" name="confirmar" value="1" required> Confirmo que quiero eliminar los datos guardados de esta integración.</label><button class="btn-nav-ghost" name="accion" value="mp_remove">Eliminar credenciales guardadas</button><p>Esto no revoca permisos en Mercado Pago ni afecta la integración anterior del servidor.</p></form></details>{% endif %}
+      {% endif %}
+      <a href="https://www.mercadopago.com.ar/developers/panel" target="_blank" rel="noopener noreferrer">Panel de integraciones de Mercado Pago</a>
+    </article>
+    <article class="sf-int-card" id="modo">
+      <header><span class="sf-pay-logo"><img src="{% static 'img/pago_modo.png' %}" alt=""></span><div><h2>MODO</h2><p>{% if modo %}{% if modo.cuenta == 'v2-preprod' %}{% if modo.vencido %}Token de prueba vencido{% else %}Autenticación de prueba aceptada{% endif %} · Cobros bloqueados{% else %}Credenciales anteriores guardadas{% endif %}{% else %}Sin configurar{% endif %}</p></div></header>
+      <p>Ingresá únicamente las credenciales comerciales entregadas por MODO para ecommerce. No uses la contraseña de tu billetera personal.</p>
+      <a href="https://www.modo.com.ar/comercios/tiendas-online/boton-de-pago" target="_blank" rel="noopener noreferrer">Solicitar alta de comercio</a>
+      {% if ready %}<form method="post" autocomplete="off">{% csrf_token %}
+        <label>Username comercial<input name="username" maxlength="512" required autocomplete="off"></label>
+        <label>Password comercial<input name="password" type="password" maxlength="512" required autocomplete="new-password"></label>
+        <!-- R25G7A_MODO -->
+        <p>SDK v2 · Entorno de prueba exclusivamente. Usá las credenciales de preproducción entregadas por MODO.</p>
+        <label>Código de procesador<input name="processor_code" maxlength="100" required autocomplete="off" placeholder="Processor code"></label>
+        <label>Condiciones comerciales<input name="cc_code" maxlength="100" required autocomplete="off" placeholder="CC code"></label>
+        {% if modo %}<label><input type="checkbox" name="confirmar_reemplazo" value="1" required> Confirmo reemplazar los datos MODO guardados por credenciales de prueba.</label>{% endif %}
+        <button class="sf-int-primary" name="accion" value="modo_v2_preprod">Verificar y guardar en preproducción</button>
+      </form>{% if modo %}<details><summary>Quitar datos guardados</summary><form method="post">{% csrf_token %}<label><input type="checkbox" name="confirmar" value="1" required> Confirmo que quiero quitar las credenciales guardadas.</label><button class="btn-nav-ghost" name="accion" value="modo_remove">Eliminar credenciales</button></form></details>{% endif %}{% endif %}
+      <p>El cobro online por MODO sigue deshabilitado hasta validar la API, las notificaciones y el circuito de pago.</p>
+    </article>
+  {% endif %}
+  <p><a class="btn-nav-ghost" href="{% url 'pedidos:r25_pagos_configurar' %}">Configurar medios visibles en el menú</a></p>
+</section>
+{% endblock %}

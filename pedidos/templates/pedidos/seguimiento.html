@@ -1,5 +1,7 @@
 {% extends 'pedidos/base.html' %}
+
 {% block title %}Seguimiento | Pedido #{{ pedido.id }}{% endblock %}
+
 {% block content %}
 <div class="seguimiento-wrapper">
     <div class="order-header">
@@ -7,21 +9,21 @@
         <p class="order-subtitle">Te avisaremos por acá cuando tu comida esté lista.</p>
     </div>
 
-    <!-- # TARJETA PRINCIPAL -->
-
+    <!-- TARJETA PRINCIPAL -->
     <div id="statusCard" class="status-card pendiente">
         <div id="statusIcon" class="icon-container">
             <div class="loader-modern"></div>
         </div>
+        
         <h2 id="statusTitle" class="status-title">Conectando...</h2>
         <p id="statusDesc" class="status-desc">Aguardá un instante por favor.</p>
+
         <button id="btn-sonido" class="btn-notificaciones" onclick="habilitarAlertas()">
             🔕 Tocar para activar notificaciones
         </button>
     </div>
 
-    <!-- # BARRA DE PROGRESO -->
-
+    <!-- BARRA DE PROGRESO -->
     <div class="stepper">
         <div id="step1" class="step">
             <div class="step-dot">1</div>
@@ -37,19 +39,24 @@
         </div>
     </div>
 </div>
+
 <script>
     const pedidoId = "{{ pedido.id }}";
     const statusCard = document.getElementById('statusCard');
     const statusIcon = document.getElementById('statusIcon');
     const statusTitle = document.getElementById('statusTitle');
     const statusDesc = document.getElementById('statusDesc');
+    
     const step1 = document.getElementById('step1');
     const step2 = document.getElementById('step2');
     const step3 = document.getElementById('step3');
+
     const sonidoNotificacion = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
-    let estadoAnterior = null;
+    
+    let estadoAnterior = null; 
     let sonidoHabilitado = false;
     let notificacionesHabilitadas = false;
+
     // EL CARTEL AUTOMÁTICO INICIAL CON SWEETALERT
     document.addEventListener("DOMContentLoaded", function() {
         if (!sessionStorage.getItem('alertasPedidas_' + pedidoId)) {
@@ -70,61 +77,63 @@
             });
         }
     });
+
     async function habilitarAlertas() {
         sonidoNotificacion.play().then(() => {
             sonidoNotificacion.pause(); sonidoNotificacion.currentTime = 0;
             sonidoHabilitado = true;
         }).catch(e => console.log("Audio bloqueado", e));
+
         if ("Notification" in window) {
             Notification.requestPermission().then(permiso => {
                 if (permiso === "granted") notificacionesHabilitadas = true;
             });
         }
+
         if ('wakeLock' in navigator) {
-            try { await navigator.wakeLock.request('screen'); }
+            try { await navigator.wakeLock.request('screen'); } 
             catch (err) { console.log('Bloqueo de pantalla no permitido'); }
         }
+
         const btn = document.getElementById('btn-sonido');
         btn.innerHTML = '🔔 Alertas Activadas (Dejá el celu en la mesa)';
-        btn.style.backgroundColor = 'rgba(25, 135, 84, 0.2)';
-        btn.style.borderColor = '#198754';
+        btn.style.backgroundColor = 'rgba(25, 135, 84, 0.2)'; 
+        btn.style.borderColor = '#198754'; 
         btn.style.color = '#198754';
     }
+
     function revisarEstado() {
         fetch(`/api/pedido/${pedidoId}/estado/`)
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    // 🔥 ACÁ ESTÁ LA MAGIA 🔥
-                    // Ahora todo el bloque de actualización está protegido.
-                    // Solo se ejecuta si el estado en la base de datos realmente cambió.
-                    if (estadoAnterior !== data.estado) {
-                        // Esto manda la alerta de sonido/vibración (solo si no es la carga inicial)
-                        if (estadoAnterior !== null) {
-                            let tituloPush = "Buffet San Martín";
-                            let mensajePush = "👨‍🍳 Actualización de tu pedido.";
-                            if (data.estado === 'listo') mensajePush = '✅ ¡Tu pedido está listo!';
-                            if (data.estado === 'demorado') mensajePush = '🔥 Mucha demanda. Tardará un poco más.';
-                            if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]);
-                            if (notificacionesHabilitadas && Notification.permission === "granted") {
-                                try { new Notification(tituloPush, { body: mensajePush }); } catch(e) {}
-                            }
-                            if (sonidoHabilitado) sonidoNotificacion.play().catch(e => console.log(e));
+                    if (estadoAnterior !== null && estadoAnterior !== data.estado) {
+                        let tituloPush = "SterakFood";
+                        let mensajePush = "👨‍🍳 Actualización de tu pedido.";
+                        
+                        if (data.estado === 'listo') mensajePush = '✅ ¡Tu pedido está listo!';
+                        if (data.estado === 'demorado') mensajePush = '🔥 Mucha demanda. Tardará un poco más.';
+
+                        if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]); 
+                        if (notificacionesHabilitadas && Notification.permission === "granted") {
+                            try { new Notification(tituloPush, { body: mensajePush }); } catch(e) {}
                         }
-                        // Como el estado cambió, actualizamos los textos y el GIF
-                        actualizarInterfaz(data.estado, data.tipo_entrega, data.tipo_pago);
-                        estadoAnterior = data.estado;
+                        if (sonidoHabilitado) sonidoNotificacion.play().catch(e => console.log(e)); 
                     }
+                    estadoAnterior = data.estado;
+                    actualizarInterfaz(data.estado, data.tipo_entrega, data.tipo_pago); 
                 }
             });
     }
-    function actualizarInterfaz(estado, tipoEntrega, tipoPago) {
+
+    function actualizarInterfaz(estado, tipoEntrega, tipoPago) { 
         statusCard.className = 'status-card ' + estado;
         step1.className = 'step'; step2.className = 'step'; step3.className = 'step';
+
         if (estado === 'pendiente') {
             step1.classList.add('active');
             if (tipoPago === 'efectivo') {
-                statusIcon.innerHTML = '<div class="sm-css-seguimiento-01">💵</div>';
+                statusIcon.innerHTML = '<div style="font-size: 3.5rem;">💵</div>';
                 statusTitle.innerHTML = 'Pago Pendiente';
                 statusDesc.innerHTML = 'Acercate a pagar en el mostrador para empezar a preparar tu pedido.';
             } else {
@@ -132,32 +141,35 @@
                 statusTitle.innerHTML = 'Orden Recibida';
                 statusDesc.innerHTML = 'Esperando confirmación del pago online...';
             }
-        }
+        } 
         else if (estado === 'preparacion') {
             step1.classList.add('done');
             step2.classList.add('active');
             statusIcon.className = 'icon-container pulse-preparacion';
-            // 🔥 GIF del jugador corriendo
-            statusIcon.innerHTML = '<img src="/static/img/corriendo.gif" alt="Preparando" class="sm-css-seguimiento-02">';
+            
+            // 🔥 ACÁ ESTÁ TU WOK ANIMADO 🔥
+            statusIcon.innerHTML = '<img src="/static/img/wok.gif" alt="Wok" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">'; 
+            
             statusTitle.innerHTML = '¡En Preparación!';
             statusDesc.innerHTML = 'Marchando tu pedido a toda velocidad.';
-        }
+        } 
         else if (estado === 'demorado') {
             step1.classList.add('done');
             step2.classList.add('active');
             statusIcon.className = 'icon-container pulse-demorado';
-            statusIcon.innerHTML = '<div class="sm-css-seguimiento-03">🔥</div>';
+            statusIcon.innerHTML = '<div style="font-size: 4rem;">🔥</div>';
             statusTitle.innerHTML = 'Alta Demanda';
             statusDesc.innerHTML = 'Estamos a tope. Tu pedido tardará un poco más. ¡Gracias por la paciencia!';
         }
         else if (estado === 'listo') {
             step1.classList.add('done'); step2.classList.add('done'); step3.classList.add('active');
             statusIcon.className = 'icon-container';
-            statusIcon.innerHTML = '<div class="sm-css-seguimiento-04">✅</div>';
+            statusIcon.innerHTML = '<div style="font-size: 4rem;">✅</div>';
             statusTitle.innerHTML = (tipoEntrega === 'mesa') ? '¡Listo! En camino.' : '¡Tu pedido está listo!';
             statusDesc.innerHTML = (tipoEntrega === 'mesa') ? 'Ya te lo estamos llevando a la mesa.' : 'Vení a retirarlo por la barra. ¡Que lo disfrutes!';
         }
     }
+
     revisarEstado(); setInterval(revisarEstado, 5000);
 </script>
 {% endblock %}

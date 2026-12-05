@@ -1,0 +1,14 @@
+{% load static %}<!doctype html>
+<html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Historial semanal | SterakFood</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=78ce7db0cfbf"></head>
+<body><main class="sf-wrap narrow"><header class="sf-head"><div><div class="sf-mark">STERAKFOOD</div><h1>Limpiar historial semanal</h1></div><a class="sf-link" href="{% url 'pedidos:salon' %}">Volver a Salón</a></header>
+<section class="sf-panel">
+{% if requiere_propietario %}<p>Ingresá como propietario del restaurante en la web. El PIN de caja no permite archivar ventas.</p><a class="sf-link" href="{% url 'marca:acceso' %}">Ingresar a Mi negocio</a><p>Después de ingresar, volvé a abrir esta pantalla desde el historial.</p>
+{% else %}
+{% if aviso %}<p class="sf-good" role="status">{{ aviso }}</p>{% endif %}
+<p>Se limpiará la vista central de cobros confirmados de Salón de esta semana (lunes a hoy), incluyendo efectivo, débito, Mercado Pago y operaciones a cuenta.</p>
+<div class="sf-grid"><div><small>Desde</small><strong>{{ desde|date:'d/m/Y' }}</strong></div><div><small>Hasta</small><strong>{{ hasta|date:'d/m/Y H:i' }}</strong></div><div><small>Operaciones</small><strong>{{ cantidad }}</strong></div></div>
+<p>Total de operaciones, incluidas a cuenta: <strong>$ {{ total|floatformat:2 }}</strong></p>
+<p class="sf-alert">Archivar no es borrar de la base de datos. Los registros fiscales, las cuentas corrientes, los pedidos pendientes, Para llevar y los datos SQLite se conservan. Las cajas vinculadas verán el historial central actualizado al pulsar Actualizar. Conciliá cobros pendientes antes del corte.</p>
+{% if cantidad %}<form method="post">{% csrf_token %}<input type="hidden" name="plan" value="{{ plan }}"><label>Escribí ARCHIVAR para confirmar<input name="confirmacion" required autocomplete="off" pattern="ARCHIVAR"></label><button type="submit" class="sf-danger">Archivar operaciones de esta semana</button></form>{% else %}<p>No hay cobros de Salón sin archivar en este período.</p>{% endif %}
+{% endif %}</section></main></body></html>

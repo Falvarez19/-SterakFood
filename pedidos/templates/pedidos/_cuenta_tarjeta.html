@@ -1,23 +1,23 @@
-{# San Martín: tarjeta reutilizable para Cuentas sin recargar el panel. #}
+{# SterakFood: tarjeta reutilizable para Cuentas sin recargar el panel. #}
                     <details id="cuenta-{{ cuenta.id }}" class="cuenta-card cuenta-card--{{ cuenta.estado_clase }}" data-cuenta-estado="{{ cuenta.estado_clase }}" data-cuenta-nombre="{{ cuenta.nombre }}" data-cuenta-telefono="{{ cuenta.telefono|default:'' }}" data-cuenta-nota="{{ cuenta.nota|default:'' }}">
                         <summary class="cuenta-card__summary">
                             <div class="cuenta-card__top">
                                 <div class="cuenta-card__persona">
-                                    <span class="cuenta-card__estado">{{ cuenta.estado_panel }}</span>
                                     <h3>{{ cuenta.nombre }}</h3>
                                     <p>
-                                        {% if cuenta.telefono %}📞 {{ cuenta.telefono }}{% else %}Sin teléfono{% endif %}
+                                        {% if cuenta.telefono %}{{ cuenta.telefono }}{% endif %}
                                         {% if cuenta.nota %} · {{ cuenta.nota }}{% endif %}
                                     </p>
                                 </div>
+                                <span class="cuenta-card__estado">{{ cuenta.estado_panel }}</span>
                                 <div class="cuenta-card__saldo">
                                     <small>Saldo</small>
                                     {% if cuenta.saldo_panel < 0 %}
-                                        <strong class="is-deuda">Debe ${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                        <strong class="is-deuda">${{ cuenta.saldo_abs|floatformat:0 }}</strong>
                                     {% elif cuenta.saldo_panel > 0 %}
-                                        <strong class="is-favor">A favor ${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                        <strong class="is-favor">${{ cuenta.saldo_abs|floatformat:0 }}</strong>
                                     {% else %}
-                                        <strong>Al día</strong>
+                                        <strong>$0</strong>
                                     {% endif %}
                                 </div>
                             </div>
@@ -84,7 +84,7 @@
                             {% endfor %}
                         </div>
 
-                            <form class="cuenta-eliminar-form" data-cuenta-ajax="1" data-confirm="¿Eliminar la cuenta completa de {{ cuenta.nombre }}?" action="{% url 'pedidos:eliminar_cuenta_corriente' cuenta.id %}" method="post" onsubmit="return confirm('¿Eliminar la cuenta completa de {{ cuenta.nombre }}?');">
+                            <form class="cuenta-eliminar-form" data-cuenta-ajax="1" data-confirm="¿Eliminar la cuenta completa de {{ cuenta.nombre }}?" action="{% url 'pedidos:eliminar_cuenta_corriente' cuenta.id %}" method="post" onsubmit="return confirm(this.dataset.confirm);">
                                 {% csrf_token %}
                                 <button type="submit">🗑 Eliminar cuenta</button>
                             </form>

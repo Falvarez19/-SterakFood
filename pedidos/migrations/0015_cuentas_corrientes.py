@@ -6,7 +6,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('pedidos', '0014_alter_configuracion_hora_cierre'),
+        ('pedidos', '0014_configuracion_funciones'),
     ]
 
     operations = [

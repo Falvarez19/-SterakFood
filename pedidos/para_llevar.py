@@ -5,8 +5,6 @@ existente de la ticketera. Los pagos pendientes no son ventas cobradas.
 """
 import json
 import re
-import os
-import unicodedata
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -19,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .models import Configuracion, DetallePedido, Pedido, PedidoParaLlevar, Producto, PuntoVenta
+from .fotos_r174 import foto_url
 
 PAGOS = ('efectivo', 'debito', 'mercadopago')
 SIN_COBRAR = 'pendiente_para_llevar'
@@ -45,67 +44,20 @@ def _opciones_producto(producto):
     }
 
 
-def _normalizar_puesto(valor):
-    """Compara nombres/slug con o sin acentos, espacios o guiones."""
-    texto = unicodedata.normalize('NFKD', str(valor or ''))
-    return ''.join(c.lower() for c in texto if c.isalnum() and not unicodedata.combining(c))
-
-
-def _punto_venta_buffet():
-    """Un solo puesto: el menú principal del buffet, nunca la unión con Foodtruck.
-
-    Puede fijarse explícitamente con PARA_LLEVAR_PUESTO_SLUG en Render.
-    Si no está definida, prioriza 'Buffet'/'Menú' y, como respaldo,
-    el primer mostrador abierto que no sea Foodtruck.
-    """
-    slug_configurado = getattr(settings, 'PARA_LLEVAR_PUESTO_SLUG', None)
-    if slug_configurado is None:
-        slug_configurado = os.environ.get('PARA_LLEVAR_PUESTO_SLUG', '')
-    slug = str(slug_configurado).strip()
-    puestos = list(PuntoVenta.objects.filter(abierto=True).order_by('pk'))
-    if slug:
-        # Configuración explícita: un slug mal escrito NO debe mostrar otro menú.
-        return next((p for p in puestos if p.slug.lower() == slug.lower()
-                     and 'foodtruck' not in _normalizar_puesto(p.slug + p.nombre)), None)
-
-    candidatos = [p for p in puestos if 'foodtruck' not in
-                  _normalizar_puesto(p.slug + p.nombre)]
-    if not candidatos:
-        return None
-
-    def prioridad(puesto):
-        nombre = _normalizar_puesto(puesto.nombre)
-        slug_normalizado = _normalizar_puesto(puesto.slug)
-        # La carta principal suele llamarse 'Buffet' o 'Menú principal'.
-        if 'buffet' in nombre or 'buffet' in slug_normalizado:
-            return 0
-        if 'menu' in nombre or 'menu' in slug_normalizado:
-            return 1
-        return 2
-
-    # sort es estable: en empates mantiene el orden de creación (pk).
-    return sorted(candidatos, key=prioridad)[0]
-
-
 def _catalogo_publico():
-    """Mismos productos/opciones del menú principal del buffet, excluyendo Foodtruck.
+    """Productos del menú que ve el cliente, nunca exclusivos de Salón.
 
-    Usada tanto al listar el catálogo como al validar el POST; no alcanza con
-    ocultar productos en JavaScript, porque también deben rechazarse en backend.
+    Cuando hay puntos de venta abiertos, solo los productos publicados en
+    alguno de ellos pueden venderse para llevar. Si no hay puntos configurados,
+    mantenemos el modo general del menú público.
     """
     productos = Producto.objects.filter(disponible=True).exclude(
         categoria__nombre='Salon'
     ).select_related('categoria').order_by('categoria__nombre', 'orden', 'nombre')
-
-    if not PuntoVenta.objects.exists():
-        # Instalaciones antiguas de un único mostrador sin puntos configurados.
-        return productos
-
-    principal = _punto_venta_buffet()
-    if principal is None:
-        # Si no hay buffet principal habilitado, no ofrecer el catálogo del Foodtruck.
-        return productos.none()
-    return productos.filter(puntos_venta=principal).distinct()
+    abiertos = PuntoVenta.objects.filter(abierto=True)
+    if PuntoVenta.objects.exists():
+        productos = productos.filter(puntos_venta__in=abiertos).distinct()
+    return productos
 
 
 def _serializar_catalogo(producto):
@@ -115,6 +67,7 @@ def _serializar_catalogo(producto):
         'categoria': producto.categoria.nombre,
         'precio': str(producto.precio),
         'imagen': producto.imagen.url if producto.imagen else '',
+        'imagen_miniatura': foto_url(producto.imagen, 320),
         'opciones': _opciones_producto(producto),
     }
 
@@ -181,6 +134,9 @@ def _serialize(p):
         'id': p.id,
         'cliente': p.nombre_cliente or 'Cliente sin nombre',
         'telefono': p.telefono_cliente or '',
+        'modalidad': getattr(getattr(p, 'entrega_r25', None), 'modalidad', 'retiro'),
+        'direccion': getattr(getattr(p, 'entrega_r25', None), 'direccion', ''),
+        'piso_depto': getattr(getattr(p, 'entrega_r25', None), 'piso_depto', ''),
         'notas': p.para_llevar.observaciones,
         'aviso_celiaco': any(i.aviso_celiaco for i in p.items.all()),
         'total': str(p.total),
@@ -200,11 +156,9 @@ def pedidos_para_llevar(request):
     if request.method == 'GET':
         recientes = timezone.now() - timedelta(days=1)
         qs = (Pedido.objects.filter(tipo_entrega='para_llevar', para_llevar__isnull=False)
-              # Historial ya cerrado queda oculto; pedidos activos siguen a la vista
-              # aunque su cobro pertenezca a un turno ya cerrado.
               .filter(Q(archivado_ventas=False) | Q(estado__in=['pendiente', 'preparacion', 'listo']))
-              .filter(Q(tipo_pago=SIN_COBRAR) | Q(fecha_creacion__gte=recientes))
-              .select_related('para_llevar').prefetch_related('items').order_by('-id')[:60])
+              .filter(Q(tipo_pago=SIN_COBRAR) | Q(estado__in=['pendiente', 'preparacion', 'listo']) | Q(fecha_creacion__gte=recientes))
+              .select_related('para_llevar', 'entrega_r25').prefetch_related('items').order_by('-id')[:60])
         return JsonResponse({'status': 'ok', 'pedidos': [_serialize(p) for p in qs],
                              'catalogo': [_serializar_catalogo(p) for p in _catalogo_publico()]})
 
@@ -255,7 +209,22 @@ def pedidos_para_llevar(request):
     except (TypeError, ValueError, OverflowError) as error:
         return JsonResponse({'status': 'error', 'mensaje': str(error) or 'Opciones inválidas.'}, status=400)
 
-    total = sum((linea['precio'] * linea['cantidad'] for linea in lineas.values()), Decimal('0.00'))
+    # R25G3_ENTREGAS - staff-entered customer data; never public lookup.
+    from entregas_r25.service import validate, phone_key, clean
+    try:
+        modalidad = data.get('modalidad', 'retiro')
+        info_entrega = validate(data, modalidad)
+        recordar = data.get('recordar_cliente', False)
+        if type(recordar) is not bool:
+            raise ValueError('Opción de guardado inválida.')
+        if modalidad == 'domicilio' or (recordar and data.get('telefono')):
+            clean(data.get('cliente',''),100,True)
+            data['telefono'] = phone_key(data.get('telefono',''))
+        if modalidad == 'domicilio' and not data.get('cliente'):
+            raise ValueError('Ingresá el nombre del cliente.')
+    except ValueError as exc:
+        return JsonResponse({'status':'error','mensaje':str(exc)},status=400)
+    total = sum((linea['precio'] * linea['cantidad'] for linea in lineas.values()), Decimal('0.00')) + info_entrega['envio']
     if not Decimal('0') < total <= Decimal('99999999.99'):
         return JsonResponse({'status': 'error', 'mensaje': 'El importe del pedido no es válido.'}, status=400)
     pago = str(data.get('pago') or 'pendiente').strip().lower()
@@ -278,6 +247,8 @@ def pedidos_para_llevar(request):
                 pedido=pedido, solicitud_id=solicitud, observaciones=notas,
                 fecha_cobro=timezone.now() if pago != SIN_COBRAR else None,
             )
+            from entregas_r25.service import save_order
+            save_order(pedido, info_entrega, remember=recordar)
             DetallePedido.objects.bulk_create([
                 DetallePedido(
                     pedido=pedido, producto=linea['producto'],
@@ -286,6 +257,9 @@ def pedidos_para_llevar(request):
                 )
                 for linea in lineas.values()
             ])
+            if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+                from desktop6d.ruteo_r175b import crear_trabajos
+                crear_trabajos(pedido)
     except IntegrityError:
         previa = PedidoParaLlevar.objects.filter(solicitud_id=solicitud).first()
         if previa:
@@ -294,7 +268,7 @@ def pedidos_para_llevar(request):
         raise
 
     return JsonResponse({'status': 'ok', 'pedido_id': pedido.id,
-                         'mensaje': 'Pedido enviado a la cola de cocina.', 'duplicado': False}, status=201)
+                         'mensaje': 'Pedido enviado a la cola de impresión.', 'duplicado': False}, status=201)
 
 
 @require_http_methods(['POST'])
