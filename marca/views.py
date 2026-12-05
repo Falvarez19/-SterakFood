@@ -106,7 +106,10 @@ def configurar(request):
             return _marca_destino(request, 'marca:configurar')
         except ValueError as exc:
             messages.error(request, str(exc))
-    return render(request, 'marca/configurar.html', {'marca_actual': registro})
+    return render(request, 'marca/configurar.html', {
+        'marca_actual': registro,
+        'puede_vincular_equipos': not getattr(settings, 'STERAK_DESKTOP_MODE', False),
+    })
 
 
 @never_cache
