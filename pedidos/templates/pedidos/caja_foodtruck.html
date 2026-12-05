@@ -2,22 +2,24 @@
 {% load static %}
 {% block title %}Caja Foodtruck | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}<a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">Volver al panel</a>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/caja_foodtruck.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/caja_foodtruck.css' %}?v=2">{% endblock %}
 {% block content %}
 <section class="caja-foodtruck">
   <header class="caja-foodtruck__cabecera">
     <div>
       <h1>Caja Foodtruck</h1>
-      <p>Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}</p>
+      <p class="caja-foodtruck__apertura" data-abierto="{{ puesto.abierto|yesno:'si,no' }}">
+        Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}
+      </p>
     </div>
-    <button type="button" class="pl-enviar" id="pl-abrir">Nueva venta directa</button>
+    <button type="button" class="caja-foodtruck__venta" id="pl-abrir"><span aria-hidden="true">+</span> Nueva venta directa</button>
   </header>
   <p id="caja-foodtruck-estado" role="status"></p>
-  <div id="caja-foodtruck-pedidos" data-url="{% url 'pedidos:caja_foodtruck' %}?pedidos=1">
+  <div id="caja-foodtruck-pedidos" data-url="{% url 'pedidos:caja_foodtruck' %}" data-canal="{{ canal }}">
     {% include 'pedidos/caja_foodtruck_pedidos.html' %}
   </div>
   <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
   {% include 'pedidos/dialogo_para_llevar.html' %}
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'script/caja_foodtruck.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'script/caja_foodtruck.js' %}?v=2" defer></script>{% endblock %}

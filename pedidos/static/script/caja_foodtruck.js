@@ -4,13 +4,35 @@
   const csrf = document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]');
   let ocupado = false;
 
-  async function actualizar() {
-    const response = await fetch(pedidos.dataset.url, {cache: 'no-store'});
+  async function actualizar(canal = pedidos.dataset.canal) {
+    const url = new URL(pedidos.dataset.url, window.location.origin);
+    url.searchParams.set('pedidos', '1');
+    url.searchParams.set('canal', canal);
+    const response = await fetch(url, {cache: 'no-store'});
     if (!response.ok || response.redirected) throw new Error('No se pudo actualizar la lista de pedidos.');
     pedidos.innerHTML = await response.text();
+    pedidos.dataset.canal = canal;
+    estado.textContent = '';
   }
 
   pedidos.addEventListener('click', async event => {
+    const filtro = event.target.closest('a[data-canal]');
+    if (filtro && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      if (ocupado) return;
+      ocupado = true;
+      const canal = filtro.dataset.canal;
+      try {
+        await actualizar(canal);
+        window.history.replaceState(null, '', filtro.href);
+        pedidos.querySelector('a[aria-current="true"]')?.focus();
+      } catch (error) {
+        estado.textContent = error.message;
+      } finally {
+        ocupado = false;
+      }
+      return;
+    }
     const boton = event.target.closest('[data-pedido-accion]');
     if (!boton || ocupado) return;
     ocupado = boton.disabled = true;

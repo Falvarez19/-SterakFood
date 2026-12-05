@@ -1,18 +1,32 @@
-<div class="caja-foodtruck__pedidos">
+<dl class="caja-foodtruck__resumen" aria-label="Resumen de pedidos">
+  <div><dt>En curso</dt><dd>{{ resumen.en_curso }}</dd></div>
+  <div><dt>Listos para entregar</dt><dd>{{ resumen.listos }}</dd></div>
+  <div><dt>Online activos</dt><dd>{{ resumen.online }}</dd></div>
+</dl>
+<section class="caja-foodtruck__tablero" aria-labelledby="caja-foodtruck-titulo-pedidos">
+  <header class="caja-foodtruck__barra">
+    <h2 id="caja-foodtruck-titulo-pedidos">Pedidos</h2>
+    <nav class="caja-foodtruck__filtros" aria-label="Canal de pedidos">
+      <a href="?canal=todos" data-canal="todos"{% if canal == 'todos' %} aria-current="true"{% endif %}>Todos</a>
+      <a href="?canal=online" data-canal="online"{% if canal == 'online' %} aria-current="true"{% endif %}>Online</a>
+      <a href="?canal=directa" data-canal="directa"{% if canal == 'directa' %} aria-current="true"{% endif %}>Venta directa</a>
+    </nav>
+  </header>
+  <div class="caja-foodtruck__pedidos">
   {% for pedido in pedidos %}
-    <article class="caja-foodtruck__pedido">
+    <article class="caja-foodtruck__pedido" data-estado="{{ pedido.estado }}">
       <header>
-        <h2>Pedido {% if pedido.numero_mostrador %}{{ pedido.numero_mostrador }}{% else %}#{{ pedido.pk }}{% endif %}</h2>
-        <span>{% if pedido.para_llevar %}Venta directa{% else %}Online{% endif %}</span>
+        <h3>Pedido {% if pedido.numero_mostrador %}{{ pedido.numero_mostrador }}{% else %}#{{ pedido.pk }}{% endif %}</h3>
+        <span class="caja-foodtruck__canal">{% if pedido.para_llevar %}Venta directa{% else %}Online{% endif %}</span>
       </header>
-      <p>{{ pedido.get_estado_display }} · {{ pedido.fecha_creacion|date:"H:i" }}</p>
+      <p class="caja-foodtruck__detalle"><span>{{ pedido.get_estado_display }}</span><time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:"H:i" }}</time></p>
       <ul>
         {% for item in pedido.items.all %}
           <li>{{ item.cantidad }} × {{ item.producto.nombre }}</li>
         {% endfor %}
       </ul>
       <footer>
-        <strong>${{ pedido.total }}</strong>
+        <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
         {% if not pedido.para_llevar %}
           {% if pedido.estado == 'pendiente' %}
             <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}">Preparar</button>
@@ -25,6 +39,13 @@
       </footer>
     </article>
   {% empty %}
-    <p>Todavía no hay pedidos del Foodtruck.</p>
+    <div class="caja-foodtruck__vacio">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      <h3>{% if canal == 'online' %}Sin pedidos online{% elif canal == 'directa' %}Sin ventas directas{% else %}Todavía no hay pedidos{% endif %}</h3>
+      {% if canal == 'todos' %}<p>Los nuevos pedidos del Foodtruck aparecerán acá.</p>{% endif %}
+    </div>
   {% endfor %}
-</div>
+  </div>
+</section>

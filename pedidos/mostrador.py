@@ -1,4 +1,4 @@
-from django.db.models import F
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
@@ -24,9 +24,23 @@ def caja_foodtruck(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     puesto = get_object_or_404(PuntoVenta, slug=FOODTRUCK)
-    pedidos = (Pedido.objects.filter(punto_venta=puesto, archivado_ventas=False)
-               .select_related('para_llevar').prefetch_related('items__producto')
-               .order_by('-numero_mostrador', '-pk')[:80])
+    pedidos = Pedido.objects.filter(punto_venta=puesto, archivado_ventas=False)
+    en_curso = Q(estado__in=['pendiente', 'preparacion'])
+    resumen = pedidos.aggregate(
+        en_curso=Count('pk', filter=en_curso),
+        listos=Count('pk', filter=Q(estado='listo')),
+        online=Count('pk', filter=(en_curso | Q(estado='listo')) & Q(para_llevar__isnull=True)),
+    )
+    canal = request.GET.get('canal', 'todos')
+    if canal in ('online', 'directa'):
+        pedidos = pedidos.filter(para_llevar__isnull=(canal == 'online'))
+    else:
+        canal = 'todos'
+    pedidos = (pedidos.select_related('para_llevar').prefetch_related('items__producto')
+               .order_by(F('numero_mostrador').desc(nulls_last=True), '-pk')[:80])
     plantilla = ('pedidos/caja_foodtruck_pedidos.html' if request.GET.get('pedidos') == '1'
                  else 'pedidos/caja_foodtruck.html')
-    return render(request, plantilla, {'puesto': puesto, 'pedidos': pedidos, 'puesto_foodtruck': True})
+    return render(request, plantilla, {
+        'puesto': puesto, 'pedidos': pedidos, 'puesto_foodtruck': True,
+        'canal': canal, 'resumen': resumen,
+    })
