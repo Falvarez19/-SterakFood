@@ -3,15 +3,15 @@
          data-list-url="{% url 'pedidos:pedidos_para_llevar' %}{% if puesto_foodtruck %}?puesto=foodtruck{% endif %}"
          data-create-url="{% url 'pedidos:pedidos_para_llevar' %}{% if puesto_foodtruck %}?puesto=foodtruck{% endif %}"
          data-charge-template="{% url 'pedidos:cobrar_para_llevar' 999999 %}"
-         data-fiscal-template="{% url 'pedidos:fiscal_facturar_para_llevar_5j' 999999 %}"
+         {% if puesto_foodtruck %}data-foodtruck="true" data-ticket-template="{% url 'pedidos:ticket_foodtruck' 999999 %}"
+         {% else %}data-fiscal-template="{% url 'pedidos:fiscal_facturar_para_llevar_5j' 999999 %}"{% endif %}
          data-status-template="{% url 'pedidos:estado_para_llevar' 999999 %}">
       <div class="pl-backdrop" data-pl-close></div>
       <section class="pl-window" role="dialog" aria-modal="true" aria-labelledby="pl-title" tabindex="-1">
         <header class="pl-head">
           <div class="pl-head-main">
-            <small>STERAKFOOD · POS</small>
             <h2 id="pl-title">{% if puesto_foodtruck %}Venta directa · Foodtruck{% else %}🥡 Para llevar{% endif %}</h2>
-            <p>Seleccioná los platos, personalizalos y mandá la comanda a cocina.</p>
+            <p>{% if puesto_foodtruck %}Armá y cobrá el pedido en el mostrador.{% else %}Seleccioná los platos, personalizalos y mandá la comanda a cocina.{% endif %}</p>
           </div>
           <nav class="pl-tabs" aria-label="Vista de pedidos para llevar">
             <button type="button" id="pl-tab-nuevo" class="pl-tab is-active" aria-pressed="true">✚ Nuevo pedido</button>
@@ -42,7 +42,13 @@
             <div class="pl-datos">
               {# Paso 3B: mantener visibles los datos de uso diario. #}
               <!-- R25G3_ENTREGAS -->
-              {% include 'pedidos/entrega_pos_r25g3.html' %}
+              {% if puesto_foodtruck %}
+                <label class="pl-label" for="pl-cliente">Nombre para llamar al cliente (opcional)
+                  <input id="pl-cliente" maxlength="100" autocomplete="off" placeholder="Ej.: Mirta">
+                </label>
+              {% else %}
+                {% include 'pedidos/entrega_pos_r25g3.html' %}
+              {% endif %}
               <div class="pl-fields">
                 <label>Cobro
                   <select id="pl-pago">
@@ -70,15 +76,15 @@
             </div>
             <footer class="pl-checkout-footer">
               {% load entregas_r25 %}{% sf_delivery_fee as delivery_fee %}<small id="pl-envio-importe" data-fee="{{ delivery_fee }}" hidden></small><div class="pl-total"><span>Total del pedido</span><strong id="pl-total">$ 0</strong></div>
-              <button type="button" id="pl-enviar" class="pl-enviar">🖨 Enviar a cocina</button>
+              <button type="button" id="pl-enviar" class="pl-enviar">{% if puesto_foodtruck %}Guardar pedido{% else %}🖨 Enviar a cocina{% endif %}</button>
               <p id="pl-aviso" class="pl-aviso" role="status" aria-live="polite"></p>
             </footer>
           </section>
         </div>
         <aside class="pl-history" id="pl-vista-historial" hidden aria-label="Últimos pedidos para llevar">
-          <div class="pl-history-head"><div><h3>Pedidos para llevar</h3><p>Consultá los pendientes, marcá los listos y registrá cobros.</p></div><button id="pl-actualizar" type="button">↻ Actualizar</button></div>
+          <div class="pl-history-head"><div><h3>{% if puesto_foodtruck %}Ventas de mostrador{% else %}Pedidos para llevar{% endif %}</h3><p>Consultá los pendientes, marcá los listos y registrá cobros.</p></div><button id="pl-actualizar" type="button">↻ Actualizar</button></div>
           <div id="pl-pedidos">Todavía no hay pedidos.</div>
-          <p class="pl-hint">El cobro no genera una factura ARCA automáticamente. Las comandas se imprimen mediante la cola de cocina.</p>
+          {% if not puesto_foodtruck %}<p class="pl-hint">El cobro no genera una factura ARCA automáticamente. Las comandas se imprimen mediante la cola de cocina.</p>{% endif %}
         </aside>
         <section id="pl-configurador" class="pl-configurador" hidden aria-label="Personalizar producto">
           <div class="pl-config-card" role="group" aria-labelledby="pl-config-titulo">

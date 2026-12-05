@@ -225,6 +225,8 @@ def pedidos_para_llevar(request):
     from entregas_r25.service import validate, phone_key, clean
     try:
         modalidad = data.get('modalidad', 'retiro')
+        if puesto is not None and modalidad != 'retiro':
+            raise ValueError('El Foodtruck solo entrega pedidos en el mostrador.')
         info_entrega = validate(data, modalidad)
         recordar = data.get('recordar_cliente', False)
         if type(recordar) is not bool:

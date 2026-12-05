@@ -503,6 +503,8 @@ def procesar_pedido(request):
     telefono = request.POST.get('telefono_cliente', '').strip()
     pago = request.POST.get('tipo_pago', 'mercadopago')
     tipo_entrega = request.POST.get('tipo_entrega', 'mostrador')
+    if request.session.get('puesto_carrito') == FOODTRUCK and tipo_entrega != 'mostrador':
+        return JsonResponse({'status': 'error', 'mensaje': 'El Foodtruck solo entrega pedidos en el mostrador.'}, status=400)
     numero_mesa = request.POST.get('numero_mesa', '').strip()
     if (len(nombre) > 100 or len(telefono) > 20 or pago not in ('efectivo','mercadopago','nave')
             or tipo_entrega not in ('mostrador','mesa','para_llevar','domicilio') or len(numero_mesa) > 10):

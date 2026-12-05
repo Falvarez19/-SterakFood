@@ -7074,6 +7074,7 @@ window.addEventListener('message', function(event){
   const panel = document.getElementById('pl-dialog');
   const abrir = document.getElementById('pl-abrir');
   if (!panel || !abrir) return;
+  const foodtruck = panel.dataset.foodtruck === 'true';
   const $ = (id) => document.getElementById(id);
   const catalogo = $('pl-catalogo'), carrito = $('pl-carrito'), historial = $('pl-pedidos');
   const submit = $('pl-enviar'), aviso = $('pl-aviso'), totalElemento = $('pl-total');
@@ -7309,21 +7310,29 @@ window.addEventListener('message', function(event){
       if (!Array.isArray(data.pedidos) || !data.pedidos.length) {historial.append(el('p','Todavía no hay pedidos.'));return;}
       data.pedidos.forEach(p=>{
         const card=el('article',undefined,'pl-pedido');
+        card.dataset.estado = p.estado;
         const etiqueta = p.numero_mostrador ? `Pedido ${p.numero_mostrador}` : `#${p.id}`;
         card.append(el('h4',`${etiqueta} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
         if (p.aviso_celiaco) card.append(el('strong','⚠️ Contiene plato con aviso de celiaquía','pl-celiaco-chip'));
-        card.append(el('strong',p.modalidad==='domicilio'?'Envío a domicilio':'Retira en el local'));
-        if(p.direccion) card.append(el('small',p.direccion+(p.piso_depto?' · '+p.piso_depto:'')));
-        if(p.telefono) card.append(el('small','Tel.: '+p.telefono));
+        if (!foodtruck) {
+          card.append(el('strong',p.modalidad==='domicilio'?'Envío a domicilio':'Retira en el local'));
+          if(p.direccion) card.append(el('small',p.direccion+(p.piso_depto?' · '+p.piso_depto:'')));
+          if(p.telefono) card.append(el('small','Tel.: '+p.telefono));
+        }
         if (p.notas) card.append(el('small',`Indicaciones: ${p.notas}`));
         card.append(el('div',money(Number(p.total))+(p.cobrado?` · ${p.pago}`:' · PENDIENTE'),'pl-pedido-total'));
         const actions=el('div',undefined,'pl-pedido-actions');
+        if (foodtruck && p.estado !== 'cancelado') {
+          const ticket=el('a',p.impreso ? 'Reimprimir ticket' : 'Imprimir ticket','pl-pedido-ticket');
+          ticket.href=panel.dataset.ticketTemplate.replace('999999',p.id);
+          actions.append(ticket);
+        }
         if (!p.cobrado && p.estado!=='cancelado') {
           const select=el('select');
           [['efectivo','Efectivo'],['debito','Débito'],['mercadopago','Mercado Pago']].forEach(([value,name])=>{const opt=el('option',name);opt.value=value;select.append(opt);});
           const btn=el('button','Registrar cobro');btn.type='button';
           btn.onclick=async()=>{if(!confirm(`¿Registrar el cobro del pedido #${p.id} por ${select.options[select.selectedIndex].text}?`))return;
-            btn.disabled=true;try{await api(panel.dataset.chargeTemplate.replace('999999',p.id),{pago:select.value});notify('Cobro registrado sin facturación automática.');await loadHistory();}
+            btn.disabled=true;try{await api(panel.dataset.chargeTemplate.replace('999999',p.id),{pago:select.value});notify('Cobro registrado.');await loadHistory();}
             catch(e){notify(e.message,true);btn.disabled=false;}};
           actions.append(select,btn);
         }
@@ -7410,18 +7419,19 @@ window.addEventListener('message', function(event){
   });
   submit.addEventListener('click',async()=>{
     if(busy||!cart.size)return;
-    if(!panel.querySelector('input[name="pl-modalidad"]:checked'))return notify('Elegí si retira o recibe a domicilio.',true);
-    busy=true;submit.disabled=true;notify('Guardando pedido y preparando comanda…');
-    const modalidad=panel.querySelector('input[name="pl-modalidad"]:checked')?.value || 'retiro';
-    const data={solicitud_id:solicitud,cliente:$('pl-cliente').value,telefono:$('pl-telefono').value,
+    if(!foodtruck&&!panel.querySelector('input[name="pl-modalidad"]:checked'))return notify('Elegí si retira o recibe a domicilio.',true);
+    busy=true;submit.disabled=true;notify(foodtruck?'Guardando pedido…':'Guardando pedido y preparando comanda…');
+    const modalidad=foodtruck ? 'retiro' : panel.querySelector('input[name="pl-modalidad"]:checked')?.value || 'retiro';
+    const data={solicitud_id:solicitud,cliente:$('pl-cliente').value,telefono:$('pl-telefono')?.value || '',
       modalidad,direccion:$('pl-direccion')?.value || '',piso_depto:$('pl-piso')?.value || '',recordar_cliente:!!$('pl-recordar')?.checked,
       notas:$('pl-notas').value,pago:$('pl-pago').value,
       items:[...cart.values()].map(i=>({producto_id:i.producto.id,cantidad:i.cantidad,
         opciones:i.opciones,aviso_celiaco:tieneAlertaCeliaco(i)}))};
     try {
       const result=await api(panel.dataset.createUrl,data);
-      notify(`Pedido ${result.numero_mostrador ?? '#' + result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':'Enviado a la cola de cocina.'}`);
-      cart.clear();$('pl-cliente').value='';$('pl-telefono').value='';window.sfR25ResetPosDelivery?.();$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
+      const mensaje = foodtruck ? 'Podés imprimir el ticket desde el historial.' : 'Enviado a la cola de cocina.';
+      notify(`Pedido ${result.numero_mostrador ?? '#' + result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':mensaje}`);
+      cart.clear();$('pl-cliente').value='';if ($('pl-telefono')) $('pl-telefono').value='';window.sfR25ResetPosDelivery?.();$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
       solicitud=nuevaSolicitud();renderCart();await loadHistory();cambiarVista('historial');
     } catch(e){notify(e.message+' Podés reintentar sin duplicar el pedido.',true);}
     finally{busy=false;renderCart();}

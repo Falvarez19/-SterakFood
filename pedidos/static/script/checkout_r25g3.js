@@ -9,11 +9,12 @@ const chosen=(root,name)=>root.querySelector(`input[name="${name}"]:checked`)?.v
 if(form&&modal&&$('sf-entrega-next')){
   let index=0,focusBefore=null,active=false,addressRequest=null,timer=null;
   const sections=[...form.querySelectorAll('[data-checkout-step]')];
-  const steps=()=>chosen(form,'tipo_entrega')==='mostrador'?['datos','modalidad','pago']:['datos','modalidad','entrega','pago'];
+  const soloRetiro=form.dataset.soloRetiro==='true';
+  const steps=()=>soloRetiro?['datos','pago']:chosen(form,'tipo_entrega')==='mostrador'?['datos','modalidad','pago']:['datos','modalidad','entrega','pago'];
   const error=(message='')=>{$('sf-entrega-error').textContent=message;$('sf-entrega-error').hidden=!message;};
   function show(focus=true){const list=steps();index=Math.min(index,list.length-1);const step=list[index];const mode=chosen(form,'tipo_entrega');
     sections.forEach(s=>{s.hidden=s.dataset.checkoutStep!==step;});
-    $('sf-address').hidden=mode!=='domicilio';$('sf-entrega-subtitle').textContent=mode==='mesa'?'Tu mesa':'Dirección de entrega';
+    if (!soloRetiro) {$('sf-address').hidden=mode!=='domicilio';$('sf-entrega-subtitle').textContent=mode==='mesa'?'Tu mesa':'Dirección de entrega';}
     $('sf-entrega-progress').replaceChildren();const label=document.createElement('span');label.textContent=`Paso ${index+1} de ${list.length}`;$('sf-entrega-progress').append(label);const progress=document.createElement('div');progress.className='sf-entrega-bars';for(let i=0;i<list.length;i++){const bar=document.createElement('span');bar.classList.toggle('is-done',i<=index);progress.append(bar);}$('sf-entrega-progress').append(progress);
     $('sf-entrega-back').hidden=index===0;$('sf-entrega-next').hidden=index===list.length-1;$('sf-entrega-submit').hidden=index!==list.length-1;error();
     if(focus){const target=sections.find(s=>!s.hidden);target?.querySelector('h3')?.setAttribute('tabindex','-1');target?.querySelector('h3')?.focus();}
@@ -27,7 +28,7 @@ if(form&&modal&&$('sf-entrega-next')){
   const previousClose=window.cerrarModalEntrega;window.cerrarModalEntrega=function(...args){previousClose.apply(this,args);active=false;addressRequest?.abort();if(focusBefore?.isConnected)focusBefore.focus();};
   modal.addEventListener('keydown',e=>{if(!active)return;if(e.key==='Escape'){e.preventDefault();window.cerrarModalEntrega();}if(e.key==='Tab'){const items=[...modal.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);if(!items.length)return;const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
   async function suggest(){const q=$('sf-direccion').value.trim();const holder=$('sf-sugerencias');holder.replaceChildren();addressRequest?.abort();if(q.length<5||!/[0-9]/.test(q))return;const controller=new AbortController();addressRequest=controller;holder.textContent='Buscando…';try{const data=await post(form.dataset.direcciones,{direccion:q},controller.signal);if(controller.signal.aborted||$('sf-direccion').value.trim()!==q)return;holder.replaceChildren();for(const value of data.sugerencias||[]){const btn=document.createElement('button');btn.type='button';btn.textContent=value;btn.addEventListener('click',()=>{$('sf-direccion').value=value;holder.replaceChildren();});holder.append(btn);}if(!holder.children.length)holder.textContent='Sin coincidencias. Podés ingresar la dirección completa.';}catch(e){if(!controller.signal.aborted)holder.textContent='Búsqueda no disponible. Escribí la dirección completa.';}}
-  $('sf-direccion').addEventListener('input',()=>{clearTimeout(timer);addressRequest?.abort();$('sf-sugerencias').replaceChildren();timer=setTimeout(suggest,650);});$('sf-buscar-direccion').addEventListener('click',()=>{clearTimeout(timer);suggest();});
+  $('sf-direccion')?.addEventListener('input',()=>{clearTimeout(timer);addressRequest?.abort();$('sf-sugerencias').replaceChildren();timer=setTimeout(suggest,650);});$('sf-buscar-direccion')?.addEventListener('click',()=>{clearTimeout(timer);suggest();});
   form.querySelectorAll('.sf-pay-logo img').forEach(img=>{const ready=()=>{if(img.naturalWidth){img.hidden=false;img.nextElementSibling.hidden=true;}};img.addEventListener('load',ready);if(img.complete)ready();});
 }
 const phone=$('pl-telefono'), name=$('pl-cliente'), addr=$('pl-direccion'), apt=$('pl-piso'), lookup=$('pl-buscar-cliente');

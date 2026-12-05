@@ -193,6 +193,8 @@ def _nuevo_borrador_para_llevar(pedido_id):
     with transaction.atomic():
         p=(Pedido.objects.select_for_update().filter(pk=pedido_id,tipo_entrega='para_llevar',
                           para_llevar__isnull=False).first())
+        if p and p.punto_venta_id and p.punto_venta.slug == 'foodtruck':
+            raise ArcaError('Esta caja no emite facturas.')
         if p is None or p.estado=='cancelado' or p.tipo_pago not in ('efectivo','debito','mercadopago'):
             raise ArcaError('Solo se puede facturar un pedido Para llevar cobrado y válido.')
         lineas=list(DetallePedido.objects.filter(pedido=p).select_related('producto'))

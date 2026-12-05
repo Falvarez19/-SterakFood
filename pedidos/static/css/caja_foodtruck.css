@@ -242,6 +242,54 @@
   outline-offset: 2px;
 }
 
+.caja-foodtruck [data-foodtruck] .pl-head {
+  background: linear-gradient(115deg, #143e30, #1d2939 72%);
+  color: #f5fff9;
+  border-block-end: 1px solid #3f7665;
+}
+
+.caja-foodtruck [data-foodtruck] .pl-head p {
+  color: #c9e9dc;
+}
+
+.caja-foodtruck [data-foodtruck] .pl-tabs .is-active,
+.caja-foodtruck [data-foodtruck] .pl-enviar {
+  background: #238252;
+  color: white;
+}
+
+.caja-foodtruck [data-foodtruck] .pl-pedido {
+  --pedido-estado: #8495a9;
+  background: color-mix(in srgb, var(--caja-fondo) 91%, var(--pedido-estado));
+  border-block-start: 4px solid var(--pedido-estado);
+  padding: 1rem;
+}
+
+.caja-foodtruck [data-foodtruck] .pl-pedido[data-estado="pendiente"] { --pedido-estado: #f4b960; }
+.caja-foodtruck [data-foodtruck] .pl-pedido[data-estado="preparacion"] { --pedido-estado: #72b5fb; }
+.caja-foodtruck [data-foodtruck] .pl-pedido[data-estado="listo"] { --pedido-estado: #54d99a; }
+.caja-foodtruck [data-foodtruck] .pl-pedido[data-estado="cancelado"] { --pedido-estado: #f08077; }
+
+.caja-foodtruck [data-foodtruck] .pl-pedido h4 {
+  font-size: 1.15rem;
+  margin: 0 0 .3rem;
+}
+
+.caja-foodtruck [data-foodtruck] .pl-pedido-total {
+  margin-block: .65rem;
+}
+
+.caja-foodtruck .pl-pedido-ticket {
+  display: inline-block;
+  background: #245489;
+  border-radius: .55rem;
+  color: white;
+  font-size: .85rem;
+  font-weight: 700;
+  padding: .42rem .65rem;
+  text-decoration: none;
+}
+
 @media (max-width: 32rem) {
   .caja-foodtruck__venta { width: 100%; }
   .caja-foodtruck__resumen { gap: .45rem; }
