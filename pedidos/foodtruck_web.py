@@ -26,6 +26,10 @@ SIGUIENTE_ESTADO = {'pendiente': 'preparacion', 'preparacion': 'listo', 'listo':
 LIMITE = 80
 
 
+class VinculoWebRechazado(ValueError):
+    pass
+
+
 def _error(mensaje, status):
     return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=status)
 
@@ -112,6 +116,8 @@ def _guardar(datos):
 def _consultar(servidor, headers):
     with requests.get(servidor + reverse('pedidos:foodtruck_lista_web'), headers=headers,
                       allow_redirects=False, timeout=(3, 6), stream=True) as response:
+        if response.status_code in (401, 403):
+            raise VinculoWebRechazado('La web rechazó el vínculo de esta caja.')
         if response.status_code != 200:
             raise ValueError('La web no respondió a la consulta de pedidos.')
         contenido = bytearray()
@@ -133,6 +139,8 @@ def actualizar_pedidos_web():
             return
         try:
             _consultar(*_vinculo())
+        except VinculoWebRechazado:
+            _guardar({**leer_pedidos_web(), 'conectado': False, 'rechazado': True})
         except (ValueError, OSError, requests.RequestException):
             anterior = leer_pedidos_web()
             if anterior['conectado']:

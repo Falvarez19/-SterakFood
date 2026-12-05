@@ -12533,15 +12533,36 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
   margin: .85rem 0;
 }
 
-.caja-foodtruck__web {
-  flex-basis: 100%;
+.caja-foodtruck__conexion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .85rem;
+}
+
+.caja-foodtruck__conexion span {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .35rem .65rem;
+  border: 1px solid var(--caja-borde);
+  border-radius: .6rem;
   color: var(--caja-suave);
   font-size: .85rem;
 }
 
-.caja-foodtruck__web[data-conectada="si"] {
-  color: #57c98d;
-}
+.caja-foodtruck__conexion svg { width: 1rem; height: 1rem; }
+.caja-foodtruck__conexion [data-estado="ok"] { color: #57c98d; }
+.caja-foodtruck__conexion [data-estado="pendiente"] { color: #e8ad55; }
+.caja-foodtruck__conexion [data-estado="offline"] { color: #fa8888; }
+.caja-foodtruck__ventas { padding: 0 1rem 1rem; }
+.caja-foodtruck__ventas form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.caja-foodtruck__ventas input { width: auto; }
+.caja-foodtruck__ventas .caja-foodtruck__resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.caja-foodtruck__ventas-lista { overflow-x: auto; }
+.caja-foodtruck__ventas table { width: 100%; border-collapse: collapse; text-align: left; }
+.caja-foodtruck__ventas :is(td, th) { padding: .65rem; border-bottom: 1px solid var(--caja-borde); }
+.caja-foodtruck__ventas :is(td, th):last-child { text-align: right; white-space: nowrap; }
 
 .caja-foodtruck__resumen > div {
   padding: .85rem clamp(.55rem, 2vw, 1.25rem);

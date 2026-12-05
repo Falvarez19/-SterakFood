@@ -1,7 +1,9 @@
 from django.conf import settings
+from django.db import connection
 from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -18,6 +20,24 @@ def tomar_numero(puesto):
     mostrador = PuntoVenta.objects.filter(pk=puesto.pk)
     mostrador.update(ultimo_numero_pedido=F('ultimo_numero_pedido') + 1)
     return mostrador.values_list('ultimo_numero_pedido', flat=True).get()
+
+
+def _estado_desktop(puesto, copia):
+    from desktop6c.models import DesktopLink
+    from desktop6e.models import Desktop6eOutbox
+    from .models import Producto
+
+    link = DesktopLink.objects.first()
+    catalogo = Producto.objects.filter(puntos_venta=puesto, disponible=True).exclude(categoria__nombre='Salon')
+    pendientes = Desktop6eOutbox.objects.filter(
+        status='pendiente', tipo='cobro.para_llevar', payload__mostrador=FOODTRUCK)
+    al_dia = bool(puesto and link and link.last_sync_at and (timezone.now() - link.last_sync_at).total_seconds() < 180)
+    return {
+        'vinculada': bool(link), 'catalogo_ok': al_dia, 'catalogo_fecha': link.last_sync_at if link else None,
+        'productos': catalogo.count() if puesto else 0, 'pendientes': pendientes.count(),
+        'envio_demorado': pendientes.exclude(error='').exists(), 'enlace_ok': copia['conectado'],
+        'enlace_rechazado': copia.get('rechazado', False),
+    }
 
 
 @never_cache
@@ -41,9 +61,16 @@ def caja_foodtruck(request):
         online=Count('pk', filter=(en_curso | Q(estado='listo')) & Q(para_llevar__isnull=True)),
     )
     canal = request.GET.get('canal', 'todos')
+    contexto_ventas = {}
+    if canal == 'ventas':
+        from .ventas_foodtruck import ventas_foodtruck
+
+        # Permitir consultar fechas anteriores después de cerrar la caja.
+        contexto_ventas = ventas_foodtruck(Pedido.objects.filter(punto_venta=puesto) if puesto
+                                          else Pedido.objects.none(), request.GET.get('fecha'), offline)
     if canal in ('online', 'directa'):
         pedidos = pedidos.filter(para_llevar__isnull=(canal == 'online'))
-    else:
+    elif canal != 'ventas':
         canal = 'todos'
     pedidos_web = []
     web_conectada = False
@@ -60,6 +87,9 @@ def caja_foodtruck(request):
             pedidos_web = remotos
         if canal == 'online':
             pedidos = pedidos.none()
+    estado = _estado_desktop(puesto, copia) if offline else {'enlace_ok': connection.vendor == 'postgresql'}
+    if canal == 'ventas':
+        pedidos = pedidos.none()
     pedidos = (pedidos.select_related('para_llevar').prefetch_related('items__producto')
                .order_by(F('numero_mostrador').desc(nulls_last=True), '-pk')[:80])
     plantilla = ('pedidos/caja_foodtruck_pedidos.html' if request.GET.get('pedidos') == '1'
@@ -67,7 +97,8 @@ def caja_foodtruck(request):
     return render(request, plantilla, {
         'puesto': puesto, 'pedidos': pedidos, 'puesto_foodtruck': True,
         'canal': canal, 'resumen': resumen, 'foodtruck_offline': offline,
-        'pedidos_web': pedidos_web, 'web_conectada': web_conectada,
+        'pedidos_web': pedidos_web, 'web_conectada': web_conectada, 'conexion_foodtruck': estado,
+        **contexto_ventas,
     })
 
 

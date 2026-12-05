@@ -9500,6 +9500,10 @@ document.addEventListener('DOMContentLoaded', function(){
     const url = new URL(pedidos.dataset.url, window.location.origin);
     url.searchParams.set('pedidos', '1');
     url.searchParams.set('canal', canal);
+    if (canal === 'ventas' && pedidos.dataset.canal === 'ventas') {
+      const fecha = new URLSearchParams(window.location.search).get('fecha');
+      if (fecha) url.searchParams.set('fecha', fecha);
+    }
     const response = await fetch(url, {cache: 'no-store'});
     if (!response.ok || response.redirected) throw new Error('No se pudo actualizar la lista de pedidos.');
     const html = await response.text();
@@ -9514,7 +9518,7 @@ document.addEventListener('DOMContentLoaded', function(){
     const filtro = event.target.closest('a[data-canal]');
     if (filtro && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
-      if (ocupado) return;
+      if (ocupado || filtro.dataset.canal === pedidos.dataset.canal) return;
       ocupado = true;
       const canal = filtro.dataset.canal;
       try {

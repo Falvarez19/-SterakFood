@@ -1,22 +1,52 @@
+{% with estado=conexion_foodtruck %}
+<div class="caja-foodtruck__conexion" aria-label="Estado de sincronización">
+  <span data-estado="{% if estado.enlace_ok %}ok{% elif estado.vinculada %}offline{% else %}pendiente{% endif %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path d="M10 13a4 4 0 0 0 6 1l4-4a4 4 0 0 0-6-6l-2 2m2 5a4 4 0 0 0-6-1l-4 4a4 4 0 0 0 6 6l2-2"/>
+    </svg>
+    {% if foodtruck_offline %}
+      {% if estado.enlace_ok %}Web conectada{% elif estado.enlace_rechazado %}La web rechazó el vínculo{% elif estado.vinculada %}Sin conexión con la web{% else %}Caja sin vincular{% endif %}
+    {% else %}
+      {% if estado.enlace_ok %}Base central conectada{% else %}Base local{% endif %}
+    {% endif %}
+  </span>
+  {% if foodtruck_offline %}
+    <span data-estado="{{ estado.catalogo_ok|yesno:'ok,pendiente' }}"{% if estado.catalogo_fecha %} title="Actualizado {{ estado.catalogo_fecha|date:'d/m H:i' }}"{% endif %}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>
+      </svg>
+      {% if estado.catalogo_ok %}Catálogo al día · {{ estado.productos }} disponibles{% elif estado.catalogo_fecha %}Catálogo guardado · {{ estado.productos }} disponibles{% else %}Catálogo pendiente{% endif %}
+    </span>
+    {% if estado.pendientes %}
+      <span data-estado="{{ estado.envio_demorado|yesno:'offline,pendiente' }}">
+        {{ estado.pendientes }} venta{{ estado.pendientes|pluralize }} por sincronizar
+      </span>
+    {% elif estado.enlace_ok %}
+      <span data-estado="ok">Ventas sin pendientes</span>
+    {% endif %}
+  {% endif %}
+</div>
+{% endwith %}
+{% if canal != 'ventas' %}
 <dl class="caja-foodtruck__resumen" aria-label="Resumen de pedidos">
   <div><dt>En curso</dt><dd>{{ resumen.en_curso }}</dd></div>
   <div><dt>Listos para entregar</dt><dd>{{ resumen.listos }}</dd></div>
   <div><dt>Online activos</dt><dd>{{ resumen.online }}</dd></div>
 </dl>
+{% endif %}
 <section class="caja-foodtruck__tablero" aria-labelledby="caja-foodtruck-titulo-pedidos">
   <header class="caja-foodtruck__barra">
-    <h2 id="caja-foodtruck-titulo-pedidos">Pedidos</h2>
+    <h2 id="caja-foodtruck-titulo-pedidos">{% if canal == 'ventas' %}Ventas{% else %}Pedidos{% endif %}</h2>
     <nav class="caja-foodtruck__filtros" aria-label="Canal de pedidos">
       <a href="?canal=todos" data-canal="todos"{% if canal == 'todos' %} aria-current="true"{% endif %}>Todos</a>
       <a href="?canal=online" data-canal="online"{% if canal == 'online' %} aria-current="true"{% endif %}>Online</a>
       <a href="?canal=directa" data-canal="directa"{% if canal == 'directa' %} aria-current="true"{% endif %}>Venta directa</a>
+      <a href="?canal=ventas" data-canal="ventas"{% if canal == 'ventas' %} aria-current="true"{% endif %}>Ventas</a>
     </nav>
-    {% if foodtruck_offline %}
-      <p class="caja-foodtruck__web" data-conectada="{{ web_conectada|yesno:'si,no' }}">
-        {% if web_conectada %}Web conectada{% elif not puesto %}Vinculá la caja con la web{% else %}Sin conexión con la web{% endif %}
-      </p>
-    {% endif %}
   </header>
+  {% if canal == 'ventas' %}
+    {% include 'pedidos/caja_foodtruck_ventas.html' %}
+  {% else %}
   <div class="caja-foodtruck__pedidos">
   {% for pedido in pedidos_web %}
     <article class="caja-foodtruck__pedido" data-estado="{{ pedido.estado }}">
@@ -86,4 +116,5 @@
     </div>{% endif %}
   {% endfor %}
   </div>
+  {% endif %}
 </section>

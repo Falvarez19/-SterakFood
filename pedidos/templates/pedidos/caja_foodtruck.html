@@ -7,10 +7,15 @@
     <div>
       <h1>Caja Foodtruck</h1>
       <p class="caja-foodtruck__apertura" data-abierto="{{ puesto.abierto|yesno:'si,no' }}">
-        Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}
+        {% if not puesto %}Caja sin catálogo{% elif foodtruck_offline %}Caja local · Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}{% else %}Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}{% endif %}
       </p>
     </div>
-    <button type="button" class="caja-foodtruck__venta" id="pl-abrir"><span aria-hidden="true">+</span> Nueva venta directa</button>
+    <div>
+      {% if foodtruck_offline and not conexion_foodtruck.vinculada %}
+        <a class="btn-nav-ghost" href="{% url 'desktop6c:vincular_codigo' %}">Vincular caja</a>
+      {% endif %}
+      <button type="button" class="caja-foodtruck__venta" id="pl-abrir"{% if not puesto %} disabled{% endif %}><span aria-hidden="true">+</span> Nueva venta directa</button>
+    </div>
   </header>
   <p id="caja-foodtruck-estado" role="status"></p>
   <div id="caja-foodtruck-pedidos" data-url="{% url 'pedidos:caja_foodtruck' %}" data-canal="{{ canal }}">
