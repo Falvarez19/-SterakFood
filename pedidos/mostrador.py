@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -21,10 +23,17 @@ def tomar_numero(puesto):
 @never_cache
 @require_GET
 def caja_foodtruck(request):
+    offline = getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False)
     if not request.session.get('dashboard_auth'):
+        if offline:
+            return redirect(reverse('pedidos:login_dashboard') + '?next=' + reverse('pedidos:caja_foodtruck'))
         return redirect('pedidos:login_dashboard')
-    puesto = get_object_or_404(PuntoVenta, slug=FOODTRUCK)
-    pedidos = Pedido.objects.filter(punto_venta=puesto, archivado_ventas=False)
+    url_web = getattr(settings, 'DESKTOP_FOODTRUCK_WEB_URL', '')
+    if url_web and not offline:
+        return redirect(url_web)
+    puesto = PuntoVenta.objects.filter(slug=FOODTRUCK).first() if offline else get_object_or_404(PuntoVenta, slug=FOODTRUCK)
+    pedidos = (Pedido.objects.filter(punto_venta=puesto, archivado_ventas=False)
+               if puesto else Pedido.objects.none())
     en_curso = Q(estado__in=['pendiente', 'preparacion'])
     resumen = pedidos.aggregate(
         en_curso=Count('pk', filter=en_curso),
@@ -36,13 +45,29 @@ def caja_foodtruck(request):
         pedidos = pedidos.filter(para_llevar__isnull=(canal == 'online'))
     else:
         canal = 'todos'
+    pedidos_web = []
+    web_conectada = False
+    if offline:
+        from .foodtruck_web import leer_pedidos_web
+
+        copia = leer_pedidos_web()
+        web_conectada = copia['conectado']
+        remotos = copia['pedidos']
+        resumen['en_curso'] += sum(p['estado'] in ('pendiente', 'preparacion') for p in remotos)
+        resumen['listos'] += sum(p['estado'] == 'listo' for p in remotos)
+        resumen['online'] = sum(p['estado'] in ('pendiente', 'preparacion', 'listo') for p in remotos)
+        if canal != 'directa':
+            pedidos_web = remotos
+        if canal == 'online':
+            pedidos = pedidos.none()
     pedidos = (pedidos.select_related('para_llevar').prefetch_related('items__producto')
                .order_by(F('numero_mostrador').desc(nulls_last=True), '-pk')[:80])
     plantilla = ('pedidos/caja_foodtruck_pedidos.html' if request.GET.get('pedidos') == '1'
                  else 'pedidos/caja_foodtruck.html')
     return render(request, plantilla, {
         'puesto': puesto, 'pedidos': pedidos, 'puesto_foodtruck': True,
-        'canal': canal, 'resumen': resumen,
+        'canal': canal, 'resumen': resumen, 'foodtruck_offline': offline,
+        'pedidos_web': pedidos_web, 'web_conectada': web_conectada,
     })
 
 

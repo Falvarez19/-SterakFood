@@ -1,0 +1,180 @@
+import json
+import tempfile
+from pathlib import Path
+from uuid import UUID
+
+import requests
+from django.conf import settings
+from django.db.models import Case, Q, Value, When
+from django.http import JsonResponse
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
+
+from desktop6c.locking import sync_lock
+from .impresion_foodtruck import (
+    _cola_habilitada, _equipo_web, _vinculo, datos_ticket_web, encolar_ticket_web,
+)
+from .models import Pedido
+from .mostrador import FOODTRUCK
+
+
+SIGUIENTE_ESTADO = {'pendiente': 'preparacion', 'preparacion': 'listo', 'listo': 'entregado'}
+LIMITE = 80
+
+
+def _error(mensaje, status):
+    return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=status)
+
+
+def _pedidos_web():
+    return Pedido.objects.filter(
+        punto_venta__slug=FOODTRUCK, tipo_entrega='mostrador',
+        archivado_ventas=False, para_llevar__isnull=True,
+    ).exclude(estado='cancelado').exclude(
+        Q(tipo_pago__in=['mercadopago', 'nave'], estado='pendiente') &
+        (Q(mercado_pago_id__isnull=True) | Q(mercado_pago_id=''))
+    )
+
+
+@never_cache
+@require_GET
+def lista_web(request):
+    if not _equipo_web(request):
+        return _error('Equipo no autorizado.', 403)
+    prioridad = Case(When(estado__in=SIGUIENTE_ESTADO, then=Value(0)), default=Value(1))
+    pedidos = _pedidos_web().prefetch_related('items__producto').order_by(
+        prioridad, '-fecha_creacion', '-pk')[:LIMITE]
+    return JsonResponse({
+        'instalacion': str(UUID(request.headers['X-Sterak-Installation'])),
+        'pedidos': [{
+            'id': p.pk, 'numero': p.numero_mostrador, 'estado': p.estado,
+            'estado_texto': p.get_estado_display(), 'siguiente': SIGUIENTE_ESTADO.get(p.estado),
+            'total': str(p.total), 'impreso': p.impreso_caja,
+            'hora': timezone.localtime(p.fecha_creacion).strftime('%H:%M'),
+            'cliente': p.nombre_cliente or '',
+            'items': [{'nombre': i.producto.nombre if i.producto else 'Producto', 'cantidad': i.cantidad}
+                      for i in p.items.all()],
+        } for p in pedidos],
+    })
+
+
+@never_cache
+@csrf_exempt
+@require_POST
+def accion_web(request, pedido_id, accion):
+    if not _equipo_web(request):
+        return _error('Equipo no autorizado.', 403)
+    pedidos = _pedidos_web().filter(pk=pedido_id)
+    if accion == 'imprimir':
+        pedido = pedidos.select_related('para_llevar').prefetch_related('items__producto').first()
+        if not pedido:
+            return _error('El pedido web ya no está disponible.', 404)
+        return JsonResponse({'status': 'ok', **datos_ticket_web(pedido, UUID(request.headers['X-Sterak-Device']))})
+    estados = {nuevo: actual for actual, nuevo in SIGUIENTE_ESTADO.items()}
+    if accion not in estados:
+        return _error('Acción no válida.', 400)
+    if pedidos.filter(estado=estados[accion]).update(estado=accion) or pedidos.filter(estado=accion).exists():
+        return JsonResponse({'status': 'ok'})
+    return _error('El pedido cambió en la web. Revisá su estado antes de continuar.', 409)
+
+
+def _directorio():
+    return settings.DATA_DIR / 'foodtruck_web'
+
+
+def leer_pedidos_web():
+    archivo = _directorio() / 'pedidos.json'
+    try:
+        datos = json.loads(archivo.read_text(encoding='utf-8'))
+        instante = parse_datetime(datos.get('ultima_consulta', ''))
+        datos['conectado'] = bool(datos.get('conectado') and instante and
+                                  (timezone.now() - instante).total_seconds() < 30)
+        return datos
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {'conectado': False, 'pedidos': []}
+
+
+def _guardar(datos):
+    carpeta = _directorio()
+    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=carpeta, delete=False) as temporal:
+        json.dump(datos, temporal, ensure_ascii=False)
+    ruta = Path(temporal.name)
+    try:
+        ruta.replace(carpeta / 'pedidos.json')
+    finally:
+        ruta.unlink(missing_ok=True)
+
+
+def _consultar(servidor, headers):
+    with requests.get(servidor + reverse('pedidos:foodtruck_lista_web'), headers=headers,
+                      allow_redirects=False, timeout=(3, 6), stream=True) as response:
+        if response.status_code != 200:
+            raise ValueError('La web no respondió a la consulta de pedidos.')
+        contenido = bytearray()
+        for bloque in response.iter_content(65536):
+            contenido.extend(bloque)
+            if len(contenido) > 1024 * 1024:
+                raise ValueError('La respuesta supera el límite de pedidos.')
+    datos = json.loads(contenido)
+    if (not isinstance(datos, dict) or datos.get('instalacion') != headers['X-Sterak-Installation'] or
+            not isinstance(datos.get('pedidos'), list) or len(datos['pedidos']) > LIMITE):
+        raise ValueError('La respuesta no corresponde al vínculo de esta caja.')
+    _guardar({'conectado': True, 'ultima_consulta': timezone.now().isoformat(),
+              'pedidos': datos['pedidos']})
+
+
+def actualizar_pedidos_web():
+    with sync_lock(_directorio()) as adquirido:
+        if not adquirido:
+            return
+        try:
+            _consultar(*_vinculo())
+        except (ValueError, OSError, requests.RequestException):
+            anterior = leer_pedidos_web()
+            if anterior['conectado']:
+                _guardar({**anterior, 'conectado': False})
+
+
+@never_cache
+@require_POST
+def accion_local(request, pedido_id, accion):
+    if not getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False) or not request.session.get('dashboard_auth'):
+        return _error('Acceso exclusivo de la caja Foodtruck.', 403)
+    if accion not in (*SIGUIENTE_ESTADO.values(), 'imprimir'):
+        return _error('Acción no válida.', 400)
+    if accion == 'imprimir' and not _cola_habilitada():
+        return _error('Configurá la impresora USB como Caja y activá el agente local.', 409)
+    with sync_lock(_directorio()) as adquirido:
+        if not adquirido:
+            return _error('La lista se está actualizando. Reintentá en unos segundos.', 409)
+        try:
+            servidor, headers = _vinculo()
+            ruta = reverse('pedidos:foodtruck_accion_web', args=[pedido_id, accion])
+            with requests.post(servidor + ruta, headers=headers, allow_redirects=False, timeout=(3, 6)) as response:
+                datos = response.json()
+                if not isinstance(datos, dict):
+                    raise ValueError('La web devolvió una respuesta inválida.')
+                if response.status_code != 200:
+                    return _error(datos.get('mensaje') or 'No se pudo completar el pedido web.', response.status_code)
+                if datos.get('status') != 'ok':
+                    raise ValueError('La web no confirmó la operación.')
+            if accion == 'imprimir':
+                if datos.get('pedido') != pedido_id or not isinstance(datos.get('contenido'), str):
+                    raise ValueError('El ticket no corresponde al pedido solicitado.')
+                if not isinstance(datos.get('acuse'), str):
+                    raise ValueError('El ticket no tiene confirmación de la web.')
+                trabajo = encolar_ticket_web(datos)
+                if trabajo.estado == 'incierto':
+                    return _error('Revisá el papel antes de volver a imprimir.', 409)
+                return JsonResponse({'status': 'ok', 'mensaje': 'Ticket en la cola de Caja.'})
+        except (ValueError, OSError, requests.RequestException):
+            return _error('La web no confirmó la operación. Revisá el estado del pedido al reconectar.', 503)
+        try:
+            _consultar(servidor, headers)
+        except (ValueError, OSError, requests.RequestException):
+            pass  # La web ya confirmó el cambio; la próxima consulta refresca la copia local.
+    return JsonResponse({'status': 'ok'})

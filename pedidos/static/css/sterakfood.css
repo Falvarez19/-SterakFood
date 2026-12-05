@@ -12533,8 +12533,14 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
   margin: .85rem 0;
 }
 
-.caja-foodtruck--offline .caja-foodtruck__resumen {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.caja-foodtruck__web {
+  flex-basis: 100%;
+  color: var(--caja-suave);
+  font-size: .85rem;
+}
+
+.caja-foodtruck__web[data-conectada="si"] {
+  color: #57c98d;
 }
 
 .caja-foodtruck__resumen > div {

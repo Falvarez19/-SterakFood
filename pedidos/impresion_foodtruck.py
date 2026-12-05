@@ -122,14 +122,10 @@ def imprimir_foodtruck_web_local(request):
             if respuesta.status_code != 200 or len(respuesta.content) > 65536:
                 raise ValueError('La web no confirmó el ticket. Volvé a solicitarlo desde Caja Foodtruck.')
             datos = respuesta.json()
-        pedido_id, contenido, acuse = datos['pedido'], datos['contenido'], datos['acuse']
-        raw = base64.b64decode(contenido, validate=True)
-        if (type(pedido_id) is not int or pedido_id <= 0 or not isinstance(acuse, str)
-                or not 0 < len(acuse) <= 160 or not raw.startswith(b'\x1b@') or not raw.endswith(b'\x1dV\x00')):
-            raise ValueError('El ticket recibido no es válido.')
+        trabajo = encolar_ticket_web(datos)
     except (ValueError, KeyError, TypeError, binascii.Error, requests.RequestException):
         return _resultado(request, 'No se pudo obtener el ticket. Revisá el vínculo y la conexión de la notebook.', 409)
-    response = _recibido(request, _encolar(TIPO_WEB, pedido_id, contenido, acuse))
+    response = _recibido(request, trabajo)
     response['Referrer-Policy'] = 'no-referrer'
     return response
 
@@ -162,12 +158,25 @@ def contenido_ticket_foodtruck(request):
         return JsonResponse({'status': 'error'}, status=403)
     pedido = get_object_or_404(_pedidos(), pk=pedido_id)
     equipo = UUID(request.headers['X-Sterak-Device'])
+    return JsonResponse(datos_ticket_web(pedido, equipo))
+
+
+def datos_ticket_web(pedido, equipo):
     acuse = signing.Signer(salt=SAL_ACUSE).sign(f'{pedido.pk}:{equipo}')
-    return JsonResponse({
+    return {
         'pedido': pedido.pk,
         'contenido': base64.b64encode(ticket_foodtruck_80mm(pedido)).decode('ascii'),
         'acuse': acuse,
-    })
+    }
+
+
+def encolar_ticket_web(datos):
+    pedido_id, contenido, acuse = datos['pedido'], datos['contenido'], datos['acuse']
+    raw = base64.b64decode(contenido, validate=True)
+    if (type(pedido_id) is not int or pedido_id <= 0 or not isinstance(acuse, str)
+            or not 0 < len(acuse) <= 160 or not raw.startswith(b'\x1b@') or not raw.endswith(b'\x1dV\x00')):
+        raise ValueError('El ticket recibido no es válido.')
+    return _encolar(TIPO_WEB, pedido_id, contenido, acuse)
 
 
 @csrf_exempt

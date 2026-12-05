@@ -9502,8 +9502,11 @@ document.addEventListener('DOMContentLoaded', function(){
     url.searchParams.set('canal', canal);
     const response = await fetch(url, {cache: 'no-store'});
     if (!response.ok || response.redirected) throw new Error('No se pudo actualizar la lista de pedidos.');
-    pedidos.innerHTML = await response.text();
+    const html = await response.text();
+    const enlaceEnFoco = pedidos.contains(document.activeElement) && document.activeElement.matches('a[data-canal]');
+    pedidos.innerHTML = html;
     pedidos.dataset.canal = canal;
+    if (enlaceEnFoco) pedidos.querySelector('a[aria-current="true"]')?.focus({preventScroll: true});
     estado.textContent = '';
   }
 
@@ -9537,6 +9540,7 @@ document.addEventListener('DOMContentLoaded', function(){
       const data = await response.json();
       if (!response.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se pudo cambiar el estado.');
       await actualizar();
+      if (data.mensaje) estado.textContent = data.mensaje;
     } catch (error) {
       estado.textContent = error.message;
     } finally {
@@ -9545,7 +9549,8 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 
   window.setInterval(async () => {
-    if (ocupado || document.hidden || pedidos.contains(document.activeElement)) return;
+    if (ocupado || document.hidden || (pedidos.contains(document.activeElement) &&
+        !document.activeElement.matches('a[data-canal]'))) return;
     ocupado = true;
     try {
       await actualizar();

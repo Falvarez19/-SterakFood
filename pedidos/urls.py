@@ -4,7 +4,7 @@ from django.views.generic import TemplateView
 from django.urls import path
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
 from .mostrador import caja_foodtruck, ticket_foodtruck
-from . import impresion_foodtruck
+from . import foodtruck_web, impresion_foodtruck
 app_name = 'pedidos'
 from .fotos_r174 import foto_optimizada
 
@@ -15,6 +15,9 @@ urlpatterns = [
     path('desktop/foodtruck/imprimir/', impresion_foodtruck.imprimir_foodtruck_web_local, name='imprimir_foodtruck_web_local'),
     path('desktop/api/v1/foodtruck/ticket/', impresion_foodtruck.contenido_ticket_foodtruck, name='contenido_ticket_foodtruck'),
     path('desktop/api/v1/foodtruck/ticket/<int:pedido_id>/confirmar/', impresion_foodtruck.confirmar_ticket_foodtruck, name='confirmar_ticket_foodtruck'),
+    path('desktop/api/v1/foodtruck/pedidos/', foodtruck_web.lista_web, name='foodtruck_lista_web'),
+    path('desktop/api/v1/foodtruck/pedidos/<int:pedido_id>/<str:accion>/', foodtruck_web.accion_web, name='foodtruck_accion_web'),
+    path('dashboard/foodtruck/web/<int:pedido_id>/<str:accion>/', foodtruck_web.accion_local, name='foodtruck_accion_local'),
     path('catalogo/foto/<int:size>/<path:path>', foto_optimizada, name='foto_optimizada_r174'),
     path('salon/fiscal/historial-5j/', fiscal_integral_5j.historial_5j, name='fiscal_historial_5j'),
     path('salon/fiscal/para-llevar/<int:pedido_id>/facturar-5j/', fiscal_integral_5j.facturar_para_llevar_5j, name='fiscal_facturar_para_llevar_5j'),
