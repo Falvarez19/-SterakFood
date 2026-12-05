@@ -35,6 +35,11 @@
         {% if salon_habilitado %}
         <a href="{% url 'pedidos:salon' %}" class="panel-tab-btn sf-panel-nav__salon">Salón / Para llevar</a>
         {% endif %}
+        {% for puesto in puestos %}
+            {% if puesto.slug == 'foodtruck' %}
+                <a href="{% url 'pedidos:caja_foodtruck' %}" class="panel-tab-btn sf-panel-nav__salon">Caja Foodtruck</a>
+            {% endif %}
+        {% endfor %}
         <button type="button" class="panel-tab-btn" onclick="abrirTab('cuentas', this)" id="btn-tab-cuentas">Cuentas</button>
         <button type="button" class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">Menú</button>
 
