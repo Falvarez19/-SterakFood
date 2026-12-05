@@ -6,9 +6,8 @@ import sys
 
 def main():
     """Run administrative tasks."""
-    if sys.argv[1:2] == ['migrate']:
-        from PedidosSM.deployment import verificar_base_de_render
-        verificar_base_de_render()
+    from PedidosSM.deployment import verificar_base_de_render
+    verificar_base_de_render()
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'SisPedidos.settings')
     try:
         from django.core.management import execute_from_command_line
