@@ -29,6 +29,7 @@ from django.utils import timezone
 from django.core.cache import cache
 from .forms import ProductoForm
 from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
+from .mostrador import FOODTRUCK
 from django.core.exceptions import PermissionDenied
 from django.contrib.staticfiles import finders
 from .models import CorteHistorialVentas, BorradorFiscal, ConfiguracionFiscal, OperacionCobroSalon
@@ -1250,7 +1251,7 @@ def api_pedidos_pendientes(request):
     pedidos_nuevos = Pedido.objects.filter(
         Q(estado__in=['preparacion', 'listo']) | Q(estado='pendiente', tipo_pago='efectivo'),
         impreso_caja=False
-    ).prefetch_related('items__producto__categoria').select_related('para_llevar')
+    ).exclude(punto_venta__slug=FOODTRUCK).prefetch_related('items__producto__categoria').select_related('para_llevar')
     if getattr(settings, 'STERAK_DESKTOP_MODE', False):
         from desktop6d.models import ImpresionLocal6D
         gestionados = ImpresionLocal6D.objects.filter(tipo='pedido').exclude(comanda_b64='').values('referencia_id')

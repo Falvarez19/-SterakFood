@@ -65,6 +65,7 @@
 
 .caja-foodtruck__venta,
 .caja-foodtruck__pedido button,
+.caja-foodtruck__ticket,
 .caja-foodtruck__filtros a {
   padding: .63rem .85rem;
   border-radius: .55rem;
@@ -199,14 +200,17 @@
   border-block-start: 1px solid var(--caja-borde);
 }
 
-.caja-foodtruck__pedido button {
+.caja-foodtruck__pedido button,
+.caja-foodtruck__ticket {
   border: 1px solid var(--caja-borde);
   background: var(--caja-fondo);
   color: var(--text-color);
   font-size: .8rem;
+  text-decoration: none;
 }
 
 .caja-foodtruck__pedido button:hover,
+.caja-foodtruck__ticket:hover,
 .caja-foodtruck__venta:hover { border-color: #42bc79; }
 
 .caja-foodtruck__vacio {

@@ -27,6 +27,11 @@
       </ul>
       <footer>
         <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
+        {% if pedido.estado != 'cancelado' %}
+          <a class="caja-foodtruck__ticket" href="{% url 'pedidos:ticket_foodtruck' pedido.pk %}">
+            {% if pedido.impreso_caja %}Reimprimir ticket{% else %}Imprimir ticket{% endif %}
+          </a>
+        {% endif %}
         {% if not pedido.para_llevar %}
           {% if pedido.estado == 'pendiente' %}
             <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}">Preparar</button>
