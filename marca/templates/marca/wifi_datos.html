@@ -1,17 +1,28 @@
-<div class="sf-wifi-datos">
-  <p>Elegí esta red en los ajustes Wi-Fi de tu celular.</p>
-  <label>Red
-    <input type="text" readonly value="{{ wifi_clientes.ssid }}" autocomplete="off">
-  </label>
-  {% if wifi_clientes.seguridad == 'WPA' %}
-  <label>Contraseña de invitados
-    <div class="sf-wifi-clave">
-      <input type="text" readonly value="{{ wifi_clientes.clave }}" autocomplete="off" data-wifi-clave>
-      <button type="button" class="sf-wifi-boton" data-wifi-copy>Copiar</button>
+<div class="sf-wifi-datos" data-wifi-info>
+  <details class="sf-wifi-acceso" data-wifi-acceso open>
+    <summary>Datos de la red</summary>
+    <div class="sf-wifi-campos">
+      <p>En Ajustes → Wi-Fi, elegí esta red.</p>
+      <div class="sf-wifi-campo">
+        <label>Nombre de la red
+          <input type="text" readonly value="{{ wifi_clientes.ssid }}" autocomplete="off">
+        </label>
+        <button type="button" class="sf-wifi-boton" data-wifi-copy="red" aria-label="Copiar nombre de la red" hidden>Copiar</button>
+      </div>
+      {% if wifi_clientes.seguridad == 'WPA' %}
+      <div class="sf-wifi-campo">
+        <label>Clave de invitados
+          <input type="text" readonly value="{{ wifi_clientes.clave }}" autocomplete="off">
+        </label>
+        <button type="button" class="sf-wifi-boton" data-wifi-copy="clave" aria-label="Copiar clave del Wi-Fi" hidden>Copiar</button>
+      </div>
+      {% else %}<p>Red sin contraseña.</p>{% endif %}
+      <p class="sf-wifi-estado" role="status" data-wifi-status></p>
     </div>
-  </label>
-  {% else %}<p>Red sin contraseña.</p>{% endif %}
-  <p class="sf-wifi-estado" role="status" data-wifi-status></p>
-  <img class="sf-wifi-qr" {% if wifi_modal %}data-wifi-src="{% url 'marca:wifi_qr' %}"{% else %}src="{% url 'marca:wifi_qr' %}"{% endif %} alt="QR para conectarse a la red Wi-Fi de invitados" width="216" height="216">
-  <small>Escaneá el QR desde otro dispositivo o usá la contraseña en los ajustes del mismo celular. La conexión la confirma tu teléfono.</small>
+  </details>
+  <section class="sf-wifi-qr-panel" aria-label="Conexión con código QR" data-wifi-qr-panel>
+    <img class="sf-wifi-qr" {% if wifi_modal %}data-wifi-src="{% url 'marca:wifi_qr' %}"{% else %}src="{% url 'marca:wifi_qr' %}"{% endif %} alt="Código QR del Wi-Fi de invitados" width="216" height="216" loading="lazy">
+    <p>Escaneá el QR con otro dispositivo y confirmá la conexión.</p>
+    <a class="sf-wifi-boton" href="{% url 'marca:wifi_qr' %}" download="wifi-invitados.png" data-wifi-save hidden>Guardar QR</a>
+  </section>
 </div>

@@ -2,11 +2,11 @@
 {% load static %}
 {% block title %}Wi-Fi para clientes | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:inicio' %}">Volver al menú</a>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=4911cfb4aa0e">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=wifi-icono-2">{% endblock %}
 {% block content %}
 <section class="sf-wifi-page">
   <h1>Wi-Fi para clientes</h1>
   {% include 'marca/wifi_datos.html' %}
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'script/wifi_clientes.js' %}?v=4283e3da5118" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'script/wifi_clientes.js' %}?v=wifi-icono-2" defer></script>{% endblock %}
