@@ -1,0 +1,43 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}Modo contingencia · {{ restaurant_name }}{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">Panel</a>{% endblock %}
+{% block content %}
+<div class="sui-shell sui-stack">
+  <header class="sui-header">
+    <div><h1 class="sui-heading">Modo contingencia</h1><p class="sui-muted">Consultá cuentas y generá comprobantes sin usar la impresora.</p></div>
+    <a class="sui-button" href="{% url 'pedidos:panel_control' %}">Volver al panel</a>
+  </header>
+  <section class="sui-card sui-stack" aria-label="Estado del sistema">
+    <div class="sui-actions">
+      <span class="sui-badge" data-sui-connection>Conexión al servidor confirmada</span>
+      <span class="sui-badge">{{ estado }}</span>
+    </div>
+    <dl class="sui-grid sui-facts">
+      <div><dt>Última sincronización recibida</dt><dd>{% if ultima %}{{ ultima|date:"d/m/Y H:i:s" }}{% else %}Sin confirmación{% endif %}</dd></div>
+      <div><dt>Último respaldo de mesas</dt><dd>{% if respaldo %}{{ respaldo|date:"d/m/Y H:i:s" }}{% else %}Sin respaldo disponible{% endif %}</dd></div>
+    </dl>
+    <p class="sui-notice">{{ aviso }}</p>
+  </section>
+  <section class="sui-card sui-stack" aria-labelledby="sui-cont-mesas">
+    <h2 id="sui-cont-mesas">Mesas con consumos guardados</h2>
+    <div class="sui-grid">
+      {% for mesa in mesas %}
+        <article class="sui-card">
+          <h3>Mesa {{ mesa.numero }}</h3>
+          <p>{{ mesa.mozo }}{% if mesa.mozo %} · {% endif %}{{ mesa.fuente }}</p>
+          <p class="sui-muted">{{ mesa.fecha|date:"d/m H:i" }}</p>
+          <button class="sui-button" type="button" data-sui-whatsapp="copia_mesa" data-ref="{{ mesa.numero }}" data-fuente="{{ mesa.origen }}">Ver cuenta</button>
+        </article>
+      {% empty %}<p class="sui-empty">Por el momento no hay consumos recibidos para mostrar.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="sui-card sui-stack" aria-labelledby="sui-cont-cuentas">
+    <h2 id="sui-cont-cuentas">Cuentas corrientes</h2>
+    <ul class="sui-cont-list">
+      {% for cuenta in cuentas %}<li><span>{{ cuenta.nombre }}</span><button class="sui-button" type="button" data-sui-whatsapp="cuenta" data-ref="{{ cuenta.pk }}" data-contingencia="1">Ver cuenta</button></li>{% endfor %}
+      {% for registro in cuentas_terminal %}<li><span>{{ registro.payload.nombre }} <small class="sui-muted">· {{ registro.token_label|default:"Desktop" }} · {{ registro.received_at|date:"d/m H:i" }}</small></span><button class="sui-button" type="button" data-sui-whatsapp="copia_cuenta" data-ref="{{ registro.event_id }}">Ver copia</button></li>{% endfor %}
+    </ul>
+    {% if not cuentas and not cuentas_terminal %}<p class="sui-empty">No hay cuentas disponibles.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

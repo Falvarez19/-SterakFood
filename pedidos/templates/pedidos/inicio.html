@@ -1,12 +1,13 @@
 {% extends 'pedidos/base.html' %}
 {% load static sf_fotos_r174 %}
 {% block title %}Menú {{ puesto_activo.nombre }} | {{ restaurant_name }}{% endblock %}
-{% block content %}
-{% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
-<!-- STERAKFOOD_6A_PERSONALIZACION_VISUAL -->
+{% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=r25b3">{% endif %}
 <link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=r25l4-fotos-mostradores">
+{% endblock %}
+{% block content %}
+{% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
 <span id="sf-menu-visual-config" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{% url 'marca:logo' %}" hidden></span>
 
     {% if welcome_modal_enabled and bienvenida_popup_urls %}
@@ -71,11 +72,7 @@
     </div>
     {% endif %}
     {% if descuento_activo %}
-    <div class="aviso-descuento-efectivo">
-        <span>💵</span>
-        ¡10% DE DESCUENTO pagando en EFECTIVO el total de la mesa!
-        <span>💵</span>
-    </div>
+    <p class="aviso-descuento-efectivo sui-descuento">{{ descuento_porcentaje|floatformat:"-2" }}% de descuento al pagar la mesa en efectivo</p>
     {% endif %}
     <!-- # HERO -->
     <header id="sf-r25-menu-hero" class="hero hero-menu-moderno{% if puesto_activo.slug == 'foodtruck' %} hero--foodtruck{% endif %}">
@@ -95,7 +92,11 @@
     </header>
     <section id="sf-r25-menu-root" aria-label="Productos del menú" class="container menu-principal-moderno" data-r254-motion="{{ marca.menu_animaciones|yesno:'1,0' }}"{% if not marca.menu_formas_auto or marca.menu_diseno == 'original' %} data-r254-button="{{ marca.menu_boton_estilo }}"{% endif %}>
         {% regroup productos by categoria.nombre as categorias_lista %}
-        {% if mostrar_promociones %}
+        <div class="sf-r17-menu-tools">
+          <nav class="sf-qr-categorias" aria-label="Categorías del menú"></nav>
+          <div class="sf-qr-buscador"><input id="buscador-menu" type="search" aria-label="Buscar productos" placeholder="Buscar platos, ingredientes…"></div>
+        </div>
+        {% if mostrar_promociones and promociones %}
         <!-- # PROMOCIONES -->
         <section
             id="zona-promos"
@@ -207,26 +208,114 @@
                     </article>
                     {% endfor %}
                 </div>
-            <!-- # NO HAY PROMOCIONES -->
-            {% else %}
-                <div class="promo-placeholder">
-                    <div class="promo-placeholder__contenido">
-                        <span class="promo-placeholder__icono">
-                            🍔
-                        </span>
-                        <div>
-                            <strong>
-                                Próximamente nuevas promos
-                            </strong>
-                            <p>
-                                Acá vas a encontrar nuestras promociones especiales.
-                            </p>
-                        </div>
-                    </div>
-                </div>
             {% endif %}
         </section>
         {% endif %}
+        <!-- # CATEGORÍAS -->
+        {% for categoria in categorias_lista %}
+        <section
+            class="
+                seccion-categoria
+                categoria-acordeon
+            "
+        >
+            <button
+                type="button"
+                class="
+                    categoria-encabezado
+                    categoria-toggle{% if forloop.first %} is-open{% endif %}
+                "
+                onclick="toggleGrilla(this)"
+                aria-expanded="{{ forloop.first|yesno:'true,false' }}"
+            >
+                <div>
+                    <h2 class="seccion-titulo">
+                        {{ categoria.grouper|slice:"4:" }}
+                    </h2>
+                    <span class="categoria-cantidad">
+                        {{ categoria.list|length }}
+                        producto{{ categoria.list|length|pluralize }}
+                    </span>
+                </div>
+                <span class="icono-plegar" aria-hidden="true">{% if forloop.first %}⌃{% else %}⌄{% endif %}</span>
+            </button>
+            <div
+                class="
+                    menu-grid
+                    menu-grid-colapsada{% if forloop.first %} is-open{% endif %}
+                "
+            >
+                {% for producto in categoria.list %}
+                <article class="tarjeta-producto"{% if producto.en_promocion %} data-sui-destacado{% endif %}>
+                    {% if marca.menu_mostrar_fotos and producto.imagen %}
+                    <div class="tarjeta-imagen">
+                        <img
+                            src="{{ producto.imagen|foto_320 }}"
+                            srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
+                            sizes="(max-width: 768px) 148px, 320px"
+                            alt="{{ producto.nombre }}"
+                            loading="lazy" decoding="async"
+                        >
+                    </div>
+                    {% endif %}
+                    <div class="tarjeta-cuerpo">
+                        <h3>
+                            {{ producto.nombre }}
+                        </h3>
+                        <p class="descripcion"{% if not producto.descripcion %} hidden{% endif %}>{{ producto.descripcion|default:"" }}</p>
+                    </div>
+                    <div class="tarjeta-pie">
+                        <span class="precio" data-precio-original="{{ producto.precio|floatformat:'2u' }}">${{ producto.precio|floatformat:"-2g" }}
+                        </span>
+                        <!-- # OPCIONES -->
+                        <div
+                            class="opciones-contenedor"
+                            data-id="{{ producto.id }}"
+                            data-variante="{{ producto.variantes|default:'' }}"
+                            data-guarnicion="{{ producto.guarniciones|default:'' }}"
+                            data-punto="{{ producto.puntos_coccion|default:'' }}"
+                            data-relleno="{{ producto.rellenos|default:'' }}"
+                            data-salsa="{{ producto.salsas|default:'' }}"
+                            data-adicional="{{ producto.adicionales|default:'' }}"
+                            data-hielo="{{ producto.opcion_hielo|default:'' }}"
+                        >
+                        </div>
+                        {% if buffet_habilitado %}
+                            <button
+                                type="button"
+                                class="btn-agregar"
+                                onclick="agregarConOpciones({{ producto.id }}, this)"
+                            >
+                                + Agregar
+                            </button>
+                        {% else %}
+                            <button
+                                type="button"
+                                class="
+                                    btn-agregar
+                                    btn-agregar--pausado
+                                "
+                                disabled
+                            >
+                                Pausado
+                            </button>
+                        {% endif %}
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% empty %}
+        <div class="menu-vacio">
+            <h4>
+                ¡Menú en preparación! 👨‍🍳
+            </h4>
+            <p>
+                Todavía no cargamos platos en este mostrador.
+                Volvé a ingresar en unos minutos.
+            </p>
+        </div>
+        {% endfor %}
         <!-- =====================================================
              OPINIONES Y RESEÑAS
              ===================================================== -->
@@ -340,113 +429,6 @@
 
         {% endif %}
 
-        <!-- # CATEGORÍAS -->
-        {% for categoria in categorias_lista %}
-        <section
-            class="
-                seccion-categoria
-                categoria-acordeon
-            "
-        >
-            <button
-                type="button"
-                class="
-                    categoria-encabezado
-                    categoria-toggle
-                "
-                onclick="toggleGrilla(this)"
-                aria-expanded="false"
-            >
-                <div>
-                    <h2 class="seccion-titulo">
-                        {{ categoria.grouper|slice:"4:" }}
-                    </h2>
-                    <span class="categoria-cantidad">
-                        {{ categoria.list|length }}
-                        producto{{ categoria.list|length|pluralize }}
-                    </span>
-                </div>
-                <span class="icono-plegar">
-                    ⌄
-                </span>
-            </button>
-            <div
-                class="
-                    menu-grid
-                    menu-grid-colapsada
-                "
-            >
-                {% for producto in categoria.list %}
-                <article class="tarjeta-producto"{% if producto.en_promocion %} data-sui-destacado{% endif %}>
-                    {% if marca.menu_mostrar_fotos and producto.imagen %}
-                    <div class="tarjeta-imagen">
-                        <img
-                            src="{{ producto.imagen|foto_320 }}"
-                            srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
-                            sizes="(max-width: 768px) 148px, 320px"
-                            alt="{{ producto.nombre }}"
-                            loading="lazy" decoding="async"
-                        >
-                    </div>
-                    {% endif %}
-                    <div class="tarjeta-cuerpo">
-                        <h3>
-                            {{ producto.nombre }}
-                        </h3>
-                        <p class="descripcion"{% if not producto.descripcion %} hidden{% endif %}>{{ producto.descripcion|default:"" }}</p>
-                    </div>
-                    <div class="tarjeta-pie">
-                        <span class="precio" data-precio-original="{{ producto.precio|floatformat:'2u' }}">${{ producto.precio|floatformat:"-2g" }}
-                        </span>
-                        <!-- # OPCIONES -->
-                        <div
-                            class="opciones-contenedor"
-                            data-id="{{ producto.id }}"
-                            data-variante="{{ producto.variantes|default:'' }}"
-                            data-guarnicion="{{ producto.guarniciones|default:'' }}"
-                            data-punto="{{ producto.puntos_coccion|default:'' }}"
-                            data-relleno="{{ producto.rellenos|default:'' }}"
-                            data-salsa="{{ producto.salsas|default:'' }}"
-                            data-adicional="{{ producto.adicionales|default:'' }}"
-                            data-hielo="{{ producto.opcion_hielo|default:'' }}"
-                        >
-                        </div>
-                        {% if buffet_habilitado %}
-                            <button
-                                type="button"
-                                class="btn-agregar"
-                                onclick="agregarConOpciones({{ producto.id }}, this)"
-                            >
-                                + Agregar
-                            </button>
-                        {% else %}
-                            <button
-                                type="button"
-                                class="
-                                    btn-agregar
-                                    btn-agregar--pausado
-                                "
-                                disabled
-                            >
-                                Pausado
-                            </button>
-                        {% endif %}
-                    </div>
-                </article>
-                {% endfor %}
-            </div>
-        </section>
-        {% empty %}
-        <div class="menu-vacio">
-            <h4>
-                ¡Menú en preparación! 👨‍🍳
-            </h4>
-            <p>
-                Todavía no cargamos platos en este mostrador.
-                Volvé a ingresar en unos minutos.
-            </p>
-        </div>
-        {% endfor %}
     </section>
     <!-- # ACORDEÓN DE CATEGORÍAS -->
     <script>

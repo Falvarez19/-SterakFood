@@ -17,8 +17,8 @@
 <!-- # SONIDO DE NUEVO PEDIDO -->
 <audio
     id="audio-beep"
-    src="https://actions.google.com/sounds/v1/alarms/ding.ogg"
-    preload="auto"
+    src="{% static 'sterak-ui/timbre.wav' %}"
+    preload="none"
 ></audio>
 <div
     class="container dash-container sf-dash-panel sf175c-dashboard"
@@ -99,12 +99,27 @@
                 </div>
             </div>
 
+            {% if cobros_por_medio %}
+            <section class="sf-dash-home__section sui-chart" aria-labelledby="sui-dash-cobros">
+                <h3 id="sui-dash-cobros">Ventas de hoy por medio</h3>
+                {% for cobro in cobros_por_medio %}
+                <div class="sui-chart-row">
+                  <span>{{ cobro.medio }}</span>
+                  <meter min="0" max="100" value="{{ cobro.porcentaje|floatformat:'0u' }}" aria-label="{{ cobro.medio }}"></meter>
+                  <strong>$ {{ cobro.total|floatformat:"-2g" }}</strong>
+                </div>
+                {% endfor %}
+            </section>
+            {% endif %}
             <section class="sf-dash-home__section" aria-labelledby="sf-dash-operacion">
                 <div class="sf-dash-home__section-heading">
                     <h3 id="sf-dash-operacion">Operación</h3>
                     <span>Accesos de uso diario</span>
                 </div>
                 <div class="sf-dash-home__shortcuts">
+                    <a href="{% url 'pedidos:contingencia' %}" class="sf-dash-home__shortcut">
+                      <strong>{% include 'sterak_ui/icono.html' with icono='circle-alert' %} Modo contingencia</strong><span>Mesas y comprobantes desde el celular</span>
+                    </a>
                     {% if salon_habilitado %}
                     <a href="{% url 'pedidos:salon' %}" class="sf-dash-home__shortcut sf-dash-home__shortcut--main">
                         <strong>Salón</strong><span>Mesas, cobros y Para llevar</span><b aria-hidden="true">→</b>
@@ -571,6 +586,7 @@
                 <a class="sm-herramientas-central__volver" href="{% url 'pedidos:salon' %}">← Volver a Mesas</a>
             </div>
             <div class="sm-herramientas-central__grid">
+                <a href="{% url 'pedidos:contingencia' %}"><b>{% include 'sterak_ui/icono.html' with icono='circle-alert' %} Modo contingencia</b><small>Consultar y compartir cuentas</small></a>
                 <button type="button" data-salon-tool-open="catalogo" aria-controls="salon-tool-dialog-catalogo" aria-haspopup="dialog">
                     <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6" transform="translate(0 -1) scale(1 .9)"/></svg></span><span>Precios del salón</span></b><small>Buscar códigos, actualizar precios y productos</small>
                 </button>

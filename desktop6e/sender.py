@@ -55,11 +55,13 @@ def enviar_pendientes(limite=15, habilitacion_requerida=True):
     ajustes=Desktop6eSettings.objects.filter(pk=1).first()
     if habilitacion_requerida and not (ajustes and ajustes.enviar_automaticamente):
         return {'enviados':0,'pendientes':Desktop6eOutbox.objects.filter(status='pendiente').count(),'detalle':'Envío automático desactivado.'}
+    eventos=list(Desktop6eOutbox.objects.filter(status='pendiente').order_by('created_at','event_id')[:limite])
+    if not eventos:
+        return {'enviados':0,'pendientes':0,'detalle':'No hay eventos pendientes.'}
     comprobar_receptor()
     link,server,token=_datos_vinculo()
     device,_=Desktop6eDevice.objects.get_or_create(pk=1)
     enviados=0
-    eventos=list(Desktop6eOutbox.objects.filter(status='pendiente').order_by('created_at','event_id')[:limite])
     for e in eventos:
         paquete={'schema':VERSION,'installation_id':str(link.web_instance_id),
                  'device_id':str(device.uid),'event_id':str(e.event_id),

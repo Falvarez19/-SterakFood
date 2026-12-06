@@ -26,6 +26,7 @@
 
                         <div class="cuenta-card__body">
                             <div class="cuenta-ticket-acciones">
+                                <button type="button" class="sui-button" data-sui-whatsapp="cuenta" data-ref="{{ cuenta.pk }}">{% include 'sterak_ui/icono.html' with icono='message-circle' %} Enviar por WhatsApp</button>
                                 <button type="button" class="cuenta-ticket-btn"
                                     data-cuenta-imprimir-url="{% url 'pedidos:imprimir_estado_cuenta' cuenta.id %}">
                                     🖨 Imprimir estado de cuenta
@@ -68,6 +69,9 @@
                                             +${{ movimiento.monto|floatformat:0 }}
                                         {% endif %}
                                     </div>
+                                    {% if movimiento.tipo == 'pago' or movimiento.tipo == 'favor' %}
+                                        <button type="button" class="sui-button" data-sui-whatsapp="pago" data-ref="{{ cuenta.pk }}" data-movimiento="{{ movimiento.pk }}">Comprobante del pago</button>
+                                    {% endif %}
                                     {% if movimiento.comprobante_pos %}
                                         <button type="button" class="cuenta-ticket-reimprimir"
                                             title="Reimprimir comprobante de este consumo"

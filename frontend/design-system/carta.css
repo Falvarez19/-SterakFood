@@ -42,7 +42,8 @@ body[data-sf-ui-scope="carta"]:is([data-sf-ui-layout="lista"],[data-sf-ui-layout
 body[data-sf-ui-scope="carta"][data-sf-ui-layout="lista"] #sf-r25-menu-root .tarjeta-producto:has(.tarjeta-imagen){grid-template-columns:74px minmax(0,1fr)}
 body[data-sf-ui-scope="carta"][data-sf-ui-layout="lista"] #sf-r25-menu-root .tarjeta-imagen{grid-row:span 2;--sui-photo-height:100%;min-height:76px}
 body[data-sf-ui-scope="carta"][data-sf-ui-layout="tradicional"] #sf-r25-menu-root .tarjeta-producto{border-width:0 0 1px;border-radius:0;box-shadow:none;background:transparent}
-body[data-sf-ui-scope="carta"][data-sf-ui-layout="tradicional"] #sf-r25-menu-root .tarjeta-imagen{display:none}
+body[data-sf-ui-scope="carta"][data-sf-ui-layout="tradicional"]:not([data-sf-ui-tradicional-fotos]) #sf-r25-menu-root .tarjeta-imagen{display:none}
+body[data-sf-ui-scope="carta"][data-sf-ui-layout="tradicional"][data-sf-ui-tradicional-fotos] #sf-r25-menu-root .tarjeta-imagen{--sui-photo-height:96px}
 body[data-sf-ui-scope="carta"] .carrito-sidebar{background:var(--sui-surface);color:var(--sui-text);border-color:var(--sui-line);padding-bottom:env(safe-area-inset-bottom)}
 body[data-sf-ui-scope="carta"] .carrito-header{border-bottom:1px solid var(--sui-line)}
 body[data-sf-ui-scope="carta"] :is(.carrito-header,.carrito-footer){padding:var(--sui-md)}
@@ -69,3 +70,17 @@ body[data-sf-ui-scope="carta"] :is(.sf-qr-pedido-fijo,.btn-nav-cart-icon)[hidden
 body[data-sf-ui-scope="carta"] .sf-qr-categorias{scrollbar-width:thin;overscroll-behavior-inline:contain}
 body[data-sf-ui-scope="carta"] .sf-qr-pedido-fijo{padding-bottom:env(safe-area-inset-bottom)}
 body[data-sf-ui-scope="carta"] .tarjeta-producto[hidden]{display:none}
+
+body[data-sf-ui-scope="carta"] .sf-qr-categorias{min-height:43px}
+body[data-sf-ui-scope="carta"] :is(.sf-qr-pedido-fijo,.btn-nav-cart-icon)[hidden]{display:none!important}
+body[data-sf-ui-scope="carta"] .sui-descuento{
+  margin:0;padding:9px 14px;background:var(--sui-dim);color:var(--sui-text);
+  font:600 .83rem/1.35 var(--sui-font);border-bottom:1px solid var(--sui-line);text-align:center;
+}
+body[data-sf-ui-scope="carta"] #buscador-menu::placeholder{color:var(--sui-muted)}
+body[data-sf-ui-scope="carta"] .sf-qr-categorias button.is-active{color:var(--sui-text);background:var(--sui-dim)}
+
+body[data-sf-ui-scope="carta"] .sui-cart-foto{flex:none;border-radius:8px;object-fit:cover}
+body[data-sf-ui-scope="carta"] .carrito-items .sui-muted{display:block;padding:0}
+body[data-sf-ui-scope="carta"] .item-carrito{gap:10px}
+body[data-sf-ui-scope="carta"] .item-info{min-width:0}

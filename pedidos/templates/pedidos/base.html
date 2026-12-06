@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=sterak-ui-1">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=sterak-ui-2">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
     {% endif %}
 
-    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=2">
     <link rel="manifest" href="{% url 'marca:manifiesto' %}">
     <meta name="theme-color" content="#0a0b0d">
     <meta name="mobile-web-app-capable" content="yes">
@@ -55,8 +55,9 @@
 </head>
 
 <!-- STERAK_R16_APARIENCIA -->
-<body {% include 'sterak_ui/atributos.html' %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
+<body{% if sui_carta %} class="sf-menu-qr-premium"{% endif %} {% include 'sterak_ui/atributos.html' %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
 <div id="sf-qr-tema-meta" data-tema="{{ tema_menu_publico|default:'oscuro' }}" data-pedidos="{{ buffet_habilitado|yesno:'1,0' }}" hidden></div>
+    <a class="sui-skip" href="#sui-main">Ir al contenido</a>
     <nav class="navbar">
         <div class="nav-container">
             <a {% if sm_local_mode and not sf_tema_publico %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}"{% endif %} class="marca">
@@ -106,7 +107,10 @@
     {% if request.session.dashboard_auth or request.user.is_superuser %}
     <form id="sf-owner-session-form" method="post" action="{% url 'marca:cerrar_propietario' %}" hidden>{% csrf_token %}</form>
     {% endif %}
-    <main>
+    {% if request.session.dashboard_auth and request.resolver_match.url_name == 'salon' or request.session.dashboard_auth and request.resolver_match.url_name == 'panel_control' or request.resolver_match.url_name == 'contingencia' %}
+    {% include 'pedidos/whatsapp_dialogo.html' %}
+    {% endif %}
+    <main id="sui-main">
         {% block content %}{% endblock %}
     </main>
 
@@ -142,10 +146,10 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=sterak-ui-1"></script>
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=sterak-ui-2"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=sterak-ui-1"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=sterak-ui-2"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=wifi-copiar-clave" defer></script>{% endif %}

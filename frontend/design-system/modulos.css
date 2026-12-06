@@ -50,3 +50,34 @@ body[data-sf-ui] .sf-brand__5f-tab[aria-selected=true]{background:var(--sui-dim)
  body[data-sf-ui] .navbar .marca{gap:6px}
  body[data-sf-ui] .nav-acciones .sf-wifi-trigger{width:38px;height:38px;flex-basis:38px}
 }
+
+body[data-sf-ui] .sf-brand__preview-column{min-width:0}
+body[data-sf-ui] #sf-r25b-logo{width:42px;height:50px;object-fit:contain}
+body[data-sf-ui] .sf-brand__preview-column img{max-width:100%}
+
+body[data-sf-ui] :is(.sf-wrap,.sf-arca,.sf175c3-window,.producto-form-page){font-family:var(--sui-font);color:var(--sui-text)}
+body[data-sf-ui] :is(.sf-panel,.sf175-dialog-panel,.producto-form-card,.sf-arca__card,.sf9-card,.sf175-inventory,.config-sistema,.cuenta-card){
+  border-color:var(--sui-line);border-radius:var(--sui-radius);background:var(--sui-surface);color:var(--sui-text)
+}
+body[data-sf-ui] :is(.sf9-header,.producto-form-header,.sf-arca__header,.sf175c3-window){gap:var(--sui-md)}
+body[data-sf-ui] :is(.sf9-header,.producto-form-header,.sf-arca__header,.sf175c3-window) :is(h1,h2){font-family:var(--sui-heading);letter-spacing:-.025em}
+body[data-sf-ui] :is(.cuentas-modal,.sf12f-history-modal,.salon-pos__dialogo,#pl-dialog){font-family:var(--sui-font)}
+body[data-sf-ui] :is(.cuenta-card__summary,.cuenta-movimiento){gap:var(--sui-sm)}
+body[data-sf-ui] :is(.sf-dash-home__numbers,.sf-dash-home__shortcuts){gap:var(--sui-md)}
+body[data-sf-ui] .sf-dash-home__metric{padding:var(--sui-md);border-radius:var(--sui-radius);box-shadow:none}
+body[data-sf-ui] .sf-dash-home__metric strong{font-size:clamp(1rem,2.2vw,1.8rem);font-variant-numeric:tabular-nums}
+body[data-sf-ui] .sf-dash-home__shortcut{min-height:68px;border-radius:var(--sui-radius);padding:var(--sui-md)}
+body[data-sf-ui] .sf-chart-row{min-width:0}
+
+:is(.sui-preview,.sui-theme-sample)[data-sf-ui-tema="clasico"]{--sui-bg:#121212;--sui-surface:#202020;--sui-text:#f4f4f4;--sui-accent:#f78038}
+:is(.sui-preview,.sui-theme-sample)[data-sf-ui-tema="azulado"]{--sui-bg:#151c23;--sui-surface:#202a35;--sui-text:#edf3fa;--sui-accent:#5a8ece}
+:is(.sui-preview,.sui-theme-sample)[data-sf-ui-tema="crema"]{--sui-bg:#f5ead8;--sui-surface:#fff8ec;--sui-text:#3d3028;--sui-accent:#b16e34}
+:is(.sui-preview,.sui-theme-sample)[data-sf-ui-tema="blanco"]{--sui-bg:#f3f5f6;--sui-surface:#fff;--sui-text:#222;--sui-accent:#4e7183}
+:is(.sui-preview,.sui-theme-sample)[data-sf-ui-tema="bosque"]{--sui-bg:#101b17;--sui-surface:#1c3027;--sui-text:#edf6ee;--sui-accent:#63b589}
+:is(.sui-preview,.sui-theme-sample)[data-sf-ui-tema="vino"]{--sui-bg:#21151d;--sui-surface:#33212d;--sui-text:#faedf2;--sui-accent:#cb7ba1}
+:is(.sui-preview,.sui-theme-sample)[data-sf-ui-tema="salvia"]{--sui-bg:#e9efe7;--sui-surface:#f8fbf5;--sui-text:#293b30;--sui-accent:#51856a}
+.sui-theme-sample{color:var(--sui-text);background:var(--sui-surface);border-color:var(--sui-line)}
+@media(max-width:640px){
+ body[data-sf-ui] .nav-container{flex-direction:row;align-items:center;justify-content:space-between}
+ body[data-sf-ui] .nav-acciones{flex-wrap:wrap;justify-content:flex-end}
+}

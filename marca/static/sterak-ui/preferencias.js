@@ -16,6 +16,7 @@
     const inherited = carta && mode?.value === 'personalizado' ? legacyPublic?.value : legacy?.value;
     const theme = value('tema_' + section) || inherited || 'clasico';
     preview.dataset.sfUiTema = theme;
+    panel.querySelectorAll('[data-sui-modulo]').forEach((field) => { field.hidden = field.dataset.suiModulo !== section; });
     preview.dataset.sfUiLayout = value('lista_' + section) || '';
     preview.dataset.sfUiDensidad = value('densidad_' + section) || 'normal';
     preview.querySelector('[data-sui-preview-carta]').hidden = !carta;

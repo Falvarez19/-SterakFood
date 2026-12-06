@@ -140,6 +140,7 @@ function cargarDetalleCarrito() {
     fetch('/carrito/ver/')
         .then(res => res.json())
         .then(datos => {
+            const moneda = new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2});
             const contenedor = document.getElementById('carrito-items');
             contenedor.innerHTML = '';
             if (datos.items.length === 0) {
@@ -150,7 +151,24 @@ function cargarDetalleCarrito() {
                     const fila=document.createElement('div');
                     fila.className='item-carrito';
                     const info=document.createElement('div'); info.className='item-info';
-                    const titulo=document.createElement('h4'); titulo.textContent=String(item.nombre||'');
+                    const titulo=document.createElement('h4'); titulo.textContent=String(item.nombre_base || item.nombre || '');
+                    const unitario=document.createElement('small'); unitario.className='sui-muted';
+                    unitario.textContent=moneda.format(item.precio || 0) + ' c/u';
+                    const detalles=document.createElement('small'); detalles.className='sui-muted';
+                    detalles.textContent=(item.opciones || []).join(' · ');
+                    if (item.foto) {
+                        const foto = document.createElement('img');
+                        foto.className = 'sui-cart-foto';
+                        const origen = new URL(item.foto, location.href);
+                        if (origen.origin === location.origin) {
+                            foto.src = origen.href;
+                            foto.alt = '';
+                            foto.loading = 'lazy';
+                            foto.width = 48;
+                            foto.height = 48;
+                            fila.append(foto);
+                        }
+                    }
                     const cantidad=document.createElement('div'); cantidad.className='control-cantidad';
                     const boton=(texto,clase,accion)=>{
                         const b=document.createElement('button'); b.type='button'; b.className=clase;
@@ -160,10 +178,12 @@ function cargarDetalleCarrito() {
                     numero.textContent=String(item.cantidad);
                     cantidad.append(boton('-','btn-cantidad',()=>restarItem(item.llave)),numero,
                                     boton('+','btn-cantidad',()=>sumarItem(item.llave)));
-                    info.append(titulo,cantidad);
+                    info.append(titulo,unitario);
+                    if (detalles.textContent) info.append(detalles);
+                    info.append(cantidad);
                     const acciones=document.createElement('div'); acciones.className='item-acciones';
                     const precio=document.createElement('span'); precio.className='item-precio';
-                    precio.textContent='$'+String(item.subtotal);
+                    precio.textContent=moneda.format(item.subtotal);
                     acciones.append(precio,boton('🗑️ Quitar','btn-eliminar',()=>eliminarItem(item.llave)));
                     fila.append(info,acciones); contenedor.append(fila);
                 });
@@ -1596,18 +1616,18 @@ function actualizarPuestosAjax(event, form) {
     .catch(error => Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error al guardar.', background: 'var(--card-bg)', color: 'var(--text-color)' }));
 }
 let deferredPrompt;
-let clicsIOS = parseInt(localStorage.getItem('clicsIOS')) || 0;
+const btnInstalarNav = document.getElementById('btn-instalar-nav');
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    document.getElementById('btn-instalar-nav').style.display = 'block';
+    if (btnInstalarNav) btnInstalarNav.style.display = 'block';
 });
-document.getElementById('btn-instalar-nav').addEventListener('click', async () => {
+btnInstalarNav?.addEventListener('click', async () => {
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     if (deferredPrompt) {
         deferredPrompt.prompt();
         deferredPrompt = null;
-        document.getElementById('btn-instalar-nav').style.display = 'inline-flex';
+        btnInstalarNav.style.display = 'inline-flex';
     } else if (isIOS) {
         // Safari/iOS no ofrece beforeinstallprompt.
         alert("Para instalar la aplicación: tocá Compartir y elegí 'Agregar a pantalla de inicio'.");
@@ -1616,7 +1636,7 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
         alert("Si tu navegador permite instalar esta web, abrí su menú (⋮ o ⋯) y elegí 'Instalar app' o 'Agregar a pantalla de inicio'.");
     }
 });
-window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').textContent = 'App instalada'; });
+window.addEventListener('appinstalled', () => { if (btnInstalarNav) btnInstalarNav.textContent = 'App instalada'; });
 // ==========================================================================
 // # SELECTOR DE CATEGORÍAS BUSCABLE
 // ========================================================================== 
@@ -4232,6 +4252,20 @@ function eliminarOpinion(opinionId, url) {
             }).catch(mostrarError);
         });
     }
+    var btnComprobanteDigital = document.getElementById('sui-whatsapp-mesa');
+    btnComprobanteDigital?.addEventListener('click', function () {
+        var cuenta = cuentaActual();
+        if (!cuenta || enviando) return;
+        var etiqueta = root.querySelector('[data-mesa="' + mesaActual + '"] .salon-pos__mesa-numero')?.textContent;
+        window.sterakComprobanteAbrir?.(this, {
+            origen: 'mesa', ref: String(mesaActual), etiqueta: etiqueta,
+            mesa: {
+                mozo_nombre: cuenta.mozo_nombre,
+                pagos_digitales: cuenta.pagos_digitales,
+                items: cuenta.items.map(({nombre, precio, cantidad}) => ({nombre, precio, cantidad})),
+            },
+        });
+    });
     function imprimirMesa() {
         var cuenta = cuentaActual();
         if (!cuenta || !cuenta.items.length || enviando) return Promise.resolve();
@@ -4321,6 +4355,10 @@ function eliminarOpinion(opinionId, url) {
             if (!resultado.isConfirmed)
                 return;
             registrarCobroSalon(items, resultado.value, false, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (Number.isFinite(datosCobro.total) && resultado.value !== 'cuenta_corriente') {
+                    cuenta.pagos_digitales = [...(cuenta.pagos_digitales || []),
+                        {monto: datosCobro.total, medio: resultado.value}].slice(-25);
+                }
                 cuenta.items.forEach(function (item) {
                     if (!item.seleccionado)
                         return;
@@ -6974,6 +7012,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var msg=document.getElementById('sm-impresoras-mensaje');
         var estado=document.getElementById('sm-impresoras-estado');
         var vincular=document.getElementById('sm-impresoras-vincular');
+        if (!form || !msg || !estado || !vincular) return;
         var btnAbrir=document.getElementById('sm-impresoras-abrir');
         var dialogo=document.getElementById('sm-impresoras-dialogo');
         var focoAnterior=null;
@@ -9164,7 +9203,9 @@ window.addEventListener('message', function(event){
    document.body.classList.add('sf-menu-qr-premium');
    // R16: el menú respeta el tema elegido por el propietario.
    const secciones=Array.from(principal.querySelectorAll('.seccion-categoria'));
-   const nav=document.createElement('nav');nav.className='sf-qr-categorias';nav.setAttribute('aria-label','Categorías del menú');
+   const nav=principal.querySelector('.sf-qr-categorias');
+   const buscar=principal.querySelector('.sf-qr-buscador input');
+   if(!nav||!buscar)return;
    secciones.forEach((s,i)=>{
      if(!s.id)s.id='sf-qr-cat-'+i;
      const titulo=s.querySelector('.seccion-titulo,h2');
@@ -9180,10 +9221,6 @@ window.addEventListener('message', function(event){
      if(!nav.children.length)b.classList.add('is-active');
      nav.appendChild(b);
    });
-   const caja=document.createElement('div');caja.className='sf-qr-buscador';
-   const buscar=document.createElement('input');buscar.type='search';buscar.placeholder='Buscar platos, ingredientes...';
-   buscar.setAttribute('aria-label','Buscar productos');
-   caja.appendChild(buscar);
    buscar.addEventListener('input',()=>{
      const texto=buscar.value.trim().toLocaleLowerCase('es');
      principal.querySelectorAll('.tarjeta-producto').forEach(t=>{
@@ -9194,7 +9231,6 @@ window.addEventListener('message', function(event){
        }
      });
    });
-   principal.prepend(caja);principal.prepend(nav);
    if ('IntersectionObserver' in window) {
      const observer = new IntersectionObserver((entries) => {
        const visible = entries.filter(entry => entry.isIntersecting).sort((a,b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
@@ -9493,9 +9529,6 @@ window.addEventListener('message', function(event){
  function start(){
   const menu=document.querySelector('.menu-principal-moderno');if(!menu)return;
   const meta=document.getElementById('sf-qr-tema-meta');
-  const nav=menu.querySelector('.sf-qr-categorias'),search=menu.querySelector('.sf-qr-buscador');
-  if(nav&&search){const tools=document.createElement('div');tools.className='sf-r17-menu-tools';menu.prepend(tools);tools.append(nav,search);}
-  const first=menu.querySelector('.categoria-acordeon .categoria-toggle');if(first&&!first.classList.contains('is-open'))first.click();
   const header=document.querySelector('.navbar');if(header&&window.ResizeObserver){const size=()=>document.body.style.setProperty('--sf-r17-nav-height',Math.ceil(header.getBoundingClientRect().height)+'px');new ResizeObserver(size).observe(header);size();}
   const pedidosActivos=meta?.dataset.pedidos==='1';
   menu.querySelectorAll('.tarjeta-producto').forEach(card=>{

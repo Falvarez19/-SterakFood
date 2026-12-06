@@ -131,6 +131,7 @@
         <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
             <summary>⚙ Herramientas <span aria-hidden="true">▾</span></summary>
             <div class="salon-pos__herramientas-grid" aria-label="Herramientas del Salón">
+                <a href="{% url 'pedidos:contingencia' %}" class="salon-pos__herramienta-boton">{% include 'sterak_ui/icono.html' with icono='circle-alert' %} Modo contingencia</a>
                 <button type="button" class="salon-pos__herramienta-boton"
                         data-salon-tool-open="importar" aria-haspopup="dialog" aria-controls="salon-tool-dialog-importar">
                     <span class="salon-pos__herramienta-icono" aria-hidden="true">📋</span>
@@ -777,6 +778,9 @@
 
                 </button>
 
+                <button type="button" id="sui-whatsapp-mesa" class="salon-pos__btn sui-button">
+                    {% include 'sterak_ui/icono.html' with icono='message-circle' %} Enviar por WhatsApp
+                </button>
                 <button
                     type="button"
                     id="btn-pago-parcial"

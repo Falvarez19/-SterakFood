@@ -28,6 +28,7 @@ CAMPOS = {
     'lista_foodtruck': DISTRIBUCIONES,
     'foto': {'chica': 'Chica', 'normal': 'Normal', 'grande': 'Grande'},
     'descripciones': {'mostrar': 'Mostrar', 'ocultar': 'Ocultar'},
+    'fotos_tradicional': {'mostrar': 'Mostrar', 'ocultar': 'Ocultar'},
     'brillo': {'suave': 'Suave', 'medio': 'Medio', 'alto': 'Alto'},
     'superficie': {'solida': 'Sólida', 'vidrio': 'Translúcida'},
 }
@@ -69,11 +70,13 @@ def campos_formulario(preferencias):
         **{f'densidad_{clave}': f'Densidad · {nombre}' for clave, nombre in MODULOS.items()},
         'lista_buffet': 'Distribución Buffet', 'lista_foodtruck': 'Distribución Foodtruck',
         'foto': 'Tamaño de las fotos', 'descripciones': 'Descripciones',
+        'fotos_tradicional': 'Fotos en carta tradicional',
         'brillo': 'Intensidad del brillo', 'superficie': 'Superficies públicas',
     }
+    grupos = {f'{prefijo}_{modulo}': modulo for modulo in MODULOS for prefijo in ('tema', 'densidad', 'lista')}
     return [
         {'clave': clave, 'nombre': etiquetas[clave], 'opciones': opciones,
-         'valor': preferencias.get(clave, '')}
+         'valor': preferencias.get(clave, ''), 'modulo': grupos.get(clave, '')}
         for clave, opciones in CAMPOS.items()
     ]
 
@@ -83,8 +86,8 @@ def modulo_ui(request, publico):
     nombre = match.url_name if match else ''
     if publico:
         return 'foodtruck' if getattr(request, 'sterak_ui_puesto', None) == 'foodtruck' else 'buffet'
-    if nombre in ('salon', 'caja_foodtruck', 'cuentas_ventana_salon', 'historial_ventas_6f12f'):
+    if nombre in ('salon', 'caja_foodtruck', 'cuentas_ventana_salon', 'historial_ventas_6f12f', 'panel_menu_ventana', 'configuracion_operativa'):
         return 'salon'
-    if nombre == 'panel_control' and request.GET.get('vista') not in (None, 'herramientas', 'inicio'):
+    if nombre == 'panel_control' and request.GET.get('tab') in ('pedidos', 'cuentas', 'opiniones'):
         return 'operacion'
     return 'admin'

@@ -1,6 +1,6 @@
 {% load static %}
-<!doctype html><html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SterakFood | Equipos</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=78ce7db0cfbf"></head>
-<body><main class="sf-wrap"><header class="sf-head"><div><div class="sf-mark">STERAKFOOD <span>WEB</span></div><h1>Equipos del restaurante</h1><p>Un restaurante, una identidad. Cada caja recibe un acceso individual.</p></div><a class="sf-link" href="{% url 'pedidos:panel_control' %}">Volver al panel</a></header>
+<!doctype html><html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ restaurant_name }} | Equipos</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=78ce7db0cfbf"><link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=2"></head>
+<body {% include 'sterak_ui/atributos.html' %}><main class="sf-wrap"><header class="sf-head"><div><div class="sf-mark">{{ restaurant_name }} <span>WEB</span></div><h1>Equipos del restaurante</h1><p>Un restaurante, una identidad. Cada caja recibe un acceso individual.</p></div><a class="sf-link" href="{% url 'pedidos:panel_control' %}">Volver al panel</a></header>
 <section class="sf-panel">
 {% if error %}<div class="sf-alert" role="alert">{{ error }}</div>{% endif %}
 {% if codigo %}<div class="sf-result"><strong>Código temporal para la nueva PC (válido {{ minutos }} minutos)</strong><h2>{{ codigo }}</h2><p>Mostralo al responsable de instalarla. Solo se puede usar una vez.</p></div>{% endif %}

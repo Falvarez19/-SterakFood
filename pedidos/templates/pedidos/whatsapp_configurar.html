@@ -1,0 +1,33 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}WhatsApp y comprobantes digitales · {{ restaurant_name }}{% endblock %}
+{% block content %}
+<section class="sui-shell sui-stack">
+  <header class="sui-header">
+    <h1 class="sui-heading">WhatsApp y comprobantes digitales</h1>
+    <a class="sui-button" href="{% url 'marca:configurar' %}">Volver a Mi negocio</a>
+  </header>
+  <form method="post" class="sui-stack sui-card">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="sui-grid">
+      {% for campo in form %}
+        <div class="sui-field">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}{% if campo.help_text %}<small class="sui-muted">{{ campo.help_text }}</small>{% endif %}</div>
+      {% endfor %}
+    </div>
+    <div><button class="sui-button sui-button--primary" type="submit">Guardar</button></div>
+  </form>
+  <section class="sui-card">
+    <h2>Actividad reciente</h2>
+    <div class="sui-table-scroll" tabindex="0">
+      <table class="sui-table">
+        <thead><tr><th>Fecha</th><th>Operador</th><th>Origen</th><th>Formato</th><th>Acción</th></tr></thead>
+        <tbody>
+          {% for evento in historial %}
+            <tr><td>{{ evento.creado|date:"d/m H:i" }}</td><td>{{ evento.actor }}</td><td>{{ evento.origen }} {{ evento.referencia }}</td><td>{{ evento.formato|upper }}</td><td>{{ evento.etiqueta_estado }}</td></tr>
+          {% empty %}<tr><td colspan="5">Todavía no hay comprobantes generados.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>
+{% endblock %}

@@ -3,12 +3,17 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import TemplateView
 from django.urls import path
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
+from . import whatsapp_views
 from .mostrador import caja_foodtruck, ticket_foodtruck
 from . import foodtruck_web, impresion_foodtruck
 app_name = 'pedidos'
 from .fotos_r174 import foto_optimizada
 
 urlpatterns = [
+    path('dashboard/contingencia/', whatsapp_views.contingencia, name='contingencia'),
+    path('dashboard/comprobantes/configurar/', whatsapp_views.configurar, name='whatsapp_configurar'),
+    path('dashboard/comprobantes/destinatarios/', whatsapp_views.destinatarios, name='whatsapp_destinatarios'),
+    path('dashboard/comprobantes/preparar/', whatsapp_views.comprobante, name='whatsapp_comprobante'),
     path('dashboard/foodtruck/', caja_foodtruck, name='caja_foodtruck'),
     path('dashboard/foodtruck/pedidos/<int:pedido_id>/ticket/', ticket_foodtruck, name='ticket_foodtruck'),
     path('dashboard/foodtruck/pedidos/<int:pedido_id>/imprimir/', impresion_foodtruck.imprimir_foodtruck, name='imprimir_foodtruck'),

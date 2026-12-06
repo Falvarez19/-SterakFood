@@ -403,6 +403,9 @@ def agregar_al_carrito(request, producto_id):
     total_items = sum(item['cantidad'] for item in carrito.values())
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def ver_carrito(request):
+    from .fotos_r174 import foto_url
+    from marca.context_processors import datos_marca
+
     carrito = obtener_carrito_seguro(request)
     items = []
     total_general = 0
@@ -418,6 +421,7 @@ def ver_carrito(request):
         except (KeyError, ValueError, TypeError, OverflowError):
             continue
     productos = Producto.objects.select_related('categoria').in_bulk(ids)
+    fotos = bool(productos) and datos_marca()['menu_mostrar_fotos']
     for llave, data in carrito.items():
         try:
             prod = productos[int(data['producto_id'])]
@@ -438,6 +442,9 @@ def ver_carrito(request):
             items.append({
                 'llave': llave,
                 'nombre': nombre_completo,
+                'nombre_base': prod.nombre,
+                'opciones': opciones,
+                'foto': foto_url(prod.imagen, 320) if fotos and prod.imagen else '',
                 'precio': float(precio_final),
                 'cantidad': data['cantidad'],
                 'subtotal': float(sub)
@@ -771,14 +778,17 @@ def panel_control(request):
         .exclude(tipo_pago='ticket_salon_temporal')
     )
 
-    ventas_hoy_total = (
+    ventas_hoy = (
         pedidos_hoy
         .filter(Q(estado__in=['listo', 'entregado']) | Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
         .exclude(tipo_pago='pendiente_para_llevar')
-        .aggregate(total=Sum('total'))
-        .get('total')
-        or 0
     )
+    cobros_por_medio = list(ventas_hoy.values('tipo_pago').annotate(total=Sum('total')).order_by('-total'))
+    ventas_hoy_total = sum((fila['total'] for fila in cobros_por_medio), Decimal('0.00'))
+    tipos = dict(Pedido._meta.get_field('tipo_pago').choices or ())
+    for fila in cobros_por_medio:
+        fila['medio'] = tipos.get(fila['tipo_pago'], fila['tipo_pago'].replace('_',' ').capitalize()) or 'Sin medio registrado'
+        fila['porcentaje'] = int(100 * fila['total'] / ventas_hoy_total) if ventas_hoy_total > 0 else 0
 
     pedidos_pendientes_count = pedidos.filter(estado='pendiente').count()
     pedidos_preparacion_count = pedidos.filter(estado='preparacion').count()
@@ -807,6 +817,7 @@ def panel_control(request):
         'welcome_image_url': bienvenida_popup_url(),
         'welcome_images': bienvenida_popup_urls(),
         'ventas_hoy_total': ventas_hoy_total,
+        'cobros_por_medio': cobros_por_medio,
         'pedidos_pendientes_count': pedidos_pendientes_count,
         'pedidos_preparacion_count': pedidos_preparacion_count,
         'pedidos_listos_count': pedidos_listos_count,

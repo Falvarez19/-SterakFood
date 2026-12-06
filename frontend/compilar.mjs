@@ -47,3 +47,27 @@ const compilation = spawnSync(windows ? 'cmd.exe' : fileURLToPath(bin),
   {cwd: fileURLToPath(dir), stdio: 'inherit'});
 if (compilation.error) throw compilation.error;
 if (compilation.status !== 0) process.exit(compilation.status || 1);
+
+// Timbre breve para el tablero de cocina, disponible con la red desconectada.
+const frecuencia = 16000;
+const muestras = 4160;
+const audio = Buffer.alloc(44 + muestras * 2);
+audio.write('RIFF', 0);
+audio.writeUInt32LE(audio.length - 8, 4);
+audio.write('WAVEfmt ', 8);
+audio.writeUInt32LE(16, 16);
+audio.writeUInt16LE(1, 20);
+audio.writeUInt16LE(1, 22);
+audio.writeUInt32LE(frecuencia, 24);
+audio.writeUInt32LE(frecuencia * 2, 28);
+audio.writeUInt16LE(2, 32);
+audio.writeUInt16LE(16, 34);
+audio.write('data', 36);
+audio.writeUInt32LE(muestras * 2, 40);
+for (let i = 0; i < muestras; i++) {
+  const t = i / frecuencia;
+  const fade = Math.min(t / 0.016, 1) * (1 - i / muestras) ** 2;
+  const notes = Math.sin(2 * Math.PI * 880 * t) + Math.sin(2 * Math.PI * 1318 * t) / 3;
+  audio.writeInt16LE(Math.round(7000 * fade * notes), 44 + i * 2);
+}
+await writeFile(new URL('timbre.wav', destino), audio);

@@ -130,6 +130,8 @@ def main():
             # User data folder unique to the existing installation. Preserve
             # localStorage across restarts; never expose Python functions to JS.
             webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
+            # WebView2's native save dialog is used for operator-requested receipts.
+            webview.settings['ALLOW_DOWNLOADS'] = True
             window = webview.create_window('SterakFood Desktop', URL, width=1280, height=800,
                 min_size=(900, 600), maximized=True, resizable=True, confirm_close=True,
                 background_color='#15191e', text_select=True)

@@ -519,3 +519,27 @@ class DistribucionSalon(models.Model):
     class Meta:
         verbose_name = 'Distribución visual del salón'
         verbose_name_plural = 'Distribución visual del salón'
+
+
+class WhatsAppAjustes(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    datos = models.JSONField(default=dict, blank=True)
+
+
+class ComprobanteDigitalAccion(models.Model):
+    creado = models.DateTimeField(auto_now_add=True)
+    actor = models.CharField(max_length=150)
+    origen = models.CharField(max_length=20)
+    referencia = models.CharField(max_length=60)
+    formato = models.CharField(max_length=12)
+    estado = models.CharField(max_length=24)
+    destinatario_hash = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ['-creado', '-pk']
+
+    @property
+    def etiqueta_estado(self):
+        return {'archivo_generado': 'Archivo generado', 'enlace_preparado': 'Enlace preparado',
+                'enlace_abierto': 'Enlace abierto', 'selector_completado': 'Acción de compartir completada',
+                'error': 'Error al generar'}.get(self.estado, self.estado)

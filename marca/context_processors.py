@@ -1,7 +1,7 @@
 """Identidad por instalación; los valores predeterminados conservan la estética original."""
 from django.db.utils import OperationalError, ProgrammingError
 from .models import MarcaNegocio
-from .sterak_ui import CLAROS, modulo_ui, validar_apariencia
+from .sterak_ui import CLAROS, TEMAS_ORIGINALES, modulo_ui, validar_apariencia
 
 DEFAULTS = {
     'nombre': 'SterakFood',
@@ -89,6 +89,8 @@ def marca_context(request):
     interfaz = validar_apariencia(marca['apariencia_ui'])
     modulo = modulo_ui(request, publico)
     tema_ui = interfaz.get(f'tema_{modulo}', tema)
+    if tema_ui != tema:
+        contexto['sf_tema'] = tema_ui if tema_ui in TEMAS_ORIGINALES else ('crema' if tema_ui in CLAROS else 'clasico')
     carta = publico and match.url_name in ('inicio', 'carta_pos')
     puesto = modulo if modulo in ('buffet', 'foodtruck') else 'buffet'
     distribucion = interfaz.get(f'lista_{puesto}', '') if carta else ''
