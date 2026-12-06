@@ -67,13 +67,17 @@ class Producto(models.Model):
 class Pedido(models.Model):
     ESTADOS_PEDIDO = [
         ('pendiente', 'Pendiente'),
+        ('pendiente_confirmacion', 'Pendiente de confirmación'),
+        ('rechazado', 'Rechazado'),
+        ('pago_rechazado', 'Pago no aprobado'),
         ('preparacion', 'En Preparación'),
         ('listo', '¡Listo!'),
         ('cancelado', 'Cancelado'),
     ]
     # Metadatos del pedido
     fecha_creacion = models.DateTimeField(auto_now_add=True)
-    estado = models.CharField(max_length=20, choices=ESTADOS_PEDIDO, default='pendiente')
+    ESTADOS_SIN_COCINA = ('pendiente_confirmacion', 'rechazado', 'pago_rechazado', 'cancelado')
+    estado = models.CharField(max_length=24, choices=ESTADOS_PEDIDO, default='pendiente')
     mercado_pago_id = models.CharField(max_length=100, blank=True, null=True)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     # Datos del Cliente
@@ -107,6 +111,27 @@ class Pedido(models.Model):
     def __str__(self):
         puesto = self.punto_venta.nombre if self.punto_venta else "General"
         return f"Pedido #{self.id} [{puesto}] - {self.get_estado_display()}"
+class CheckoutPedido(models.Model):
+    pedido = models.OneToOneField(Pedido, on_delete=models.CASCADE, related_name='checkout_online')
+    clave = models.CharField(max_length=64, unique=True, editable=False)
+    sesion = models.CharField(max_length=64, editable=False)
+    contacto = models.CharField(max_length=64, blank=True, editable=False)
+    creado = models.DateTimeField(auto_now_add=True)
+    whatsapp = models.CharField(max_length=15, blank=True)
+    preferencia_mp = models.CharField(max_length=100, blank=True)
+    reserva_preferencia_mp = models.DateTimeField(null=True, blank=True)
+    actor_decision = models.CharField(max_length=80, blank=True)
+    fecha_decision = models.DateTimeField(null=True, blank=True)
+    ultima_consulta_mp = models.DateTimeField(null=True, blank=True)
+    impresion = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['sesion', 'creado'], name='checkout_sesion_fecha'),
+            models.Index(fields=['contacto', 'creado'], name='checkout_contacto_fecha'),
+        ]
+
+
 # Pedidos POS para llevar: metadata independiente y clave de idempotencia.
 # El Pedido existente sigue siendo la fuente de productos, importes y estados.
 class PedidoParaLlevar(models.Model):

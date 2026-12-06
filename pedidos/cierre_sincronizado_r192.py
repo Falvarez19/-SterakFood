@@ -30,8 +30,8 @@ def respuesta(data, status=200):
 def candidatos():
     # Un para llevar cobrado es venta incluso si aún está en cocina.
     return (Pedido.objects.filter(archivado_ventas=False)
-            .filter(Q(estado__in=['listo', 'entregado', 'cancelado']) |
-                    Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
+            .filter(Q(estado__in=['listo', 'entregado', 'cancelado', 'rechazado']) |
+                    Q(tipo_entrega='para_llevar', checkout_online__isnull=True, tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
             .exclude(tipo_pago__in=['ticket_salon_temporal', 'pendiente_para_llevar']))
 
 
@@ -41,9 +41,9 @@ def _archivar(corte, qs):
     PuntoVenta.objects.filter(pk__in=mostradores).update(
         ultimo_numero_pedido=0, serie_pedidos=F('serie_pedidos') + 1,
     )
-    filas = list(qs.select_for_update().order_by('pk').values_list('pk', 'estado', 'total'))
+    filas = list(qs.select_for_update(of=('self',)).order_by('pk').values_list('pk', 'estado', 'total'))
     total = sum((monto or Decimal('0.00') for _, estado, monto in filas
-                 if estado != 'cancelado'), Decimal('0.00'))
+                 if estado not in ('cancelado', 'rechazado')), Decimal('0.00'))
     if filas:
         Pedido.objects.filter(pk__in=[pk for pk, _, _ in filas]).update(
             archivado_ventas=True, corte_ventas=corte)

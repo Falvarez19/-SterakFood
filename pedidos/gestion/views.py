@@ -114,7 +114,7 @@ def cuenta(request, cuenta_id):
 @propietario
 @require_GET
 def pedidos(request):
-    lista = (Pedido.objects.filter(estado__in=('pendiente', 'preparacion', 'listo'))
+    lista = (Pedido.objects.filter(estado__in=('pendiente_confirmacion', 'pendiente', 'preparacion', 'listo'))
              .exclude(tipo_pago__in=('ticket_salon_temporal', 'pendiente_para_llevar'))
              .select_related('punto_venta').order_by('-fecha_creacion')[:60])
     return _pagina(request, 'pedidos', {'pedidos': lista}, tab='mas')

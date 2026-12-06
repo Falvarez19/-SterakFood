@@ -1,0 +1,234 @@
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from decimal import Decimal
+from threading import Barrier
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+
+import requests
+from django.conf import settings
+from django.core.management import call_command
+from django.db import connection, connections
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Categoria, CheckoutPedido, Configuracion, Pedido, Producto, PuntoVenta
+from .pagos_seguros_r23 import referencia_checkout
+
+
+@override_settings(STERAK_DESKTOP_MODE=False)
+@patch.dict('os.environ', {
+    'RESTAURANT_WHATSAPP': '+54 9 11 2345 6789',
+    'TICKETERA_PRINT_TOKEN': 'ensayo-sin-secretos',
+    'MP_ACCESS_TOKEN': 'token-simulado', 'MP_COLLECTOR_ID': '456',
+    'MP_WEBHOOK_SECRET': '', 'SF_MP_USE_VAULT': '0',
+    'SF_MP_PAUSE_CHECKOUT': '0', 'SF_MP_CONFIRMACION_POR_API': '1',
+})
+class CheckoutOnlineTests(TestCase):
+    def setUp(self):
+        self.puesto = PuntoVenta.objects.create(slug='menu', nombre='Buffet')
+        para_comer = Categoria.objects.create(nombre='Platos')
+        para_tomar = Categoria.objects.create(nombre='Bebidas')
+        self.tostado = Producto.objects.create(nombre='Tostado', categoria=para_comer, precio='1250.00')
+        self.gaseosa = Producto.objects.create(nombre='Gaseosa', categoria=para_tomar, precio='500.00')
+        self.tostado.puntos_venta.add(self.puesto)
+        self.gaseosa.puntos_venta.add(self.puesto)
+        Configuracion.objects.create(pk=1, buffet_habilitado=True, descuento_efectivo_activo=False)
+        self.panel = Client()
+        sesion = self.panel.session
+        sesion['dashboard_auth'] = True
+        sesion.save()
+        self.impresora = {'HTTP_X_TICKETERA_TOKEN': 'ensayo-sin-secretos', 'HTTP_X_TICKETERA_PROTOCOLO': '2'}
+
+    def comprar(self, pago='efectivo', modalidad='mostrador'):
+        self.client.get(reverse('pedidos:inicio'), {'puesto': self.puesto.slug})
+        for producto in [self.tostado, self.tostado, self.gaseosa]:
+            r = self.client.post(reverse('pedidos:agregar_al_carrito', args=[producto.pk]),
+                                 query_params={'puesto': self.puesto.slug})
+            self.assertEqual(r.json()['status'], 'ok')
+        carrito = self.client.get(reverse('pedidos:ver_carrito')).json()
+        request = {'tipo_pago': pago, 'tipo_entrega': modalidad, 'numero_mesa': '14' if modalidad == 'mesa' else '',
+                   'nombre_cliente': 'Cliente demostración', 'telefono_cliente': '11 2345 6789',
+                   'revision': carrito['revision'], 'total': '0.01'}
+        r = self.client.post(reverse('pedidos:procesar_pedido'), request)
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json(), request
+
+    def estado(self, pedido, estado, cliente=None):
+        return (cliente or self.panel).post(reverse('pedidos:cambiar_estado_pedido', args=[pedido, estado]),
+                                            HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+
+    def cola(self):
+        return {p['id']: p for p in self.panel.get(reverse('pedidos:api_pedidos_pendientes'),
+                                                    **self.impresora).json()['pedidos']}
+
+    def test_efectivo_whatsapp_recarga_y_aceptacion_manual_con_qr(self):
+        datos, request = self.comprar(modalidad='mesa')
+        pedido = Pedido.objects.get(pk=datos['pedido_id'])
+        self.assertEqual(pedido.estado, 'pendiente_confirmacion')
+        self.assertEqual(pedido.total, Decimal('3000.00'))
+        url = urlsplit(datos['whatsapp_url'])
+        self.assertEqual((url.netloc, url.path), ('wa.me', '/5491123456789'))
+        texto = parse_qs(url.query)['text'][0]
+        self.assertIn('Hola, quiero confirmar este pedido para pagar en efectivo.', texto)
+        self.assertIn('2 Tostado', texto)
+        self.assertIn('1 Gaseosa', texto)
+        self.assertIn('Medio de pago: Efectivo', texto)
+        self.assertNotIn('2345', texto)
+        self.assertNotIn('Cliente', texto)
+        self.assertNotIn(pedido.pk, self.cola())
+        cola_qr = reverse('pedidos:salon_pedidos_web_api')
+        self.assertNotContains(self.panel.get(cola_qr), 'Tostado')
+        self.assertContains(self.panel.get(reverse('pedidos:panel_control')), 'Aceptar pedido')
+        tracking = datos['seguimiento_url']
+        for _ in range(2):
+            self.assertContains(self.client.get(tracking), 'Pedido pendiente de confirmación')
+        repetir = self.client.post(reverse('pedidos:procesar_pedido'), request)
+        self.assertEqual(repetir.json()['pedido_id'], pedido.pk)
+        self.assertEqual(CheckoutPedido.objects.count(), 1)
+        self.assertEqual(self.estado(pedido.pk, 'preparacion', self.client).status_code, 403)
+        self.assertEqual(self.estado(pedido.pk, 'listo').status_code, 409)
+        self.assertEqual(self.estado(pedido.pk, 'preparacion').status_code, 200)
+        meta = CheckoutPedido.objects.get(pedido=pedido)
+        self.assertTrue(meta.actor_decision.startswith('panel:'))
+        self.assertIsNotNone(meta.fecha_decision)
+        self.assertEqual(self.estado(pedido.pk, 'preparacion').status_code, 200)
+        meta.refresh_from_db()
+        self.assertEqual(CheckoutPedido.objects.get(pedido=pedido).fecha_decision, meta.fecha_decision)
+        self.assertIn(pedido.pk, self.cola())
+        self.assertContains(self.panel.get(cola_qr), 'Tostado')
+        estado = self.client.get(reverse('pedidos:api_estado_pedido', args=[pedido.pk]))
+        self.assertEqual(estado.json()['estado'], 'preparacion')
+
+    def test_rechazo_visible_y_sin_comanda(self):
+        datos, _ = self.comprar()
+        pedido = datos['pedido_id']
+        self.assertEqual(self.estado(pedido, 'rechazado').status_code, 200)
+        self.assertEqual(self.estado(pedido, 'preparacion').status_code, 409)
+        self.assertNotIn(pedido, self.cola())
+        self.assertNotContains(self.client.get(datos['seguimiento_url']), 'Enviar pedido por WhatsApp')
+        r = self.client.get(reverse('pedidos:api_estado_pedido', args=[pedido]))
+        self.assertEqual(r.json()['estado'], 'rechazado')
+
+    def test_bloquea_abuso_por_sesion_sin_atrapar_otros_clientes_en_la_misma_red(self):
+        primero, _ = self.comprar()
+        meta = CheckoutPedido.objects.get(pedido_id=primero['pedido_id'])
+        for n in range(5):
+            pedido = Pedido.objects.create(tipo_pago='efectivo', estado='pendiente_confirmacion')
+            CheckoutPedido.objects.create(pedido=pedido, clave=f'{n:064x}', sesion=meta.sesion)
+        self.client.get(reverse('pedidos:inicio'), {'puesto': self.puesto.slug})
+        self.client.post(reverse('pedidos:agregar_al_carrito', args=[self.tostado.pk]),
+                         query_params={'puesto': self.puesto.slug})
+        self.assertEqual(self.client.post(reverse('pedidos:procesar_pedido'), {'tipo_pago': 'efectivo'}).status_code, 429)
+        self.client = Client()
+        self.comprar()
+
+    def test_mp_tres_resultados_verificados_sin_whatsapp(self):
+        with patch('pedidos.pagos_seguros_r23.mercadopago.SDK') as sdk:
+            crear = sdk.return_value.preference.return_value.create
+            crear.return_value = {'response': {'id': 'preferencia-ensayo'}}
+            datos, request = self.comprar('mercadopago')
+            repite = self.client.post(reverse('pedidos:procesar_pedido'), request)
+            self.assertEqual(datos['pedido_id'], repite.json()['pedido_id'])
+            crear.assert_called_once()
+        self.assertNotIn('whatsapp_url', datos)
+        pedido = Pedido.objects.get(pk=datos['pedido_id'])
+        confirmar = reverse('pedidos:confirmar_pago_mercadopago', args=[pedido.pk])
+        pago = {'id': 123, 'status': 'pending', 'external_reference': referencia_checkout(pedido),
+                'transaction_amount': '3000.00', 'currency_id': 'ARS', 'collector_id': 456, 'live_mode': True}
+        for estado_mp, interno in [('pending', 'pendiente'), ('rejected', 'pago_rechazado'), ('approved', 'preparacion')]:
+            CheckoutPedido.objects.filter(pedido=pedido).update(ultima_consulta_mp=timezone.now()-timedelta(minutes=1))
+            pago['status'] = estado_mp
+            busqueda = {'results': [dict(pago)], 'paging': {'total': 1}}
+            with patch('pedidos.pagos_seguros_r23._consultar_mp', side_effect=[busqueda, dict(pago)]):
+                self.client.post(confirmar, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            pedido.refresh_from_db()
+            self.assertEqual(pedido.estado, interno)
+            self.assertEqual(pedido.pk in self.cola(), estado_mp == 'approved')
+
+    def test_error_temporal_recupera_preferencia_sin_hacer_otro_pedido(self):
+        with patch('pedidos.pagos_seguros_r23.mercadopago.SDK') as sdk:
+            sdk.return_value.preference.return_value.create.side_effect = requests.Timeout()
+            datos, request = self.comprar('mercadopago')
+        self.assertIsNone(datos['mp_id'])
+        with patch('pedidos.pagos_seguros_r23._consultar_mp', return_value={
+            'total': 1, 'elements': [{'id': 'preferencia-recuperada', 'collector_id': 456}],
+        }):
+            respuesta = self.client.post(reverse('pedidos:procesar_pedido'), request)
+        self.assertEqual(respuesta.json()['pedido_id'], datos['pedido_id'])
+        self.assertEqual(respuesta.json()['mp_id'], 'preferencia-recuperada')
+        self.assertEqual(CheckoutPedido.objects.count(), 1)
+
+    def test_comanda_reserva_por_destino_reintentos_y_acuse_repetido(self):
+        datos, _ = self.comprar()
+        pedido = datos['pedido_id']
+        url = reverse('pedidos:api_comanda_online', args=[pedido])
+
+        def operacion(destino, accion, reserva=''):
+            return self.panel.post(url, {'destino': destino, 'accion': accion, 'reserva': reserva},
+                                   **self.impresora)
+
+        self.assertEqual(operacion('cocina', 'reservar').status_code, 409)
+        self.estado(pedido, 'preparacion')
+        reserva = operacion('cocina', 'reservar').json()
+        self.assertEqual(reserva['status'], 'reservado')
+        self.assertEqual(operacion('cocina', 'reservar').json()['status'], 'enviando')
+        self.assertEqual(operacion('cocina', 'reintentar', reserva['token']).status_code, 200)
+        nueva = operacion('cocina', 'reservar').json()
+        self.assertNotEqual(nueva['token'], reserva['token'])
+        for _ in range(2):
+            self.assertEqual(operacion('cocina', 'confirmar', nueva['token']).status_code, 200)
+        self.assertEqual(operacion('cocina', 'reservar').json()['status'], 'impreso')
+        self.assertIn(pedido, self.cola())
+        barra = operacion('barra', 'reservar').json()
+        self.assertEqual(operacion('barra', 'confirmar', barra['token']).status_code, 200)
+        self.assertNotIn(pedido, self.cola())
+
+    def test_trabajo_programado_confirma_aunque_cliente_no_regrese(self):
+        with patch('pedidos.pagos_seguros_r23.mercadopago.SDK') as sdk:
+            sdk.return_value.preference.return_value.create.return_value = {'response': {'id': 'preferencia-trabajo'}}
+            datos, _ = self.comprar('mercadopago')
+        pedido = Pedido.objects.get(pk=datos['pedido_id'])
+        pago = {'id': 323, 'status': 'approved', 'external_reference': referencia_checkout(pedido),
+                'transaction_amount': '3000.00', 'currency_id': 'ARS', 'collector_id': 456, 'live_mode': True}
+        with patch('pedidos.pagos_seguros_r23._consultar_mp',
+                   side_effect=[{'results': [pago], 'paging': {'total': 1}}, pago]):
+            call_command('reconciliar_pagos_online')
+        self.assertIn(pedido.pk, self.cola())
+
+
+@override_settings(STERAK_DESKTOP_MODE=False)
+@patch.dict('os.environ', {'RESTAURANT_WHATSAPP': '+5491123456789'})
+class CheckoutConcurrenteTests(TransactionTestCase):
+    def test_dos_solicitudes_simultaneas_devuelven_el_mismo_pedido(self):
+        if connection.vendor != 'postgresql':
+            self.skipTest('Comprueba el bloqueo de sesión en PostgreSQL.')
+        mostrador = PuntoVenta.objects.create(slug='menu', nombre='Buffet')
+        categoria = Categoria.objects.create(nombre='Platos')
+        producto = Producto.objects.create(nombre='Prueba', categoria=categoria, precio='1000')
+        producto.puntos_venta.add(mostrador)
+        Configuracion.objects.create(pk=1, buffet_habilitado=True)
+        comprador = Client()
+        comprador.get(reverse('pedidos:inicio'), {'puesto': 'menu'})
+        comprador.post(reverse('pedidos:agregar_al_carrito', args=[producto.pk]), query_params={'puesto': 'menu'})
+        cookie = comprador.cookies[settings.SESSION_COOKIE_NAME].value
+        revision = comprador.get(reverse('pedidos:ver_carrito')).json()['revision']
+        barrera = Barrier(2)
+
+        def confirmar():
+            cliente = Client()
+            cliente.cookies[settings.SESSION_COOKIE_NAME] = cookie
+            try:
+                barrera.wait(timeout=8)
+                r = cliente.post(reverse('pedidos:procesar_pedido'), {'tipo_pago': 'efectivo', 'revision': revision})
+                return r.status_code, r.json()['pedido_id']
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            resultados = list(pool.map(lambda _: confirmar(), range(2)))
+        self.assertEqual(resultados[0], resultados[1])
+        self.assertEqual(resultados[0][0], 200)
+        self.assertEqual(CheckoutPedido.objects.count(), 1)

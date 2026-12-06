@@ -5,6 +5,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.core import signing
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -25,7 +26,8 @@ ACUSE_PENDIENTE = 'Confirmación web pendiente'
 
 def _pedidos():
     return (Pedido.objects.filter(punto_venta__slug=FOODTRUCK)
-            .exclude(estado='cancelado')
+            .exclude(estado__in=Pedido.ESTADOS_SIN_COCINA)
+            .exclude(estado='pendiente', tipo_pago='mercadopago')
             .select_related('para_llevar')
             .prefetch_related('items__producto'))
 
@@ -158,10 +160,28 @@ def contenido_ticket_foodtruck(request):
         return JsonResponse({'status': 'error'}, status=403)
     pedido = get_object_or_404(_pedidos(), pk=pedido_id)
     equipo = UUID(request.headers['X-Sterak-Device'])
-    return JsonResponse(datos_ticket_web(pedido, equipo))
+    try:
+        return JsonResponse(datos_ticket_web(pedido, equipo))
+    except ValueError as error:
+        return JsonResponse({'status': 'error', 'mensaje': str(error)}, status=409)
 
 
 def datos_ticket_web(pedido, equipo):
+    with transaction.atomic():
+        pedido = (Pedido.objects.select_for_update().prefetch_related('items__producto')
+                  .get(pk=pedido.pk))
+        if pedido.estado in Pedido.ESTADOS_SIN_COCINA or (
+                pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago'):
+            raise ValueError('El pedido todavía no admite impresión.')
+        meta = getattr(pedido, 'checkout_online', None)
+        if meta:
+            estado = meta.impresion.get('foodtruck', {})
+            if estado.get('equipo') not in (None, str(equipo)):
+                raise ValueError('Este ticket está asignado a otra caja.')
+            if pedido.impreso_caja:
+                raise ValueError('Este ticket ya fue impreso.')
+            meta.impresion['foodtruck'] = {'equipo': str(equipo)}
+            meta.save(update_fields=['impresion'])
     acuse = signing.Signer(salt=SAL_ACUSE).sign(f'{pedido.pk}:{equipo}')
     return {
         'pedido': pedido.pk,
@@ -191,8 +211,15 @@ def confirmar_ticket_foodtruck(request, pedido_id):
         return JsonResponse({'status': 'error'}, status=403)
     if acuse != f'{pedido_id}:{equipo}':
         return JsonResponse({'status': 'error'}, status=403)
-    if not _pedidos().filter(pk=pedido_id).update(impreso_caja=True):
-        return JsonResponse({'status': 'error'}, status=404)
+    with transaction.atomic():
+        pedido = _pedidos().select_for_update(of=('self',)).filter(pk=pedido_id).first()
+        if pedido is None:
+            return JsonResponse({'status': 'error'}, status=404)
+        meta = getattr(pedido, 'checkout_online', None)
+        if meta and meta.impresion.get('foodtruck', {}).get('equipo') != str(equipo):
+            return JsonResponse({'status': 'error'}, status=409)
+        pedido.impreso_caja = True
+        pedido.save(update_fields=['impreso_caja'])
     return JsonResponse({'status': 'ok'})
 
 

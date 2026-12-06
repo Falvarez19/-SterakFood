@@ -10,16 +10,36 @@
         <p class="order-subtitle">Te avisaremos por acá cuando tu comida esté lista.</p>
     </div>
     {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
-    {% if consultar_pago_mp %}{% include 'pedidos/confirmar_pago_mp.html' %}{% endif %}
+    {% if consultar_pago_mp %}
+        <form id="confirmar-pago-al-volver" action="{% url 'pedidos:confirmar_pago_mercadopago' pedido.pk %}" method="post" hidden>{% csrf_token %}</form>
+    {% endif %}
+    {% if checkout_para_reintentar %}
+        <form id="seguimiento-reintentar" action="{% url 'pedidos:confirmar_pago_mercadopago' pedido.pk %}" method="post">
+            {% csrf_token %}<button class="sui-button" type="submit" name="accion" value="reintentar">Abrir Mercado Pago</button>
+        </form>
+    {% endif %}
+    {% if whatsapp_url %}
+        <div id="seguimiento-whatsapp">
+            {% if whatsapp_texto_largo %}
+                <label for="texto-whatsapp">Copiá el detalle del pedido para enviarlo por WhatsApp</label>
+                <textarea id="texto-whatsapp" readonly rows="5">{{ whatsapp_texto_largo }}</textarea>
+            {% endif %}
+            <a class="sui-button" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer">Enviar pedido por WhatsApp</a>
+        </div>
+    {% endif %}
 
     <!-- TARJETA PRINCIPAL -->
-    <div id="statusCard" class="status-card pendiente">
+    <div id="statusCard" class="status-card {{ pedido.estado }}" aria-live="polite">
         <div id="statusIcon" class="icon-container">
-            <div class="loader-modern"></div>
+            {% if pedido.estado == 'pendiente_confirmacion' or pedido.estado == 'preparacion' %}
+                <img src="{% static 'img/wok-seguimiento.gif' %}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
+            {% elif pedido.estado == 'pendiente' %}
+                <div class="loader-modern"></div>
+            {% endif %}
         </div>
         
-        <h2 id="statusTitle" class="status-title">Conectando...</h2>
-        <p id="statusDesc" class="status-desc">Aguardá un instante por favor.</p>
+        <h2 id="statusTitle" class="status-title">{% if pedido.estado == 'pendiente_confirmacion' %}Pedido pendiente de confirmación{% elif pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}Verificando pago{% else %}{{ pedido.get_estado_display }}{% endif %}</h2>
+        <p id="statusDesc" class="status-desc">{% if pedido.estado == 'pendiente_confirmacion' %}Recibimos tu solicitud. Estamos esperando que el buffet confirme tu pedido.{% endif %}</p>
 
         <button id="btn-sonido" class="btn-notificaciones" onclick="habilitarAlertas()">
             🔕 Tocar para activar notificaciones
@@ -44,7 +64,9 @@
 </div>
 
 <script>
-    document.getElementById('confirmar-pago-al-volver')?.requestSubmit();
+    const confirmarPago = document.getElementById('confirmar-pago-al-volver');
+    let proximaConsultaMp = 0;
+    let revisando = false;
     const pedidoId = "{{ pedido.id }}";
     const statusCard = document.getElementById('statusCard');
     const statusIcon = document.getElementById('statusIcon');
@@ -60,27 +82,6 @@
     let estadoAnterior = null; 
     let sonidoHabilitado = false;
     let notificacionesHabilitadas = false;
-
-    // EL CARTEL AUTOMÁTICO INICIAL CON SWEETALERT
-    document.addEventListener("DOMContentLoaded", function() {
-        if (!sessionStorage.getItem('alertasPedidas_' + pedidoId)) {
-            Swal.fire({
-                title: '¡No te pierdas tu comida!',
-                text: 'Aceptá las notificaciones y dejá el celular en la mesa. Te vamos a avisar apenas esté lista.',
-                icon: 'bell',
-                background: 'var(--card-bg)',
-                color: 'var(--text-color)',
-                confirmButtonText: 'Activar Alertas 🔔',
-                confirmButtonColor: 'var(--verde-sanmartin)',
-                allowOutsideClick: false
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    habilitarAlertas();
-                    sessionStorage.setItem('alertasPedidas_' + pedidoId, 'true');
-                }
-            });
-        }
-    });
 
     async function habilitarAlertas() {
         sonidoNotificacion.play().then(() => {
@@ -106,11 +107,24 @@
         btn.style.color = '#198754';
     }
 
-    function revisarEstado() {
-        fetch(`/api/pedido/${pedidoId}/estado/`)
-            .then(res => res.json())
+    async function revisarEstado() {
+        if (revisando || document.hidden) return;
+        revisando = true;
+        try {
+            if (confirmarPago && Date.now() >= proximaConsultaMp &&
+                (estadoAnterior === null || ['pendiente', 'pago_rechazado'].includes(estadoAnterior))) {
+                proximaConsultaMp = Date.now() + 15000;
+                try {
+                    await fetch(confirmarPago.action, {
+                        method: 'POST', body: new FormData(confirmarPago), cache: 'no-store',
+                        headers: {'X-Requested-With': 'XMLHttpRequest'}, signal: AbortSignal.timeout(16000)
+                    });
+                } catch { /* El seguimiento conserva el último estado confirmado. */ }
+            }
+            await fetch(`/api/pedido/${pedidoId}/estado/`, {cache: 'no-store', signal: AbortSignal.timeout(6000)})
+            .then(res => res.ok ? res.json() : null)
             .then(data => {
-                if (data.success) {
+                if (data?.success) {
                     if (estadoAnterior !== null && estadoAnterior !== data.estado) {
                         let tituloPush = "{{ restaurant_name|escapejs }}";
                         let mensajePush = "👨‍🍳 Actualización de tu pedido.";
@@ -128,21 +142,46 @@
                     actualizarInterfaz(data.estado, data.tipo_entrega, data.tipo_pago); 
                 }
             });
+        } catch {
+            // La próxima consulta recupera el estado al volver la conexión.
+        } finally {
+            revisando = false;
+        }
     }
 
     function actualizarInterfaz(estado, tipoEntrega, tipoPago) { 
         statusCard.className = 'status-card ' + estado;
         step1.className = 'step'; step2.className = 'step'; step3.className = 'step';
+        statusIcon.className = 'icon-container';
+        const whatsapp = document.getElementById('seguimiento-whatsapp');
+        if (whatsapp) whatsapp.hidden = estado !== 'pendiente_confirmacion';
+        const reintentar = document.getElementById('seguimiento-reintentar');
+        if (reintentar) reintentar.hidden = estado !== 'pendiente';
+        const wok = '<img src="{% static 'img/wok-seguimiento.gif' %}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
 
-        if (estado === 'pendiente') {
+        if (estado === 'pendiente_confirmacion') {
+            step1.classList.add('active');
+            statusIcon.innerHTML = wok;
+            statusTitle.textContent = 'Pedido pendiente de confirmación';
+            statusDesc.textContent = 'Recibimos tu solicitud. Estamos esperando que el buffet confirme tu pedido.';
+        } else if (estado === 'rechazado' || estado === 'cancelado' || estado === 'pago_rechazado') {
+            statusIcon.textContent = '✕';
+            if (estado === 'pago_rechazado') {
+                statusTitle.textContent = 'Pago no aprobado';
+                statusDesc.textContent = 'Mercado Pago no aprobó el pago. Tu pedido todavía no pasó a cocina.';
+            } else {
+                statusTitle.textContent = estado === 'rechazado' ? 'Pedido rechazado' : 'Pedido cancelado';
+                statusDesc.textContent = 'El buffet cerró esta solicitud.';
+            }
+        } else if (estado === 'pendiente') {
             step1.classList.add('active');
             if (tipoPago === 'efectivo') {
                 statusIcon.innerHTML = '<div style="font-size: 3.5rem;">💵</div>';
                 statusTitle.innerHTML = 'Pago Pendiente';
                 statusDesc.innerHTML = 'Acercate a pagar en el mostrador para empezar a preparar tu pedido.';
             } else {
-                statusIcon.innerHTML = '<div class="loader-modern"></div>';
-                statusTitle.innerHTML = 'Orden Recibida';
+                statusIcon.innerHTML = wok;
+                statusTitle.textContent = 'Verificando pago';
                 statusDesc.innerHTML = 'Esperando confirmación del pago online...';
             }
         } 
@@ -151,10 +190,8 @@
             step2.classList.add('active');
             statusIcon.className = 'icon-container pulse-preparacion';
             
-            // 🔥 ACÁ ESTÁ TU WOK ANIMADO 🔥
-            statusIcon.innerHTML = '<img src="{% static 'img/wok-seguimiento.gif' %}" alt="Wok" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">';
-            
-            statusTitle.innerHTML = '¡En Preparación!';
+            statusIcon.innerHTML = wok;
+            statusTitle.textContent = 'Estamos preparando tu pedido';
             statusDesc.innerHTML = 'Marchando tu pedido a toda velocidad.';
         } 
         else if (estado === 'demorado') {
@@ -165,7 +202,7 @@
             statusTitle.innerHTML = 'Alta Demanda';
             statusDesc.innerHTML = 'Estamos a tope. Tu pedido tardará un poco más. ¡Gracias por la paciencia!';
         }
-        else if (estado === 'listo') {
+        else if (estado === 'listo' || estado === 'entregado') {
             step1.classList.add('done'); step2.classList.add('done'); step3.classList.add('active');
             statusIcon.className = 'icon-container';
             statusIcon.innerHTML = '<div style="font-size: 4rem;">✅</div>';
@@ -175,5 +212,6 @@
     }
 
     revisarEstado(); setInterval(revisarEstado, 5000);
+    document.addEventListener('visibilitychange', revisarEstado);
 </script>
 {% endblock %}

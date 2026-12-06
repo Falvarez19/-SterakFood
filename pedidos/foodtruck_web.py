@@ -5,6 +5,7 @@ from uuid import UUID
 
 import requests
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Case, Q, Value, When
 from django.http import JsonResponse
 from django.urls import reverse
@@ -38,7 +39,7 @@ def _pedidos_web():
     return Pedido.objects.filter(
         punto_venta__slug=FOODTRUCK, tipo_entrega='mostrador',
         para_llevar__isnull=True,
-    ).exclude(estado='cancelado').exclude(
+    ).exclude(estado__in=('cancelado', 'rechazado', 'pago_rechazado')).exclude(
         Q(tipo_pago__in=['mercadopago', 'nave'], estado='pendiente') &
         (Q(mercado_pago_id__isnull=True) | Q(mercado_pago_id=''))
     )
@@ -49,9 +50,9 @@ def _pedidos_web():
 def lista_web(request):
     if not _equipo_web(request):
         return _error('Equipo no autorizado.', 403)
-    prioridad = Case(When(estado__in=SIGUIENTE_ESTADO, then=Value(0)), default=Value(1))
+    prioridad = Case(When(estado__in=(*SIGUIENTE_ESTADO, 'pendiente_confirmacion'), then=Value(0)), default=Value(1))
     pedidos = (_pedidos_web().filter(Q(archivado_ventas=False) | Q(estado='listo'))
-               .select_related('punto_venta').prefetch_related('items__producto')
+               .select_related('punto_venta', 'checkout_online').prefetch_related('items__producto')
                .order_by(prioridad, '-fecha_creacion', '-pk')[:LIMITE])
     return JsonResponse({
         'instalacion': str(UUID(request.headers['X-Sterak-Installation'])),
@@ -60,6 +61,8 @@ def lista_web(request):
             'turno_anterior': bool(p.numero_mostrador and p.serie_mostrador != p.punto_venta.serie_pedidos),
             'estado_texto': p.get_estado_display(), 'siguiente': SIGUIENTE_ESTADO.get(p.estado),
             'total': str(p.total), 'impreso': p.impreso_caja,
+            'imprimir_automatico': (p.estado in ('preparacion', 'listo') and not p.impreso_caja
+                                    and hasattr(p, 'checkout_online')),
             'hora': timezone.localtime(p.fecha_creacion).strftime('%H:%M'),
             'cliente': p.nombre_cliente or '',
             'items': [{'nombre': i.producto.nombre if i.producto else 'Producto', 'cantidad': i.cantidad}
@@ -76,11 +79,26 @@ def accion_web(request, pedido_id, accion):
         return _error('Equipo no autorizado.', 403)
     pedidos = _pedidos_web().filter(pk=pedido_id)
     if accion == 'imprimir':
+        equipo = UUID(request.headers['X-Sterak-Device'])
         pedido = (pedidos.filter(Q(archivado_ventas=False) | Q(estado='listo'))
-                  .prefetch_related('items__producto').first())
+                  .exclude(estado='pendiente_confirmacion').first())
         if not pedido:
-            return _error('El pedido web ya no está disponible.', 404)
-        return JsonResponse({'status': 'ok', **datos_ticket_web(pedido, UUID(request.headers['X-Sterak-Device']))})
+            return _error('El pedido web ya no está disponible para imprimir.', 404)
+        try:
+            return JsonResponse({'status': 'ok', **datos_ticket_web(pedido, equipo)})
+        except ValueError as error:
+            return _error(str(error), 409)
+    if accion in ('preparacion', 'rechazado'):
+        from .checkout_online import decidir_efectivo
+
+        with transaction.atomic():
+            pedido = Pedido.objects.select_for_update(of=('self',)).filter(
+                pk=pedido_id, punto_venta__slug=FOODTRUCK, estado__in=('pendiente_confirmacion', 'preparacion', 'rechazado'),
+            ).first()
+            if pedido and hasattr(pedido, 'checkout_online'):
+                if decidir_efectivo(pedido, accion, 'foodtruck:' + request.headers['X-Sterak-Device']):
+                    return JsonResponse({'status': 'ok'})
+                return _error('El pedido no admite esa decisión.', 409)
     estados = {nuevo: actual for actual, nuevo in SIGUIENTE_ESTADO.items()}
     if accion not in estados:
         return _error('Acción no válida.', 400)
@@ -136,6 +154,22 @@ def _consultar(servidor, headers):
         raise ValueError('La respuesta no corresponde al vínculo de esta caja.')
     _guardar({'conectado': True, 'ultima_consulta': timezone.now().isoformat(),
               'pedidos': datos['pedidos']})
+    if _cola_habilitada():
+        from desktop6d.models import ImpresionLocal6D
+        from .impresion_foodtruck import TIPO_WEB
+
+        candidatos = [p['id'] for p in datos['pedidos'] if p.get('imprimir_automatico')]
+        en_cola = set(ImpresionLocal6D.objects.filter(tipo=TIPO_WEB, referencia_id__in=candidatos)
+                      .values_list('referencia_id', flat=True))
+        for pedido_id in [pk for pk in candidatos if pk not in en_cola][:5]:
+            ruta = reverse('pedidos:foodtruck_accion_web', args=[pedido_id, 'imprimir'])
+            try:
+                with requests.post(servidor + ruta, headers=headers, allow_redirects=False,
+                                   timeout=(3, 6)) as ticket:
+                    if ticket.status_code == 200:
+                        encolar_ticket_web(ticket.json())
+            except (ValueError, OSError, requests.RequestException):
+                continue
 
 
 def actualizar_pedidos_web():
@@ -157,7 +191,7 @@ def actualizar_pedidos_web():
 def accion_local(request, pedido_id, accion):
     if not getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False) or not request.session.get('dashboard_auth'):
         return _error('Acceso exclusivo de la caja Foodtruck.', 403)
-    if accion not in (*SIGUIENTE_ESTADO.values(), 'imprimir'):
+    if accion not in (*SIGUIENTE_ESTADO.values(), 'imprimir', 'rechazado'):
         return _error('Acción no válida.', 400)
     if accion == 'imprimir' and not _cola_habilitada():
         return _error('Configurá la impresora USB como Caja y activá el agente local.', 409)

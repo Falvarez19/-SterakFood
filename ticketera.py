@@ -327,16 +327,66 @@ def imprimir_pendientes_fiscales():
 # ====================================================================
 # 🔥 BUCLE QUE CORRE EN SEGUNDO PLANO 🔥
 # ====================================================================
+def enviar_estado_comanda(pedido, destino, accion, cabeceras, reserva=''):
+    respuesta = requests.post(f'{BASE_URL}/api/comanda-online/{pedido}/', headers=cabeceras,
+                              data={'destino': destino, 'accion': accion, 'reserva': reserva},
+                              allow_redirects=False, timeout=10)
+    _ticketera_respuesta_ok(respuesta)
+    return respuesta.json()
+
+
+def imprimir_comanda_online(pedido, cabeceras, pendientes):
+    for destino, ip, titulo in [('cocina', IP_COCINA, 'COCINA'), ('barra', IP_BARRA, 'BARRA / CAFE')]:
+        items = pedido.get(f'items_{destino}', [])
+        if not items or (pedido['id'], destino) in pendientes:
+            continue
+        datos = enviar_estado_comanda(pedido['id'], destino, 'reservar', cabeceras)
+        if datos.get('status') != 'reservado':
+            continue
+        token = datos['token']
+        impresora = None
+        try:
+            impresora = Network(ip, timeout=4)
+            impresora.open()
+        except Exception:
+            resultado = 'reintentar'
+        else:
+            try:
+                imprimir_ticket(impresora, pedido, titulo, items)
+                resultado = 'confirmar'
+            except Exception:
+                resultado = 'revisar'
+            finally:
+                try:
+                    impresora.close()
+                except Exception:
+                    pass
+        pendientes[pedido['id'], destino] = (resultado, token)
+
+
 def bucle_impresion():
     global sistema_activo
+    pendientes_comanda = {}
     while sistema_activo:
         try:
-            cabeceras = {'X-Ticketera-Token': TICKETERA_PRINT_TOKEN} if TICKETERA_PRINT_TOKEN else {}
+            cabeceras = {'X-Ticketera-Protocolo': '2'}
+            if TICKETERA_PRINT_TOKEN:
+                cabeceras['X-Ticketera-Token'] = TICKETERA_PRINT_TOKEN
+            for (pedido_id, destino), (accion, token) in list(pendientes_comanda.items()):
+                try:
+                    enviar_estado_comanda(pedido_id, destino, accion, cabeceras, token)
+                    del pendientes_comanda[pedido_id, destino]
+                except (requests.RequestException, ValueError):
+                    # La reserva queda registrada. Repetir el acuse no imprime otra vez.
+                    continue
             res = requests.get(URL_PENDIENTES, headers=cabeceras, timeout=10, allow_redirects=False)
             if res.status_code == 200:
                 datos = res.json()
                 if datos.get('status') == 'ok' and datos.get('pedidos'):
                     for pedido in datos['pedidos']:
+                        if pedido.get('protocolo_comanda') == 2:
+                            imprimir_comanda_online(pedido, cabeceras, pendientes_comanda)
+                            continue
                         hacer_ruido()
                         impresa_cocina = True
 

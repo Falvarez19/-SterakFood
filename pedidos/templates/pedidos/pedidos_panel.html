@@ -51,7 +51,7 @@
                     </div>
                     <div class="sf-pedido__metadatos">
                         <span>{{ pedido.punto_venta.nombre|default:'Buffet / Menú' }}</span>
-                        <time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:'H:i' }}</time>
+                        <time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:'d/m H:i' }}</time>
                         {% if pedido.numero_mostrador and pedido.serie_mostrador != pedido.punto_venta.serie_pedidos %}<span>Turno anterior</span>{% endif %}
                         {% if pedido.archivado_ventas %}<span>Venta archivada</span>{% endif %}
                     </div>
@@ -94,9 +94,14 @@
                     <small>{% if pedido.tipo_pago == 'pendiente_para_llevar' %}Sin cobrar{% elif pedido.tipo_pago == 'mercadopago' %}Mercado Pago{% else %}{{ pedido.tipo_pago|capfirst }}{% endif %}</small>
                 </div>
                 <div class="sf-pedido__acciones">
-                    {% if pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
+                    {% if pedido.estado == 'pendiente_confirmacion' %}
+                        <a class="sui-button sf-pedido__principal" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}"
+                           onclick="cambiarEstadoAjax(event, this)">Aceptar pedido</a>
+                        <a class="sui-button sf-pedido__cancelar" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'rechazado' %}"
+                           data-rechazar="1" onclick="cambiarEstadoAjax(event, this, true)">Rechazar pedido</a>
+                    {% elif pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
                         {% if verificacion_mp %}{% include 'pedidos/confirmar_pago_mp.html' with origen_pago='pedidos' %}{% endif %}
-                    {% else %}
+                    {% elif pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
                     {% if not pedido.archivado_ventas %}
                         {% if pedido.estado == 'pendiente' %}
                             <a id="pedido-preparar-{{ pedido.pk }}" class="sui-button"
@@ -132,7 +137,7 @@
                         {% endif %}
                     {% endif %}
                     {% endif %}
-                    {% if not pedido.archivado_ventas and pedido.estado != 'cancelado' and pedido.estado != 'entregado' and not pedido.mercado_pago_id %}
+                    {% if not pedido.archivado_ventas and pedido.estado != 'cancelado' and pedido.estado != 'entregado' and not pedido.mercado_pago_id and pedido.estado != 'pendiente_confirmacion' and pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
                         <a id="pedido-cancelar-{{ pedido.pk }}" class="sui-button sf-pedido__cancelar"
                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}"
                            onclick="cambiarEstadoAjax(event, this, true)">Cancelar pedido</a>

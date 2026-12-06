@@ -17,6 +17,10 @@ Sistema de gastronomía de SM. Django sirve la carta pública, el panel de opera
 | Desktop | SQLite, sincronización, cajas separadas por perfil e impresión local |
 | Pendientes de verificación física | Instalación y push en teléfonos reales, impresoras físicas y operación fiscal externa |
 
+## Pedidos de la carta
+
+Los pedidos en efectivo pasan por WhatsApp y esperan la aceptación del personal. Para Mercado Pago, la preparación empieza después de verificar la acreditación. La [guía de pedidos online](docs/PEDIDOS_ONLINE.md) detalla la configuración, los estados y la coordinación con cocina y caja.
+
 ## Desarrollo en Windows
 
 En PowerShell, desde el clon de SisteMaSM:

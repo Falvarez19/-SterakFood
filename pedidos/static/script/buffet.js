@@ -142,12 +142,19 @@ function cargarDetalleCarrito() {
     fetch(carrito.dataset.suiFotos === '1' ? '/carrito/ver/?fotos=1' : '/carrito/ver/')
         .then(res => res.json())
         .then(datos => {
+            carrito.dataset.revision = datos.revision || '';
             const moneda = new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2});
             const contenedor = document.getElementById('carrito-items');
             contenedor.innerHTML = '';
             if (datos.items.length === 0) {
                 contenedor.innerHTML = '<p style="text-align:center; color:var(--texto-mutado); margin-top:20px;">Tu carrito está vacío.</p>';
                 document.getElementById('carrito-precio-total').innerText = '0.00';
+                if (datos.seguimiento_url) {
+                    const seguimiento = document.createElement('a');
+                    seguimiento.href = datos.seguimiento_url;
+                    seguimiento.textContent = 'Ver mi último pedido';
+                    contenedor.append(seguimiento);
+                }
             } else {
                 datos.items.forEach(item => {
                     const fila=document.createElement('div');
@@ -445,11 +452,17 @@ function validarYEnviar(event) {
     if (comentariosFinales !== "") {
         nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99);
     }
-    // 🔥 FIX DEL CARTEL TRANSPARENTE: Se actualizó background a var(--card-bg) 🔥
+    const checkoutSubmit = document.getElementById('sf-entrega-submit');
+    if (checkoutSubmit?.disabled) return;
+    if (checkoutSubmit) checkoutSubmit.disabled = true;
+
+    // Reservar la pestaña durante el gesto del cliente. Si el navegador la bloquea,
+    // el mismo enlace queda disponible en el seguimiento.
+    const whatsapp = tipoPago === 'efectivo' ? window.open('about:blank', '_blank') : null;
+    if (whatsapp) whatsapp.opener = null;
     Swal.fire({
-        title: 'Procesando...',
-        text: '¡Llevando el pedido a toda velocidad!',
-        imageUrl: '/static/img/corriendo.gif',
+        title: 'Guardando tu pedido…',
+        imageUrl: '/static/img/wok-seguimiento.gif',
         imageWidth: 120,
         showConfirmButton: false,
         allowOutsideClick: false,
@@ -463,63 +476,40 @@ function validarYEnviar(event) {
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
-    if (tipoEntrega === 'domicilio') { formData.append('direccion',document.getElementById('sf-direccion').value.trim()); formData.append('piso_depto',document.getElementById('sf-piso').value.trim()); }
-    const checkoutSubmit=document.getElementById('sf-entrega-submit');
-    if(checkoutSubmit?.disabled)return;
-    if(checkoutSubmit)checkoutSubmit.disabled=true;
+    formData.append('revision', document.getElementById('carrito-sidebar')?.dataset.revision || '');
+    if (tipoEntrega === 'domicilio') {
+        formData.append('direccion', document.getElementById('sf-direccion').value.trim());
+        formData.append('piso_depto', document.getElementById('sf-piso').value.trim());
+    }
     fetch('/procesar/', {
         method: 'POST',
         body: formData,
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRFToken': csrfToken
-        }
+        headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken},
+        signal: AbortSignal.timeout(25000)
     })
-    .then(res => res.json())
-    .then(datos => {
-        if (datos.status === 'ok') {
-            cerrarModalEntrega();
-            if (tipoPago === 'mercadopago') {
-                if (datos.mp_id) {
-                    window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
-                } else {
-                    Swal.fire({ icon: 'error', title: 'Error de cobro', text: 'El servidor no generó el link de Mercado Pago.', background: 'var(--card-bg)', color: 'var(--text-color)' });
-                }
-            } else if (tipoPago === 'nave') {
-                if (datos.nave_url) {
-                    window.location.href = datos.nave_url;
-                } else {
-                    Swal.fire({ title: '¡MODO / Nave!', text: 'Estamos terminando de configurar la conexión con Nave.', icon: 'info', confirmButtonColor: '#103b70', background: 'var(--card-bg)', color: 'var(--text-color)' });
-                }
-            } else if (tipoPago === 'efectivo') {
-                let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : (tipoEntrega === 'domicilio' ? 'pedí envío a domicilio' : 'pedí para retirar en el mostrador');
-                let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.numero_mostrador ?? datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
-                let numeroBuffet = (window.STERAK_CONTACT_WHATSAPP || "").replace(/\D/g, "");
-                let linkWa = numeroBuffet ? `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}` : null;
-                Swal.fire({
-                    title: '¡Pedido Registrado!',
-                    text: linkWa ? 'Tocá el botón para enviarnos un WhatsApp y confirmar el pedido.' : 'Tu pedido se registró correctamente.',
-                    icon: 'success',
-                    confirmButtonText: linkWa ? 'Enviar WhatsApp 💬' : 'Ver mi pedido',
-                    confirmButtonColor: '#25D366',
-                    allowOutsideClick: false,
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-color)'
-                }).then(() => {
-                    if (linkWa) window.open(linkWa, '_blank');
-                    setTimeout(() => {
-                        window.location.href = `/seguimiento/${datos.pedido_id}/`;
-                    }, 500);
-                });
-            } else {
-                window.location.href = `/seguimiento/${datos.pedido_id}/`;
-            }
+    .then(async respuesta => {
+        const datos = await respuesta.json();
+        if (!respuesta.ok || datos.status !== 'ok') throw new Error(datos.mensaje || 'Revisá el carrito y volvé a intentar.');
+        if (datos.tipo_pago === 'efectivo' && datos.whatsapp_url && !datos.whatsapp_texto_largo && whatsapp) {
+            whatsapp.location.replace(datos.whatsapp_url);
         } else {
-            Swal.fire({ icon: 'error', title: 'Oops...', text: "Error: " + datos.mensaje, background: 'var(--card-bg)', color: 'var(--text-color)' });
+            whatsapp?.close();
         }
-    }).catch(error => {
-        Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.', background: 'var(--card-bg)', color: 'var(--text-color)' });
-    }).finally(()=>{if(checkoutSubmit)checkoutSubmit.disabled=false;});
+        if (datos.tipo_pago === 'mercadopago' && datos.mp_id && datos.estado === 'pendiente') {
+            window.location.assign('https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=' + encodeURIComponent(datos.mp_id));
+            return;
+        }
+        window.location.assign(datos.seguimiento_url);
+    })
+    .catch(error => {
+        whatsapp?.close();
+        const mensaje = error instanceof TypeError || error.name === 'TimeoutError' || error instanceof SyntaxError
+            ? 'Revisá tu conexión y volvé a confirmar para recuperar el mismo pedido.'
+            : error.message;
+        Swal.fire({icon: 'error', title: 'No pudimos confirmar el pedido', text: mensaje,
+            background: 'var(--card-bg)', color: 'var(--text-color)'});
+    })
+    .finally(() => { if (checkoutSubmit) checkoutSubmit.disabled = false; });
 }
 // ==========================================================================
 
@@ -1387,13 +1377,13 @@ function cambiarEstadoAjax(event, elemento, requiereConfirmacion = false) {
     if (elemento.getAttribute('aria-disabled') === 'true') return;
     if (requiereConfirmacion) {
         Swal.fire({
-            title: '¿Seguro que querés cancelar?',
-            text: 'El pedido se marcará como cancelado.',
+            title: elemento.dataset.rechazar ? '¿Rechazar este pedido?' : '¿Seguro que querés cancelar?',
+            text: elemento.dataset.rechazar ? 'El cliente verá que el pedido fue rechazado.' : 'El pedido se marcará como cancelado.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc3545',
             cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Sí, cancelar pedido',
+            confirmButtonText: elemento.dataset.rechazar ? 'Sí, rechazar pedido' : 'Sí, cancelar pedido',
             background: 'var(--card-bg)',
             color: 'var(--text-color)'
         }).then((result) => {
@@ -5520,6 +5510,7 @@ function configurarSonidoPedidos(sonido, aviso, claveSonido) {
     }
     const boton = event.target.closest('[data-pedido-accion]');
     if (!boton || ocupado) return;
+    if (boton.dataset.rechazar && !window.confirm('¿Rechazar este pedido?')) return;
     ocupado = boton.disabled = true;
     estado.textContent = '';
     try {

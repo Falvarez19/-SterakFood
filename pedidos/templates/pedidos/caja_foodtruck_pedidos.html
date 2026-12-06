@@ -65,10 +65,13 @@
       </ul>
       <footer>
         <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
-        {% if not pedido.impreso %}
+        {% if not pedido.impreso and pedido.estado != 'pendiente_confirmacion' %}
           <button type="button" data-pedido-accion="{% url 'pedidos:foodtruck_accion_local' pedido.id 'imprimir' %}"{% if not web_conectada %} disabled{% endif %}>Imprimir ticket</button>
         {% endif %}
-        {% if pedido.siguiente %}
+        {% if pedido.estado == 'pendiente_confirmacion' %}
+          <button type="button" data-pedido-accion="{% url 'pedidos:foodtruck_accion_local' pedido.id 'preparacion' %}"{% if not web_conectada %} disabled{% endif %}>Aceptar pedido</button>
+          <button type="button" data-pedido-accion="{% url 'pedidos:foodtruck_accion_local' pedido.id 'rechazado' %}" data-rechazar="1"{% if not web_conectada %} disabled{% endif %}>Rechazar pedido</button>
+        {% elif pedido.siguiente %}
           <button type="button" data-pedido-accion="{% url 'pedidos:foodtruck_accion_local' pedido.id pedido.siguiente %}"{% if not web_conectada %} disabled{% endif %}>
             {% if pedido.siguiente == 'preparacion' %}Preparar{% elif pedido.siguiente == 'listo' %}Marcar listo{% else %}Entregar{% endif %}
           </button>
@@ -90,13 +93,18 @@
       </ul>
       <footer>
         <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
-        {% if pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
+        {% if pedido.estado == 'pendiente_confirmacion' %}
+          <a class="caja-foodtruck__ticket" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}"
+             onclick="cambiarEstadoAjax(event, this)">Aceptar pedido</a>
+          <a class="caja-foodtruck__ticket" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'rechazado' %}"
+             data-rechazar="1" onclick="cambiarEstadoAjax(event, this, true)">Rechazar pedido</a>
+        {% elif pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
           {% if verificacion_mp %}{% include 'pedidos/confirmar_pago_mp.html' with origen_pago='foodtruck' %}{% endif %}
           {% if not foodtruck_offline and not pedido.archivado_ventas and not pedido.mercado_pago_id %}
             <a class="caja-foodtruck__ticket" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'cancelado' %}"
                onclick="cambiarEstadoAjax(event, this, true)">Cancelar pedido</a>
           {% endif %}
-        {% else %}
+        {% elif pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
         {% if pedido.estado != 'cancelado' %}
           <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}"{% if not foodtruck_offline %} target="_blank" rel="noopener"{% endif %}>
             {% csrf_token %}

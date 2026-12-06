@@ -66,6 +66,7 @@ class CierreR192Tests(TestCase):
         self.assertFalse(Pedido.objects.get(pk=nueva.pk).archivado_ventas)
         self.assertEqual(CorteHistorialVentas.objects.count(), 1)
 
+    @patch.dict('os.environ', {'RESTAURANT_WHATSAPP': '+5491123456789'})
     def test_reinicia_numero_web_en_ambos_mostradores_y_preserva_pedidos_abiertos(self):
         buffet = PuntoVenta.objects.create(slug='menu', nombre='Buffet')
         foodtruck = PuntoVenta.objects.create(slug='foodtruck', nombre='Foodtruck', ultimo_numero_pedido=8)
@@ -102,7 +103,7 @@ class CierreR192Tests(TestCase):
 
         for anterior in [buffet_anterior, foodtruck_anterior, buffet_nuevo, foodtruck_nuevo]:
             anterior.refresh_from_db()
-            self.assertEqual(anterior.estado, 'pendiente')
+            self.assertEqual(anterior.estado, 'pendiente_confirmacion')
             self.assertFalse(anterior.archivado_ventas)
         cerrado.refresh_from_db()
         self.assertEqual(cerrado.numero_mostrador, 1)

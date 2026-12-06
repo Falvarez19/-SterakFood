@@ -143,7 +143,7 @@ class ConfirmacionMercadoPagoApiTests(TestCase):
         sesion = self.client.session
         sesion['carrito'] = {'item': {'producto_id': producto.pk, 'cantidad': 1}}
         sesion.save()
-        with patch('pedidos.views.mercadopago.SDK') as sdk:
+        with patch('pedidos.pagos_seguros_r23.mercadopago.SDK') as sdk:
             crear = sdk.return_value.preference.return_value.create
             crear.return_value = {'response': {'id': 'preferencia-simulada'}}
             respuesta = self.client.post(reverse('pedidos:procesar_pedido'),

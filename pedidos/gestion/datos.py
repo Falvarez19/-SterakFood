@@ -65,7 +65,7 @@ def inicio_gestion():
     if capacidad is not None and any(c[0] == 'salon' for c in copias):
         libres = sum(str(i) not in centrales for i in range(1, capacidad + 1))
     deudas = cuentas_activas().filter(saldo__gt=0).aggregate(cantidad=Count('pk'), total=Sum('saldo', default=0))
-    pendientes = Pedido.objects.filter(estado__in=('pendiente', 'preparacion')).exclude(
+    pendientes = Pedido.objects.filter(estado__in=('pendiente_confirmacion', 'pendiente', 'preparacion')).exclude(
         tipo_pago='ticket_salon_temporal').count()
     estado = contexto_contingencia(copias=copias, incluir_listados=False)
     return {**caja_jornada(), **estado, 'abiertas': len(centrales), 'libres': libres,

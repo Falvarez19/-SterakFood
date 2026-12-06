@@ -56,7 +56,7 @@ def caja_foodtruck(request):
     puesto = PuntoVenta.objects.filter(slug=FOODTRUCK).first() if offline else get_object_or_404(PuntoVenta, slug=FOODTRUCK)
     pedidos = (Pedido.objects.filter(punto_venta=puesto).filter(Q(archivado_ventas=False) | Q(estado='listo'))
                if puesto else Pedido.objects.none())
-    en_curso = Q(estado__in=['pendiente', 'preparacion'])
+    en_curso = Q(estado__in=['pendiente_confirmacion', 'pendiente', 'preparacion'])
     listos = Q(estado='listo')
     resumen = pedidos.aggregate(
         en_curso=Count('pk', filter=en_curso),
@@ -85,9 +85,9 @@ def caja_foodtruck(request):
         copia = leer_pedidos_web()
         web_conectada = copia['conectado']
         remotos = copia['pedidos']
-        resumen['en_curso'] += sum(p['estado'] in ('pendiente', 'preparacion') for p in remotos)
+        resumen['en_curso'] += sum(p['estado'] in ('pendiente_confirmacion', 'pendiente', 'preparacion') for p in remotos)
         resumen['listos'] += sum(p['estado'] == 'listo' for p in remotos)
-        activos_web = [p for p in remotos if p['estado'] in ('pendiente', 'preparacion', 'listo')]
+        activos_web = [p for p in remotos if p['estado'] in ('pendiente_confirmacion', 'pendiente', 'preparacion', 'listo')]
         resumen['online'] = len(activos_web)
         ultimo_web = max((p['id'] for p in activos_web), default=0)
         if canal != 'directa':
@@ -117,7 +117,8 @@ def ticket_foodtruck(request, pedido_id):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
     pedidos = (Pedido.objects.filter(punto_venta__slug=FOODTRUCK)
-               .exclude(estado='cancelado')
+               .exclude(estado__in=Pedido.ESTADOS_SIN_COCINA)
+               .exclude(estado='pendiente', tipo_pago='mercadopago')
                .prefetch_related('items__producto'))
     pedido = get_object_or_404(pedidos, pk=pedido_id)
     return render(request, 'pedidos/ticket_foodtruck.html', {'pedido': pedido})

@@ -2,20 +2,24 @@
 import hashlib
 import hmac
 import json
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
 
+import mercadopago
 import requests
+from mercadopago.config import RequestOptions
 from django.db import transaction
 from django.core import signing
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.urls import reverse
 from django.utils.dateparse import parse_datetime
+from django.utils import timezone as reloj
 
-from .models import Pedido, Producto
+from .models import CheckoutPedido, Pedido, Producto
 from .para_llevar import _validar_opciones, OPCIONES
 
 MAX_TOTAL = Decimal('99999999.99')
@@ -24,7 +28,7 @@ MAX_TOTAL = Decimal('99999999.99')
 def validar_linea(producto, datos, puesto_slug=None):
     if not producto.disponible or producto.categoria.nombre == 'Salon':
         raise ValueError('El producto ya no está disponible.')
-    if puesto_slug and not producto.puntos_venta.filter(slug=puesto_slug, abierto=True).exists():
+    if puesto_slug and not any(punto.slug == puesto_slug and punto.abierto for punto in producto.puntos_venta.all()):
         raise ValueError('El producto no pertenece al mostrador abierto.')
     cantidad = datos.get('cantidad', 1)
     if type(cantidad) is not int or not 1 <= cantidad <= 99:
@@ -78,13 +82,20 @@ def _consultar_mp(ruta, token, *, escritura=False, **kwargs):
         return datos
 
 
-def _importe_aprobado(pago, payment_id, collector):
+def _importe_identificado(pago, payment_id, collector):
     importe = Decimal(str(pago.get('transaction_amount')))
-    if (str(pago.get('id')) != payment_id or pago.get('status') != 'approved'
-            or not importe.is_finite() or importe <= 0 or pago.get('currency_id') != 'ARS'
-            or str(pago.get('collector_id')) != collector or pago.get('live_mode') is not True):
-        raise ValueError('Pago sin confirmar')
+    if (str(pago.get('id')) != payment_id or not importe.is_finite() or importe <= 0
+            or pago.get('currency_id') != 'ARS' or str(pago.get('collector_id')) != collector
+            or pago.get('live_mode') is not True):
+        raise ValueError('Pago no conciliable')
     return importe
+
+
+def _importe_aprobado(pago, payment_id, collector):
+    if (pago.get('status') != 'approved'
+            or Decimal(str(pago.get('transaction_amount_refunded', 0))) != 0):
+        raise ValueError('Pago sin confirmar')
+    return _importe_identificado(pago, payment_id, collector)
 
 
 def webhook(request):
@@ -115,11 +126,16 @@ def webhook(request):
         pago = _consultar_mp('/v1/payments/' + payment_id, token)
         if str(pago.get('id')) != payment_id:
             raise ValueError
-        if pago.get('status') != 'approved':
-            return JsonResponse({'status':'ok'})
-        ref = str(pago.get('external_reference',''))
+        estado_mp = pago.get('status')
+        if estado_mp not in ('approved', 'rejected', 'cancelled'):
+            return JsonResponse({'status': 'ok'})
+        ref = str(pago.get('external_reference', ''))
         if not re.fullmatch(r'[0-9]{1,18}', ref):
             raise ValueError
+        if estado_mp != 'approved':
+            monto = _importe_identificado(pago, payment_id, collector)
+            _registrar_pago_rechazado(int(ref), monto)
+            return JsonResponse({'status': 'ok'})
         amount = _importe_aprobado(pago, payment_id, collector)
     except (requests.RequestException, OSError, ValueError, TypeError, InvalidOperation):
         return JsonResponse({'error':'No se pudo validar el pago con el proveedor'}, status=503)
@@ -130,6 +146,74 @@ def webhook(request):
 def referencia_checkout(pedido):
     original = f'{pedido.pk}:{pedido.fecha_creacion.astimezone(timezone.utc).isoformat()}'
     return 'sm-' + signing.Signer(salt='pedidos.checkout.mercadopago.api').signature(original)
+
+
+def referencia_mp(pedido, cred):
+    return referencia_checkout(pedido) if cred.por_api else str(pedido.pk)
+
+
+def preparar_checkout_mp(request, checkout):
+    from entregas_r25.mp_credenciales import credenciales_checkout
+
+    cred = credenciales_checkout()
+    if not cred:
+        return checkout
+    with transaction.atomic():
+        pedido = Pedido.objects.select_for_update().get(pk=checkout.pedido_id)
+        meta = CheckoutPedido.objects.get(pk=checkout.pk)
+        if pedido.estado != 'pendiente' or re.fullmatch(r'[A-Za-z0-9_-]{1,100}', meta.preferencia_mp):
+            return meta
+        ahora = reloj.now()
+        if meta.reserva_preferencia_mp and meta.reserva_preferencia_mp > ahora:
+            return meta
+        recuperar = meta.preferencia_mp == '!'
+        meta.reserva_preferencia_mp = ahora + timedelta(seconds=45)
+        meta.preferencia_mp = '!'
+        meta.save(update_fields=['preferencia_mp', 'reserva_preferencia_mp'])
+
+    with transaction.atomic():
+        pedido = Pedido.objects.select_for_update().get(pk=checkout.pedido_id)
+        meta = CheckoutPedido.objects.get(pk=checkout.pk)
+        if pedido.estado != 'pendiente':
+            return meta
+        referencia = referencia_mp(pedido, cred)
+        try:
+            mp_id = None
+            if recuperar:
+                datos = _consultar_mp('/checkout/preferences/search', cred.access,
+                                      params={'external_reference': referencia})
+                elementos = datos.get('elements')
+                if not isinstance(elementos, list) or datos.get('total') != len(elementos) or len(elementos) > 1:
+                    raise ValueError
+                if elementos:
+                    preferencia, = elementos
+                    if str(preferencia.get('collector_id')) != cred.collector:
+                        raise ValueError
+                    mp_id = preferencia.get('id')
+            if not mp_id:
+                host = request.get_host()
+                retorno = f'https://{host}' + reverse('pedidos:pago_exitoso', args=[pedido.pk])
+                preferencia = {
+                    'items': [{'title': f'Pedido #{pedido.numero_mostrador or pedido.pk}',
+                               'quantity': 1, 'unit_price': float(pedido.total), 'currency_id': 'ARS'}],
+                    'back_urls': dict.fromkeys(('success', 'pending', 'failure'), retorno),
+                    'auto_return': 'approved',
+                    'external_reference': referencia,
+                }
+                if not cred.por_api:
+                    preferencia['notification_url'] = f'https://{host}' + reverse('pedidos:webhook_mercadopago')
+                opciones = RequestOptions(access_token=cred.access, connection_timeout=8.0, max_retries=0)
+                respuesta = mercadopago.SDK(cred.access).preference().create(preferencia, request_options=opciones)
+                mp_id = respuesta.get('response', {}).get('id')
+            if not isinstance(mp_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', mp_id):
+                raise ValueError
+            meta.preferencia_mp = mp_id
+        except (requests.RequestException, OSError, ValueError, TypeError, AttributeError):
+            logging.getLogger(__name__).warning('Mercado Pago: error preparando pedido %s', pedido.pk)
+            meta.preferencia_mp = '!'
+        meta.reserva_preferencia_mp = None
+        meta.save(update_fields=['preferencia_mp', 'reserva_preferencia_mp'])
+        return meta
 
 
 def _buscar_pagos(pedido, cred, referencia):
@@ -158,7 +242,7 @@ def cerrar_checkout_sin_cobro(pedido, cred):
     ahora = datetime.now(timezone.utc)
     if ahora - pedido.fecha_creacion >= timedelta(days=90):
         return 'Revisá el enlace de pago de este pedido antiguo en Mercado Pago.', 409
-    referencia = referencia_checkout(pedido) if cred.por_api else str(pedido.pk)
+    referencia = referencia_mp(pedido, cred)
     estados_sin_cobro = ('cancelled', 'rejected', 'refunded', 'charged_back')
     pago_en_curso = 'Mercado Pago tiene un cobro en curso o aprobado. Revisá el pago antes de cancelar.'
     try:
@@ -203,16 +287,33 @@ def confirmar_por_api(pedido, cred):
         return {'error': 'Este pedido no admite la consulta de pago.'}, 409
     if pedido.mercado_pago_id:
         return {'status': 'ok'}, 200
-    if pedido.estado != 'pendiente':
+    if pedido.estado not in ('pendiente', 'pago_rechazado'):
         return {'error': 'Este pedido ya está cerrado.'}, 409
-    if not cache.add(f'mp-confirmacion-api:{pedido.pk}', True, timeout=12):
+    ahora = reloj.now()
+    confirmacion = CheckoutPedido.objects.filter(pedido=pedido)
+    admitida = (confirmacion.filter(ultima_consulta_mp__isnull=True)
+                | confirmacion.filter(ultima_consulta_mp__lte=ahora - timedelta(seconds=12)))
+    if not admitida.update(ultima_consulta_mp=ahora) and (
+            confirmacion.exists() or not cache.add(f'mp-confirmacion-api:{pedido.pk}', True, timeout=12)):
         return {'error': 'Esperá unos segundos antes de volver a consultar.'}, 429
 
-    referencia = referencia_checkout(pedido)
+    referencia = referencia_mp(pedido, cred)
     try:
         pagos = _buscar_pagos(pedido, cred, referencia)
         aprobados = [pago for pago in pagos if pago.get('status') == 'approved']
         if not aprobados:
+            rechazados = ('rejected', 'cancelled')
+            if pagos and all(pago.get('status') in rechazados for pago in pagos):
+                payment_id = str(pagos[0].get('id', ''))
+                if not re.fullmatch(r'[0-9]{1,30}', payment_id):
+                    raise ValueError
+                pago = _consultar_mp('/v1/payments/' + payment_id, cred.access)
+                if pago.get('status') in rechazados and pago.get('external_reference') == referencia:
+                    monto = _importe_identificado(pago, payment_id, cred.collector)
+                    if monto != pedido.total:
+                        raise ValueError('Importe incorrecto')
+                    _registrar_pago_rechazado(pedido.pk, monto)
+                    return {'status': 'pago_rechazado'}, 200
             return {'status': 'pendiente'}, 200
         if len(aprobados) > 1:
             return {'error': 'Hay varios pagos aprobados. Revisá el pedido en Mercado Pago.'}, 409
@@ -237,10 +338,22 @@ def _acreditar_pedido(pedido_id, payment_id, amount):
             return {'error': 'Pago no conciliado con el pedido.'}, 409
         if pedido.mercado_pago_id == payment_id:
             return {'status': 'ok'}, 200
-        if (pedido.estado != 'pendiente' or pedido.mercado_pago_id or
+        if (pedido.estado not in ('pendiente', 'pago_rechazado') or pedido.mercado_pago_id or
                 Pedido.objects.filter(mercado_pago_id=payment_id).exclude(pk=pedido.pk).exists()):
             return {'error': 'Pago ya utilizado o estado incompatible.'}, 409
         pedido.estado = 'preparacion'
         pedido.mercado_pago_id = payment_id
         pedido.save(update_fields=['estado','mercado_pago_id'])
+        from .gestion.push import registrar_aviso
+
+        registrar_aviso('pedido', pedido.pk)
     return {'status': 'ok'}, 200
+
+
+
+def _registrar_pago_rechazado(pedido_id, monto):
+    Pedido.objects.filter(
+        pk=pedido_id, tipo_pago='mercadopago', estado='pendiente',
+        mercado_pago_id__isnull=True, total=monto, archivado_ventas=False,
+        para_llevar__isnull=True, checkout_online__isnull=False,
+    ).update(estado='pago_rechazado')

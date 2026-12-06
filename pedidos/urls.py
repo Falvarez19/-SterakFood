@@ -125,6 +125,7 @@ urlpatterns = [
     # 5. API PARA TICKETERA LOCAL (NUEVO)
     # ==========================================
     path('api/pedidos-pendientes/', views.api_pedidos_pendientes, name='api_pedidos_pendientes'),
+    path('api/comanda-online/<int:pedido_id>/', views.api_comanda_online, name='api_comanda_online'),
     path('api/marcar-impreso/<int:pedido_id>/', views.api_marcar_impreso, name='api_marcar_impreso'),
     path('ticket-mesa/<int:pedido_id>/', views.ticket_mesa, name='ticket_mesa'),
     # ==========================================
