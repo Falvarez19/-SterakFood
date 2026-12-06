@@ -50,12 +50,14 @@ def lista_web(request):
     if not _equipo_web(request):
         return _error('Equipo no autorizado.', 403)
     prioridad = Case(When(estado__in=SIGUIENTE_ESTADO, then=Value(0)), default=Value(1))
-    pedidos = _pedidos_web().filter(Q(archivado_ventas=False) | Q(estado='listo')).prefetch_related('items__producto').order_by(
-        prioridad, '-fecha_creacion', '-pk')[:LIMITE]
+    pedidos = (_pedidos_web().filter(Q(archivado_ventas=False) | Q(estado='listo'))
+               .select_related('punto_venta').prefetch_related('items__producto')
+               .order_by(prioridad, '-fecha_creacion', '-pk')[:LIMITE])
     return JsonResponse({
         'instalacion': str(UUID(request.headers['X-Sterak-Installation'])),
         'pedidos': [{
             'id': p.pk, 'numero': p.numero_mostrador, 'estado': p.estado,
+            'turno_anterior': bool(p.numero_mostrador and p.serie_mostrador != p.punto_venta.serie_pedidos),
             'estado_texto': p.get_estado_display(), 'siguiente': SIGUIENTE_ESTADO.get(p.estado),
             'total': str(p.total), 'impreso': p.impreso_caja,
             'hora': timezone.localtime(p.fecha_creacion).strftime('%H:%M'),

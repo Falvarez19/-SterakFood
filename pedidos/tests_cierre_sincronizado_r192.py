@@ -9,7 +9,10 @@ from django.test import TestCase, override_settings, Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from pedidos.models import Pedido, PedidoParaLlevar, CorteHistorialVentas, CuentaCorriente, PuntoVenta
+from pedidos.models import (
+    Categoria, Configuracion, CorteHistorialVentas, CuentaCorriente,
+    Pedido, PedidoParaLlevar, Producto, PuntoVenta,
+)
 from pedidos.cierre_sincronizado_r192 import archivar_central
 from pedidos.foodtruck_web import accion_web, lista_web
 from desktop6e.historial_ventas_6f12f import _ventas_neon
@@ -62,6 +65,52 @@ class CierreR192Tests(TestCase):
         self.assertEqual(a.json(), b.json())
         self.assertFalse(Pedido.objects.get(pk=nueva.pk).archivado_ventas)
         self.assertEqual(CorteHistorialVentas.objects.count(), 1)
+
+    def test_reinicia_numero_web_en_ambos_mostradores_y_preserva_pedidos_abiertos(self):
+        buffet = PuntoVenta.objects.create(slug='menu', nombre='Buffet')
+        foodtruck = PuntoVenta.objects.create(slug='foodtruck', nombre='Foodtruck', ultimo_numero_pedido=8)
+        categoria = Categoria.objects.create(nombre='Cocina')
+        producto = Producto.objects.create(nombre='Tostado', categoria=categoria, precio='100.00')
+        producto.puntos_venta.add(buffet, foodtruck)
+        Configuracion.objects.create(pk=1, buffet_habilitado=True)
+
+        def pedir(puesto, numero):
+            cliente = Client()
+            cliente.get(reverse('pedidos:inicio'), {'puesto': puesto.slug})
+            agregado = cliente.post(reverse('pedidos:agregar_al_carrito', args=[producto.pk]), query_params={'puesto': puesto.slug})
+            self.assertEqual(agregado.json()['status'], 'ok')
+            respuesta = cliente.post(reverse('pedidos:procesar_pedido'), {
+                'nombre_cliente': 'Ensayo', 'tipo_pago': 'efectivo', 'tipo_entrega': 'mostrador',
+            })
+            self.assertEqual(respuesta.json()['numero_mostrador'], numero)
+            pedido = Pedido.objects.get(pk=respuesta.json()['pedido_id'])
+            seguimiento = cliente.get(reverse('pedidos:seguimiento_pedido', args=[pedido.pk]))
+            self.assertContains(seguimiento, f'Pedido Nº {numero}</h1>')
+            return pedido
+
+        buffet_anterior = pedir(buffet, 1)
+        foodtruck_anterior = pedir(foodtruck, 9)
+        cerrado = self.venta(punto_venta=foodtruck, numero_mostrador=1)
+        corte = self.post()
+        self.assertEqual(corte.status_code, 200)
+        buffet_nuevo = pedir(buffet, 1)
+        foodtruck_nuevo = pedir(foodtruck, 1)
+        self.assertNotEqual(buffet_anterior.serie_mostrador, buffet_nuevo.serie_mostrador)
+        self.assertEqual(self.post().json(), corte.json())
+        pedir(buffet, 2)
+        pedir(foodtruck, 2)
+
+        for anterior in [buffet_anterior, foodtruck_anterior, buffet_nuevo, foodtruck_nuevo]:
+            anterior.refresh_from_db()
+            self.assertEqual(anterior.estado, 'pendiente')
+            self.assertFalse(anterior.archivado_ventas)
+        cerrado.refresh_from_db()
+        self.assertEqual(cerrado.numero_mostrador, 1)
+        self.assertTrue(cerrado.archivado_ventas)
+        panel = self.client.get(reverse('pedidos:panel_control'), {'tab': 'pedidos'})
+        self.assertContains(panel, 'Turno anterior')
+        pedidos = self.client.get(reverse('pedidos:caja_foodtruck')).context['pedidos']
+        self.assertLess(list(pedidos).index(foodtruck_nuevo), list(pedidos).index(foodtruck_anterior))
 
     def test_panel_entrega_venta_directa_archivada_con_ticket_confirmado(self):
         puesto = PuntoVenta.objects.create(nombre='Foodtruck', slug='foodtruck')

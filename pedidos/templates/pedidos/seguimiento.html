@@ -1,12 +1,12 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
 
-{% block title %}Seguimiento | Pedido #{{ pedido.id }}{% endblock %}
+{% block title %}Seguimiento | Pedido #{{ pedido.numero_mostrador|default:pedido.pk }}{% endblock %}
 
 {% block content %}
 <div class="seguimiento-wrapper">
     <div class="order-header">
-        <h1 class="order-number">Pedido Nº {{ pedido.id }}</h1>
+        <h1 class="order-number">Pedido Nº {{ pedido.numero_mostrador|default:pedido.pk }}</h1>
         <p class="order-subtitle">Te avisaremos por acá cuando tu comida esté lista.</p>
     </div>
     {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}

@@ -565,10 +565,11 @@ def procesar_pedido(request):
             if not 0 < total <= MAX_TOTAL:
                 raise ValueError
             from .mostrador import tomar_numero
+            numero_mostrador, serie_mostrador = tomar_numero(punto_venta)
             pedido = Pedido.objects.create(estado='pendiente', total=total,
                 nombre_cliente=nombre, telefono_cliente=telefono, tipo_entrega=tipo_entrega,
                 numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta,
-                numero_mostrador=tomar_numero(punto_venta))
+                numero_mostrador=numero_mostrador, serie_mostrador=serie_mostrador)
             if info_entrega:
                 from entregas_r25.service import save_order
                 save_order(pedido, info_entrega, remember=False)
@@ -593,7 +594,7 @@ def procesar_pedido(request):
             sdk = mercadopago.SDK(mp_cred.access)
             host = request.get_host()
             preference_data = {
-                "items": [{"title": f"Pedido #{pedido.id}", "quantity": 1, "unit_price": float(pedido.total)}],
+                "items": [{"title": f"Pedido #{pedido.numero_mostrador or pedido.pk}", "quantity": 1, "unit_price": float(pedido.total)}],
                 "back_urls": {
                     "success": f"https://{host}/exito/{pedido.id}/",
                     "failure": f"https://{host}/",
@@ -618,6 +619,7 @@ def procesar_pedido(request):
     return JsonResponse({
         'status': 'ok',
         'pedido_id': pedido.id,
+        'numero_mostrador': pedido.numero_mostrador,
         'mp_id': mp_id,
         'nave_url': nave_url
     })
@@ -649,9 +651,9 @@ def confirmar_pago_mercadopago(request, pedido_id):
         raise Http404('Consulta no disponible.')
     datos, _ = confirmar_por_api(pedido, cred)
     if datos.get('status') == 'ok':
-        messages.success(request, f'Pago confirmado para el pedido #{pedido.pk}.')
+        messages.success(request, f'Pago confirmado para el pedido #{pedido.numero_mostrador or pedido.pk}.')
     else:
-        messages.warning(request, datos.get('error') or f'El pedido #{pedido.pk} sigue pendiente de pago.')
+        messages.warning(request, datos.get('error') or f'El pedido #{pedido.numero_mostrador or pedido.pk} sigue pendiente de pago.')
     origen = request.POST.get('origen')
     if request.session.get('dashboard_auth'):
         if origen == 'pedidos':

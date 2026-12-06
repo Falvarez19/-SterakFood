@@ -57,6 +57,7 @@
                     <div class="sf-pedido__metadatos">
                         <span>{{ pedido.punto_venta.nombre|default:'Buffet / Menú' }}</span>
                         <time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:'H:i' }}</time>
+                        {% if pedido.numero_mostrador and pedido.serie_mostrador != pedido.punto_venta.serie_pedidos %}<span>Turno anterior</span>{% endif %}
                         {% if pedido.archivado_ventas %}<span>Venta archivada</span>{% endif %}
                     </div>
                     {% if pedido.nombre_cliente %}<p class="sf-pedido__cliente">{{ pedido.nombre_cliente }}</p>{% endif %}

@@ -494,7 +494,7 @@ function validarYEnviar(event) {
                 }
             } else if (tipoPago === 'efectivo') {
                 let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : (tipoEntrega === 'domicilio' ? 'pedí envío a domicilio' : 'pedí para retirar en el mostrador');
-                let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
+                let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.numero_mostrador ?? datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
                 let numeroBuffet = (window.STERAK_CONTACT_WHATSAPP || "").replace(/\D/g, "");
                 let linkWa = numeroBuffet ? `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}` : null;
                 Swal.fire({
@@ -4154,7 +4154,7 @@ document.addEventListener('DOMContentLoaded', function () {
             boton.dataset.confirmar='1';
             boton.dataset.etiquetaOriginal=boton.textContent;
             boton.textContent='¿Confirmar reinicio? Volvé a pulsar';
-            boton.title='Segundo clic: reinicia el historial visible; no elimina deudores ni ventas originales';
+            boton.title='Segundo clic: reinicia el historial y la numeración de los pedidos';
             setTimeout(function(){
                 if(boton.isConnected&&boton.dataset.confirmar==='1'){
                     boton.dataset.confirmar='0';boton.textContent=boton.dataset.etiquetaOriginal;

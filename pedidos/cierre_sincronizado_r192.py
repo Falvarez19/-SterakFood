@@ -7,13 +7,13 @@ from uuid import UUID, uuid4
 import requests
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_POST
 
-from pedidos.models import Pedido, CorteHistorialVentas
+from pedidos.models import Pedido, CorteHistorialVentas, PuntoVenta
 from desktop6c.api import _authenticate, _denied
 from desktop6e.cobros_6f12f import _identidad, _disponible_r53, RechazoCobro
 from desktop6e.cobros_online_r52 import _conexion, CobroR52Bloqueado
@@ -36,6 +36,11 @@ def candidatos():
 
 
 def _archivar(corte, qs):
+    # El mismo candado que usa tomar_numero deja los pedidos nuevos del otro lado del corte.
+    mostradores = list(PuntoVenta.objects.select_for_update().order_by('pk').values_list('pk', flat=True))
+    PuntoVenta.objects.filter(pk__in=mostradores).update(
+        ultimo_numero_pedido=0, serie_pedidos=F('serie_pedidos') + 1,
+    )
     filas = list(qs.select_for_update().order_by('pk').values_list('pk', 'estado', 'total'))
     total = sum((monto or Decimal('0.00') for _, estado, monto in filas
                  if estado != 'cancelado'), Decimal('0.00'))
@@ -52,7 +57,7 @@ def _archivar(corte, qs):
 
 def _acuse(corte):
     data = {'status': 'ok', 'operacion_id': str(corte.operacion_id),
-            'mensaje': 'Historial visible reiniciado. Los registros originales se conservan.',
+            'mensaje': 'Historial reiniciado. El próximo pedido de cada mostrador empieza en 1.',
             'corte_id': corte.pk, 'cantidad_archivada': corte.cantidad_pedidos,
             'total_archivado': str(corte.total_archivado)}
     if corte.origen == 'r192_desktop':

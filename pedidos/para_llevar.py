@@ -256,10 +256,11 @@ def pedidos_para_llevar(request):
 
     try:
         with transaction.atomic():
+            numero_mostrador, serie_mostrador = tomar_numero(puesto)
             pedido = Pedido.objects.create(
                 estado='preparacion', tipo_entrega='para_llevar', tipo_pago=pago,
                 nombre_cliente=nombre, telefono_cliente=telefono, total=total,
-                punto_venta=puesto, numero_mostrador=tomar_numero(puesto),
+                punto_venta=puesto, numero_mostrador=numero_mostrador, serie_mostrador=serie_mostrador,
                 numero_mesa=None, impreso_caja=False,
             )
             PedidoParaLlevar.objects.create(

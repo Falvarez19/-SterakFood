@@ -15,11 +15,11 @@ FOODTRUCK = 'foodtruck'
 
 def tomar_numero(puesto):
     """Se llama dentro de la transacción que crea el pedido."""
-    if puesto is None or puesto.slug != FOODTRUCK:
-        return None
+    if puesto is None:
+        return None, 0
     mostrador = PuntoVenta.objects.filter(pk=puesto.pk)
     mostrador.update(ultimo_numero_pedido=F('ultimo_numero_pedido') + 1)
-    return mostrador.values_list('ultimo_numero_pedido', flat=True).get()
+    return mostrador.values_list('ultimo_numero_pedido', 'serie_pedidos').get()
 
 
 def _estado_desktop(puesto, copia):
@@ -92,8 +92,8 @@ def caja_foodtruck(request):
     estado = _estado_desktop(puesto, copia) if offline else {'enlace_ok': connection.vendor == 'postgresql'}
     if canal == 'ventas':
         pedidos = pedidos.none()
-    pedidos = (pedidos.select_related('para_llevar').prefetch_related('items__producto')
-               .order_by(F('numero_mostrador').desc(nulls_last=True), '-pk')[:80])
+    pedidos = (pedidos.select_related('para_llevar', 'punto_venta').prefetch_related('items__producto')
+               .order_by('-fecha_creacion', '-pk')[:80])
     plantilla = ('pedidos/caja_foodtruck_pedidos.html' if request.GET.get('pedidos') == '1'
                  else 'pedidos/caja_foodtruck.html')
     return render(request, plantilla, {

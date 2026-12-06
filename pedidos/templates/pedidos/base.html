@@ -128,10 +128,10 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/buffet_publico.js' %}?v=09f2c9aad045"></script>
+    <script src="{% static 'script/buffet_publico.js' %}?v=7dd9468b278b"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/buffet.js' %}?v=5a2e30c8a48c"></script>
+    <script src="{% static 'script/buffet.js' %}?v=4b6d50d61496"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}

@@ -11,6 +11,7 @@ class PuntoVenta(models.Model):
     telefono = models.CharField(max_length=20, help_text="1169544042") # Teléfono para WhatsApp
     abierto = models.BooleanField(default=True) # Interruptor para pausar ventas
     ultimo_numero_pedido = models.PositiveBigIntegerField(default=0)
+    serie_pedidos = models.PositiveBigIntegerField(db_default=0)
     def __str__(self):
         return self.nombre
 # ==========================================
@@ -86,6 +87,7 @@ class Pedido(models.Model):
     tipo_pago = models.CharField(max_length=50, default='mercadopago')
     punto_venta = models.ForeignKey(PuntoVenta, on_delete=models.PROTECT, related_name='pedidos', null=True)
     numero_mostrador = models.PositiveBigIntegerField(null=True, blank=True)
+    serie_mostrador = models.PositiveBigIntegerField(db_default=0)
     # Flag para sistema de impresión local (Tickera)
     impreso_caja = models.BooleanField(default=False)
     # v155: sale retained in DB, but excluded from current POS reports after a manual cut.
@@ -96,7 +98,10 @@ class Pedido(models.Model):
     )
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=['punto_venta', 'numero_mostrador'], name='pedido_numero_por_mostrador'),
+            models.UniqueConstraint(
+                fields=['punto_venta', 'serie_mostrador', 'numero_mostrador'],
+                name='pedido_numero_por_serie',
+            ),
         ]
 
     def __str__(self):
