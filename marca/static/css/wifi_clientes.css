@@ -23,6 +23,9 @@
 .sf-wifi-qr summary{cursor:pointer;font-weight:650}
 .sf-wifi-qr img{display:block;width:min(216px,100%);height:auto;background:#fff;margin:.6rem auto}
 .sf-wifi-qr a{color:inherit}
+@media (max-width:640px), (hover:none) and (pointer:coarse){
+  .sf-wifi-qr{display:none}
+}
 .sf-wifi-page{max-width:540px;margin:20px auto;padding:18px;border:1px solid var(--borde,#58616c);border-radius:12px;background:var(--card-bg,#fff);color:var(--text-color,#222)}
 .sf-wifi-config{display:grid;gap:14px}
 .sf-wifi-config .sf-wifi-check{display:flex;align-items:center;gap:8px}

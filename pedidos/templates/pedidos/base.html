@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=r25l3">
     {% endif %}
     {% block extra_css %}{% endblock %}
-    {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=wifi-opciones">{% endif %}
+    {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=wifi-qr-en-pantalla">{% endif %}
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
     {% endif %}

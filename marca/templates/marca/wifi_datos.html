@@ -17,7 +17,7 @@
   <p class="sf-wifi-estado" role="status" data-wifi-status></p>
   <a class="sf-wifi-boton sf-wifi-conectar" href="{% url 'marca:wifi_publico' %}#wifi-datos" data-wifi-android hidden>Conectar en Android</a>
   <details class="sf-wifi-qr" data-wifi-qr>
-    <summary>Mostrar código QR</summary>
+    <summary>Mostrar código QR para otro dispositivo</summary>
     <img data-src="{% url 'marca:wifi_qr' %}" alt="Código QR del Wi-Fi de invitados" width="216" height="216" hidden>
     <a href="{% url 'marca:wifi_qr' %}" data-wifi-qr-enlace>Abrir imagen del QR</a>
   </details>
