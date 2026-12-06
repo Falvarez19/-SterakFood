@@ -88,6 +88,9 @@
       </ul>
       <footer>
         <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
+        {% if verificacion_mp and pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
+          {% include 'pedidos/confirmar_pago_mp.html' with origen_pago='foodtruck' %}
+        {% else %}
         {% if pedido.estado != 'cancelado' %}
           <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}"{% if not foodtruck_offline %} target="_blank" rel="noopener"{% endif %}>
             {% csrf_token %}
@@ -103,6 +106,7 @@
           {% elif pedido.estado == 'listo' %}
             <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'entregado' %}">Entregar</button>
           {% endif %}
+        {% endif %}
         {% endif %}
       </footer>
     </article>

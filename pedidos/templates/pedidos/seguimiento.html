@@ -9,6 +9,8 @@
         <h1 class="order-number">Pedido Nº {{ pedido.id }}</h1>
         <p class="order-subtitle">Te avisaremos por acá cuando tu comida esté lista.</p>
     </div>
+    {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
+    {% if consultar_pago_mp %}{% include 'pedidos/confirmar_pago_mp.html' %}{% endif %}
 
     <!-- TARJETA PRINCIPAL -->
     <div id="statusCard" class="status-card pendiente">
@@ -42,6 +44,7 @@
 </div>
 
 <script>
+    document.getElementById('confirmar-pago-al-volver')?.requestSubmit();
     const pedidoId = "{{ pedido.id }}";
     const statusCard = document.getElementById('statusCard');
     const statusIcon = document.getElementById('statusIcon');

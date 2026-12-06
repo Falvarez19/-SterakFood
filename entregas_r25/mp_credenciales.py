@@ -13,6 +13,7 @@ class CredencialesMP:
     access: str = field(repr=False)
     webhook: str = field(repr=False)
     collector: str
+    por_api: bool = False
 
 
 def vault_activa():
@@ -67,8 +68,18 @@ def checkout_pausado():
     return os.environ.get('SF_MP_PAUSE_CHECKOUT', '').strip() not in ('', '0')
 
 
+def credenciales_por_api():
+    if (os.environ.get('SF_MP_CONFIRMACION_POR_API', '').strip() != '1'
+            or vault_activa() or getattr(settings, 'STERAK_DESKTOP_MODE', False)):
+        return None
+    access, _, collector = _legacy()
+    if access and re.fullmatch(r'[0-9]{1,30}', collector):
+        return CredencialesMP(access, '', collector, por_api=True)
+    return None
+
+
 def credenciales_checkout():
     """New checkout only. Existing webhooks must keep using credenciales()."""
     if checkout_pausado():
         return None
-    return credenciales()
+    return credenciales() or credenciales_por_api()

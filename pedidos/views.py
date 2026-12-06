@@ -24,6 +24,7 @@ from django.http import JsonResponse, HttpResponse, Http404
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
@@ -599,8 +600,13 @@ def procesar_pedido(request):
                     "pending": f"https://{host}/exito/{pedido.id}/"
                 },
                 "auto_return": "approved", "external_reference": str(pedido.id),
-                "notification_url": f"https://{host}/webhook-mp/"
             }
+            if mp_cred.por_api:
+                from .pagos_seguros_r23 import referencia_checkout
+
+                preference_data['external_reference'] = referencia_checkout(pedido)
+            else:
+                preference_data['notification_url'] = f"https://{host}/webhook-mp/"
             res = sdk.preference().create(preference_data)
             mp_id = res.get("response", {}).get("id")
         except Exception:
@@ -624,8 +630,35 @@ def _pedido_visible(request, pedido_id):
 
 
 def pago_exitoso(request, pedido_id):
+    return seguimiento_pedido(request, pedido_id, retorno_mp=True)
+
+
+@never_cache
+@require_POST
+def confirmar_pago_mercadopago(request, pedido_id):
+    from entregas_r25.mp_credenciales import credenciales_por_api
+    from .pagos_seguros_r23 import confirmar_por_api
+
     pedido = _pedido_visible(request, pedido_id)
-    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
+    cred = credenciales_por_api()
+    if not cred:
+        raise Http404('Consulta no disponible.')
+    datos, _ = confirmar_por_api(pedido, cred)
+    if datos.get('status') == 'ok':
+        messages.success(request, f'Pago confirmado para el pedido #{pedido.pk}.')
+    else:
+        messages.warning(request, datos.get('error') or f'El pedido #{pedido.pk} sigue pendiente de pago.')
+    origen = request.POST.get('origen')
+    if request.session.get('dashboard_auth'):
+        if origen == 'pedidos':
+            return redirect(reverse('pedidos:panel_control', query={
+                'tab': 'pedidos', 'mostrador': request.POST.get('mostrador', ''),
+            }))
+        if origen == 'foodtruck' and pedido.punto_venta and pedido.punto_venta.slug == FOODTRUCK:
+            return redirect('pedidos:caja_foodtruck')
+    return redirect('pedidos:seguimiento_pedido', pedido_id=pedido.pk)
+
+
 @csrf_exempt
 def webhook_nave(request):
     if request.method == 'POST':
@@ -745,12 +778,16 @@ def panel_control(request):
         return redirect('pedidos:login_dashboard')
     Categoria.objects.get_or_create(nombre='Salon')
     config = obtener_configuracion()
+    from entregas_r25.mp_credenciales import credenciales_por_api
+
+    verificacion_mp = bool(credenciales_por_api())
+    pagos_pendientes = ['nave'] if verificacion_mp else ['mercadopago', 'nave']
     # En Pedidos solo se muestran pedidos de la web y mostradores;
     # las mesas cobradas en POS siguen guardadas para ventas y cierre de caja.
     pedidos = (
         pedidos_del_panel()
         .exclude(
-            Q(tipo_pago__in=['mercadopago', 'nave'])
+            Q(tipo_pago__in=pagos_pendientes)
             & Q(estado='pendiente')
         )
         .select_related('punto_venta', 'entrega_r25')
@@ -791,7 +828,7 @@ def panel_control(request):
         fila['medio'] = tipos.get(fila['tipo_pago'], fila['tipo_pago'].replace('_',' ').capitalize()) or 'Sin medio registrado'
         fila['porcentaje'] = int(100 * fila['total'] / ventas_hoy_total) if ventas_hoy_total > 0 else 0
 
-    pedidos_pendientes_count = pedidos.filter(estado='pendiente').count()
+    pedidos_pendientes_count = pedidos.filter(estado='pendiente').exclude(tipo_pago='mercadopago').count()
     pedidos_preparacion_count = pedidos.filter(estado='preparacion').count()
     pedidos_listos_count = pedidos.filter(estado='listo').count()
     productos_activos_count = Producto.objects.filter(disponible=True).count()
@@ -812,6 +849,7 @@ def panel_control(request):
         'productos': productos,
         'puestos': puestos,
         'mostrador_pedidos': mostrador_pedidos,
+        'verificacion_mp': verificacion_mp,
         'categorias': Categoria.objects.all(),
         'filtro_categoria': filtro_categoria,
         'filtro_puesto': filtro_puesto,
@@ -1434,9 +1472,15 @@ def estado_pedido_api(request, pedido_id):
         })
     except Pedido.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Pedido no encontrado'})
-def seguimiento_pedido(request, pedido_id):
+def seguimiento_pedido(request, pedido_id, retorno_mp=False):
+    from entregas_r25.mp_credenciales import credenciales_por_api
+
     pedido = _pedido_visible(request, pedido_id)
-    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
+    consultar = (pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago'
+                 and not pedido.archivado_ventas and bool(credenciales_por_api()))
+    return render(request, 'pedidos/seguimiento.html', {
+        'pedido': pedido, 'consultar_pago_mp': consultar, 'verificar_al_volver': consultar and retorno_mp,
+    })
 
 def actualizar_configuracion(request):
     if not request.session.get('dashboard_auth'):

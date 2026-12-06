@@ -51,6 +51,8 @@ def caja_foodtruck(request):
     url_web = getattr(settings, 'DESKTOP_FOODTRUCK_WEB_URL', '')
     if url_web and not offline:
         return redirect(url_web)
+    from entregas_r25.mp_credenciales import credenciales_por_api
+
     puesto = PuntoVenta.objects.filter(slug=FOODTRUCK).first() if offline else get_object_or_404(PuntoVenta, slug=FOODTRUCK)
     pedidos = (Pedido.objects.filter(punto_venta=puesto).filter(Q(archivado_ventas=False) | Q(estado='listo'))
                if puesto else Pedido.objects.none())
@@ -97,6 +99,7 @@ def caja_foodtruck(request):
     return render(request, plantilla, {
         'puesto': puesto, 'pedidos': pedidos, 'puesto_foodtruck': True,
         'canal': canal, 'resumen': resumen, 'foodtruck_offline': offline,
+        'verificacion_mp': bool(credenciales_por_api()),
         'pedidos_web': pedidos_web, 'web_conectada': web_conectada, 'conexion_foodtruck': estado,
         **contexto_ventas,
     })

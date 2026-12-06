@@ -6,6 +6,7 @@
             Reiniciar historial de ventas
         </button>
     </header>
+    {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
     {% url 'pedidos:panel_control' as ruta_panel %}
     <nav class="sf-pedidos__filtros" aria-label="Filtrar pedidos por mostrador">
         <a class="sui-button" id="btn-filtro-todos" href="{{ ruta_panel }}?tab=pedidos"
@@ -69,6 +70,9 @@
                     <small>{% if pedido.tipo_pago == 'pendiente_para_llevar' %}Sin cobrar{% elif pedido.tipo_pago == 'mercadopago' %}Mercado Pago{% else %}{{ pedido.tipo_pago|capfirst }}{% endif %}</small>
                 </div>
                 <div class="sf-pedido__acciones">
+                    {% if verificacion_mp and pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
+                        {% include 'pedidos/confirmar_pago_mp.html' with origen_pago='pedidos' %}
+                    {% else %}
                     {% if not pedido.archivado_ventas %}
                         {% if pedido.estado == 'pendiente' %}
                             <a id="pedido-preparar-{{ pedido.pk }}" class="sui-button"
@@ -107,6 +111,7 @@
                         <a id="pedido-cancelar-{{ pedido.pk }}" class="sui-button sf-pedido__cancelar"
                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}"
                            onclick="cambiarEstadoAjax(event, this, true)">Cancelar</a>
+                    {% endif %}
                     {% endif %}
                 </div>
             </li>

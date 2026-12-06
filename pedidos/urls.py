@@ -72,6 +72,7 @@ urlpatterns = [
     path('api/pedido/<int:pedido_id>/estado/', views.estado_pedido_api, name='api_estado_pedido'),
     # 🔥 ACÁ ESTÁ LA RUTA QUE TE FALTABA PARA EVITAR EL 404 🔥
     path('seguimiento/<int:pedido_id>/', views.seguimiento_pedido, name='seguimiento_pedido'),
+    path('seguimiento/<int:pedido_id>/confirmar-pago/', views.confirmar_pago_mercadopago, name='confirmar_pago_mercadopago'),
     # ==========================================
     # 4. RUTAS DEL DASHBOARD (PANEL DE CONTROL)
     # ==========================================

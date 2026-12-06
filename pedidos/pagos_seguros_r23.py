@@ -2,12 +2,14 @@
 import hashlib
 import hmac
 import json
-import os
 import re
+from datetime import timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 import requests
 from django.db import transaction
+from django.core import signing
+from django.core.cache import cache
 from django.http import JsonResponse
 
 from .models import Pedido, Producto
@@ -60,6 +62,27 @@ def _firma_valida(request, secret, payment_id):
     return hmac.compare_digest(expected, digest.lower())
 
 
+def _consultar_mp(ruta, token, **kwargs):
+    with requests.get('https://api.mercadopago.com' + ruta, headers={'Authorization': 'Bearer ' + token},
+                      timeout=(4, 10), allow_redirects=False, **kwargs) as respuesta:
+        respuesta.raise_for_status()
+        if respuesta.status_code != 200 or len(respuesta.content) > 262144:
+            raise ValueError('Respuesta de Mercado Pago inválida')
+        datos = respuesta.json()
+        if not isinstance(datos, dict):
+            raise ValueError('Respuesta de Mercado Pago inválida')
+        return datos
+
+
+def _importe_aprobado(pago, payment_id, collector):
+    importe = Decimal(str(pago.get('transaction_amount')))
+    if (str(pago.get('id')) != payment_id or pago.get('status') != 'approved'
+            or not importe.is_finite() or importe <= 0 or pago.get('currency_id') != 'ARS'
+            or str(pago.get('collector_id')) != collector or pago.get('live_mode') is not True):
+        raise ValueError('Pago sin confirmar')
+    return importe
+
+
 def webhook(request):
     if request.method != 'POST':
         return JsonResponse({'error':'Método no permitido'}, status=405)
@@ -85,39 +108,83 @@ def webhook(request):
     if data.get('type') != 'payment' and not str(data.get('action','')).startswith('payment.'):
         return JsonResponse({'status':'ok'})
     try:
-        with requests.get('https://api.mercadopago.com/v1/payments/' + payment_id,
-                          headers={'Authorization':'Bearer ' + token},
-                          timeout=(4,10), allow_redirects=False) as resp:
-            if resp.status_code != 200:
-                return JsonResponse({'error':'Proveedor no disponible'}, status=503)
-            if len(resp.content) > 262144:
-                raise ValueError
-            pago = resp.json()
-        if not isinstance(pago, dict) or str(pago.get('id')) != payment_id:
+        pago = _consultar_mp('/v1/payments/' + payment_id, token)
+        if str(pago.get('id')) != payment_id:
             raise ValueError
         if pago.get('status') != 'approved':
             return JsonResponse({'status':'ok'})
         ref = str(pago.get('external_reference',''))
-        amount = Decimal(str(pago.get('transaction_amount')))
-        if (not re.fullmatch(r'[0-9]{1,18}', ref) or not amount.is_finite()
-                or amount <= 0 or pago.get('currency_id') != 'ARS'
-                or str(pago.get('collector_id')) != collector
-                or pago.get('live_mode') is not True):
+        if not re.fullmatch(r'[0-9]{1,18}', ref):
             raise ValueError
+        amount = _importe_aprobado(pago, payment_id, collector)
     except (requests.RequestException, OSError, ValueError, TypeError, InvalidOperation):
         return JsonResponse({'error':'No se pudo validar el pago con el proveedor'}, status=503)
+    datos, estado = _acreditar_pedido(int(ref), payment_id, amount)
+    return JsonResponse(datos, status=estado)
+
+
+def referencia_checkout(pedido):
+    original = f'{pedido.pk}:{pedido.fecha_creacion.astimezone(timezone.utc).isoformat()}'
+    return 'sm-' + signing.Signer(salt='pedidos.checkout.mercadopago.api').signature(original)
+
+
+def confirmar_por_api(pedido, cred):
+    if pedido.tipo_pago != 'mercadopago' or pedido.archivado_ventas or hasattr(pedido, 'para_llevar'):
+        return {'error': 'Este pedido no admite la consulta de pago.'}, 409
+    if pedido.mercado_pago_id:
+        return {'status': 'ok'}, 200
+    if pedido.estado != 'pendiente':
+        return {'error': 'Este pedido ya está cerrado.'}, 409
+    if not cache.add(f'mp-confirmacion-api:{pedido.pk}', True, timeout=12):
+        return {'error': 'Esperá unos segundos antes de volver a consultar.'}, 429
+
+    referencia = referencia_checkout(pedido)
+    inicio = pedido.fecha_creacion.astimezone(timezone.utc) - timedelta(minutes=5)
+    try:
+        busqueda = _consultar_mp('/v1/payments/search', cred.access, params={
+            'external_reference': referencia,
+            'collector.id': cred.collector,
+            'sort': 'date_created',
+            'criteria': 'desc',
+            'range': 'date_created',
+            'begin_date': inicio.isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
+            'end_date': 'NOW',
+        })
+        pagos = busqueda.get('results')
+        paginacion = busqueda.get('paging')
+        if not isinstance(pagos, list) or not isinstance(paginacion, dict) or paginacion.get('total') != len(pagos):
+            raise ValueError
+        aprobados = [p for p in pagos if isinstance(p, dict) and p.get('status') == 'approved'
+                     and p.get('external_reference') == referencia]
+        if not aprobados:
+            return {'status': 'pendiente'}, 200
+        if len(aprobados) > 1:
+            return {'error': 'Hay varios pagos aprobados. Revisá el pedido en Mercado Pago.'}, 409
+        payment_id = str(aprobados[0].get('id', ''))
+        if not re.fullmatch(r'[0-9]{1,30}', payment_id):
+            raise ValueError
+        pago = _consultar_mp('/v1/payments/' + payment_id, cred.access)
+        if pago.get('external_reference') != referencia or Decimal(str(pago.get('transaction_amount_refunded', 0))) != 0:
+            raise ValueError
+        importe = _importe_aprobado(pago, payment_id, cred.collector)
+    except (requests.RequestException, OSError, ValueError, TypeError, InvalidOperation):
+        return {'error': 'Mercado Pago todavía no pudo confirmar este pedido.'}, 503
+    return _acreditar_pedido(pedido.pk, payment_id, importe)
+
+
+def _acreditar_pedido(pedido_id, payment_id, amount):
     with transaction.atomic():
-        pedido = Pedido.objects.select_for_update().filter(pk=int(ref)).first()
+        pedido = Pedido.objects.select_for_update().filter(pk=pedido_id).first()
         if (not pedido or pedido.tipo_pago != 'mercadopago' or pedido.archivado_ventas
                 or (pedido.nombre_cliente or '').upper().startswith('POS SALON')
                 or pedido.total != amount or hasattr(pedido, 'para_llevar')):
-            return JsonResponse({'error':'Pago no conciliado con el pedido'}, status=409)
+            return {'error': 'Pago no conciliado con el pedido.'}, 409
         if pedido.mercado_pago_id == payment_id:
-            return JsonResponse({'status':'ok'})
+            return {'status': 'ok'}, 200
         if (pedido.estado != 'pendiente' or pedido.mercado_pago_id or
                 Pedido.objects.filter(mercado_pago_id=payment_id).exclude(pk=pedido.pk).exists()):
-            return JsonResponse({'error':'Pago ya utilizado o estado incompatible'}, status=409)
+            return {'error': 'Pago ya utilizado o estado incompatible.'}, 409
         pedido.estado = 'preparacion'
         pedido.mercado_pago_id = payment_id
         pedido.save(update_fields=['estado','mercado_pago_id'])
-    return JsonResponse({'status':'ok'})
+    return {'status': 'ok'}, 200

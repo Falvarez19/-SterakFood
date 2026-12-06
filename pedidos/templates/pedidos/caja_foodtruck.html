@@ -21,6 +21,7 @@
     </div>
   </header>
   <p id="caja-foodtruck-estado" role="status"></p>
+  {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
   <div id="caja-foodtruck-pedidos" data-url="{% url 'pedidos:caja_foodtruck' %}" data-canal="{{ canal }}">
     {% include 'pedidos/caja_foodtruck_pedidos.html' %}
   </div>
