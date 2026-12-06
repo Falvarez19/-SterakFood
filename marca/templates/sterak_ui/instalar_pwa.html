@@ -1,7 +1,13 @@
 <details class="sui-card gestion-instalacion">
-  <summary>Instalar {{ gestion_nombre }}</summary>
-  <p><strong>iPhone o iPad</strong> Abrí esta página en Safari, tocá Compartir y elegí Agregar a pantalla de inicio.</p>
-  <p><strong>Android o computadora</strong> Usá Instalar en el menú del navegador si la opción está disponible.</p>
-  <button class="sui-button" type="button" data-pwa-instalar hidden>Instalar aplicación</button>
-  <button class="sui-button" type="button" data-pwa-actualizar hidden>Actualizar y recargar</button>
+  <summary{% if gestion_en_opciones %} class="gestion-opcion"{% endif %}>
+    {% if gestion_en_opciones %}<span class="gestion-icono">{% include 'sterak_ui/icono.html' with icono='smartphone' %}</span>{% endif %}
+    <strong>Instalar {{ gestion_nombre }}</strong>
+    {% if gestion_en_opciones %}{% include 'sterak_ui/icono.html' with icono='chevron-down' %}{% endif %}
+  </summary>
+  <div class="gestion-instalacion__guia">
+    <p><strong>iPhone o iPad</strong> Abrí esta página en Safari, tocá Compartir y elegí Agregar a pantalla de inicio.</p>
+    <p><strong>Android o computadora</strong> Usá Instalar en el menú del navegador si la opción está disponible.</p>
+    <button class="sui-button" type="button" data-pwa-instalar hidden>Instalar aplicación</button>
+    <button class="sui-button" type="button" data-pwa-actualizar hidden>Actualizar y recargar</button>
+  </div>
 </details>

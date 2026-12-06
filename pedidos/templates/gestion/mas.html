@@ -1,21 +1,41 @@
 {% extends 'gestion/base.html' %}
 {% block titulo %}Más opciones{% endblock %}
 {% block contenido %}
-<h1 class="sui-heading">Más opciones</h1>
-<ul class="sui-card gestion-lista">
-  <li><a href="{% url 'gestion:pedidos' %}">Pedidos</a></li>
-  <li><a href="{% url 'gestion:historial' %}">Historial de ventas</a></li>
-  <li><a href="{% url 'gestion:contingencia' %}">Modo contingencia</a></li>
-  <li><a href="{% url 'gestion:dispositivos' %}">Dispositivos y notificaciones</a></li>
-  <li><a href="{% url 'marca:configurar' %}">Mi negocio</a></li>
-  <li><a href="{% url 'pedidos:whatsapp_configurar' %}">Configurar WhatsApp</a></li>
+<header class="gestion-titulo"><h1 class="sui-heading">Más opciones</h1></header>
+<div class="gestion-grupos">
+  <section aria-labelledby="gestion-operacion">
+    <h2 id="gestion-operacion">Operación</h2>
+    <ul class="gestion-opciones">
+      {% include 'gestion/opcion.html' with destino='gestion:pedidos' icono='shopping-bag' nombre='Pedidos' detalle='Consultá los pedidos en curso' only %}
+      {% include 'gestion/opcion.html' with destino='gestion:historial' icono='history' nombre='Historial de ventas' detalle='Buscá las ventas por fecha' only %}
+      {% include 'gestion/opcion.html' with destino='gestion:contingencia' icono='circle-alert' nombre='Modo contingencia' detalle='Revisá la última copia de las mesas' only %}
+    </ul>
+  </section>
+  <section aria-labelledby="gestion-configuracion">
+    <h2 id="gestion-configuracion">Configuración</h2>
+    <ul class="gestion-opciones">
+      {% include 'gestion/opcion.html' with destino='marca:configurar' icono='store' nombre='Mi negocio' detalle='Identidad y preferencias del local' only %}
+      {% include 'gestion/opcion.html' with destino='pedidos:whatsapp_configurar' icono='message-circle' nombre='Configurar WhatsApp' detalle='Ajustes para compartir cuentas' only %}
+      {% include 'gestion/opcion.html' with destino='gestion:dispositivos' icono='bell' nombre='Dispositivos y notificaciones' detalle='Sesiones activas y avisos' only %}
+    </ul>
+  </section>
   {% if request.session.dashboard_auth %}
-  <li><a href="{% url 'pedidos:salon' %}">Salón POS y mozos</a></li>
-  <li><a href="{% url 'pedidos:panel_menu_ventana' %}">Productos y precios</a></li>
-  <li><a href="{% url 'pedidos:impresoras_unificadas' %}">Impresoras</a></li>
-  <li><a href="{% url 'pedidos:panel_control' %}?tab=config">Herramientas</a></li>
+  <section aria-labelledby="gestion-panel">
+    <h2 id="gestion-panel">Dashboard</h2>
+    <ul class="gestion-opciones">
+      {% include 'gestion/opcion.html' with destino='pedidos:salon' icono='table-2' nombre='Salón POS y mozos' only %}
+      {% include 'gestion/opcion.html' with destino='pedidos:panel_menu_ventana' icono='clipboard-list' nombre='Productos y precios' only %}
+      {% include 'gestion/opcion.html' with destino='pedidos:impresoras_unificadas' icono='printer' nombre='Impresoras' only %}
+      {% include 'gestion/opcion.html' with destino='pedidos:panel_control' consulta='?tab=config' icono='settings' nombre='Herramientas' only %}
+    </ul>
+  </section>
   {% endif %}
-</ul>
-{% include 'sterak_ui/instalar_pwa.html' %}
-<form method="post" action="{% url 'gestion:salir' %}">{% csrf_token %}<button class="sui-button" type="submit">Cerrar sesión</button></form>
+</div>
+{% include 'sterak_ui/instalar_pwa.html' with gestion_en_opciones=True %}
+<form class="gestion-salida" method="post" action="{% url 'gestion:salir' %}">
+  {% csrf_token %}
+  <button class="sui-button" type="submit">
+    {% include 'sterak_ui/icono.html' with icono='log-out' %} Cerrar sesión
+  </button>
+</form>
 {% endblock %}

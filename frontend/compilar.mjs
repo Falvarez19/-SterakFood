@@ -28,7 +28,9 @@ for (const [nombre, ruta] of Object.entries(vendorizados)) {
 
 const iconos = ['wifi', 'shopping-bag', 'layout-grid', 'search', 'chevron-down',
   'settings', 'clipboard-list', 'message-circle', 'download', 'x', 'wallet',
-  'circle-alert', 'refresh-cw', 'eye', 'eye-off', 'printer', 'menu', 'check'];
+  'circle-alert', 'refresh-cw', 'eye', 'eye-off', 'printer', 'menu', 'check',
+  'table-2', 'receipt', 'ellipsis', 'chevron-right', 'history', 'store', 'bell',
+  'smartphone', 'log-out'];
 const simbolos = [];
 for (const nombre of iconos) {
   const archivo = new URL('node_modules/lucide-static/icons/' + nombre + '.svg', dir);

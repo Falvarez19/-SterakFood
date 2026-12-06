@@ -55,7 +55,24 @@ try {
     await context.setOffline(false);
     await page.getByRole('link', { name: 'Volver a intentar' }).click();
     await expect(page.getByRole('heading', { name: 'Caja de la jornada' })).toBeVisible();
-    await page.getByRole('navigation').getByRole('link', { name: 'Más' }).click();
+    const mas = page.getByRole('navigation').getByRole('link', { name: 'Más' });
+    await mas.click();
+    await expect(mas).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { name: 'Operación' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible();
+    const opciones = await page.locator('.gestion-opciones a').evaluateAll((enlaces) =>
+      enlaces.map((enlace) => enlace.getBoundingClientRect().height));
+    expect(opciones).toHaveLength(6);
+    expect(opciones.every((alto) => alto >= 44)).toBe(true);
+    const accesibilidadMas = await new AxeBuilder({ page }).analyze();
+    expect(accesibilidadMas.violations.map((violacion) => violacion.id)).toEqual([]);
+    if (nombre === 'iphone') await page.screenshot({ path: join(salida, 'gestion-mas.png') });
+    await page.getByRole('link', { name: /^Historial de ventas/ }).click();
+    await expect(page.getByRole('heading', { name: 'Historial de ventas' })).toBeVisible();
+    await expect(mas).toHaveAttribute('aria-current', 'page');
+    await mas.click();
+    await page.getByText('Instalar SM Gestión', { exact: true }).click();
+    await expect(page.getByText('iPhone o iPad', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/\/gestion\/acceso\/$/);
     resultados.push({ perfil: nombre, motor: 'Chromium', ancho, accesibilidad: accesibilidad.violations.map((v) => v.id) });
