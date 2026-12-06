@@ -4,7 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=r25b3">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=r25l4-fotos-mostradores">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=sterak-ui-fotos">
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}

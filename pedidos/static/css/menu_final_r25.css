@@ -79,13 +79,13 @@ body[data-sf-scope="publico"]:has(#sf-r25-menu-root[data-r254-motion="0"]) :is(#
 
 /* Cabecera común: imagen Fondo de Mi negocio, con respaldo original. */
 body[data-sf-scope="publico"]:has(#sf-r25-menu-hero.hero--foodtruck) {
-  --sf-menu-fondo: url('../img/mostrador-foodtruck.webp');
+  --sf-menu-fondo: url('../img/mostrador-foodtruck-menu.webp');
 }
 body[data-sf-scope="publico"] #sf-r25-menu-hero.hero--foodtruck {
   --sf-hero-fondo: var(--sf-menu-fondo);
 }
 body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {
-  background: linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))), var(--sf-hero-fondo,url('../img/fondo-buffet.png')) center / cover no-repeat !important;
+  background: linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))), var(--sf-hero-fondo,url('../img/fondo-buffet-menu.webp')) center / cover no-repeat !important;
   color:#fff!important; border-radius:20px!important; overflow:hidden;
   min-height:0!important; height:auto!important; padding:clamp(18px,3vw,34px)!important;
 }

@@ -1,4 +1,5 @@
 {% extends 'pedidos/base.html' %}
+{% load static %}
 
 {% block title %}Seguimiento | Pedido #{{ pedido.id }}{% endblock %}
 
@@ -148,7 +149,7 @@
             statusIcon.className = 'icon-container pulse-preparacion';
             
             // 🔥 ACÁ ESTÁ TU WOK ANIMADO 🔥
-            statusIcon.innerHTML = '<img src="/static/img/wok.gif" alt="Wok" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">'; 
+            statusIcon.innerHTML = '<img src="{% static 'img/wok-seguimiento.gif' %}" alt="Wok" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">';
             
             statusTitle.innerHTML = '¡En Preparación!';
             statusDesc.innerHTML = 'Marchando tu pedido a toda velocidad.';

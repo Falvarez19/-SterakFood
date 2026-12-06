@@ -205,7 +205,7 @@ def menu_portada(request):
     if row and row.menu_portada_archivo and row.menu_mostrar_portada:
         mime = row.menu_portada_mime if row.menu_portada_mime in ('image/webp', 'image/gif') else 'image/webp'
         return _respuesta_imagen(row.menu_portada_archivo, mime)
-    return HttpResponseRedirect(static('img/fondo-buffet.png'))
+    return HttpResponseRedirect(static('img/fondo-buffet-menu.webp'))
 
 
 @never_cache
