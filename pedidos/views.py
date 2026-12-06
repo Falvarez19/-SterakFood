@@ -753,7 +753,7 @@ def panel_control(request):
             Q(tipo_pago__in=['mercadopago', 'nave'])
             & Q(estado='pendiente')
         )
-        .select_related('punto_venta')
+        .select_related('punto_venta', 'entrega_r25')
         .prefetch_related('items__producto')
         .order_by('-fecha_creacion')
     )
@@ -797,10 +797,21 @@ def panel_control(request):
     productos_activos_count = Producto.objects.filter(disponible=True).count()
     productos_pausados_count = Producto.objects.filter(disponible=False).count()
 
+    puestos = list(PuntoVenta.objects.order_by('pk'))
+    mostrador_pedidos = request.GET.get('mostrador', '')
+    if any(puesto.slug == mostrador_pedidos for puesto in puestos):
+        filtro_pedidos = Q(punto_venta__slug=mostrador_pedidos)
+        if mostrador_pedidos == 'menu':
+            filtro_pedidos |= Q(punto_venta__isnull=True)
+        pedidos = pedidos.filter(filtro_pedidos)
+    else:
+        mostrador_pedidos = ''
+
     return render(request, 'pedidos/panel.html', {
         'pedidos': pedidos,
         'productos': productos,
-        'puestos': PuntoVenta.objects.all(),
+        'puestos': puestos,
+        'mostrador_pedidos': mostrador_pedidos,
         'categorias': Categoria.objects.all(),
         'filtro_categoria': filtro_categoria,
         'filtro_puesto': filtro_puesto,

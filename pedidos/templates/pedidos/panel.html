@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=26a3217c5f57">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=e0c75bcb83fd">
 {% endblock %}
 {% block title %}Panel | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}
@@ -152,309 +152,7 @@
         </section>
     </div>
 
-<!-- # TAB PEDIDOS -->
-    <div
-        id="tab-pedidos"
-        class="tab-content"
-    >
-        <div class="dashboard-header-row">
-            <h3
-                style="
-                    margin: 0;
-                    font-size: 1.3rem;
-                "
-            >
-                Pedidos web / mostradores
-            </h3>
-            <button
-                type="button"
-                id="sm-reiniciar-ventas-panel"
-                data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
-                class="btn-panel btn-rojo"
-                title="Oculta las ventas finalizadas del historial y reportes actuales, sin borrar registros ni cuentas corrientes"
-            >
-                🧹 Reiniciar historial de ventas
-            </button>
-        </div>
-
-        <!-- # FILTROS -->
-
-        <div
-            class="filtros-mostrador"
-            style="
-                margin-bottom: 20px;
-                display: flex;
-                gap: 10px;
-                overflow-x: auto;
-                padding-bottom: 5px;
-            "
-        >
-            <button
-                class="btn-panel btn-azul active"
-                onclick="filtrarPedidos('todos', this)"
-                id="btn-filtro-todos"
-                style="
-                    min-width: max-content;
-                    border-radius: 20px;
-                "
-            >
-                Todos
-            </button>
-            {% for puesto in puestos %}
-                <button
-                    class="btn-panel btn-gris"
-                    onclick="filtrarPedidos('{{ puesto.slug|escapejs }}', this)"
-                    style="
-                        min-width: max-content;
-                        border-radius: 20px;
-                    "
-                >
-                    {{ puesto.nombre }}
-                </button>
-            {% endfor %}
-        </div>
-
-        <!-- # TABLA PEDIDOS -->
-
-        <table class="tabla-panel">
-            <thead>
-                <tr>
-                    <th
-                        style="
-                            width: 15%;
-                            border-top-left-radius: 8px;
-                        "
-                    >
-                        Orden
-                    </th>
-                    <th style="width: 40%;">
-                        Detalle
-                    </th>
-                    <th style="width: 15%;">
-                        Total
-                    </th>
-                    <th
-                        style="
-                            width: 30%;
-                            border-top-right-radius: 8px;
-                        "
-                    >
-                        Acciones
-                    </th>
-                </tr>
-            </thead>
-            <tbody id="lista-pedidos">
-                {% for pedido in pedidos %}
-                    <tr
-                        id="pedido-{{ pedido.id }}"
-                        class="fila-pedido"
-                        data-puesto="{{ pedido.punto_venta.slug|default:'general' }}"
-                        data-mesa="{{ pedido.numero_mesa|default:'' }}"
-                        data-total="{{ pedido.total }}"
-                        data-pago="{{ pedido.tipo_pago|default:'' }}"
-                        data-estado="{{ pedido.estado|default:'' }}"
-                    >
-                        <td>
-                            <strong
-                                style="font-size: 1.2rem;"
-                            >
-                                #{{ pedido.id }}
-                            </strong>
-                            <br>
-                            <span
-                                class="
-                                    badge-estado
-                                    badge-{{ pedido.estado }}
-                                "
-                                style="
-                                    display: inline-block;
-                                    margin-top: 5px;
-                                "
-                            >
-                                {{ pedido.get_estado_display|capfirst }}
-                            </span>
-                            {% if pedido.archivado_ventas %}
-                                <small class="sui-muted">Venta archivada</small>
-                            {% endif %}
-                            <br>
-                            <small
-                                style="
-                                    display: block;
-                                    margin-top: 8px;
-                                    font-weight: bold;
-                                    color: var(--texto-mutado);
-                                "
-                            >
-                                🕒 {{ pedido.fecha_creacion|date:"H:i" }} hs
-                            </small>
-                            <small
-                                style="
-                                    display: block;
-                                    margin-top: 2px;
-                                    color: var(--dorado-sanmartin);
-                                "
-                            >
-                                {{ pedido.tipo_pago|upper }}
-                            </small>
-                        </td>
-                        <td>
-                            <details class="order-details-box">
-                                <summary>
-                                    ▶ Ver ítems ({{ pedido.items.count }})
-                                </summary>
-                                <div
-                                    style="
-                                        margin-top: 12px;
-                                        padding-left: 5px;
-                                    "
-                                >
-                                    {% for item in pedido.items.all %}
-                                        <div
-                                            style="
-                                                margin-bottom: 8px;
-                                                font-size: 0.95rem;
-                                            "
-                                        >
-                                            <strong
-                                                style="
-                                                    color: var(--text-color);
-                                                "
-                                            >
-                                                {{ item.cantidad }}x
-                                            </strong>
-                                            {{ item.producto.nombre }}
-                                            {% if item.variante_elegida or item.guarnicion_elegida or item.adicional_elegido or item.punto_coccion_elegido %}
-                                                <br>
-                                                <small
-                                                    style="
-                                                        color: var(--texto-mutado);
-                                                        display: block;
-                                                        margin-top: 2px;
-                                                    "
-                                                >
-                                                    •
-                                                    {{ item.variante_elegida }}
-                                                    {{ item.guarnicion_elegida }}
-                                                    {{ item.punto_coccion_elegido }}
-                                                    {{ item.adicional_elegido }}
-                                                </small>
-                                            {% endif %}
-                                        </div>
-                                    {% endfor %}
-                                    <div
-                                        style="
-                                            margin-top: 15px;
-                                            font-size: 0.85rem;
-                                            color: var(--texto-mutado);
-                                            border-top: 1px dashed var(--borde);
-                                            padding-top: 10px;
-                                        "
-                                    >
-                                        <strong>
-                                            👤 Cliente:
-                                        </strong>
-                                        {{ pedido.nombre_cliente }}
-                                        <br>
-                                        <strong>
-                                            📍 Entrega:
-                                        </strong>
-                                        <!-- R25G3_ENTREGAS -->{% if pedido.entrega_r25 %}{{ pedido.entrega_r25.get_modalidad_display }}{% if pedido.entrega_r25.direccion %}<br>Dirección: {{ pedido.entrega_r25.direccion }}{% if pedido.entrega_r25.piso_depto %} · {{ pedido.entrega_r25.piso_depto }}{% endif %}{% endif %}{% else %}{{ pedido.tipo_entrega }}{% endif %}
-                                        {% if pedido.numero_mesa %}
-                                            (Mesa {{ pedido.numero_mesa }})
-                                        {% endif %}
-                                        {% if pedido.mozo %}
-                                            <br>
-                                            <strong>
-                                                🧑‍🍳 Mozo:
-                                            </strong>
-                                            {{ pedido.mozo }}
-                                        {% endif %}
-                                        <br>
-                                        {% if pedido.telefono_cliente %}
-                                            <strong>
-                                                📱 Tel:
-                                            </strong>
-                                            {{ pedido.telefono_cliente }}
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </details>
-                        </td>
-                        <td
-                            style="
-                                font-size: 1.2rem;
-                                font-weight: 800;
-                                color: var(--verde-sanmartin);
-                            "
-                        >
-                            ${{ pedido.total }}
-                        </td>
-                        <td>
-                            <div
-                                style="
-                                    display: flex;
-                                    gap: 8px;
-                                    flex-wrap: wrap;
-                                "
-                            >
-                                {% if not pedido.archivado_ventas %}
-                                    {% if pedido.estado == 'pendiente' or pedido.estado == 'preparacion' %}
-                                        <a
-                                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'listo' %}"
-                                            class="btn-panel btn-verde"
-                                            onclick="cambiarEstadoAjax(event, this)"
-                                        >
-                                            ✅ Listo
-                                        </a>
-                                        <a
-                                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'preparacion' %}"
-                                            class="btn-panel btn-amarillo"
-                                            onclick="cambiarEstadoAjax(event, this)"
-                                        >
-                                            🍳 Prep
-                                        </a>
-                                    {% endif %}
-                                {% endif %}
-                                {% if pedido.estado == 'listo' %}
-                                    <a
-                                        href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'entregado' %}"
-                                        class="btn-panel btn-gris"
-                                        onclick="cambiarEstadoAjax(event, this)"
-                                    >
-                                        ✔️ Entregado
-                                    </a>
-                                {% endif %}
-                                {% if pedido.punto_venta.slug == 'foodtruck' %}
-                                    {% if pedido.estado != 'cancelado' %}
-                                        <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}" target="_blank" rel="noopener">
-                                            {% csrf_token %}
-                                            <button class="btn-panel btn-azul" type="submit">🖨️ Imprimir ticket</button>
-                                        </form>
-                                    {% endif %}
-                                {% else %}
-                                    <button class="btn-panel btn-azul" type="button" onclick="imprimirCuentaDirecto('{% url 'pedidos:ticket_mesa' pedido.id %}')">
-                                        🖨️ Cuenta
-                                    </button>
-                                {% endif %}
-                                {% if not pedido.archivado_ventas and pedido.estado != 'cancelado' and pedido.estado != 'entregado' %}
-                                    <a
-                                        href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}"
-                                        class="btn-panel btn-rojo"
-                                        style="
-                                            padding: 6px 12px;
-                                        "
-                                        onclick="cambiarEstadoAjax(event, this, true)"
-                                    >
-                                        ❌
-                                    </a>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+    {% include 'pedidos/pedidos_panel.html' %}
     {% include 'pedidos/_menu_admin_r173.html' %}
 
     <!-- # TAB MOSTRADORES -->
@@ -1098,176 +796,52 @@
                 400
             );
     }
-    // =========================================================
-    // ACTUALIZAR PEDIDOS
-    // =========================================================
-    document.addEventListener(
-        "DOMContentLoaded",
-        function() {
-            setInterval(
-                () => {
-                    if (
-                        document
-                            .getElementById(
-                                'tab-pedidos'
-                            )
-                            .style
-                            .display
-                        !==
-                        'none'
-                        ||
-                        (document.getElementById('tab-mesas') && document.getElementById('tab-mesas').style.display !== 'none')
-                    ) {
-                        fetch(
-                            window.location.href
-                        )
-                        .then(
-                            res =>
-                                res.text()
-                        )
-                        .then(
-                            html => {
-                                const doc =
-                                    new DOMParser()
-                                        .parseFromString(
-                                            html,
-                                            'text/html'
-                                        );
-                                const nuevaLista =
-                                    doc.getElementById(
-                                        'lista-pedidos'
-                                    );
-                                const listaActual =
-                                    document.getElementById(
-                                        'lista-pedidos'
-                                    );
-                                if (
-                                    nuevaLista
-                                    &&
-                                    listaActual
-                                ) {
-                                    const countNuevos =
-                                        nuevaLista
-                                            .querySelectorAll(
-                                                '.fila-pedido'
-                                            )
-                                            .length;
-                                    const countActuales =
-                                        listaActual
-                                            .querySelectorAll(
-                                                '.fila-pedido'
-                                            )
-                                            .length;
-                                    if (
-                                        countNuevos
-                                        >
-                                        countActuales
-                                    ) {
-                                        const diferencia =
-                                            countNuevos
-                                            -
-                                            countActuales;
-                                        let esEfectivo =
-                                            false;
-                                        const filasNuevas =
-                                            nuevaLista
-                                                .querySelectorAll(
-                                                    '.fila-pedido'
-                                                );
-                                        for (
-                                            let i = 0;
-                                            i < diferencia;
-                                            i++
-                                        ) {
-                                            if (
-                                                filasNuevas[i]
-                                                &&
-                                                filasNuevas[i]
-                                                    .innerText
-                                                    .toUpperCase()
-                                                    .includes(
-                                                        'EFECTIVO'
-                                                    )
-                                            ) {
-                                                esEfectivo =
-                                                    true;
-                                                break;
-                                            }
-                                        }
-                                        if (
-                                            esEfectivo
-                                        ) {
-                                            reproducirBeep(
-                                                4
-                                            );
-                                            Swal.fire(
-                                                {
-                                                    toast:
-                                                        true,
-                                                    position:
-                                                        'top-end',
-                                                    icon:
-                                                        'warning',
-                                                    title:
-                                                        '¡NUEVO PAGO EN EFECTIVO! 💵',
-                                                    background:
-                                                        'var(--dorado-sanmartin)',
-                                                    color:
-                                                        '#000',
-                                                    showConfirmButton:
-                                                        false,
-                                                    timer:
-                                                        6000
-                                                }
-                                            );
-                                        } else {
-                                            reproducirBeep(
-                                                4
-                                            );
-                                            Swal.fire(
-                                                {
-                                                    toast:
-                                                        true,
-                                                    position:
-                                                        'top-end',
-                                                    icon:
-                                                        'info',
-                                                    title:
-                                                        '¡Nuevo pedido recibido!',
-                                                    background:
-                                                        'var(--card-bg)',
-                                                    color:
-                                                        'var(--text-color)',
-                                                    showConfirmButton:
-                                                        false,
-                                                    timer:
-                                                        4000
-                                                }
-                                            );
-                                        }
-                                    }
-                                    listaActual.innerHTML =
-                                        nuevaLista.innerHTML;
-                                    if (
-                                        (document.getElementById('tab-mesas') && document.getElementById('tab-mesas').style.display !== 'none')
-                                    ) {
-                                        if (
-                                            typeof renderizarMesas
-                                            ===
-                                            'function'
-                                        ) {
-                                            renderizarMesas();
-                                        }
-                                    }
-                                }
-                            }
-                        );
-                    }
-                },
-                10000
-            );
-        }
-    );
+    // Actualizar el mostrador seleccionado y conservar los detalles abiertos.
+    document.addEventListener('DOMContentLoaded', () => {
+        const tab = document.getElementById('tab-pedidos');
+        const lista = document.getElementById('lista-pedidos');
+        const mesas = document.getElementById('tab-mesas');
+        let actualizando = false;
+
+        window.setInterval(async () => {
+            const mesasVisibles = mesas && mesas.style.display !== 'none';
+            if (actualizando || document.hidden || (tab.style.display === 'none' && !mesasVisibles)) return;
+            actualizando = true;
+            try {
+                const respuesta = await fetch(window.location.href, {cache: 'no-store'});
+                if (!respuesta.ok || respuesta.redirected) return;
+                const html = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+                const nueva = html.getElementById('lista-pedidos');
+                if (!nueva || lista.querySelector('[aria-disabled="true"]')) return;
+
+                const abiertos = new Set(Array.from(lista.querySelectorAll('details[open] > summary'), resumen => resumen.id));
+                for (const detalle of nueva.querySelectorAll('details')) {
+                    detalle.open = abiertos.has(detalle.querySelector('summary').id);
+                }
+                if (lista.innerHTML === nueva.innerHTML) return;
+                const actuales = new Set(Array.from(lista.querySelectorAll('.fila-pedido'), fila => fila.id));
+                const entrantes = Array.from(nueva.querySelectorAll('.fila-pedido')).filter(fila => !actuales.has(fila.id));
+                const foco = lista.contains(document.activeElement) ? document.activeElement.id : '';
+                lista.replaceChildren(...nueva.childNodes);
+                if (foco) document.getElementById(foco)?.focus({preventScroll: true});
+                if (mesasVisibles && typeof renderizarMesas === 'function') renderizarMesas();
+                if (entrantes.length) {
+                    const efectivo = entrantes.some(fila => fila.dataset.pago === 'efectivo');
+                    reproducirBeep(4);
+                    Swal.fire({
+                        toast: true, position: 'top-end', icon: efectivo ? 'warning' : 'info',
+                        title: efectivo ? 'Nuevo pedido en efectivo' : 'Nuevo pedido recibido',
+                        background: 'var(--card-bg)', color: 'var(--text-color)',
+                        showConfirmButton: false, timer: 4000,
+                    });
+                }
+            } catch (error) {
+                console.warn('No se pudo actualizar la lista de pedidos.', error);
+            } finally {
+                actualizando = false;
+            }
+        }, 10000);
+    });
 </script>
 {% endblock %}
 

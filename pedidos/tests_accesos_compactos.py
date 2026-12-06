@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from pedidos.models import Pedido, PuntoVenta
 
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False,
                    PANEL_PIN='482761', PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -30,6 +31,32 @@ class CompactAccessTests(TestCase):
         self.client.post(self.pin, {'pin':'482761'})
         r = self.client.get(self.config+'?sf_modal=1')
         self.assertRedirects(r,self.owner_login+'?sf_modal=1',fetch_redirect_response=False)
+
+    def test_pedidos_filtra_por_mostrador_y_oculta_ventas_anuladas_del_corte(self):
+        buffet = PuntoVenta.objects.create(slug='menu', nombre='Buffet / Menú')
+        foodtruck = PuntoVenta.objects.create(slug='foodtruck', nombre='Foodtruck')
+        pedido_buffet = Pedido.objects.create(punto_venta=buffet, tipo_pago='efectivo')
+        pedido_foodtruck = Pedido.objects.create(punto_venta=foodtruck, tipo_pago='efectivo')
+        anterior = Pedido.objects.create(tipo_pago='efectivo')
+        anulado = Pedido.objects.create(punto_venta=foodtruck, estado='cancelado', archivado_ventas=True,
+                                       tipo_entrega='para_llevar', tipo_pago='efectivo')
+        sesion = self.client.session
+        sesion['dashboard_auth'] = True
+        sesion.save()
+        panel = reverse('pedidos:panel_control')
+
+        for filtro, pedidos in (
+            ('', [pedido_buffet, pedido_foodtruck, anterior]),
+            ('menu', [pedido_buffet, anterior]),
+            ('foodtruck', [pedido_foodtruck]),
+            ('desconocido', [pedido_buffet, pedido_foodtruck, anterior]),
+        ):
+            with self.subTest(mostrador=filtro):
+                pagina = self.client.get(panel, {'tab': 'pedidos', 'mostrador': filtro})
+                self.assertEqual(set(pagina.context['pedidos']), set(pedidos))
+                self.assertEqual(pagina.context['pedidos_pendientes_count'], 3)
+                self.assertNotContains(pagina, f'id="pedido-{anulado.pk}"')
+                self.assertContains(pagina, 'aria-label="Filtrar pedidos por mostrador"')
 
     def test_owner_login_preserves_modal(self):
         r = self.client.get(self.owner_login+'?sf_modal=1')
