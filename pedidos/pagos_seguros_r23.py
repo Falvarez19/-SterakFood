@@ -3,7 +3,8 @@ import hashlib
 import hmac
 import json
 import re
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
 
 import requests
@@ -11,6 +12,8 @@ from django.db import transaction
 from django.core import signing
 from django.core.cache import cache
 from django.http import JsonResponse
+from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 
 from .models import Pedido, Producto
 from .para_llevar import _validar_opciones, OPCIONES
@@ -62,8 +65,9 @@ def _firma_valida(request, secret, payment_id):
     return hmac.compare_digest(expected, digest.lower())
 
 
-def _consultar_mp(ruta, token, **kwargs):
-    with requests.get('https://api.mercadopago.com' + ruta, headers={'Authorization': 'Bearer ' + token},
+def _consultar_mp(ruta, token, *, escritura=False, **kwargs):
+    enviar = requests.put if escritura else requests.get
+    with enviar('https://api.mercadopago.com' + ruta, headers={'Authorization': 'Bearer ' + token},
                       timeout=(4, 10), allow_redirects=False, **kwargs) as respuesta:
         respuesta.raise_for_status()
         if respuesta.status_code != 200 or len(respuesta.content) > 262144:
@@ -128,6 +132,72 @@ def referencia_checkout(pedido):
     return 'sm-' + signing.Signer(salt='pedidos.checkout.mercadopago.api').signature(original)
 
 
+def _buscar_pagos(pedido, cred, referencia):
+    inicio = pedido.fecha_creacion.astimezone(timezone.utc) - timedelta(minutes=5)
+    busqueda = _consultar_mp('/v1/payments/search', cred.access, params={
+        'external_reference': referencia,
+        'collector.id': cred.collector,
+        'sort': 'date_created',
+        'criteria': 'desc',
+        'range': 'date_created',
+        'begin_date': inicio.isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
+        'end_date': 'NOW',
+    })
+    pagos = busqueda.get('results')
+    paginacion = busqueda.get('paging')
+    if (not isinstance(pagos, list) or not isinstance(paginacion, dict)
+            or paginacion.get('total') != len(pagos) or not all(isinstance(pago, dict) for pago in pagos)):
+        raise ValueError
+    return [pago for pago in pagos if pago.get('external_reference') == referencia]
+
+
+def cerrar_checkout_sin_cobro(pedido, cred):
+    """Cierra la preferencia del pedido y comprueba que no haya un pago en curso."""
+    if not cred:
+        return 'Conectá Mercado Pago para comprobar el cobro antes de cancelar.', 503
+    ahora = datetime.now(timezone.utc)
+    if ahora - pedido.fecha_creacion >= timedelta(days=90):
+        return 'Revisá el enlace de pago de este pedido antiguo en Mercado Pago.', 409
+    referencia = referencia_checkout(pedido) if cred.por_api else str(pedido.pk)
+    estados_sin_cobro = ('cancelled', 'rejected', 'refunded', 'charged_back')
+    pago_en_curso = 'Mercado Pago tiene un cobro en curso o aprobado. Revisá el pago antes de cancelar.'
+    try:
+        if any(pago.get('status') not in estados_sin_cobro for pago in _buscar_pagos(pedido, cred, referencia)):
+            return pago_en_curso, 409
+        resultado = _consultar_mp('/checkout/preferences/search', cred.access,
+                                  params={'external_reference': referencia})
+        elementos = resultado.get('elements')
+        if not isinstance(elementos, list) or resultado.get('total') != len(elementos) or len(elementos) > 1:
+            raise ValueError
+        if elementos:
+            preferencia, = elementos
+            id_preferencia = preferencia.get('id', '')
+            if (str(preferencia.get('collector_id')) != cred.collector
+                    or not re.fullmatch(r'[0-9]+-[a-fA-F0-9-]{36}', id_preferencia)):
+                raise ValueError
+            ruta = '/checkout/preferences/' + id_preferencia
+            if not cred.por_api:
+                detalle = _consultar_mp(ruta, cred.access)
+                destino = urlsplit(detalle.get('back_urls', {}).get('success', ''))
+                if (detalle.get('external_reference') != referencia
+                        or destino.path != reverse('pedidos:pago_exitoso', args=[pedido.pk])):
+                    raise ValueError
+            vencimiento = {
+                'expires': True,
+                'expiration_date_from': (pedido.fecha_creacion - timedelta(days=1)).isoformat(timespec='milliseconds'),
+                'expiration_date_to': (ahora - timedelta(minutes=1)).isoformat(timespec='milliseconds'),
+            }
+            actualizada = _consultar_mp(ruta, cred.access, escritura=True, json=vencimiento)
+            fecha = parse_datetime(actualizada.get('expiration_date_to') or '')
+            if actualizada.get('expires') is not True or fecha is None or fecha >= ahora:
+                raise ValueError
+            if any(pago.get('status') not in estados_sin_cobro for pago in _buscar_pagos(pedido, cred, referencia)):
+                return pago_en_curso, 409
+    except (requests.RequestException, OSError, ValueError, TypeError, AttributeError):
+        return 'No se pudo cerrar el enlace en Mercado Pago. Volvé a intentar en unos segundos.', 503
+    return None
+
+
 def confirmar_por_api(pedido, cred):
     if pedido.tipo_pago != 'mercadopago' or pedido.archivado_ventas or hasattr(pedido, 'para_llevar'):
         return {'error': 'Este pedido no admite la consulta de pago.'}, 409
@@ -139,23 +209,9 @@ def confirmar_por_api(pedido, cred):
         return {'error': 'Esperá unos segundos antes de volver a consultar.'}, 429
 
     referencia = referencia_checkout(pedido)
-    inicio = pedido.fecha_creacion.astimezone(timezone.utc) - timedelta(minutes=5)
     try:
-        busqueda = _consultar_mp('/v1/payments/search', cred.access, params={
-            'external_reference': referencia,
-            'collector.id': cred.collector,
-            'sort': 'date_created',
-            'criteria': 'desc',
-            'range': 'date_created',
-            'begin_date': inicio.isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
-            'end_date': 'NOW',
-        })
-        pagos = busqueda.get('results')
-        paginacion = busqueda.get('paging')
-        if not isinstance(pagos, list) or not isinstance(paginacion, dict) or paginacion.get('total') != len(pagos):
-            raise ValueError
-        aprobados = [p for p in pagos if isinstance(p, dict) and p.get('status') == 'approved'
-                     and p.get('external_reference') == referencia]
+        pagos = _buscar_pagos(pedido, cred, referencia)
+        aprobados = [pago for pago in pagos if pago.get('status') == 'approved']
         if not aprobados:
             return {'status': 'pendiente'}, 200
         if len(aprobados) > 1:

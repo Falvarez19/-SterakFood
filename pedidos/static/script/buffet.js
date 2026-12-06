@@ -5306,6 +5306,147 @@ function eliminarOpinion(opinionId, url) {
 })();
 
 // ==========================================================================
+/* Pedidos web: actualizacion del tablero y aviso local de pedidos nuevos. */
+(() => {
+  const tablero = document.getElementById('tab-pedidos');
+  if (!tablero) return;
+  const sonido = tablero.querySelector('#sf-pedidos-sonido');
+  const aviso = tablero.querySelector('#sf-pedidos-aviso');
+  const lista = tablero.querySelector('#lista-pedidos');
+  const resumen = tablero.querySelector('#sf-pedidos-resumen');
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  const claveSonido = 'sm.pedidos.sonido';
+  let audio;
+  let quiereSonido = false;
+  let ultimoPedido = Number(tablero.dataset.ultimoPedido);
+  let consultando = false;
+  let errorActualizacion = false;
+
+  function sonidoActivo() {
+    return quiereSonido && audio?.state === 'running';
+  }
+
+  function tocarAviso() {
+    if (!sonidoActivo()) return;
+    [660, 880].forEach((frecuencia, indice) => {
+      const inicio = audio.currentTime + indice * .17;
+      const tono = audio.createOscillator();
+      const volumen = audio.createGain();
+      tono.type = 'sine';
+      tono.frequency.value = frecuencia;
+      volumen.gain.setValueAtTime(.001, inicio);
+      volumen.gain.exponentialRampToValueAtTime(.20, inicio + .02);
+      volumen.gain.exponentialRampToValueAtTime(.001, inicio + .22);
+      tono.connect(volumen).connect(audio.destination);
+      tono.start(inicio);
+      tono.stop(inicio + .23);
+    });
+  }
+
+  function dibujarSonido() {
+    const activo = Boolean(sonidoActivo());
+    sonido.setAttribute('aria-pressed', String(activo));
+    sonido.querySelector('span').textContent = activo ? 'Sonido activado' : 'Activar sonido';
+  }
+
+  async function habilitarSonido() {
+    audio ??= new Audio();
+    audio.onstatechange = dibujarSonido;
+    await audio.resume();
+    dibujarSonido();
+  }
+
+  if (Audio) {
+    sonido.hidden = false;
+    try { quiereSonido = localStorage.getItem(claveSonido) === '1'; } catch { /* Preferencia de esta sesion. */ }
+    if (quiereSonido) {
+      const reanudarConInteraccion = event => {
+        if (!quiereSonido || sonidoActivo() || sonido.contains(event.target)) return;
+        habilitarSonido().catch(() => {});
+      };
+      document.addEventListener('pointerdown', reanudarConInteraccion);
+      document.addEventListener('keydown', reanudarConInteraccion);
+    }
+    sonido.addEventListener('click', async () => {
+      quiereSonido = !sonidoActivo();
+      try { localStorage.setItem(claveSonido, quiereSonido ? '1' : '0'); } catch { /* Preferencia de esta sesion. */ }
+      if (!quiereSonido) {
+        dibujarSonido();
+        return;
+      }
+      try {
+        await habilitarSonido();
+        if (sonidoActivo()) tocarAviso();
+      } catch {
+        aviso.textContent = 'El navegador no pudo habilitar el sonido.';
+      }
+    });
+  }
+
+  function normalizarFila(fila) {
+    const copia = fila.cloneNode(true);
+    copia.querySelectorAll('details[open]').forEach(detalle => detalle.open = false);
+    copia.querySelector('input[name="csrfmiddlewaretoken"]')?.remove();
+    return copia;
+  }
+
+  function actualizarLista(nuevaLista) {
+    if (lista.querySelector('[aria-disabled="true"]') ||
+        document.querySelector('.swal2-container')) return;
+    const anteriores = new Map([...lista.children].map(fila => [fila.id, fila]));
+    let posicion = lista.firstElementChild;
+    for (const nueva of nuevaLista.children) {
+      const anterior = anteriores.get(nueva.id);
+      if (anterior) anteriores.delete(nueva.id);
+      const igual = anterior && (anterior.contains(document.activeElement) ||
+        normalizarFila(anterior).isEqualNode(normalizarFila(nueva)));
+      const fila = igual ? anterior : document.importNode(nueva, true);
+      if (!igual && anterior?.querySelector('details[open]')) fila.querySelector('details').open = true;
+      if (fila !== posicion) lista.insertBefore(fila, posicion);
+      if (!igual && anterior) {
+        if (anterior === posicion) posicion = anterior.nextElementSibling;
+        anterior.remove();
+      }
+      if (fila === posicion) posicion = posicion.nextElementSibling;
+    }
+    anteriores.forEach(fila => fila.remove());
+  }
+
+  async function actualizarPedidos() {
+    if (consultando || !tablero.getClientRects().length || (document.hidden && !sonidoActivo())) return;
+    consultando = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('fragmento', 'pedidos');
+      const respuesta = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(8000)});
+      if (!respuesta.ok || respuesta.redirected) throw new Error('No se pudieron actualizar los pedidos.');
+      const pagina = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+      const tableroNuevo = pagina.getElementById(tablero.id);
+      if (!tableroNuevo) throw new Error('No se pudieron actualizar los pedidos.');
+      actualizarLista(tableroNuevo.querySelector('#lista-pedidos'));
+      resumen.innerHTML = tableroNuevo.querySelector('#sf-pedidos-resumen').innerHTML;
+      if (errorActualizacion) aviso.textContent = '';
+      errorActualizacion = false;
+      const ultimo = Number(tableroNuevo.dataset.ultimoPedido);
+      if (ultimo > ultimoPedido) {
+        ultimoPedido = ultimo;
+        aviso.textContent = 'Entró un pedido nuevo.';
+        tocarAviso();
+      }
+    } catch (error) {
+      errorActualizacion = true;
+      aviso.textContent = error.message === 'No se pudieron actualizar los pedidos.'
+        ? error.message : 'Sin conexión para actualizar los pedidos.';
+    } finally {
+      consultando = false;
+    }
+  }
+
+  document.getElementById('btn-tab-pedidos')?.addEventListener('click', actualizarPedidos);
+  document.addEventListener('visibilitychange', actualizarPedidos);
+  window.setInterval(actualizarPedidos, 10000);
+})();
+
 // # MODAL DE BIENVENIDA DEL MENÚ PÚBLICO
 // ==========================================================================
 

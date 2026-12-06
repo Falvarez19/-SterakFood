@@ -90,6 +90,52 @@ class ConfirmacionMercadoPagoApiTests(TestCase):
         self.pedido.refresh_from_db()
         self.assertEqual(self.pedido.estado, 'preparacion')
 
+    def test_cancelar_saca_el_pedido_de_activos_y_cierra_su_enlace(self):
+        sesion = self.client.session
+        sesion['dashboard_auth'] = True
+        sesion.save()
+        panel = reverse('pedidos:panel_control')
+        fragmento = {'fragmento': 'pedidos'}
+        cancelar = reverse('pedidos:cambiar_estado_pedido', args=[self.pedido.pk, 'cancelado'])
+        self.assertContains(self.client.get(panel, fragmento), cancelar)
+        self.assertEqual(Client().get(panel, fragmento).status_code, 302)
+        sin_pagos = {'results': [], 'paging': {'total': 0}}
+        preferencia = '456-12345678-1234-1234-1234-123456789abc'
+        busqueda = {'elements': [{'id': preferencia, 'collector_id': 456}], 'total': 1}
+
+        def consultar(ruta, token, **kwargs):
+            if ruta == '/v1/payments/search':
+                return sin_pagos
+            if ruta == '/checkout/preferences/search':
+                return busqueda
+            self.assertEqual(ruta, '/checkout/preferences/' + preferencia)
+            self.assertTrue(kwargs['escritura'])
+            return kwargs['json']
+
+        with patch('pedidos.pagos_seguros_r23._consultar_mp', side_effect=consultar) as consulta:
+            resultado = self.client.post(cancelar, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(resultado.status_code, 200, resultado.content)
+            self.assertEqual(consulta.call_count, 4)
+        self.pedido.refresh_from_db()
+        self.assertEqual(self.pedido.estado, 'cancelado')
+        self.assertNotContains(self.client.get(panel, fragmento), f'id="pedido-{self.pedido.pk}"')
+        self.assertContains(self.client.get(panel, {**fragmento, 'cerrados': '1'}), f'id="pedido-{self.pedido.pk}"')
+
+    def test_cancelacion_no_descarta_un_pago_en_curso_o_aprobado(self):
+        sesion = self.client.session
+        sesion['dashboard_auth'] = True
+        sesion.save()
+        cancelar = reverse('pedidos:cambiar_estado_pedido', args=[self.pedido.pk, 'cancelado'])
+        for estado in ('pending', 'in_process', 'approved'):
+            with self.subTest(estado=estado):
+                busqueda = {'results': [self.datos_pago(status=estado)], 'paging': {'total': 1}}
+                with patch('pedidos.pagos_seguros_r23._consultar_mp', return_value=busqueda) as consulta:
+                    resultado = self.client.post(cancelar, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+                    self.assertContains(resultado, 'cobro en curso o aprobado', status_code=409)
+                    consulta.assert_called_once()
+                self.pedido.refresh_from_db()
+                self.assertEqual(self.pedido.estado, 'pendiente')
+
     def test_checkout_crea_la_referencia_que_usara_la_consulta(self):
         categoria = Categoria.objects.create(nombre='Comidas de ensayo')
         producto = Producto.objects.create(categoria=categoria, nombre='Tostado', precio='1000.00')

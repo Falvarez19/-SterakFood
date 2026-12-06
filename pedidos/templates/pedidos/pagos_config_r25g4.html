@@ -14,7 +14,7 @@
     <input type="hidden" name="ticket_configurado" value="1">
     <div class="sf-pagos-label">Pedidos desde el menú digital</div>
     <div class="sf-pagos-row">
-      <span class="sf-pay-logo"><img src="{% static 'img/pago_mercadopago.png' %}" alt=""></span>
+      <span class="sf-pay-logo"><img src="{% static 'img/mercado-pago-oficial.svg' %}" alt=""></span>
       <div><strong>Mercado Pago</strong><small>{% if desktop %}Configuración central{% elif mp_listo %}Credenciales de cobro disponibles{% else %}Integración de cobros pendiente{% endif %}</small></div>
       <a class="sf-pagos-link" href="{% url 'pedidos:r25_integraciones' %}{% if modal %}?sf_modal=1{% endif %}#mercadopago">Configurar</a>
       <input type="checkbox" role="switch" aria-label="Habilitar Mercado Pago en el menú digital" name="mercadopago" value="1" {% if pagos.mercadopago %}checked{% endif %}>

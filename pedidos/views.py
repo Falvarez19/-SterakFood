@@ -14,7 +14,7 @@ import mercadopago
 import os
 import tarfile
 from django.db import connection, transaction
-from django.db.models import Q, Sum, F
+from django.db.models import Count, Q, Sum, F
 from django.conf import settings
 from django.core.management import call_command
 from django.shortcuts import render, get_object_or_404, redirect
@@ -609,6 +609,10 @@ def procesar_pedido(request):
                 preference_data['notification_url'] = f"https://{host}/webhook-mp/"
             res = sdk.preference().create(preference_data)
             mp_id = res.get("response", {}).get("id")
+            with transaction.atomic():
+                estado_actual = Pedido.objects.select_for_update().values_list('estado', flat=True).get(pk=pedido.pk)
+            if estado_actual == 'cancelado':
+                return JsonResponse({'status': 'error', 'mensaje': 'El local canceló este pedido.'}, status=409)
         except Exception:
             logging.getLogger(__name__).warning("Mercado Pago: no se pudo crear la preferencia")
     return JsonResponse({
@@ -773,27 +777,54 @@ def panel_menu_ventana(request):
     })
 
 
+def _contexto_tablero_pedidos(request):
+    from entregas_r25.mp_credenciales import credenciales_por_api
+
+    pendientes_mp = Q(estado='pendiente', tipo_pago='mercadopago')
+    activos = Q(estado__in=['pendiente', 'preparacion', 'listo'])
+    pedidos = pedidos_del_panel().exclude(tipo_pago='nave', estado='pendiente')
+    ultimo_activo = pedidos.filter(activos).order_by('-pk').values_list('pk', flat=True).first()
+    puestos = list(PuntoVenta.objects.order_by('pk'))
+    mostrador = request.GET.get('mostrador', '')
+    filtrados = pedidos
+    if any(puesto.slug == mostrador for puesto in puestos):
+        filtro = Q(punto_venta__slug=mostrador)
+        if mostrador == 'menu':
+            filtro |= Q(punto_venta__isnull=True)
+        filtrados = pedidos.filter(filtro)
+    else:
+        mostrador = ''
+
+    cerrados = request.GET.get('cerrados') == '1'
+    listado = filtrados.exclude(activos) if cerrados else filtrados.filter(activos)
+    listado = (listado.select_related('punto_venta', 'entrega_r25')
+               .prefetch_related('items__producto').order_by('-fecha_creacion', '-pk'))
+    return {
+        'pedidos': listado,
+        'puestos': puestos,
+        'mostrador_pedidos': mostrador,
+        'pedidos_cerrados': cerrados,
+        'verificacion_mp': bool(credenciales_por_api()),
+        'ultimo_pedido_activo': ultimo_activo or 0,
+        'resumen_mostrador': filtrados.aggregate(
+            nuevos=Count('pk', filter=Q(estado='pendiente') & ~pendientes_mp),
+            por_pagar=Count('pk', filter=pendientes_mp),
+            preparacion=Count('pk', filter=Q(estado='preparacion')),
+            listos=Count('pk', filter=Q(estado='listo')),
+        ),
+    }, pedidos
+
+
+@never_cache
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
+    tablero, pedidos = _contexto_tablero_pedidos(request)
+    if request.method == 'GET' and request.GET.get('fragmento') == 'pedidos':
+        return render(request, 'pedidos/pedidos_panel.html', tablero)
+
     Categoria.objects.get_or_create(nombre='Salon')
     config = obtener_configuracion()
-    from entregas_r25.mp_credenciales import credenciales_por_api
-
-    verificacion_mp = bool(credenciales_por_api())
-    pagos_pendientes = ['nave'] if verificacion_mp else ['mercadopago', 'nave']
-    # En Pedidos solo se muestran pedidos de la web y mostradores;
-    # las mesas cobradas en POS siguen guardadas para ventas y cierre de caja.
-    pedidos = (
-        pedidos_del_panel()
-        .exclude(
-            Q(tipo_pago__in=pagos_pendientes)
-            & Q(estado='pendiente')
-        )
-        .select_related('punto_venta', 'entrega_r25')
-        .prefetch_related('items__producto')
-        .order_by('-fecha_creacion')
-    )
     productos = (
         Producto.objects.select_related('categoria').prefetch_related('puntos_venta')
         .order_by('categoria__nombre', 'orden', 'nombre')
@@ -834,22 +865,9 @@ def panel_control(request):
     productos_activos_count = Producto.objects.filter(disponible=True).count()
     productos_pausados_count = Producto.objects.filter(disponible=False).count()
 
-    puestos = list(PuntoVenta.objects.order_by('pk'))
-    mostrador_pedidos = request.GET.get('mostrador', '')
-    if any(puesto.slug == mostrador_pedidos for puesto in puestos):
-        filtro_pedidos = Q(punto_venta__slug=mostrador_pedidos)
-        if mostrador_pedidos == 'menu':
-            filtro_pedidos |= Q(punto_venta__isnull=True)
-        pedidos = pedidos.filter(filtro_pedidos)
-    else:
-        mostrador_pedidos = ''
-
     return render(request, 'pedidos/panel.html', {
-        'pedidos': pedidos,
+        **tablero,
         'productos': productos,
-        'puestos': puestos,
-        'mostrador_pedidos': mostrador_pedidos,
-        'verificacion_mp': verificacion_mp,
         'categorias': Categoria.objects.all(),
         'filtro_categoria': filtro_categoria,
         'filtro_puesto': filtro_puesto,
@@ -1183,6 +1201,20 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
             return JsonResponse({'status': 'error', 'mensaje': 'La venta ya está archivada y su historial está protegido.'}, status=409)
         pago_pendiente = (pedido.tipo_pago in ('mercadopago', 'nave') and pedido.estado == 'pendiente'
                           and not pedido.mercado_pago_id)
+        if pedido.estado in ('cancelado', 'entregado') and pedido.estado != nuevo_estado:
+            return JsonResponse({'status': 'error', 'mensaje': 'El pedido ya está cerrado.'}, status=409)
+        if nuevo_estado == 'cancelado' and pedido.tipo_pago == 'mercadopago' and not hasattr(pedido, 'para_llevar'):
+            if pedido.mercado_pago_id:
+                return JsonResponse({'status': 'error', 'mensaje':
+                                     'Este pedido ya está cobrado. Revisá el pago en Mercado Pago.'}, status=409)
+            if pago_pendiente:
+                from entregas_r25.mp_credenciales import credenciales, credenciales_por_api
+                from .pagos_seguros_r23 import cerrar_checkout_sin_cobro
+
+                impedimento = cerrar_checkout_sin_cobro(pedido, credenciales() or credenciales_por_api())
+                if impedimento:
+                    mensaje, codigo = impedimento
+                    return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=codigo)
         if pago_pendiente and nuevo_estado not in ('pendiente', 'cancelado'):
             return JsonResponse({'status':'error','mensaje':'Pago pendiente de confirmación'}, status=409)
         if (nuevo_estado == 'entregado' and pedido.estado != 'entregado'

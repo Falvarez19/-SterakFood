@@ -80,7 +80,7 @@
         <h3>Pedido {% if foodtruck_offline %}local {% endif %}{% if pedido.numero_mostrador %}{{ pedido.numero_mostrador }}{% else %}#{{ pedido.pk }}{% endif %}</h3>
         <span class="caja-foodtruck__canal">{% if pedido.para_llevar %}Venta directa{% else %}Online{% endif %}</span>
       </header>
-      <p class="caja-foodtruck__detalle"><span>{{ pedido.get_estado_display|capfirst }}</span><time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:"H:i" }}</time></p>
+      <p class="caja-foodtruck__detalle"><span>{% if pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}Esperando pago{% else %}{{ pedido.get_estado_display|capfirst }}{% endif %}</span><time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:"H:i" }}</time></p>
       <ul>
         {% for item in pedido.items.all %}
           <li>{{ item.cantidad }} × {{ item.producto.nombre }}</li>
@@ -88,8 +88,12 @@
       </ul>
       <footer>
         <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
-        {% if verificacion_mp and pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
-          {% include 'pedidos/confirmar_pago_mp.html' with origen_pago='foodtruck' %}
+        {% if pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
+          {% if verificacion_mp %}{% include 'pedidos/confirmar_pago_mp.html' with origen_pago='foodtruck' %}{% endif %}
+          {% if not foodtruck_offline and not pedido.archivado_ventas and not pedido.mercado_pago_id %}
+            <a class="caja-foodtruck__ticket" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'cancelado' %}"
+               onclick="cambiarEstadoAjax(event, this, true)">Cancelar pedido</a>
+          {% endif %}
         {% else %}
         {% if pedido.estado != 'cancelado' %}
           <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}"{% if not foodtruck_offline %} target="_blank" rel="noopener"{% endif %}>
