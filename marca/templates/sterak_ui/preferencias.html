@@ -21,8 +21,5 @@
       </label>
     {% endfor %}
   </div>
-  <div class="sui-theme-options" aria-label="Miniaturas de temas">
-    {% for clave, nombre in sui_temas.items %}<button type="button" class="sui-theme-sample sui-button" data-sui-theme-choice="{{ clave }}" data-sf-ui-tema="{{ clave }}" aria-pressed="false">{{ nombre }}</button>{% endfor %}
-  </div>
   <button class="sui-button" type="button" data-sui-restore>Restaurar opciones de apariencia</button>
 </div>

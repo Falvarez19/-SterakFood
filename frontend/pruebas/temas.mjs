@@ -13,7 +13,7 @@ const page=await context.newPage();
 const ajustes=info.base+info.routes['mi-negocio'];
 await page.goto(ajustes);
 const token=await page.locator('#sf-marca-form [name=csrfmiddlewaretoken]').inputValue();
-const temas=await page.locator('[data-sui-theme-choice]').evaluateAll(nodes=>nodes.map(node=>node.dataset.suiThemeChoice));
+const temas=await page.locator('select[name=ui_tema_buffet] option').evaluateAll(nodes=>nodes.map(node=>node.value).filter(Boolean));
 const diseños=await page.locator('select[name=ui_lista_buffet] option').evaluateAll(nodes=>nodes.map(node=>node.value).filter(Boolean));
 const base={csrfmiddlewaretoken:token,ui_ajustes:'1',nombre:'Buffet Club San Martín',nombre_corto:'Buffet',
   color_principal:'#167b48',color_secundario:'#30536b',color_acento:'#c89248'};
@@ -38,6 +38,11 @@ try {
   await page.request.post(ajustes,{form:base,headers:{Referer:ajustes}});
   await page.goto(ajustes);
   await page.getByRole('tab',{name:'Apariencia'}).click();
+  await expect(page.getByRole('tab')).toHaveText(['Información', 'Logos', 'Apariencia', 'Multimedia']);
+  const forma = page.getByText('Forma de las tarjetas y botones', {exact: true});
+  await forma.click();
+  await expect(page.getByRole('group', {name: 'Forma de las fotos'})).toBeVisible();
+  await forma.click();
   const previewToggle = page.getByRole('button', {name:'Mostrar/ocultar vista previa'});
   await previewToggle.click();
   const menu = page.locator('#sf-r25b-menu');
@@ -49,7 +54,7 @@ try {
   await buffet.selectOption('minimalist');
   await expect(menu).toHaveAttribute('data-sf-ui-tema', 'minimalist');
   await expect(cards.first()).toHaveCSS('background-color', 'rgb(255, 253, 248)');
-  await page.getByRole('button',{name:'Premium Glow'}).click();
+  await buffet.selectOption('premium-glow');
   await expect(menu).toHaveAttribute('data-sf-ui-tema', 'premium-glow');
   await expect(cards.first()).toHaveCSS('background-color', 'rgb(29, 43, 37)');
   await moduleSelect.selectOption('foodtruck');
@@ -65,9 +70,18 @@ try {
   await page.screenshot({path:join(destino,'mi-negocio-selector.png'),animations:'disabled'});
   await buffet.selectOption('');
   await expect(cards.first()).toHaveCSS('background-color', baseColor);
-  await page.reload();
+  await page.goto(ajustes);
   await previewToggle.click();
   await expect(cards.first()).toHaveCSS('background-color', baseColor);
+  await page.goto(info.base + info.routes.salon);
+  const tools = page.locator('#salon-menu-herramientas');
+  await tools.locator('summary').click();
+  const items = tools.locator('.salon-pos__herramienta-boton');
+  await expect(items).toHaveCount(6);
+  await expect(items.locator('svg')).toHaveCount(6);
+  for (const item of await items.all()) {
+    await expect(item).toHaveCSS('text-decoration-line', 'none');
+  }
 } finally {
   await writeFile(join(destino,'combinaciones.json'),JSON.stringify(resultados,null,2));
   await browser.close();

@@ -17,10 +17,10 @@
 {% block extra_css %}
 <style>html.sf-salon-iniciando #grilla-mesas{visibility:hidden}</style>
 <script>document.documentElement.classList.add('sf-salon-iniciando');</script>
-{# STERAKFOOD_PASO_2B_CUENTA_MANUAL_V1: UI manual; no cambia operaciones. #}
-{# STERAKFOOD_PASO_2C_CAJA_MANUAL_20261120: composición visual, sin cambios en la lógica. #}
-{# STERAKFOOD_PASO_2D_COMANDA_CANCELACION_V1: ajustes de tamaño y claridad de mesa; sin órdenes a cocina. #}
-{# STERAKFOOD_PASO_2E_3A_TEMPLATE_V1: mozos al abrir y búsqueda de Para llevar. #}
+
+
+
+
 {# Paso 2F: orden de capas de navbar y atajos del teclado. #}
 {# Paso 3B: catálogo y carrito compactos, sin tocar impresión ni cobros. #}
 {# SF_6F12A_STYLE_SCRIPTS #}
@@ -131,29 +131,32 @@
         <details class="salon-pos__menu-herramientas" id="salon-menu-herramientas">
             <summary>⚙ Herramientas <span aria-hidden="true">▾</span></summary>
             <div class="salon-pos__herramientas-grid" aria-label="Herramientas del Salón">
-                <a href="{% url 'pedidos:contingencia' %}" class="salon-pos__herramienta-boton">{% include 'sterak_ui/icono.html' with icono='circle-alert' %} Modo contingencia</a>
+                <a href="{% url 'pedidos:contingencia' %}" class="salon-pos__herramienta-boton">
+                    <span class="salon-pos__herramienta-icono">{% include 'sterak_ui/icono.html' with icono='circle-alert' %}</span>
+                    <span class="salon-pos__herramienta-textos"><strong>Modo contingencia</strong></span>
+                </a>
                 <button type="button" class="salon-pos__herramienta-boton"
                         data-salon-tool-open="importar" aria-haspopup="dialog" aria-controls="salon-tool-dialog-importar">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">📋</span>
+                    <span class="salon-pos__herramienta-icono">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}</span>
                     <span class="salon-pos__herramienta-textos"><strong>Importar códigos</strong><small>CSV de productos internos del salón.</small></span>
                 </button>
                 <a href="{% url 'pedidos:impresoras_unificadas' %}"
                    class="salon-pos__herramienta-boton" title="Configurar impresoras sin abrir pestañas">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🖨</span>
+                    <span class="salon-pos__herramienta-icono">{% include 'sterak_ui/icono.html' with icono='printer' %}</span>
                     <span class="salon-pos__herramienta-textos"><strong>Impresoras</strong><small>Caja, cocina y barra.</small></span>
                 </a>
                 {# Paso 4A: configuración operativa en una sola pantalla. #}
                 <a href="{% url 'pedidos:configuracion_operativa' %}" class="salon-pos__herramienta-boton" data-sf-admin-modal="configuracion">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">⚙</span>
+                    <span class="salon-pos__herramienta-icono">{% include 'sterak_ui/icono.html' with icono='settings' %}</span>
                     <span class="salon-pos__herramienta-textos"><strong>Configurar restaurante</strong><small>Mesas, mozos e impresoras</small></span>
                 </a>
                 <a href="{% url 'marca:configurar' %}" class="salon-pos__herramienta-boton" data-sf-admin-modal="mi_negocio" title="Ajustes de Mi negocio sin salir de Mesas">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🏪</span>
+                    <span class="salon-pos__herramienta-icono">{% include 'sterak_ui/icono.html' with icono='layout-grid' %}</span>
                     <span class="salon-pos__herramienta-textos"><strong>Mi negocio</strong><small>Logo, datos y apariencia.</small></span>
                 </a>
                 <a href="{% url 'pedidos:fiscal_preparacion' %}"
                    class="salon-pos__herramienta-boton" title="Facturación ARCA: habilitación y datos fiscales">
-                    <span class="salon-pos__herramienta-icono" aria-hidden="true">🧾</span>
+                    <span class="salon-pos__herramienta-icono">{% include 'sterak_ui/icono.html' with icono='wallet' %}</span>
                     <span class="salon-pos__herramienta-textos"><strong>Facturación ARCA</strong><small>Control manual con * y emisión habilitable.</small></span>
                 </a>
             </div>
@@ -164,7 +167,7 @@
       <button class="sc-dialog__backdrop" type="button" data-sc-cerrar tabindex="-1" aria-label="Cerrar Cuentas"></button>
       <section class="sc-dialog__window" role="dialog" aria-modal="true" aria-labelledby="sc-dialog-titulo" tabindex="-1">
         <header class="sc-dialog__header">
-          <div><span class="sc-dialog__kicker">STERAKFOOD · SALÓN POS</span>
+          <div><span class="sc-dialog__kicker">{{ restaurant_name }} · SALÓN POS</span>
             <h2 id="sc-dialog-titulo">💳 Cuentas corrientes</h2>
             <p>Administrá saldos, registrá pagos y creá cuentas sin salir de las mesas.</p></div>
           <button type="button" class="sc-dialog__close" data-sc-cerrar aria-label="Cerrar ventana de Cuentas">✕</button>
@@ -357,7 +360,7 @@
             <a href="{% url 'pedidos:configuracion_operativa' %}#editor-salon" title="Editar posiciones, formas y cantidad de mesas">⚙ Editar plano</a>
         </div>
         <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Cobrar · <kbd>**</kbd> Fiscal manual · <kbd>F2</kbd> Dividir</p>
-        <!-- STERAKFOOD_PASO2A_FILTROS_V2: filtros VISUALES, nunca modifican cuentas. -->
+
 <div class="sf-salon-mesas-tools" aria-label="Estado y filtros de mesas">
   <div class="sf-salon-mesas-stats" aria-label="Resumen del salón">
     <span><strong id="sf-salon-total-mesas">{{ mesas|length }}</strong> mesas</span>
@@ -424,7 +427,7 @@
          ===================================================== -->
 
     {{ plano_inicial|json_script:"sf-salon-plano-inicial" }}
-    <script src="{% static 'script/salon_grilla.js' %}" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
+    <script src="{% static 'script/salon_grilla.js' %}?v=e539770f416f" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
     <div
 
         id="salon-modal-overlay"

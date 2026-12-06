@@ -28,7 +28,7 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn("'pedidos/panel.html'", views)
         self.assertIn('pedidos/base.html', panel)
         self.assertIn("{% static 'css/dashboard.css' %}", panel)
-        for asset in ('css/sterakfood.css', 'css/paletas.css', 'css/editores.css', 'script/sterakfood.js'):
+        for asset in ('css/buffet.css', 'css/paletas.css', 'css/editores.css', 'script/buffet.js'):
             self.assertEqual(base.count("{% static '" + asset + "' %}"), 1)
 
     def test_modal_impresoras_unico(self):
@@ -37,12 +37,12 @@ class FrontendCompartido(unittest.TestCase):
             self.assertEqual(src.count("src=\"{% static 'script/modal_impresoras.js' %}"), 1)
         js = ROOT / 'pedidos/static/script'
         marker = "const MODAL_ID = 'sterak-printer-modal-6f11'"
-        self.assertNotIn(marker, (js / 'sterakfood.js').read_text(encoding='utf-8'))
+        self.assertNotIn(marker, (js / 'buffet.js').read_text(encoding='utf-8'))
         self.assertEqual((js / 'modal_impresoras.js').read_text(encoding='utf-8').count(marker), 1)
 
     def test_cierre_turno_usa_post_compartido(self):
         panel = (ROOT / 'pedidos/templates/pedidos/panel.html').read_text(encoding='utf-8')
-        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/buffet.js').read_text(encoding='utf-8')
         cierre = js.split('async function confirmarCierreYLimpiar(boton) {', 1)[1].split('// ==========', 1)[0]
         self.assertIn('onclick="confirmarCierreYLimpiar(this)"', panel)
         self.assertIn("data-reset-url=\"{% url 'pedidos:reiniciar_historial_ventas' %}\"", panel)
@@ -56,7 +56,7 @@ class FrontendCompartido(unittest.TestCase):
 
     def test_editores_y_plano_sin_superposiciones(self):
         css = (ROOT / 'pedidos/static/css/editores.css').read_text(encoding='utf-8')
-        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/buffet.js').read_text(encoding='utf-8')
         op = (ROOT / 'pedidos/templates/pedidos/configuracion_operativa.html').read_text(encoding='utf-8')
         self.assertIn('.menu-admin-toolbar{z-index:100!important;isolation:isolate', css)
         self.assertIn('.menu-admin-categorias{position:relative;z-index:0;isolation:isolate', css)
@@ -70,7 +70,7 @@ class FrontendCompartido(unittest.TestCase):
     def test_indicador_enlace_compacto(self):
         base = (ROOT / 'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
         salon = (ROOT / 'pedidos/templates/pedidos/salon.html').read_text(encoding='utf-8')
-        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/buffet.js').read_text(encoding='utf-8')
         self.assertNotIn('sf-r16-tema-actual', base)
         self.assertIn('data-sf-theme=', base)
         self.assertIn('class="sf-salon-titulo"', salon)
@@ -81,8 +81,8 @@ class FrontendCompartido(unittest.TestCase):
 
     def test_indicador_respaldo_conserva_alertas(self):
         salon = (ROOT / 'pedidos/templates/pedidos/salon.html').read_text(encoding='utf-8')
-        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
-        css = (ROOT / 'pedidos/static/css/sterakfood.css').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/buffet.js').read_text(encoding='utf-8')
+        css = (ROOT / 'pedidos/static/css/buffet.css').read_text(encoding='utf-8')
         self.assertIn('class="sf-respaldo-detalle"', salon)
         self.assertIn("estadoGuardado.dataset.estado = fallo ? 'error' : pendiente ? 'pendiente' : 'ok';", js)
         self.assertIn("estadoGuardado.setAttribute('aria-label', mensaje);", js)
@@ -93,7 +93,7 @@ class FrontendCompartido(unittest.TestCase):
     def test_configuracion_compacta_y_estados_mesa(self):
         base = (ROOT / 'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
         css = (ROOT / 'pedidos/static/css/configuracion_compacta.css').read_text(encoding='utf-8')
-        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
+        js = (ROOT / 'pedidos/static/script/buffet.js').read_text(encoding='utf-8')
         self.assertIn("{% static 'css/configuracion_compacta.css' %}", base)
         self.assertIn('.sf-brand--5f .sf-brand__preview-column{position:static}', css)
         self.assertIn('.sf-brand--5f .sf-brand__footer{position:static', css)

@@ -19,5 +19,5 @@ def bundle(source):
 
 
 if __name__ == '__main__':
-    source = (FOLDER / 'sterakfood.js').read_text(encoding='utf-8')
-    (FOLDER / 'sterakfood_publico.js').write_text(bundle(source), encoding='utf-8', newline='\n')
+    source = (FOLDER / 'buffet.js').read_text(encoding='utf-8')
+    (FOLDER / 'buffet_publico.js').write_text(bundle(source), encoding='utf-8', newline='\n')

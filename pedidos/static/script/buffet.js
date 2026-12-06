@@ -1,4 +1,3 @@
-// Generado por generar_bundle_publico.py; no editar directamente.
 // R24: escape text for HTML context; never use it in executable JS attributes.
 function sfEscapeText(value) {
     return String(value == null ? '' : value).replace(/&/g,'&amp;')
@@ -2542,6 +2541,2808 @@ function eliminarOpinion(opinionId, url) {
 }
 
 // ==========================================================================
+// MÓDULO 9: POS DE SALÓN - TECLADO, COMANDA Y PAGO PARCIAL
+// ==========================================================================
+
+(function () {
+    "use strict";
+    var root = document.getElementById("salon-pos");
+    if (!root) {
+        return;
+    }
+    var productosData = document.getElementById("salon-productos-data");
+    var productos = [];
+    try {
+        productos = JSON.parse(productosData ? productosData.textContent : "[]");
+    }
+    catch (error) {
+        console.error("No se pudieron leer los productos del sal\u00F3n:", error);
+        productos = [];
+    }
+    productos = productos.map(function (producto) {
+        return {
+            id: Number(producto.id || 0),
+            codigo: String(producto.codigo || producto.codigo_rapido || producto.id || ""),
+            nombre: String(producto.nombre || "Producto"),
+            precio: Number(producto.precio || 0),
+            es_salon: Boolean(producto.es_salon)
+        };
+    });
+
+    // SM v111: cambios de precio/código del editor disponibles al instante
+    // para consumos NUEVOS. Las líneas ya agregadas mantienen el importe original.
+    window.addEventListener('salon-catalogo-actualizado', function (event) {
+        var item = event.detail || {};
+        var id = Number(item.id);
+        if (!id) return;
+        productos = productos.filter(function (p) {
+            return p.id !== id;
+        });
+        if (item.disponible) {
+            productos.push({
+                id: id,
+                codigo: String(item.codigo || id),
+                nombre: String(item.nombre || 'Producto'),
+                precio: Number(item.precio || 0),
+                es_salon: item.es_salon !== false
+            });
+        }
+    });
+
+    var mozosData = document.getElementById("salon-mozos-data");
+    var mozos = [];
+    try {
+        mozos = JSON.parse(mozosData ? mozosData.textContent : "[]");
+    }
+    catch (error) {
+        console.error("No se pudieron leer los mozos del sal\u00F3n:", error);
+        mozos = [];
+    }
+    mozos = mozos.map(function (mozo) {
+        return {
+            id: Number(mozo.id || 0),
+            nombre: String(mozo.nombre || "")
+        };
+    }).filter(function (mozo) {
+        return (mozo.id && mozo.nombre);
+    });
+    var mozosNumerados = mozos.map(function (mozo, indice) {
+        return {
+            id: mozo.id,
+            nombre: mozo.nombre,
+            numero: indice + 1,
+            etiqueta: (indice + 1) + '. ' + mozo.nombre
+        };
+    });
+    window.addEventListener('sm-mozos-modificados', function(event){
+        var detalle=event.detail||{}, mozo=detalle.mozo||{};
+        if (detalle.accion==='agregar' && mozo.id) {
+            mozos.push({id:Number(mozo.id),nombre:String(mozo.nombre||'')});
+        } else if (detalle.accion==='eliminar') {
+            mozos=mozos.filter(function(m){return Number(m.id)!==Number(mozo.id);});
+        }
+        mozos.sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es');});
+        mozosNumerados=mozos.map(function(m,i){return {id:m.id,nombre:m.nombre,numero:i+1,etiqueta:(i+1)+'. '+m.nombre};});
+        reconstruirSelectorMozos();
+    });
+    // Clientes activos para el cobro a cuenta corriente.
+    var cuentasCorrientesPOS = [];
+    try {
+        var cuentasData = document.getElementById('salon-cuentas-corrientes-data');
+        cuentasCorrientesPOS = JSON.parse(cuentasData ? cuentasData.textContent : '[]');
+    } catch (error) {
+        console.warn('No se pudieron cargar los clientes de cuenta corriente', error);
+    }
+    var pedidosWebData = document.getElementById('salon-pedidos-web-data');
+    var pedidosWebIniciales = [];
+    try { pedidosWebIniciales = JSON.parse(pedidosWebData ? pedidosWebData.textContent : '[]'); }
+    catch (error) { console.warn('No se pudo leer pedidos web de mesa',error); }
+    // El servidor local guarda otra copia de las mesas para recuperarlas incluso
+    // si se borra el almacenamiento del navegador. Una sola terminal de edición.
+    var respaldoUrl = root.getAttribute('data-backup-url') || '';
+    var sf12dWeb = root.getAttribute('data-sf12-web-shared') === '1';
+    var sf12eDesktop = root.getAttribute('data-sf12e-desktop') === '1';
+    var ultimaFirmaGuardada = null; // no enviar guardados si solo se re-renderizo
+    var respaldoPreparado = !respaldoUrl;
+    var respaldoBloqueado = false;
+    var respaldoVersion = 0;
+    var respaldoPendiente = false;
+    var respaldoGuardando = false;
+    var respaldoTimer = null;
+    var sf12eAplicandoRefrescoRemoto = false;
+    var estadoGuardado = document.getElementById('sm-local-save-state');
+    if (respaldoUrl) root.style.pointerEvents = 'none';
+    function indicarRespaldo(mensaje, fallo, pendiente) {
+        if (estadoGuardado) {
+            estadoGuardado.dataset.estado = fallo ? 'error' : pendiente ? 'pendiente' : 'ok';
+            estadoGuardado.title = mensaje;
+            estadoGuardado.setAttribute('aria-label', mensaje);
+            var detalle = estadoGuardado.querySelector('.sf-respaldo-detalle');
+            if (detalle) detalle.textContent = mensaje;
+            estadoGuardado.classList.toggle('is-error', !!fallo);
+        }
+    }
+    function bloquearRespaldo(texto) {
+        if (respaldoBloqueado) return;
+        respaldoBloqueado = true;
+        if (sf12dWeb) {
+            try { localStorage.setItem('sf12d_copia_pendiente', JSON.stringify({fecha:Date.now(),cuentas:cuentas})); } catch(e) {}
+        }
+        root.style.pointerEvents = 'none';
+        indicarRespaldo('ATENCIÓN: guardado de mesas detenido', true);
+        // No se puede seguir cobrando sin un respaldo consistente.
+        Swal.fire({icon:'error',title:'Protección de las mesas',
+            text:texto + ' No continúes operando desde esta ventana. Recargá y revisá las mesas.',
+            confirmButtonText:'Entendido',allowOutsideClick:false,
+            background:'var(--card-bg)',color:'var(--text-color)'});
+    }
+    // STERAKFOOD_6F8_REINTENTOS_CLIENTE: nunca cobrar hasta que SQLite confirme.
+    var respaldoReintentos = 0;
+    var respaldoReintentoTimer = null;
+    function enviarRespaldo() {
+        if (!respaldoUrl || !respaldoPreparado || respaldoBloqueado ||
+            respaldoGuardando || respaldoReintentoTimer || !respaldoPendiente) return;
+        if (respaldoTimer) { clearTimeout(respaldoTimer); respaldoTimer = null; }
+        respaldoPendiente = false;
+        respaldoGuardando = true;
+        var copia = JSON.parse(JSON.stringify(cuentas));
+        indicarRespaldo(sf12dWeb ? 'Guardando mesas en Neon...' : 'Guardando mesas en esta PC...', false, true);
+        fetch(respaldoUrl, {method:'POST', credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+            body:JSON.stringify({version:respaldoVersion, cuentas:copia})})
+        .then(function(res) {
+            return res.json().catch(function(){return {};}).then(function(d) {
+                if (!res.ok || d.status !== 'ok') {
+                    var error = new Error(d.mensaje || 'No se pudo guardar en esta PC.');
+                    error.reintentable = res.status === 503 && d.reintentable === true;
+                    throw error;
+                }
+                respaldoReintentos = 0;
+                respaldoVersion = Number(d.version);
+                indicarRespaldo((sf12dWeb ? 'Mesas guardadas en Neon' : 'Mesas respaldadas en esta PC') + ' · versión ' + respaldoVersion);
+            });
+        }).catch(function(err) {
+            if (err.reintentable && respaldoReintentos < 3) {
+                respaldoReintentos += 1;
+                respaldoPendiente = true;
+                indicarRespaldo('SQLite ocupada, reintento ' + respaldoReintentos + '/3…', true);
+                respaldoReintentoTimer = setTimeout(function() {
+                    respaldoReintentoTimer = null;
+                    enviarRespaldo();
+                }, 500 * respaldoReintentos);
+            } else {
+                bloquearRespaldo(err.message);
+            }
+        }).finally(function() {
+            respaldoGuardando = false;
+            if (respaldoPendiente && !respaldoBloqueado && !respaldoReintentoTimer)
+                enviarRespaldo();
+        });
+    }
+    function programarRespaldo() {
+        if (!respaldoUrl || !respaldoPreparado || respaldoBloqueado) return;
+        respaldoPendiente = true;
+        if (respaldoTimer) clearTimeout(respaldoTimer);
+        respaldoTimer = setTimeout(enviarRespaldo,250);
+    }
+    function esperarRespaldoAntesDeCobrar() {
+        if (!respaldoUrl) return Promise.resolve();
+        if (!respaldoPreparado || respaldoBloqueado)
+            return Promise.reject(new Error('El respaldo de mesas no está disponible.'));
+        enviarRespaldo();
+        return new Promise(function(resolve,reject){
+            function comprobar(){
+                if (respaldoBloqueado) return reject(new Error('Fallo al guardar las mesas en esta PC.'));
+                if (!respaldoGuardando && !respaldoPendiente) return resolve();
+                setTimeout(comprobar,70);
+            }
+            comprobar();
+        });
+    }
+    var storageKey = "sistemasm_salon_cuentas_v2";
+    var storageAnteriores = [
+        "sistemasm_salon_cuentas_v1",
+        "sistemasm_salon_cuentas_v0",
+        "sterakfood_salon_cuentas_v5",
+        "sterakfood_salon_cuentas_v4",
+        "sterakfood_salon_cuentas_v3",
+        "sterakfood_salon_cuentas_v2",
+        "sterakfood_salon_cuentas_v1",
+        "shortyfood_pos_salon_v2"
+    ];
+    var mesaActualKey = "sistemasm_salon_mesa_actual_v2";
+    var cuentas = cargarCuentas();
+    var mesaActual = cargarUltimaMesa();
+    var sugerencias = [];
+    var sugerenciaActiva = -1;
+    var enviando = false;
+    var modoParcial = false;
+    var filaTeclado = 0;
+    var botonesMesa = Array.prototype.slice.call(document.querySelectorAll(".salon-pos__mesa"));
+    var inputMesaRapida = document.getElementById("input-mesa-rapida");
+    var tituloMesa = document.getElementById("titulo-mesa");
+    var estadoMesa = document.getElementById("estado-mesa");
+    var selectorMozoMesa = document.getElementById("selector-mozo-mesa");
+    var mensajeSeleccionar = document.getElementById("mensaje-seleccionar-mesa");
+    var areaComanda = document.getElementById("area-comanda");
+    var inputCant = document.getElementById("input-cant");
+    var buscador = document.getElementById("buscador");
+    var listaSugerencias = document.getElementById("lista-sugerencias");
+    var listaComanda = document.getElementById("lista-comanda");
+    var listaVacia = document.getElementById("salon-lista-vacia");
+    var totalCuenta = document.getElementById("total-cuenta");
+    var cantidadLineas = document.getElementById("cantidad-lineas");
+    var resumenAccion = document.getElementById("resumen-accion");
+    var totalSeleccionado = document.getElementById("total-seleccionado");
+    var btnParcial = document.getElementById("btn-pago-parcial");
+    var btnAccion = document.getElementById("btn-accion-principal");
+    var btnTicket = document.getElementById("btn-imprimir-mesa");
+    var modalComanda = document.getElementById("salon-comanda-modal");
+    var modalOverlay = document.getElementById("salon-modal-overlay");
+    var btnCerrarComanda = document.getElementById("btn-cerrar-comanda");
+    var btnCerrarComandaInferior = document.getElementById("btn-cerrar-comanda-inferior");
+    var btnCancelarMesa = document.getElementById("btn-cancelar-mesa");
+    reconstruirSelectorMozos();
+    function cargarCuentas() {
+        var claves = [
+            storageKey
+        ].concat(storageAnteriores);
+        for (var i = 0; i < claves.length; i++) {
+            try {
+                var guardado = localStorage.getItem(claves[i]);
+                if (!guardado) {
+                    continue;
+                }
+                var datos = JSON.parse(guardado);
+                if (datos && typeof datos === "object") {
+                    if (claves[i] !== storageKey) {
+                        localStorage.setItem(storageKey, JSON.stringify(datos));
+                    }
+                    return datos;
+                }
+            }
+            catch (error) {
+                console.warn("No se pudo recuperar el sal\u00F3n:", error);
+            }
+        }
+        return {};
+    }
+    function cargarUltimaMesa() {
+        var claves = [
+            mesaActualKey,
+            "sistemasm_salon_mesa_actual_v1"
+        ];
+        for (var i = 0; i < claves.length; i++) {
+            try {
+                var guardada = localStorage.getItem(claves[i]);
+                if (guardada) {
+                    return String(guardada);
+                }
+            }
+            catch (error) {
+                console.warn("No se pudo recuperar la \u00FAltima mesa:", error);
+            }
+        }
+        return null;
+    }
+    function guardar() {
+        // No restaurar datos del navegador mientras SQLite todavia no fue leido.
+        // En Desktop, SQLite es la autoridad; un reload nunca reabre una venta.
+        if (sf12eDesktop && !respaldoPreparado) return;
+        // El respaldo al servidor se agenda INDEPENDIENTEMENTE de localStorage.
+        var firmaActual = JSON.stringify(cuentas);
+        if (sf12eAplicandoRefrescoRemoto) {
+            // Refresco desde SQLite: vista solamente, no generar una nueva escritura.
+            ultimaFirmaGuardada = firmaActual;
+        } else if (ultimaFirmaGuardada !== firmaActual) {
+            ultimaFirmaGuardada = firmaActual;
+            programarRespaldo();
+        }
+        try {
+            localStorage.setItem(storageKey, firmaActual);
+            if (mesaActual) {
+                localStorage.setItem(mesaActualKey, String(mesaActual));
+            }
+        }
+        catch (error) {
+            console.error("No se pudo guardar el sal\u00F3n:", error);
+        }
+    }
+    function borrarMesaActualGuardada() {
+        try {
+            localStorage.removeItem(mesaActualKey);
+            localStorage.removeItem("sistemasm_salon_mesa_actual_v1");
+        }
+        catch (error) {
+            console.warn("No se pudo limpiar la mesa actual:", error);
+        }
+    }
+    function normalizarCuenta(numeroMesa) {
+        var clave = String(numeroMesa);
+        if (!cuentas[clave] || !Array.isArray(cuentas[clave].items)) {
+            cuentas[clave] = {
+                items: [],
+                total: 0,
+                mozo_id: null,
+                mozo_nombre: ""
+            };
+        }
+        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], "mozo_id")) {
+            cuentas[clave].mozo_id = null;
+        }
+        if (!Object.prototype.hasOwnProperty.call(cuentas[clave], "mozo_nombre")) {
+            cuentas[clave].mozo_nombre = "";
+        }
+        cuentas[clave].items = cuentas[clave].items.filter(function (item) {
+            return (item && Number(item.cantidad || 0) > 0);
+        }).map(function (item) {
+            var cantidad = Number(item.cantidad || 1);
+            var cantPagar = Number(item.cant_pagar || 1);
+            if (cantidad < 1) {
+                cantidad = 1;
+            }
+            if (cantPagar < 1) {
+                cantPagar = 1;
+            }
+            if (cantPagar > cantidad) {
+                cantPagar = cantidad;
+            }
+            return {
+                producto_id: Number(item.producto_id || item.id || 0),
+                codigo: String(item.codigo || ""),
+                nombre: String(item.nombre || "Producto"),
+                precio: Number(item.precio || 0),
+                cantidad: cantidad,
+                seleccionado: Boolean(item.seleccionado),
+                cant_pagar: cantPagar,
+                origen: String(item.origen || ''),
+                pedido_id: Number(item.pedido_id || 0),
+                detalle_id: Number(item.detalle_id || 0)
+            };
+        });
+        recalcular(cuentas[clave]);
+        return cuentas[clave];
+    }
+    // Pedidos del menú público se fusionan por ID: NO se crean ventas POS duplicadas.
+    // Evitar redibujar las 200 mesas y escribir localStorage si el servidor devolvió
+    // exactamente las mismas cantidades, productos y precios que en la consulta previa.
+    var ultimaFirmaPedidosWebSalon = null;
+    function sincronizarPedidosWebSalon(itemsWeb) {
+        if (!Array.isArray(itemsWeb)) return;
+        var firma = JSON.stringify(itemsWeb.map(function (web) {
+            return [Number(web.detalle_id || 0), String(web.mesa || ''),
+                Number(web.cantidad || 0), Number(web.precio || 0),
+                Number(web.producto_id || 0), String(web.codigo || ''),
+                String(web.nombre || '')];
+        }).sort(function (a, b) { return a[0] - b[0]; }));
+        if (firma === ultimaFirmaPedidosWebSalon) return;
+        var pendientes = new Map();
+        itemsWeb.forEach(function (web) {
+            var id = Number(web.detalle_id || 0);
+            var mesa = String(web.mesa || '').trim();
+            if (id && mesa) pendientes.set(id, web);
+        });
+        Object.keys(cuentas).forEach(function (clave) {
+            var cuenta = normalizarCuenta(clave);
+            cuenta.items = cuenta.items.filter(function (item) {
+                return item.origen !== 'web' || pendientes.has(Number(item.detalle_id || 0));
+            });
+            recalcular(cuenta);
+        });
+        pendientes.forEach(function (web, detalleId) {
+            var mesa = String(web.mesa || '').trim();
+            var cuenta = normalizarCuenta(mesa);
+            var existente = cuenta.items.find(function (item) {
+                return item.origen === 'web' && Number(item.detalle_id) === detalleId;
+            });
+            var cantidad = Math.max(1, Number(web.cantidad || 1));
+            if (existente) {
+                existente.cantidad = cantidad;
+                existente.cant_pagar = Math.max(1, Math.min(Number(existente.cant_pagar || 1), cantidad));
+                existente.precio = Number(web.precio || 0);
+                existente.nombre = String(web.nombre || 'Producto');
+            } else {
+                cuenta.items.push({
+                    producto_id: Number(web.producto_id || 0),codigo: String(web.codigo || ''),
+                    nombre: String(web.nombre || 'Producto'),precio: Number(web.precio || 0),
+                    cantidad: cantidad,seleccionado: false,cant_pagar: 1,
+                    origen: 'web',pedido_id: Number(web.pedido_id || 0),detalle_id: detalleId
+                });
+            }
+            recalcular(cuenta);
+        });
+        ultimaFirmaPedidosWebSalon = firma;
+        guardar();
+        if (mesaActual) render();
+        else actualizarMesas();
+    }
+    var consultaPedidosWebActiva = false;
+    function refrescarPedidosWebSalon() {
+        var url = root.getAttribute('data-web-pedidos-url');
+        // Una sola consulta a la vez. No llenar Render de peticiones pendientes.
+        if (!url || consultaPedidosWebActiva || enviando || modoParcial || document.hidden) return;
+        consultaPedidosWebActiva = true;
+        var controlador = new AbortController();
+        var vencimiento = window.setTimeout(function () { controlador.abort(); }, 12000);
+        fetch(url, {credentials:'same-origin',cache:'no-store',signal:controlador.signal})
+          .then(function (resp) {
+              if (!resp.ok) throw new Error('No se pudo sincronizar salón (HTTP ' + resp.status + ')');
+              return resp.json();
+          })
+          .then(function (resp) { if (resp.status === 'ok') sincronizarPedidosWebSalon(resp.items); })
+          .catch(function (error) {
+              console.warn('Sincronización de pedidos web:',
+                  error.name === 'AbortError' ? 'la consulta excedió 12 segundos' : error.message);
+          })
+          .finally(function () {
+              window.clearTimeout(vencimiento);
+              consultaPedidosWebActiva = false;
+          });
+    }
+
+    function cuentaActual() {
+        if (!mesaActual) {
+            return null;
+        }
+        return normalizarCuenta(mesaActual);
+    }
+    function recalcular(cuenta) {
+        cuenta.total = cuenta.items.reduce(function (total, item) {
+            return (total + Number(item.precio || 0) * Number(item.cantidad || 0));
+        }, 0);
+    }
+    function limpiarSeleccion(cuenta) {
+        if (!cuenta) {
+            return;
+        }
+        cuenta.items.forEach(function (item) {
+            item.seleccionado = false;
+            item.cant_pagar = 1;
+        });
+    }
+    function dinero(valor) {
+        return ("$" + Number(valor || 0).toLocaleString("es-AR", {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        }));
+    }
+    function escapar(valor) {
+        return String(valor || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+    function modalEstaAbierto() {
+        return Boolean(modalComanda && modalComanda.classList.contains("is-open"));
+    }
+    // Nunca devolver el teclado a Mesa rápida si hay una comanda/alerta abierta.
+    // Foco inmediato cuando el cajero pulsa Enter; diferirlo solo si Swal cierra.
+    function enfocarMesaRapida() {
+        function aplicar() {
+            if (!inputMesaRapida || modalEstaAbierto() ||
+                (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible())) return;
+            inputMesaRapida.value = "";
+            inputMesaRapida.focus({preventScroll: true});
+            inputMesaRapida.select();
+        }
+        if (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible()) {
+            window.setTimeout(aplicar, 100);
+        } else {
+            aplicar();
+        }
+    }
+    function obtenerMozoPorId(mozoId) {
+        var id = Number(mozoId || 0);
+        return mozosNumerados.find(function (item) {
+            return Number(item.id) === id;
+        }) || null;
+    }
+    function obtenerMozoPorNumero(numeroMozo) {
+        var numero = Number(numeroMozo || 0);
+        return mozosNumerados.find(function (item) {
+            return Number(item.numero) === numero;
+        }) || null;
+    }
+    function reconstruirSelectorMozos() {
+        if (!selectorMozoMesa) return;
+        var actual = selectorMozoMesa.value || '';
+        var html = ['<option value="">Sin asignar</option>'];
+        mozosNumerados.forEach(function (mozo) {
+            html.push('<option value="' + mozo.id + '" data-numero="' + mozo.numero + '">' + escapar(mozo.etiqueta) + '</option>');
+        });
+        selectorMozoMesa.innerHTML = html.join('');
+        if (actual && selectorMozoMesa.querySelector('option[value="' + actual + '"]')) {
+            selectorMozoMesa.value = actual;
+        }
+    }
+    // STERAKFOOD_PASO_2E_MOZO_ANTES_DE_ABRIR_V1
+    // A toda mesa sin mozo se le asigna uno ANTES de abrir la comanda.
+    // Se permite el numero o nombre del personal registrado, o un nombre libre
+    // cuando todavia no se cargaron mozos. El nombre libre solo se guarda en
+    // esta cuenta; no crea usuarios ni modifica el catalogo de empleados.
+    function buscarMozoPorNombre(nombre) {
+        var buscado = String(nombre || '').trim().toLocaleLowerCase('es-AR');
+        return mozosNumerados.find(function (mozo) {
+            return mozo.nombre.trim().toLocaleLowerCase('es-AR') === buscado;
+        }) || null;
+    }
+    function abrirSelectorMozoMesa(numeroMesa, cuenta) {
+        var opciones = ['<option value="">Elegir de la lista (opcional)</option>'];
+        mozosNumerados.forEach(function (mozo) {
+            opciones.push('<option value="' + mozo.id + '">' + escapar(mozo.etiqueta) + '</option>');
+        });
+        Swal.fire({
+            title: 'Mesa ' + numeroMesa + ' · Mozo',
+            html:
+                '<div class="sf-mozo-apertura">' +
+                    '<label for="swal-mozo-busqueda">¿Qué mozo atiende esta mesa?</label>' +
+                    '<input id="swal-mozo-busqueda" class="swal2-input sf-mozo-apertura__input" ' +
+                        'maxlength="100" autocomplete="off" spellcheck="false" ' +
+                        'placeholder="Nombre o número del mozo" aria-label="Nombre o número del mozo">' +
+                    (mozosNumerados.length ?
+                        '<select id="swal-mozo-select" class="swal2-select sf-mozo-apertura__select" ' +
+                            'aria-label="Seleccionar mozo">' + opciones.join('') + '</select>' : '') +
+                    '<small>' + (mozosNumerados.length ?
+                        'Escribí su número, su nombre o elegilo de la lista.' :
+                        'Escribí el nombre del mozo. Más adelante podés registrarlo en Herramientas.') + '</small>' +
+                '</div>',
+            showCancelButton: true,
+            confirmButtonText: 'Abrir mesa',
+            cancelButtonText: 'Volver',
+            focusConfirm: false,
+            confirmButtonColor: 'var(--naranja-sterak, #ff6600)',
+            background: 'var(--card-bg)',
+            color: 'var(--text-color)',
+            customClass: {popup: 'sf-mozo-apertura__popup'},
+            returnFocus: false,
+            didClose: function () {
+                // El cierre animado ya terminó. El foco se resolverá ahora.
+                if (focoCantidadInicio.activo) {
+                    window.setTimeout(function () {
+                        comprobarFocoInicialCantidad(focoCantidadInicio.token);
+                    }, 0);
+                }
+            },
+            didOpen: function () {
+                var popup = Swal.getPopup();
+                if (!popup) return;
+                var input = popup.querySelector('#swal-mozo-busqueda');
+                var lista = popup.querySelector('#swal-mozo-select');
+                if (input) {
+                    input.focus({preventScroll: true});
+                    // En un diálogo recién abierto, conservar foco tras la pintura.
+                    window.requestAnimationFrame(function () {
+                        if (Swal.isVisible() && document.activeElement !== input) {
+                            input.focus({preventScroll: true});
+                        }
+                    });
+                    input.addEventListener('input', function () {
+                        if (!lista) return;
+                        var escrito = input.value.trim();
+                        var encontrado = /^\d+$/.test(escrito)
+                            ? obtenerMozoPorNumero(escrito) : buscarMozoPorNombre(escrito);
+                        lista.value = encontrado ? String(encontrado.id) : '';
+                    });
+                    input.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter' && !event.isComposing) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            Swal.clickConfirm();
+                        }
+                    });
+                }
+                if (lista) lista.addEventListener('change', function () {
+                    var mozo = obtenerMozoPorId(lista.value);
+                    if (mozo && input) input.value = mozo.nombre;
+                });
+            },
+            preConfirm: function () {
+                var popup = Swal.getPopup();
+                var input = popup && popup.querySelector('#swal-mozo-busqueda');
+                var lista = popup && popup.querySelector('#swal-mozo-select');
+                var texto = input ? input.value.trim() : '';
+                var elegido = lista && lista.value ? obtenerMozoPorId(lista.value) : null;
+                var encontrado = /^\d+$/.test(texto)
+                    ? obtenerMozoPorNumero(texto) : buscarMozoPorNombre(texto);
+                if (encontrado) return {id: encontrado.id, nombre: encontrado.nombre};
+                if (elegido && !texto) return {id: elegido.id, nombre: elegido.nombre};
+                if (!texto) {
+                    Swal.showValidationMessage('Ingresá el nombre o número del mozo.');
+                    return false;
+                }
+                if (/^\d+$/.test(texto)) {
+                    Swal.showValidationMessage('Ese número no está registrado. Elegí uno de la lista o escribí el nombre.');
+                    return false;
+                }
+                // Permitir nombres nuevos sin perder tiempo creando un registro.
+                return {id: null, nombre: texto};
+            }
+        }).then(function (resultado) {
+            if (!resultado.isConfirmed) {
+                mesaActual = null;
+                borrarMesaActualGuardada();
+                enfocarMesaRapida();
+                return;
+            }
+            // No atribuir el mozo a otra mesa si hubo una actualización externa.
+            if (String(mesaActual) !== String(numeroMesa) || cuentas[String(numeroMesa)] !== cuenta) return;
+            cuenta.mozo_id = resultado.value.id;
+            cuenta.mozo_nombre = resultado.value.nombre;
+            finalizarAperturaMesa(cuenta);
+        });
+    }
+    function enfocarCantidad() {
+        window.setTimeout(function () {
+            if (!modalEstaAbierto() || !inputCant) return;
+            inputCant.focus({preventScroll: true});
+            inputCant.select();
+        }, 30);
+    }
+    // Bloquea los controles que están detrás de la comanda (también para Tab).
+    // No se aplica al resto del documento para permitir los avisos SweetAlert.
+    var fondoInerteComanda = [];
+    function bloquearFondoComanda() {
+        fondoInerteComanda = [];
+        Array.prototype.forEach.call(root.children, function (elemento) {
+            if (elemento === modalComanda || elemento === modalOverlay) return;
+            fondoInerteComanda.push({elemento: elemento, anterior: elemento.inert});
+            elemento.inert = true;
+        });
+    }
+    function restaurarFondoComanda() {
+        fondoInerteComanda.forEach(function (registro) { registro.elemento.inert = registro.anterior; });
+        fondoInerteComanda = [];
+    }
+    function hayAlertaSobreComanda() {
+        return !!(window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible());
+    }
+    // Paso 2H: una única función de foco para cualquier modo de apertura.
+    // No tomar el teclado si otra ventana tiene la atención del operador.
+    function enfocarCodigoMesa() {
+        // Después de agregar un artículo, quedar listo para el siguiente código.
+        if (!modalEstaAbierto() || hayAlertaSobreComanda() || !buscador ||
+            !buscador.isConnected || !areaComanda || areaComanda.hidden) return;
+        buscador.focus({preventScroll: true});
+        buscador.select();
+    }
+    function enfocarCantidadInicialMesa() {
+        // Primer campo al abrir mesa: permite escribir 2, 3... y Enter → Código.
+        if (!modalEstaAbierto() || hayAlertaSobreComanda() || !inputCant ||
+            !inputCant.isConnected || !areaComanda || areaComanda.hidden) return;
+        inputCant.focus({preventScroll: true});
+        inputCant.select();
+    }
+    // STERAKFOOD_PASO_2I_FOCO_CODIGO_ESTABLE_20261121
+    // STERAKFOOD_PASO_2J_TECLADO_FLUIDO_20261121
+    // Al abrir mesa, cantidad es el primer campo; Enter pasa al código.
+    // Esperar el cierre del selector de mozo para que no robe el teclado.
+    var focoCantidadInicio = {activo: false, token: 0, intentos: 0, vence: 0, timer: null};
+    function cancelarFocoInicialCantidad() {
+        focoCantidadInicio.activo = false;
+        window.clearTimeout(focoCantidadInicio.timer);
+    }
+    function comprobarFocoInicialCantidad(token) {
+        if (!focoCantidadInicio.activo || token !== focoCantidadInicio.token) return;
+        if (!modalEstaAbierto() || Date.now() > focoCantidadInicio.vence) {
+            cancelarFocoInicialCantidad(); return;
+        }
+        // No competir con el diálogo mientras el mozo lo está cerrando.
+        if (hayAlertaSobreComanda() || !areaComanda || areaComanda.hidden) {
+            focoCantidadInicio.timer = window.setTimeout(function () {
+                comprobarFocoInicialCantidad(token);
+            }, 45);
+            return;
+        }
+        // Corregir restauraciones tardías de foco durante la animación de Swal.
+        enfocarCantidadInicialMesa();
+        focoCantidadInicio.intentos += 1;
+        if (focoCantidadInicio.intentos < 5) {
+            focoCantidadInicio.timer = window.setTimeout(function () {
+                comprobarFocoInicialCantidad(token);
+            }, 75);
+        } else {
+            cancelarFocoInicialCantidad();
+        }
+    }
+    function prepararFocoInicialCantidad() {
+        cancelarFocoInicialCantidad();
+        focoCantidadInicio.activo = true;
+        focoCantidadInicio.token += 1;
+        focoCantidadInicio.intentos = 0;
+        focoCantidadInicio.vence = Date.now() + 1800;
+        var token = focoCantidadInicio.token;
+        focoCantidadInicio.timer = window.setTimeout(function () {
+            comprobarFocoInicialCantidad(token);
+        }, 0);
+    }
+    // Si el operador decide tocar Cantidad o usar el teclado, no robarle el foco.
+    document.addEventListener('pointerdown', function (event) {
+        if (focoCantidadInicio.activo && modalComanda && modalComanda.contains(event.target)) {
+            cancelarFocoInicialCantidad();
+        }
+    }, true);
+    document.addEventListener('keydown', function (event) {
+        if (focoCantidadInicio.activo && modalComanda && modalComanda.contains(event.target)) {
+            cancelarFocoInicialCantidad();
+        }
+    }, true);
+    function abrirComanda() {
+        if (!modalComanda) return;
+        modalComanda.classList.add("is-open");
+        modalComanda.setAttribute("aria-hidden", "false");
+        if (modalOverlay) {
+            modalOverlay.classList.add("is-open");
+            modalOverlay.setAttribute("aria-hidden", "false");
+        }
+        bloquearFondoComanda();
+        document.body.style.overflow = "hidden";
+        // Al abrir: iniciar en Cantidad; Enter pasa a Código.
+        if (inputCant) inputCant.value = '1';
+        prepararFocoInicialCantidad();
+    }
+    // Si otro script devuelve accidentalmente el foco al fondo, recuperarlo.
+    document.addEventListener('focusin', function (event) {
+        if (!modalEstaAbierto() || !modalComanda || hayAlertaSobreComanda()) return;
+        if (modalComanda.contains(event.target)) return;
+        var activo = document.activeElement;
+        if (inputCant && (!activo || !activo.closest || !activo.closest('.swal2-container'))) {
+            enfocarCantidadInicialMesa();
+        }
+    });
+    // Tab queda en la comanda, no en los botones de mesas del fondo.
+    document.addEventListener('keydown', function (event) {
+        if (!modalEstaAbierto() || !modalComanda || hayAlertaSobreComanda() || event.key !== 'Tab') return;
+        var elementos = Array.prototype.filter.call(modalComanda.querySelectorAll(
+            'input:not([disabled]),select:not([disabled]),button:not([disabled]),a[href]'
+        ), function (el) { return el.getClientRects().length > 0; });
+        if (!elementos.length) return;
+        var primero = elementos[0], ultimo = elementos[elementos.length - 1];
+        if (event.shiftKey && document.activeElement === primero) {event.preventDefault(); ultimo.focus();}
+        else if (!event.shiftKey && document.activeElement === ultimo) {event.preventDefault(); primero.focus();}
+    }, true);
+    function cerrarComanda() {
+        cancelarFocoInicialCantidad();
+        cerrarSugerencias();
+        modoParcial = false;
+        filaTeclado = 0;
+        var cuenta = cuentaActual();
+        limpiarSeleccion(cuenta);
+        guardar();
+        if (modalComanda) {
+            modalComanda.classList.remove("is-open");
+            modalComanda.setAttribute("aria-hidden", "true");
+        }
+        if (modalOverlay) {
+            modalOverlay.classList.remove("is-open");
+            modalOverlay.setAttribute("aria-hidden", "true");
+        }
+        restaurarFondoComanda();
+        document.body.style.overflow = "";
+        actualizarMesas();
+        enfocarMesaRapida();
+    }
+    function actualizarSelectorMozo(cuenta) {
+        if (!selectorMozoMesa) return;
+        // Un nombre ingresado manualmente debe verse tambien en el selector.
+        // No equivale a un empleado del catalogo hasta que se lo registre.
+        var previo = selectorMozoMesa.querySelector('[data-mozo-libre]');
+        if (previo) previo.remove();
+        if (cuenta && cuenta.mozo_nombre && !cuenta.mozo_id) {
+            var temporal = document.createElement('option');
+            temporal.value = '__mozo_libre__';
+            temporal.dataset.mozoLibre = '1';
+            temporal.textContent = cuenta.mozo_nombre + ' (mesa)';
+            selectorMozoMesa.insertBefore(temporal, selectorMozoMesa.options[1] || null);
+            selectorMozoMesa.value = temporal.value;
+        } else {
+            selectorMozoMesa.value = cuenta && cuenta.mozo_id ? String(cuenta.mozo_id) : '';
+        }
+    }
+    function finalizarAperturaMesa(cuenta) {
+        modoParcial = false;
+        filaTeclado = 0;
+        limpiarSeleccion(cuenta);
+        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
+        actualizarSelectorMozo(cuenta);
+        mensajeSeleccionar.hidden = true;
+        mensajeSeleccionar.classList.add("is-hidden");
+        areaComanda.hidden = false;
+        guardar();
+        actualizarMesas();
+        render();
+        abrirComanda();
+    }
+    function asignarMozoCuenta(cuenta, mozoId) {
+        var mozo = obtenerMozoPorId(mozoId);
+        if (!mozo) {
+            cuenta.mozo_id = null;
+            cuenta.mozo_nombre = "";
+        }
+        else {
+            cuenta.mozo_id = mozo.id;
+            cuenta.mozo_nombre = mozo.nombre;
+        }
+        guardar();
+        estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
+        actualizarMesas();
+    }
+    function seleccionarMesa(numero) {
+        var numeroStr = String(numero || "").trim();
+        var numeroInt = parseInt(numeroStr, 10);
+        if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 200) {
+            Swal.fire({
+                icon: "warning",
+                title: "Mesa inv\u00E1lida",
+                text: "Ingres\u00E1 una mesa del 1 al 200.",
+                confirmButtonColor: "var(--azul-sanmartin)",
+                background: "var(--card-bg)",
+                color: "var(--text-color)"
+            }).then(function () {
+                enfocarMesaRapida();
+            });
+            return;
+        }
+        mesaActual = String(numeroInt);
+        var cuenta = normalizarCuenta(mesaActual);
+        // STERAKFOOD_PASO_2G_MOZO_MESA_LIBRE_20261121
+        // La grilla marca LIBRE cuando no hay consumos, aunque localStorage
+        // todavía conserve el mozo anterior. Pedir mozo para cada mesa libre.
+        // Si la mesa ya tiene consumos y mozo, entrar sin interrumpir al cajero.
+        var mesaTieneConsumos = Array.isArray(cuenta.items) && cuenta.items.some(function (item) {
+            return item && Number(item.cantidad || 0) > 0;
+        });
+        if (mesaTieneConsumos && cuenta.mozo_nombre) {
+            finalizarAperturaMesa(cuenta);
+            return;
+        }
+        abrirSelectorMozoMesa(mesaActual, cuenta);
+    }
+    // STERAKFOOD_PASO_2D_COMANDA_CANCELACION_V1
+    // PASO 2D: la cancelación es una operación LOCAL de una mesa abierta.
+    // Nunca registrar una venta, borrar pagos confirmados ni eliminar pedidos QR.
+    var cancelandoMesa = false;
+    function bloqueoCobroSinRespuesta(numeroMesa) {
+        // Si Render cobró pero el navegador no recibió la respuesta, bloquear
+        // la cancelación hasta verificar ese cobro. Así no ocultamos la deuda.
+        try {
+            var bruto = localStorage.getItem('sterak_pos_cobro_pendiente_v1');
+            if (!bruto) return false;
+            var pendiente = JSON.parse(bruto);
+            var firma = JSON.parse(pendiente.firma || '{}');
+            return String(firma.mesa || '') === String(numeroMesa);
+        } catch (error) {
+            // Una clave corrupta no debe impedir cancelar otras mesas.
+            return false;
+        }
+    }
+    function cancelarMesaActual() {
+        if (cancelandoMesa || !mesaActual || enviando || respaldoBloqueado ||
+            (respaldoUrl && !respaldoPreparado)) return;
+        var numero = String(mesaActual);
+        var cuenta = cuentaActual();
+        if (!cuenta) return;
+        if (cuenta.items.some(function (item) { return item.origen === 'web'; })) {
+            // Los pedidos QR existen en la base de Render: borrarlos solo del
+            // navegador haría que aparezcan de nuevo al sincronizar.
+            Swal.fire({icon:'info',title:'Mesa con pedido QR',
+                text:'Primero resolvé los pedidos QR pendientes de esta mesa. No se modificó la cuenta.',
+                confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+            return;
+        }
+        if (bloqueoCobroSinRespuesta(numero)) {
+            Swal.fire({icon:'warning',title:'Cobro pendiente de verificar',
+                text:'Verificá el último cobro de esta mesa antes de cancelarla. No se modificó la cuenta.',
+                confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+            return;
+        }
+        try {
+            if (localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero)) {
+                // Puede existir una factura real asociada a este borrador.
+                Swal.fire({icon:'warning',title:'Mesa con trámite fiscal',
+                    text:'Revisá el borrador o factura de esta mesa antes de cancelarla.',
+                    confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+                return;
+            }
+        } catch (error) { /* almacenamiento restringido */ }
+        // Guardamos una foto de los consumos para impedir confirmar si otro
+        // evento del POS modificó la cuenta mientras estaba abierto el diálogo.
+        var firmaAntes = JSON.stringify(cuenta.items);
+        cancelandoMesa = true;
+        Swal.fire({
+            icon: 'warning',
+            title: '¿Estás seguro de cancelar esta mesa?',
+            text: 'Se descartarán los consumos pendientes y la mesa quedará libre, sin cobrar.',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, cancelar',
+            cancelButtonText: 'No',
+            confirmButtonColor: '#a93636',
+            reverseButtons: true,
+            focusCancel: true,
+            background: 'var(--card-bg)', color: 'var(--text-color)'
+        }).then(function (resultado) {
+            if (!resultado.isConfirmed) return;
+            if (numero !== String(mesaActual) || enviando || respaldoBloqueado ||
+                (respaldoUrl && !respaldoPreparado)) return;
+            var actual = cuentaActual();
+            if (!actual || JSON.stringify(actual.items) !== firmaAntes ||
+                actual.items.some(function (item) { return item.origen === 'web'; }) ||
+                bloqueoCobroSinRespuesta(numero)) {
+                Swal.fire({icon:'info', title:'La cuenta cambió',
+                    text:'Revisá los consumos antes de volver a cancelar.',
+                    confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+                return;
+            }
+            // Reutilizar el mismo cierre local que usa el cobro confirmado.
+            // No se llama cobrar_mesa_salon y no se crea ninguna venta.
+            liberarMesaActual();
+        }).catch(function (error) {
+            console.error('Cancelación de mesa:', error);
+        }).finally(function () {
+            cancelandoMesa = false;
+        });
+    }
+    // Despues de un cobro aceptado por Neon, borrar la vista local SIN POST.
+    // El sincronizador 6F.12E cerrara la mesa SQLite con su propia version CAS.
+    // Un POST de 'mesa vacia' desde el navegador crearia versiones en carrera.
+    function liberarMesaCobradaSinReescribir() {
+        cancelarFocoInicialCantidad();
+        var numeroCerrado = String(mesaActual || '');
+        // No dejar un POST de respaldo programado antes del acuse central.
+        if (respaldoTimer) { window.clearTimeout(respaldoTimer); respaldoTimer = null; }
+        if (respaldoReintentoTimer) { window.clearTimeout(respaldoReintentoTimer); respaldoReintentoTimer = null; }
+        respaldoPendiente = false;
+        if (numeroCerrado) delete cuentas[numeroCerrado];
+        modoParcial = false;
+        filaTeclado = 0;
+        mesaActual = null;
+        borrarMesaActualGuardada();
+        ultimaFirmaGuardada = JSON.stringify(cuentas);
+        try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (_) {}
+        if (modalComanda) { modalComanda.classList.remove('is-open'); modalComanda.setAttribute('aria-hidden','true'); }
+        if (modalOverlay) { modalOverlay.classList.remove('is-open'); modalOverlay.setAttribute('aria-hidden','true'); }
+        restaurarFondoComanda();
+        document.body.style.overflow = '';
+        actualizarMesas();
+        // Bloquear edicion hasta que la base local confirme la desaparicion.
+        respaldoPreparado = false;
+        root.style.pointerEvents = 'none';
+        indicarRespaldo('Cobro confirmado en Neon; esperando cierre en SQLite...', false, true);
+        var intentos = 0;
+        function esperarCierreLocal() {
+            fetch(respaldoUrl, {credentials:'same-origin', cache:'no-store'})
+            .then(function(r) { if (!r.ok) throw Error('SQLite no disponible'); return r.json(); })
+            .then(function(d) {
+                if (d.sync_conflict || d.status !== 'ok' || !d.cuentas ||
+                    typeof d.cuentas !== 'object' || !Number.isSafeInteger(d.version) ||
+                    Object.prototype.hasOwnProperty.call(d.cuentas, numeroCerrado))
+                    throw Error('Cierre de mesa pendiente o conflicto');
+                cuentas = d.cuentas;
+                respaldoVersion = d.version;
+                ultimaFirmaGuardada = JSON.stringify(cuentas);
+                try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (_) {}
+                respaldoPreparado = true;
+                root.style.pointerEvents = '';
+                indicarRespaldo('Venta confirmada en Neon · Mesa liberada en SQLite');
+                actualizarMesas();
+                enfocarMesaRapida();
+            })
+            .catch(function() {
+                if (++intentos < 35) {
+                    window.setTimeout(esperarCierreLocal, 1000);
+                } else {
+                    indicarRespaldo('Venta confirmada; cierre SQLite pendiente. Cerrá y reabrí el POS.', true);
+                    // Mantener bloqueada la edicion: NO recrear mesa ni cobrar de nuevo.
+                }
+            });
+        }
+        esperarCierreLocal();
+    }
+    function liberarMesaActual() {
+        cancelarFocoInicialCantidad();
+        var numeroMesa = mesaActual;
+        if (numeroMesa) {
+            // Al completar una venta se libera el UUID del borrador fiscal;
+            // una mesa nueva nunca hereda el comprobante de la anterior.
+            try { localStorage.removeItem('sanmartin_borrador_fiscal_mesa_' + numeroMesa); }
+            catch (e) { /* acceso restringido a storage */ }
+            cuentas[numeroMesa] = {
+                items: [],
+                total: 0,
+                mozo_id: null,
+                mozo_nombre: ""
+            };
+        }
+        modoParcial = false;
+        filaTeclado = 0;
+        mesaActual = null;
+        borrarMesaActualGuardada();
+        guardar();
+        actualizarMesas();
+        if (modalComanda) {
+            modalComanda.classList.remove("is-open");
+            modalComanda.setAttribute("aria-hidden", "true");
+        }
+        if (modalOverlay) {
+            modalOverlay.classList.remove("is-open");
+            modalOverlay.setAttribute("aria-hidden", "true");
+        }
+        restaurarFondoComanda();
+        document.body.style.overflow = "";
+        enfocarMesaRapida();
+    }
+    // Estado asociado a la lista exacta de productos, no a la mesa vacia.
+    function firmaTicket(cuenta) {
+        return JSON.stringify((cuenta && cuenta.items || []).filter(function (i) {
+            return Number(i.cantidad || 0) > 0;
+        }).map(function (i) {
+            return [Number(i.producto_id || 0), String(i.codigo || ''),
+                Number(i.cantidad || 0), Number(i.precio || 0),
+                String(i.origen || ''), Number(i.detalle_id || 0)];
+        }));
+    }
+    function estadoVisibleTicket(cuenta) {
+        if (!cuenta || !cuenta.items || !cuenta.items.length) return '';
+        if (cuenta.ticket_firma !== firmaTicket(cuenta)) return '';
+        return cuenta.ticket_estado === 'impreso' || cuenta.ticket_estado === 'pendiente'
+            ? cuenta.ticket_estado : '';
+    }
+    function consultarEstadoTickets() {
+        var url = root.getAttribute('data-print-status-url');
+        if (!url || document.hidden) return;
+        var ids = [];
+        Object.keys(cuentas).forEach(function (mesa) {
+            var c = cuentas[mesa];
+            if (c && c.ticket_estado === 'pendiente' && Number(c.ticket_id) > 0)
+                ids.push(Number(c.ticket_id));
+        });
+        if (!ids.length) return;
+        fetch(url + '?ids=' + ids.slice(0, 100).join(','),
+            {credentials:'same-origin',cache:'no-store'})
+        .then(function (r) { if (!r.ok) throw new Error('Estado no disponible'); return r.json(); })
+        .then(function (data) {
+            if (data.status !== 'ok' || !data.estados) return;
+            var cambiado = false;
+            Object.keys(cuentas).forEach(function (mesa) {
+                var c = cuentas[mesa];
+                // No confirmar una impresión anterior si otro ticket ya fue enviado.
+                if (c && c.ticket_estado === 'pendiente' &&
+                    data.estados[String(c.ticket_id)] === 'impreso') {
+                    c.ticket_estado = 'impreso';
+                    cambiado = true;
+                }
+            });
+            if (cambiado) { guardar(); actualizarMesas(); if (mesaActual) render(); }
+        }).catch(function (e) { console.warn('Consulta ticket:', e.message); });
+    }
+    function actualizarMesas() {
+        botonesMesa.forEach(function (boton) {
+            var numero = String(boton.getAttribute("data-mesa"));
+            var cuenta = cuentas[numero];
+            var items = [];
+            if (cuenta && Array.isArray(cuenta.items)) {
+                items = cuenta.items.filter(function (item) {
+                    return (item && Number(item.cantidad || 0) > 0);
+                });
+            }
+            var ocupada = items.length > 0;
+            var total = 0;
+            items.forEach(function (item) {
+                total += Number(item.precio || 0) * Number(item.cantidad || 0);
+            });
+            var seleccionada = ocupada && modalEstaAbierto() && numero === String(mesaActual || "");
+            boton.classList.toggle("mesa-ocupada", ocupada);
+            boton.classList.toggle("is-ocupada", ocupada);
+            boton.classList.toggle("mesa-seleccionada", seleccionada);
+            boton.classList.toggle("is-actual", seleccionada);
+            var estadoTicket = ocupada ? estadoVisibleTicket(cuenta) : '';
+            boton.classList.toggle('ticket-en-cola', estadoTicket === 'pendiente');
+            boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
+            if (ocupada) {
+                var htmlOcupada = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
+                if (boton.innerHTML !== htmlOcupada) boton.innerHTML = htmlOcupada;
+            }
+            else {
+                var htmlLibre = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
+                if (boton.innerHTML !== htmlLibre) boton.innerHTML = htmlLibre;
+            }
+        });
+    }
+    function agregarProducto(producto) {
+        var cuenta = cuentaActual();
+        if (!cuenta) {
+            return;
+        }
+        var cantidad = parseInt(inputCant.value, 10);
+        if (!cantidad || cantidad < 1) {
+            cantidad = 1;
+        }
+        var existente = cuenta.items.find(function (item) {
+            if (producto.id && item.producto_id) {
+                return (Number(producto.id) === Number(item.producto_id));
+            }
+            return (String(producto.codigo) === String(item.codigo));
+        });
+        if (existente) {
+            existente.cantidad += cantidad;
+            if (existente.seleccionado) {
+                existente.cant_pagar = 1;
+            }
+        }
+        else {
+            cuenta.items.push({
+                producto_id: producto.id,
+                codigo: producto.codigo,
+                nombre: producto.nombre,
+                precio: producto.precio,
+                cantidad: cantidad,
+                seleccionado: false,
+                cant_pagar: 1
+            });
+        }
+        recalcular(cuenta);
+        guardar();
+        actualizarMesas();
+        render();
+        // STERAKFOOD_PASO_2K_CODIGO_A_CANTIDAD_20261123
+        // Tras sumar un producto, reiniciar en Cantidad (1): Enter pasa a Código.
+        // Evita clics cuando el próximo producto lleva varias unidades.
+        inputCant.value = '1';
+        buscador.value = "";
+        cerrarSugerencias();
+        enfocarCantidadInicialMesa();
+    }
+    function buscarProductos(texto) {
+        texto = String(texto || "").trim().toLowerCase();
+        if (!texto) {
+            return [];
+        }
+        var exactos = [];
+        var otros = [];
+        productos.forEach(function (producto) {
+            var codigo = String(producto.codigo).toLowerCase();
+            var nombre = String(producto.nombre).toLowerCase();
+            if (codigo === texto) {
+                // Ante el mismo codigo en web y Salon, elegir el articulo del Salon.
+                if (producto.es_salon) exactos.unshift(producto);
+                else exactos.push(producto);
+                return;
+            }
+            if (codigo.indexOf(texto) === 0) {
+                exactos.push(producto);
+                return;
+            }
+            if (codigo.indexOf(texto) !== -1 || nombre.indexOf(texto) !== -1) {
+                otros.push(producto);
+            }
+        });
+        return exactos.concat(otros).slice(0, 8);
+    }
+    function cerrarSugerencias() {
+        sugerencias = [];
+        sugerenciaActiva = -1;
+        if (listaSugerencias) {
+            listaSugerencias.innerHTML = "";
+            listaSugerencias.classList.remove("is-visible");
+        }
+    }
+    function pintarSugerencias() {
+        if (!listaSugerencias || !sugerencias.length) {
+            cerrarSugerencias();
+            return;
+        }
+        var html = "";
+        sugerencias.forEach(function (producto, index) {
+            var clase = index === sugerenciaActiva ? " is-activa" : "";
+            html += "<li class=\"salon-pos__sugerencia" + clase + "\" data-index=\"" + index + "\">" + "<div class=\"salon-pos__sugerencia-main\">" + "<strong>" + escapar(producto.nombre) + "</strong>" + "<span>C\u00F3d. " + escapar(producto.codigo) + "</span>" + "</div>" + "<b>" + dinero(producto.precio) + "</b>" + "</li>";
+        });
+        listaSugerencias.innerHTML = html;
+        listaSugerencias.classList.add("is-visible");
+    }
+    function resumenSeleccion(cuenta) {
+        var cantidad = 0;
+        var total = 0;
+        if (!cuenta) {
+            return {
+                cantidad: 0,
+                total: 0
+            };
+        }
+        cuenta.items.forEach(function (item) {
+            if (!item.seleccionado) {
+                return;
+            }
+            var cant = Number(item.cant_pagar || 1);
+            if (cant < 1) {
+                cant = 1;
+            }
+            if (cant > item.cantidad) {
+                cant = item.cantidad;
+            }
+            cantidad += cant;
+            total += item.precio * cant;
+        });
+        return {
+            cantidad: cantidad,
+            total: total
+        };
+    }
+    function toggleSeleccion(index) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items[index]) {
+            return;
+        }
+        var item = cuenta.items[index];
+        item.seleccionado = !item.seleccionado;
+        item.cant_pagar = 1;
+        guardar();
+        render();
+    }
+    function cambiarPago(index, diferencia) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items[index]) {
+            return;
+        }
+        var item = cuenta.items[index];
+        if (!item.seleccionado) {
+            return;
+        }
+        var cantidad = Number(item.cant_pagar || 1) + diferencia;
+        if (cantidad < 1) {
+            cantidad = 1;
+        }
+        if (cantidad > item.cantidad) {
+            cantidad = item.cantidad;
+        }
+        item.cant_pagar = cantidad;
+        guardar();
+        render();
+    }
+    function cambiarCantidad(index, diferencia) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items[index]) {
+            return;
+        }
+        var item = cuenta.items[index];
+        item.cantidad += diferencia;
+        if (item.cantidad <= 0) {
+            cuenta.items.splice(index, 1);
+        }
+        else if (item.cant_pagar > item.cantidad) {
+            item.cant_pagar = item.cantidad;
+        }
+        if (filaTeclado >= cuenta.items.length) {
+            filaTeclado = Math.max(0, cuenta.items.length - 1);
+        }
+        recalcular(cuenta);
+        guardar();
+        actualizarMesas();
+        render();
+    }
+    function cambiarModoParcial(activar) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items.length) {
+            return;
+        }
+        modoParcial = Boolean(activar);
+        filaTeclado = 0;
+        limpiarSeleccion(cuenta);
+        if (modoParcial) {
+            cerrarSugerencias();
+            if (document.activeElement && typeof document.activeElement.blur === "function") {
+                document.activeElement.blur();
+            }
+        }
+        else {
+            enfocarCantidad();
+        }
+        guardar();
+        render();
+    }
+    function toggleModoParcial() {
+        cambiarModoParcial(!modoParcial);
+    }
+    function moverFilaTeclado(diferencia) {
+        var cuenta = cuentaActual();
+        if (!modoParcial || !cuenta || !cuenta.items.length) {
+            return;
+        }
+        filaTeclado += diferencia;
+        if (filaTeclado < 0) {
+            filaTeclado = cuenta.items.length - 1;
+        }
+        if (filaTeclado >= cuenta.items.length) {
+            filaTeclado = 0;
+        }
+        render();
+        var fila = listaComanda.querySelector(".salon-pos__fila-pos[data-index=\"" + filaTeclado + "\"]");
+        if (fila && typeof fila.scrollIntoView === "function") {
+            fila.scrollIntoView({
+                block: "nearest"
+            });
+        }
+    }
+    function render() {
+        var cuenta = cuentaActual();
+        if (modalComanda) modalComanda.classList.toggle("sf-modo-parcial", modoParcial);
+        if (!cuenta) {
+            return;
+        }
+        recalcular(cuenta);
+        if (!cuenta.items.length) {
+            listaComanda.innerHTML = "";
+            listaVacia.hidden = false;
+        }
+        else {
+            listaVacia.hidden = true;
+            var html = "";
+            cuenta.items.forEach(function (item, index) {
+                var clase = "";
+                if (item.seleccionado) {
+                    clase += " is-seleccionado";
+                }
+                if (modoParcial && index === filaTeclado) {
+                    clase += " is-teclado";
+                }
+                html += "<div class=\"salon-pos__fila-pos" + clase + "\" data-index=\"" + index + "\">";
+                if (item.origen === 'web') {
+                    html += "<div class=\"salon-pos__fila-cant\" data-no-toggle=\"1\"><strong>" + item.cantidad + "</strong></div>";
+                } else {
+                    html += "<div class=\"salon-pos__fila-cant\" data-no-toggle=\"1\">" + "<button type=\"button\" data-action=\"restar\" data-index=\"" + index + "\">\u2212</button>" + "<strong>" + item.cantidad + "</strong>" + "<button type=\"button\" data-action=\"sumar\" data-index=\"" + index + "\">+</button>" + "</div>";
+                }
+                html += "<div class=\"salon-pos__fila-codigo\">" + escapar(item.codigo) + "</div>";
+                html += "<div class=\"salon-pos__fila-descripcion\">" + "<strong>" + escapar(item.nombre) + "</strong>";
+                if (modoParcial && item.seleccionado) {
+                    html += "<div class=\"salon-pos__pago-inline\" data-no-toggle=\"1\">" + "<span>Cobrar</span>" + "<button type=\"button\" data-action=\"pagar-menos\" data-index=\"" + index + "\">\u2212</button>" + "<strong>" + item.cant_pagar + "</strong>" + "<button type=\"button\" data-action=\"pagar-mas\" data-index=\"" + index + "\">+</button>" + "<small>de " + item.cantidad + "</small>" + "</div>";
+                }
+                if (item.origen === 'web') html += '<small class="salon-pos__origen-web">Pedido web</small>';
+                html += "</div>";
+                html += "<div class=\"salon-pos__fila-unitario\">" + dinero(item.precio) + "</div>";
+                html += "<div class=\"salon-pos__fila-total\">" + dinero(item.precio * item.cantidad) + "</div>";
+                html += "</div>";
+            });
+            listaComanda.innerHTML = html;
+        }
+        var resumen = resumenSeleccion(cuenta);
+        cantidadLineas.textContent = cuenta.items.length === 1 ? "1 producto" : cuenta.items.length + " productos";
+        totalCuenta.textContent = dinero(cuenta.total);
+        if (modoParcial) {
+            resumenAccion.textContent = resumen.cantidad > 0 ? (resumen.cantidad + (resumen.cantidad === 1 ? " unidad seleccionada" : " unidades seleccionadas")) : "F2 salir \u00B7 \u2191\u2193 mover \u00B7 Enter seleccionar \u00B7 +/- cantidad";
+            totalSeleccionado.textContent = resumen.cantidad > 0 ? dinero(resumen.total) : "$0";
+            if (btnParcial) {
+                btnParcial.textContent = "\u2715 Cancelar parcial";
+                btnParcial.classList.add("is-activo");
+            }
+            btnAccion.textContent = resumen.cantidad > 0 ? ("\uD83D\uDCB5 Cobrar selecci\u00F3n \u00B7 " + dinero(resumen.total)) : "\uD83D\uDCB5 Seleccion\u00E1 productos";
+            btnAccion.classList.add("is-parcial");
+            btnAccion.classList.remove("is-completa");
+        }
+        else {
+            resumenAccion.textContent = cuenta.items.length ? ("Mesa " + mesaActual + " \u00B7 " + cuenta.items.length + (cuenta.items.length === 1 ? " producto" : " productos")) : "Mesa sin productos";
+            totalSeleccionado.textContent = cuenta.items.length ? dinero(cuenta.total) : "$0";
+            if (btnParcial) {
+                btnParcial.textContent = "\u2702 Dividir / Pago parcial";
+                btnParcial.classList.remove("is-activo");
+            }
+            btnAccion.textContent = cuenta.items.length ? ("\uD83D\uDCB5 Pagar mesa \u00B7 " + dinero(cuenta.total)) : "\uD83D\uDCB5 Pagar mesa";
+            btnAccion.classList.add("is-completa");
+            btnAccion.classList.remove("is-parcial");
+        }
+        if (btnParcial) {
+            btnParcial.disabled = !cuenta.items.length || enviando;
+        }
+        btnAccion.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
+        btnTicket.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
+        if (btnCancelarMesa) btnCancelarMesa.disabled = enviando || respaldoBloqueado;
+        btnTicket.textContent = modoParcial ? '🖨 Ticket selección' : '🖨 Ticket mesa';
+        guardar();
+        actualizarMesas();
+    }
+    function obtenerCsrf() {
+        var input = document.querySelector("#salon-csrf-form input[name=\"csrfmiddlewaretoken\"]");
+        return input ? input.value : "";
+    }
+    function obtenerItemsTicket(cuenta, soloSeleccionados) {
+        var items = [];
+        cuenta.items.forEach(function (item) {
+            if (soloSeleccionados && !item.seleccionado) {
+                return;
+            }
+            var cantidad = soloSeleccionados ? Number(item.cant_pagar || 1) : Number(item.cantidad);
+            items.push({
+                producto_id: item.producto_id,
+                codigo: item.codigo,
+                nombre: item.nombre,
+                precio: item.precio,
+                cantidad: cantidad,
+                origen: item.origen || '',
+                pedido_id: item.pedido_id || 0,
+                detalle_id: item.detalle_id || 0
+            });
+        });
+        return items;
+    }
+    function enviarTicket(items, tipo) {
+        var url = root.getAttribute("data-print-url");
+        if (!url) {
+            return Promise.reject(new Error("No se encontr\u00F3 la URL de impresi\u00F3n."));
+        }
+        enviando = true;
+        render();
+        return esperarRespaldoAntesDeCobrar().then(function(){return fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrf()
+            },
+            body: JSON.stringify({
+                mesa: mesaActual,
+                mozo: (cuentaActual() && cuentaActual().mozo_nombre) ? cuentaActual().mozo_nombre : "",
+                tipo: tipo,
+                items: items
+            })
+        }).then(function (response) {
+            return response.json().catch(function () {
+                return {};
+            }).then(function (data) {
+                if (!response.ok || data.status !== "ok") {
+                    throw new Error(data.mensaje || "No se pudo enviar el ticket.");
+                }
+                return data;
+            });
+        });}).finally(function () {
+            enviando = false;
+            if (mesaActual) {
+                render();
+            }
+        });
+    }
+    function buscarClienteCuentaCorriente(total) {
+        if (!cuentasCorrientesPOS.length) {
+            return Swal.fire({
+                icon: 'info', title: 'No hay clientes cargados',
+                text: 'Creá primero una persona desde Panel → Cuentas.',
+                confirmButtonColor: 'var(--naranja-sterak)',
+                background: 'var(--card-bg)', color: 'var(--text-color)'
+            }).then(function () { return {isConfirmed: false}; });
+        }
+
+        return Swal.fire({
+            title: 'Cargar a cuenta corriente',
+            html: '<p class="salon-credito__aviso">No se recibe dinero ahora. El consumo se sumará a la deuda o descontará el saldo a favor.</p>' +
+                  '<label class="salon-credito__label" for="salon-credito-buscar">Buscar cliente</label>' +
+                  '<input id="salon-credito-buscar" class="salon-credito__buscador" placeholder="Nombre o teléfono" autocomplete="off">' +
+                  '<label class="salon-credito__label" for="salon-credito-cliente">Seleccioná una persona</label>' +
+                  '<select id="salon-credito-cliente" class="salon-credito__clientes" size="6"></select>' +
+                  '<div class="salon-credito__saldo" id="salon-credito-saldo"></div>' +
+                  '<strong class="salon-credito__importe">Consumo: ' + dinero(total) + '</strong>',
+            showCancelButton: true,
+            confirmButtonText: 'Agregar consumo',
+            cancelButtonText: 'Volver',
+            confirmButtonColor: 'var(--naranja-sterak)',
+            background: 'var(--card-bg)', color: 'var(--text-color)',
+            didOpen: function () {
+                var buscador = document.getElementById('salon-credito-buscar');
+                var selector = document.getElementById('salon-credito-cliente');
+                var saldo = document.getElementById('salon-credito-saldo');
+                function normalizar(texto) {
+                    return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                }
+                function mostrarSaldo() {
+                    var cliente = cuentasCorrientesPOS.find(function (c) { return String(c.id) === selector.value; });
+                    if (!cliente) { saldo.textContent = 'Elegí un cliente de la lista.'; return; }
+                    var actual = Number(cliente.saldo || 0);
+                    var despues = actual - Number(total || 0);
+                    saldo.textContent = 'Saldo actual: ' + dinero(actual) + ' · Después: ' + dinero(despues);
+                }
+                function filtrar() {
+                    var filtro = normalizar(buscador.value.trim());
+                    var previo = selector.value;
+                    selector.textContent = '';
+                    cuentasCorrientesPOS.filter(function (c) {
+                        return normalizar(c.nombre + ' ' + (c.telefono || '')).includes(filtro);
+                    }).slice(0, 100).forEach(function (c) {
+                        var opcion = document.createElement('option');
+                        opcion.value = c.id;
+                        opcion.textContent = c.nombre + (c.telefono ? ' · ' + c.telefono : '');
+                        selector.appendChild(opcion);
+                    });
+                    if ([].some.call(selector.options, function (o) { return o.value === previo; })) {
+                        selector.value = previo;
+                    } else {
+                        selector.selectedIndex = -1;
+                    }
+                    mostrarSaldo();
+                }
+                buscador.addEventListener('input', filtrar);
+                selector.addEventListener('change', mostrarSaldo);
+                filtrar();
+                buscador.focus();
+            },
+            preConfirm: function () {
+                var selector = document.getElementById('salon-credito-cliente');
+                var id = Number(selector && selector.value || 0);
+                var cliente = cuentasCorrientesPOS.find(function (c) { return Number(c.id) === id; });
+                if (!cliente) {
+                    Swal.showValidationMessage('Elegí una persona para registrar el consumo.');
+                    return false;
+                }
+                return {id: cliente.id, nombre: cliente.nombre};
+            }
+        }).then(function (res) {
+            if (!res.isConfirmed) return {isConfirmed: false};
+            return {isConfirmed: true, value: 'cuenta_corriente', cuentaCorrienteId: res.value.id, cuentaCorrienteNombre: res.value.nombre};
+        });
+    }
+
+    function elegirMedioPago(total, titulo, modoFiscal) {
+        var opciones = {
+            efectivo: '\uD83D\uDCB5 Efectivo',
+            mercadopago: '\uD83D\uDCF1 Mercado Pago',
+            debito: '\uD83D\uDCB3 Débito'
+        };
+        if (!modoFiscal && root.getAttribute('data-sf12e-desktop') !== '1') opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
+        return Swal.fire({
+            title: titulo || 'Registrar cobro',
+            html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
+                  '<div style="font-size:1.55rem;font-weight:900;margin-bottom:14px;">' + dinero(total) + '</div>',
+            // Mantener el radio de SweetAlert para conservar los cobros actuales.
+            // CSS aislado evita la franja blanca y dispone opciones en tarjetas 2 x 2.
+            input: 'radio', inputOptions: opciones,
+            customClass: { popup: 'salon-cobro-alert' },
+            inputValidator: function (valor) { return !valor ? 'Elegí el medio de cobro.' : null; },
+            showCancelButton: true,
+            confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar',
+            confirmButtonColor: 'var(--verde-sanmartin, #188659)',
+            background: 'var(--card-bg)', color: 'var(--text-color)'
+        }).then(function (res) {
+            if (!res.isConfirmed || res.value !== 'cuenta_corriente') return res;
+            return buscarClienteCuentaCorriente(total);
+        });
+    }
+
+    function registrarCobroSalon(items, tipoPago, modoFiscal, cuentaCorrienteId) {
+        var cuenta = cuentaActual();
+        if (!cuenta || !items.length) {
+            return Promise.reject(new Error("No hay productos para cobrar."));
+        }
+        var url = root.getAttribute("data-charge-url");
+        if (!url) {
+            return Promise.reject(new Error("Falta configurar la URL de cobro del sal\u00F3n."));
+        }
+        // Cada cobro, no solo la cuenta corriente, conserva el mismo ID en
+        // reintentos: si Render completó el cobro pero se perdió la respuesta,
+        // volver a intentar NO crea una segunda venta.
+        var storageCobro = 'sterak_pos_cobro_pendiente_v1';
+        var firma = JSON.stringify({mesa: mesaActual, tipo_pago: tipoPago,
+            mozo: cuenta.mozo_nombre || '', cliente: cuentaCorrienteId || null, items: items});
+        var opPendiente = null;
+        try {
+            var previa = JSON.parse(localStorage.getItem(storageCobro) || 'null');
+            if (previa && previa.firma === firma && previa.creado > Date.now() - 24*60*60*1000)
+                opPendiente = previa;
+        } catch (error) { /* navegador sin storage */ }
+        if (!opPendiente) {
+            opPendiente = {
+                firma: firma, creado: Date.now(),
+                id: (window.crypto && window.crypto.randomUUID
+                    ? window.crypto.randomUUID().replace(/-/g, '')
+                    : Date.now().toString(36) + Math.random().toString(36).slice(2))
+            };
+            try { localStorage.setItem(storageCobro, JSON.stringify(opPendiente)); }
+            catch (error) { /* no guardar jamás datos fiscales ni claves */ }
+        }
+        // No borrar el identificador de cobro ante un timeout. Render puede
+        // haber confirmado el cobro aunque el navegador no haya recibido el 200.
+        var controladorCobro = window.AbortController ? new AbortController() : null;
+        var temporizadorCobro = controladorCobro ? window.setTimeout(function () {
+            controladorCobro.abort();
+        }, 20000) : null;
+        function confirmarCobroLocal(data) {
+                if (sf12dWeb && Number.isSafeInteger(Number(data.web_shared_version))) {
+                    respaldoVersion = Number(data.web_shared_version);
+                }
+                try {
+                    // Limpiar solamente el cobro que acabamos de completar.
+                    var actual = JSON.parse(localStorage.getItem(storageCobro) || 'null');
+                    if (actual && actual.id === opPendiente.id) localStorage.removeItem(storageCobro);
+                    if (tipoPago === 'cuenta_corriente') localStorage.removeItem('sterak_pos_credito_pendiente');
+                } catch (error) { /* no afecta el cobro */ }
+                if (tipoPago === 'cuenta_corriente') {
+                    var cliente = cuentasCorrientesPOS.find(function (c) {
+                        return Number(c.id) === Number(data.cuenta_corriente_id);
+                    });
+                    if (cliente) cliente.saldo = Number(data.cuenta_saldo || 0);
+                }
+        }
+        function recuperarCobroSinRespuesta(errorOriginal) {
+            var statusUrl = root.getAttribute('data-charge-status-url');
+            if (!statusUrl) throw new Error('No se pudo confirmar el cobro. Consultá Ventas antes de reintentarlo.');
+            return fetch(statusUrl + '?operacion_id=' + encodeURIComponent(opPendiente.id), {
+                credentials: 'same-origin', cache: 'no-store'
+            }).then(function(res) {
+                if (!res.ok) throw new Error('Consulta de estado no disponible.');
+                return res.json();
+            }).then(function(resultado) {
+                if (resultado.status === 'ok' && resultado.confirmado && resultado.cobro) {
+                    confirmarCobroLocal(resultado.cobro);
+                    return resultado.cobro;
+                }
+                throw new Error('Cobro sin confirmación (' + opPendiente.id.slice(0,8) + '). Revisá Ventas antes de reintentarlo; la mesa sigue abierta.');
+            }).catch(function(error) {
+                if (error.message.indexOf('Cobro sin confirmación') === 0) throw error;
+                throw new Error('Sin respuesta de Render. Revisá Ventas antes de reintentar; conservamos el identificador del cobro.');
+            });
+        }
+        enviando = true;
+        render();
+        return esperarRespaldoAntesDeCobrar().then(function () { return fetch(url, {
+            credentials: "same-origin",
+            signal: controladorCobro ? controladorCobro.signal : undefined,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrf()
+            },
+            body: JSON.stringify({
+                mesa: mesaActual,
+                mozo: cuenta.mozo_nombre || "",
+                tipo_pago: tipoPago,
+                cuenta_corriente_id: cuentaCorrienteId || null,
+                operacion_id: opPendiente.id,
+                modo_fiscal: Boolean(modoFiscal),
+                items: items,
+                web_shared_version: sf12dWeb ? respaldoVersion : null
+            })
+        }); }).then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (data) {
+                if (!response.ok || data.status !== "ok") {
+                    var mensaje = data.mensaje || (response.status === 403
+                        ? 'La sesión venció o el formulario no tiene CSRF válido. Volvé a iniciar sesión.'
+                        : 'No se pudo registrar el cobro.');
+                    throw new Error(mensaje);
+                }
+                confirmarCobroLocal(data);
+                return data;
+            });
+        }).catch(function(error) {
+            // Un error HTTP valido (400/403/500) ya tiene mensaje y NO se
+            // reintenta silenciosamente. Solo red/timeout justifica consultar.
+            if (error.name === 'AbortError' || error.name === 'TypeError')
+                return recuperarCobroSinRespuesta(error);
+            throw error;
+        }).finally(function () {
+            if (temporizadorCobro !== null) window.clearTimeout(temporizadorCobro);
+            enviando = false;
+            if (mesaActual)
+                render();
+        });
+    }
+    function mostrarError(error) {
+        Swal.fire({
+            icon: "error",
+            title: "No se pudo completar",
+            text: error.message || "Ocurri\u00F3 un error.",
+            background: "var(--card-bg)",
+            color: "var(--text-color)"
+        });
+    }
+    function preguntarTicketCuenta(datos) {
+        if (!datos || !datos.comprobante_id) return Promise.resolve();
+        return Swal.fire({
+            icon: 'success',
+            title: 'Consumo pasado a cuenta',
+            html: '<div style="margin:6px 0 12px">Se registró la deuda a nombre de <b></b>.</div>' +
+                  '<div style="font-weight:800;margin:10px 0">Consumo: ' + dinero(datos.total || 0) + '</div>' +
+                  '<small>No ingresó dinero a caja. ¿Imprimir comprobante no fiscal?</small>',
+            showCancelButton: true,
+            confirmButtonText: '🖨 Imprimir ticket',
+            cancelButtonText: 'Listo, sin imprimir',
+            confirmButtonColor: 'var(--naranja-sterak)',
+            background: 'var(--card-bg)', color: 'var(--text-color)',
+            didOpen: function (popup) {
+                // Usar textContent para el nombre ingresado, nunca HTML.
+                var nombre = popup.querySelector('b');
+                if (nombre) nombre.textContent = datos.cuenta_corriente_nombre || 'cliente';
+            }
+        }).then(function (res) {
+            if (!res.isConfirmed) return;
+            return fetch('/dashboard/cuentas/comprobante/' + Number(datos.comprobante_id) + '/imprimir/', {
+                method: 'POST', headers: {'X-CSRFToken': obtenerCsrf()}
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se pudo encolar el ticket.');
+                    return Swal.fire({icon:'success',title:'Ticket enviado a caja',text:'La ticketera lo imprimirá cuando esté conectada.',timer:1600,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+                });
+            }).catch(mostrarError);
+        });
+    }
+    var btnComprobanteDigital = document.getElementById('sui-whatsapp-mesa');
+    btnComprobanteDigital?.addEventListener('click', function () {
+        var cuenta = cuentaActual();
+        if (!cuenta || enviando) return;
+        var etiqueta = root.querySelector('[data-mesa="' + mesaActual + '"] .salon-pos__mesa-numero')?.textContent;
+        window.sterakComprobanteAbrir?.(this, {
+            origen: 'mesa', ref: String(mesaActual), etiqueta: etiqueta,
+            mesa: {
+                mozo_nombre: cuenta.mozo_nombre,
+                pagos_digitales: cuenta.pagos_digitales,
+                items: cuenta.items.map(({nombre, precio, cantidad}) => ({nombre, precio, cantidad})),
+            },
+        });
+    });
+    function imprimirMesa() {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items.length || enviando) return Promise.resolve();
+        // En división, un control de caja con SOLAMENTE los renglones y cantidades elegidos.
+        // Nunca marcar el control de la mesa completa como impreso por un ticket parcial.
+        if (modoParcial) {
+            var elegidos = obtenerItemsTicket(cuenta, true);
+            if (!elegidos.length) {
+                return Swal.fire({icon:'info',title:'Elegí productos',
+                    text:'Seleccioná una línea y ajustá la cantidad a cobrar. Luego presioná Ticket.',
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }
+            var firmaParcial = JSON.stringify(elegidos.map(function(it) {
+                return [it.detalle_id, it.producto_id, it.codigo, it.precio, it.cantidad];
+            }));
+            function mandarParcial() {
+                return enviarTicket(elegidos, 'cuenta_parcial').then(function(data) {
+                    if (!data.ticket_id) throw new Error('No se recibió el identificador del ticket. Revisá la cola antes de reenviar.');
+                    cuenta.ultimo_ticket_parcial_firma = firmaParcial;
+                    cuenta.ultimo_ticket_parcial_id = Number(data.ticket_id);
+                    guardar();
+                    return Swal.fire({icon:'success', title:'Control parcial enviado',
+                        text:'Solo se enviaron los productos seleccionados. La mesa sigue abierta y no se cobró nada.',
+                        timer:1900,showConfirmButton:false,
+                        background:'var(--card-bg)',color:'var(--text-color)'});
+                }).catch(mostrarError);
+            }
+            if (cuenta.ultimo_ticket_parcial_firma === firmaParcial) {
+                return Swal.fire({icon:'question',title:'Ya enviaste esta selección',
+                    text:'¿Querés enviar una segunda copia del mismo control parcial?',
+                    showCancelButton:true,confirmButtonText:'Reimprimir',cancelButtonText:'Cancelar',
+                    background:'var(--card-bg)',color:'var(--text-color)'})
+                    .then(function(r){ if (r.isConfirmed) return mandarParcial(); });
+            }
+            return mandarParcial();
+        }
+        var firma = firmaTicket(cuenta);
+        var estado = estadoVisibleTicket(cuenta);
+        if (estado === 'pendiente') {
+            return Swal.fire({icon:'info',title:'Ticket en cola',
+                text:'Ya se envió esta versión de la mesa. No se mandará otra copia.',
+                background:'var(--card-bg)',color:'var(--text-color)'});
+        }
+        function enviar() {
+            return enviarTicket(obtenerItemsTicket(cuenta, false), 'cuenta_mesa')
+            .then(function (data) {
+                if (!data.ticket_id) throw new Error('El servidor no devolvió el número del ticket. Consultá la cola antes de reintentar.');
+                // Si la cuenta cambió durante la petición, no marcar los productos nuevos.
+                if (firmaTicket(cuenta) === firma) {
+                    cuenta.ticket_id = Number(data.ticket_id);
+                    cuenta.ticket_firma = firma;
+                    cuenta.ticket_estado = 'pendiente';
+                    guardar(); actualizarMesas(); render();
+                    consultarEstadoTickets();
+                }
+                return Swal.fire({icon:'success',title:'Ticket en cola',
+                    text:'La mesa cambiará a verde cuando la ticketera confirme la impresión.',
+                    timer:1700,showConfirmButton:false,
+                    background:'var(--card-bg)',color:'var(--text-color)'});
+            }).catch(mostrarError);
+        }
+        if (estado === 'impreso') {
+            return Swal.fire({icon:'question',title:'Este control ya se imprimió',
+                text:'¿Querés enviar otra copia a la impresora de caja?',
+                showCancelButton:true,confirmButtonText:'Sí, reimprimir',cancelButtonText:'Cancelar',
+                background:'var(--card-bg)',color:'var(--text-color)'})
+            .then(function (r) { if (r.isConfirmed) return enviar(); });
+        }
+        return enviar();
+    }
+    // SF_6F12F_R52_ONLINE: parcial aún fuera de alcance en Desktop.
+    function cobrarParcial() {
+        if (root.getAttribute('data-sf12e-desktop') === '1') {
+            return Swal.fire({icon:'info',title:'Pago parcial todavía no habilitado',
+                text:'R5.2 admite únicamente el cobro completo online de una mesa conciliada.',
+                background:'var(--card-bg)',color:'var(--text-color)'});
+        }
+        if (enviando) return;
+        var cuenta = cuentaActual();
+        if (!cuenta)
+            return;
+        var resumen = resumenSeleccion(cuenta);
+        var items = obtenerItemsTicket(cuenta, true);
+        if (!items.length || resumen.cantidad <= 0)
+            return;
+        elegirMedioPago(resumen.total, "Cobro parcial \u00B7 Mesa " + mesaActual, false).then(function (resultado) {
+            if (!resultado.isConfirmed)
+                return;
+            registrarCobroSalon(items, resultado.value, false, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (Number.isFinite(datosCobro.total) && resultado.value !== 'cuenta_corriente') {
+                    cuenta.pagos_digitales = [...(cuenta.pagos_digitales || []),
+                        {monto: datosCobro.total, medio: resultado.value}].slice(-25);
+                }
+                cuenta.items.forEach(function (item) {
+                    if (!item.seleccionado)
+                        return;
+                    var cantidad = Number(item.cant_pagar || 1);
+                    item.cantidad -= cantidad;
+                    item.seleccionado = false;
+                    item.cant_pagar = item.cantidad > 0 ? 1 : 0;
+                });
+                cuenta.items = cuenta.items.filter(function (item) {
+                    return item.cantidad > 0;
+                });
+                recalcular(cuenta);
+                delete cuenta.ultimo_ticket_parcial_firma;
+                delete cuenta.ultimo_ticket_parcial_id;
+                guardar();
+                if (!cuenta.items.length) {
+                    if (resultado.value !== 'cuenta_corriente') Swal.fire({
+                        icon: "success",
+                        title: resultado.value === 'cuenta_corriente' ? 'Consumo a cuenta registrado' : 'Pago registrado',
+                        text: resultado.value === 'cuenta_corriente' ? 'El importe se cargó al cliente. No entró dinero a caja.' : 'La venta ya quedó incluida en el cierre de caja.', 
+                        timer: 1200,
+                        showConfirmButton: false,
+                        background: "var(--card-bg)",
+                        color: "var(--text-color)"
+                    });
+                    liberarMesaActual();
+                    if (resultado.value === 'cuenta_corriente') preguntarTicketCuenta(datosCobro);
+                    return;
+                }
+                filaTeclado = Math.min(filaTeclado, cuenta.items.length - 1);
+                actualizarMesas();
+                render();
+                if (resultado.value === 'cuenta_corriente') {
+                    preguntarTicketCuenta(datosCobro);
+                    return;
+                }
+                Swal.fire({
+                    icon: "success",
+                    title: resultado.value === 'cuenta_corriente' ? 'Consumo parcial a cuenta' : 'Pago parcial registrado',
+                    text: resultado.value === 'cuenta_corriente' ? 'El importe fue agregado a la cuenta del cliente.' : 'Ya suma al cierre de caja.', 
+                    timer: 1100,
+                    showConfirmButton: false,
+                    background: "var(--card-bg)",
+                    color: "var(--text-color)"
+                });
+            }).catch(mostrarError);
+        });
+    }
+    function cobrarMesa(modoFiscal) {
+        if (enviando) return;
+        var cuenta = cuentaActual();
+        modoFiscal = Boolean(modoFiscal);
+        if (!cuenta || !cuenta.items.length)
+            return;
+        if (root.getAttribute('data-sf12e-desktop') === '1'
+                && root.getAttribute('data-r52-cobros-online') !== '1') {
+            return Swal.fire({icon:'info',title:'Cobros online en preparación',
+                text:'R5.2 está instalado para pruebas, pero todavía no se activó el cobro de Neon. No se modificó la mesa.',
+                background:'var(--card-bg)',color:'var(--text-color)'});
+        }
+        var numeroMesa = mesaActual;
+        var items = obtenerItemsTicket(cuenta, false);
+        var titulo = modoFiscal ? "Cierre fiscal · Mesa " + numeroMesa : "Cobrar Mesa " + numeroMesa;
+        elegirMedioPago(cuenta.total, titulo, modoFiscal).then(function (resultado) {
+            if (!resultado.isConfirmed)
+                return;
+            registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (root.getAttribute('data-sf12e-desktop') === '1') {
+                    Swal.fire({icon:'success',title:'Mesa cobrada en Neon',
+                        text:'Venta confirmada en la caja central. No se agrega una segunda venta en SQLite.',
+                        timer:1600,showConfirmButton:false,
+                        background:'var(--card-bg)',color:'var(--text-color)'});
+                    liberarMesaCobradaSinReescribir();
+                    return;
+                }
+                if (resultado.value === 'cuenta_corriente') {
+                    liberarMesaActual();
+                    preguntarTicketCuenta(datosCobro);
+                    return;
+                }
+                Swal.fire({
+                    icon: "success",
+                    title: modoFiscal ? "Cierre fiscal registrado" : (resultado.value === 'cuenta_corriente' ? 'Mesa enviada a cuenta corriente' : 'Mesa cobrada'),
+                    text: modoFiscal ? "La venta quedó marcada para facturación fiscal." : (resultado.value === 'cuenta_corriente' ? 'El importe pasó a la cuenta del cliente; no ingresó dinero a caja.' : 'La venta quedó registrada en el cierre de caja.'),
+                    timer: 1400,
+                    showConfirmButton: false,
+                    background: "var(--card-bg)",
+                    color: "var(--text-color)"
+                });
+                liberarMesaActual();
+            }).catch(mostrarError);
+        });
+    }
+
+    // Emisión MANUAL por *, independiente del medio de cobro.
+    // Con ARCA deshabilitado conserva el borrador de diagnóstico.
+    function cobrarMesaFiscal() {
+        var cuenta = cuentaActual();
+        if (!cuenta || !cuenta.items.length || enviando) return;
+        var items = obtenerItemsTicket(cuenta, false);
+        var firma = JSON.stringify({mesa: mesaActual, items: items});
+        var habilitado = root.getAttribute('data-fiscal-emission-enabled') === '1';
+        Swal.fire({
+            icon: habilitado ? 'warning' : 'info',
+            title: habilitado ? 'Facturación manual A/B/C · Homologación' : 'Preparación fiscal · Sin CAE',
+            html: habilitado
+                ? '<p><b>Solo se permiten CAE de HOMOLOGACIÓN; no son facturas válidas.</b></p>' +
+                  '<p>Confirmá la mesa. Si el emisor es RI, solo se admiten productos íntegramente gravados al 21%.</p>' +
+                  '<p>La mesa NO se cobrará ni cerrará automáticamente. Se enviará a imprimir solo si ARCA autoriza.</p>'
+                : '<p>Se guardará un borrador de la mesa. No se factura ni se imprime.</p>',
+            showCancelButton: true,
+            confirmButtonText: habilitado ? 'Sí, facturar con *' : 'Guardar borrador',
+            cancelButtonText: 'Cancelar',
+            background: 'var(--card-bg)', color: 'var(--text-color)'
+        }).then(function (resultado) {
+            if (!resultado.isConfirmed) return;
+            var clave = 'sanmartin_borrador_fiscal_mesa_' + mesaActual;
+            var op = null;
+            try {
+                var previo = JSON.parse(localStorage.getItem(clave) || 'null');
+                if (previo && previo.firma === firma) op = previo.id;
+            } catch (e) { /* almacenamiento deshabilitado */ }
+            if (!op) {
+                if (window.crypto && window.crypto.randomUUID) op = window.crypto.randomUUID();
+                else op = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                    var n = Math.floor(Math.random() * 16);
+                    return (c === 'x' ? n : (n & 3 | 8)).toString(16);
+                });
+                try { localStorage.setItem(clave, JSON.stringify({firma: firma, id: op})); }
+                catch (e) { /* almacenamiento deshabilitado */ }
+            }
+            var url = root.getAttribute('data-fiscal-draft-url');
+            if (!url) { mostrarError(new Error('Falta la URL de borradores fiscales.')); return; }
+            enviando = true;
+            render();
+            fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+                body: JSON.stringify({operacion_id:op, mesa:mesaActual,
+                    mozo:cuenta.mozo_nombre || '', items:items})
+            }).then(function(resp) {
+                return resp.json().then(function(data) {
+                    if (!resp.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se guardó el borrador.');
+                    return data;
+                });
+            }).then(function(data) {
+                if (!habilitado) return Swal.fire({icon:'info',title:'Borrador #' + data.borrador_id,
+                    text:'NO es factura: no tiene CAE. La mesa permanece abierta.',
+                    confirmButtonText:'Entendido', background:'var(--card-bg)',color:'var(--text-color)'});
+                var emitirUrl = root.getAttribute('data-fiscal-emit-url');
+                if (!emitirUrl) throw new Error('Falta la URL de emisión fiscal.');
+                if (!window.SterakFiscal5J) throw new Error('Falta el selector de receptor fiscal.');
+                return window.SterakFiscal5J.pedirReceptor().then(function(receptor) {
+                    if (!receptor) return;
+                    return fetch(emitirUrl, {method:'POST',
+                        headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
+                        body:JSON.stringify(Object.assign({borrador_id:data.borrador_id,
+                            confirmacion:'FACTURAR_CON_ASTERISCO'}, receptor))
+                    });
+                }).then(function(r){
+                    if (!r) return {status:'cancelado'};
+                    return r.json().then(function(d){
+                    if(!r.ok || d.status!=='ok') throw new Error(d.mensaje || 'ARCA no autorizó la factura. Consultá historial fiscal.');
+                    return d;
+                });}).then(function(d){
+                    if (d.status==='cancelado') return;
+                    return Swal.fire({icon:'success', title:'Factura '+d.tipo+' · '+d.numero,
+                        text:'CAE de HOMOLOGACIÓN: '+d.cae+' · No tiene valor fiscal. La ticketera la imprimirá si está conectada. La mesa sigue abierta.',
+                        confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+                });
+            }).catch(mostrarError).finally(function() {enviando = false; render();});
+        });
+    }
+    botonesMesa.forEach(function (boton) {
+        boton.addEventListener("click", function () {
+            seleccionarMesa(boton.getAttribute("data-mesa"));
+        });
+    });
+    // STERAKFOOD_PASO_2F_FOCO_Y_NAV_20261121
+    // Paso 2J: Enter desde la grilla lleva siempre a Mesa rápida.
+    // Captura desde window: la pulsación no se pierde si una tarjeta tenía foco.
+    window.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" || event.repeat || event.isComposing ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            modalEstaAbierto() || enviando ||
+            (window.Swal && typeof Swal.isVisible === "function" && Swal.isVisible())) return;
+
+        // Nunca desviar el teclado desde otras ventanas de trabajo abiertas.
+        if (document.body.classList.contains('salon-tools-modal-open')) return;
+        if (document.querySelector('[data-salon-tool-dialog][aria-hidden="false"]:not([hidden]), ' +
+            '#pl-dialog[aria-hidden="false"]:not([hidden]), ' +
+            '#salon-cuentas-dialog[aria-hidden="false"]:not([hidden])')) return;
+
+        var objetivo = event.target && event.target.nodeType === 1
+            ? event.target : document.activeElement;
+        if (objetivo === inputMesaRapida) return; // Su propio Enter abre la mesa.
+        if (objetivo && objetivo.closest) {
+            if (objetivo.closest('input,textarea,select,[contenteditable="true"], ' +
+                    '[role="textbox"],[role="combobox"],[role="dialog"]')) return;
+            // Un botón administrativo debe mantener su comportamiento normal.
+            if (objetivo.closest('button,a,summary,[role="button"]') &&
+                    !objetivo.closest('.salon-pos__mesa')) return;
+        }
+        if (!inputMesaRapida || !inputMesaRapida.isConnected) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        enfocarMesaRapida();
+    }, true);
+    if (inputMesaRapida) {
+        inputMesaRapida.addEventListener("keydown", function (event) {
+            if (event.key !== "Enter") {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            // Enter sin número solo deja Mesa rápida preparada para escribir.
+            if (!String(inputMesaRapida.value || "").trim()) {
+                inputMesaRapida.focus();
+                return;
+            }
+            seleccionarMesa(inputMesaRapida.value);
+        });
+    }
+    // v160: navegación del teclado sólo dentro de la comanda.
+    // En Mozo, Arriba/Abajo siguen eligiendo mozos normalmente.
+    if (selectorMozoMesa) {
+        selectorMozoMesa.addEventListener('keydown', function (event) {
+            if (!modalEstaAbierto() || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === 'ArrowRight' || event.key === 'Enter') {
+                event.preventDefault(); event.stopPropagation();
+                window.requestAnimationFrame(enfocarCantidadInicialMesa);
+            }
+        });
+    }
+    if (inputCant) {
+        // v156: los comandos se introducen en CANTIDAD, nunca en Código.
+        inputCant.addEventListener("keydown", function (event) {
+            if (!modalEstaAbierto() || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                event.preventDefault(); event.stopPropagation();
+                if (buscador) { buscador.focus({preventScroll:true}); buscador.select(); }
+                return;
+            }
+            if (event.key === 'ArrowUp' ||
+                (event.key === 'ArrowLeft' && inputCant.selectionStart === 0)) {
+                event.preventDefault(); event.stopPropagation();
+                if (selectorMozoMesa) selectorMozoMesa.focus({preventScroll:true});
+                return;
+            }
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            event.stopPropagation();
+            var valor = String(inputCant.value || "").trim();
+            if (valor === ".." || valor === "/" || valor === "//" ||
+                valor === "*" || valor === "**") {
+                inputCant.value = "1";
+                cerrarSugerencias();
+                if (valor === "..") imprimirMesa();
+                else if (valor === "/" || valor === "//") cobrarMesa(false);
+                else cobrarMesaFiscal(); // Solo borrador fiscal, sin CAE.
+                return;
+            }
+            // Para cantidades válidas: Enter pasa al campo Código.
+            var cantidad = Number(valor);
+            inputCant.value = /^\d+$/.test(valor) && Number.isSafeInteger(cantidad) &&
+                cantidad > 0 ? String(cantidad) : "1";
+            if (buscador) {
+                buscador.focus();
+                buscador.select();
+            }
+        });
+        // Si se pegó un atajo y luego se abandona el campo, no debe convertirse
+        // silenciosamente en una cantidad al agregar un producto.
+        inputCant.addEventListener("blur", function () {
+            var valor = String(inputCant.value || "").trim();
+            var numero = Number(valor);
+            if (!/^\d+$/.test(valor) || !Number.isSafeInteger(numero) || numero < 1) {
+                inputCant.value = "1";
+            }
+        });
+    }
+    if (buscador) {
+        buscador.addEventListener("input", function () {
+            sugerencias = buscarProductos(buscador.value);
+            sugerenciaActiva = sugerencias.length ? 0 : -1;
+            pintarSugerencias();
+        });
+        buscador.addEventListener("keydown", function (event) {
+            // Flecha izquierda vuelve a Cantidad solo al inicio del texto;
+            // Arriba vuelve si no hay sugerencias abiertas que recorrer.
+            if (!event.altKey && !event.ctrlKey && !event.metaKey &&
+                (event.key === 'ArrowLeft' && buscador.selectionStart === 0 && buscador.selectionEnd === 0 ||
+                 event.key === 'ArrowUp' && !(sugerencias.length && listaSugerencias && listaSugerencias.classList.contains('is-visible')))) {
+                event.preventDefault(); event.stopPropagation(); enfocarCantidad(); return;
+            }
+            if (event.key === "ArrowDown" && sugerencias.length) {
+                event.preventDefault();
+                event.stopPropagation();
+                sugerenciaActiva++;
+                if (sugerenciaActiva >= sugerencias.length) {
+                    sugerenciaActiva = 0;
+                }
+                pintarSugerencias();
+                return;
+            }
+            if (event.key === "ArrowUp" && sugerencias.length) {
+                event.preventDefault();
+                event.stopPropagation();
+                sugerenciaActiva--;
+                if (sugerenciaActiva < 0) {
+                    sugerenciaActiva = sugerencias.length - 1;
+                }
+                pintarSugerencias();
+                return;
+            }
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                // Primer Esc: cerrar la lista; segundo Esc: volver a las mesas.
+                if (listaSugerencias && listaSugerencias.classList.contains("is-visible")) {
+                    cerrarSugerencias();
+                } else if (modoParcial) {
+                    cambiarModoParcial(false);
+                } else {
+                    cerrarComanda();
+                }
+                return;
+            }
+            if (event.key !== "Enter") {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            var valor = String(buscador.value || "").trim();
+            // Código del producto queda dedicado exclusivamente al catálogo.
+            // Resolver la busqueda usando el texto ACTUAL, no una lista vieja
+            // o una segunda capa de listeners (v124).
+            var resultados = buscarProductos(valor);
+            if (resultados.length) {
+                var index = sugerenciaActiva >= 0 && sugerenciaActiva < resultados.length
+                    ? sugerenciaActiva : 0;
+                agregarProducto(resultados[index]);
+            } else if (valor) {
+                sugerencias = [];
+                sugerenciaActiva = -1;
+                cerrarSugerencias();
+            }
+        });
+    }
+    if (listaSugerencias) {
+        listaSugerencias.addEventListener("click", function (event) {
+            var item = event.target.closest(".salon-pos__sugerencia");
+            if (!item) {
+                return;
+            }
+            var index = Number(item.getAttribute("data-index"));
+            if (sugerencias[index]) {
+                agregarProducto(sugerencias[index]);
+            }
+        });
+    }
+    if (listaComanda) {
+        listaComanda.addEventListener("click", function (event) {
+            var boton = event.target.closest("[data-action]");
+            if (boton) {
+                event.stopPropagation();
+                var index = Number(boton.getAttribute("data-index"));
+                var accion = boton.getAttribute("data-action");
+                if (accion === "sumar") {
+                    cambiarCantidad(index, 1);
+                }
+                if (accion === "restar") {
+                    cambiarCantidad(index, -1);
+                }
+                if (accion === "pagar-mas") {
+                    cambiarPago(index, 1);
+                }
+                if (accion === "pagar-menos") {
+                    cambiarPago(index, -1);
+                }
+                return;
+            }
+            if (event.target.closest("[data-no-toggle=\"1\"]")) {
+                return;
+            }
+            var fila = event.target.closest(".salon-pos__fila-pos");
+            if (fila && modoParcial) {
+                filaTeclado = Number(fila.getAttribute("data-index"));
+                toggleSeleccion(filaTeclado);
+            }
+        });
+    }
+    if (selectorMozoMesa) {
+        selectorMozoMesa.addEventListener("change", function () {
+            var cuenta = cuentaActual();
+            if (!cuenta || selectorMozoMesa.value === '__mozo_libre__') return;
+            asignarMozoCuenta(cuenta, selectorMozoMesa.value);
+            // Volver a cantidad al cambiar el mozo de esta mesa.
+            window.requestAnimationFrame(enfocarCantidadInicialMesa);
+        });
+    }
+    function resumenPendienteMesasLocal() {
+        var abiertas = 0, importe = 0, detalle = [];
+        Object.keys(cuentas).forEach(function(mesa) {
+            var c = normalizarCuenta(mesa);
+            var valor = c.items.reduce(function(acc, it) {
+                return acc + Number(it.cantidad || 0) * Number(it.precio || 0);
+            }, 0);
+            if (c.items.length && valor > 0) {
+                abiertas++; importe += valor;
+                detalle.push({mesa:mesa, total:valor});
+            }
+        });
+        detalle.sort(function(a,b){return Number(a.mesa)-Number(b.mesa);});
+        return {mesas:abiertas, importe:importe, detalle:detalle};
+    }
+    function verResumenVentas() {
+        var local = resumenPendienteMesasLocal();
+        var html = '<div class="salon-ventas-resumen">' +
+            '<div class="salon-ventas-cifras">' +
+            '<div><small>Total registrado hoy · Render</small><strong id="sm-venta-total">Cargando...</strong></div>' +
+            '<div><small>Ventas de salón · hoy</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
+            '<div><small>Facturado fiscal (CAE)</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
+            '<div><small>Sin conciliar</small><strong id="sm-venta-sinfactura">Por venta</strong></div>' +
+            '<div><small>Mesas abiertas · este navegador</small><strong>' + local.mesas + ' · ' + dinero(local.importe) + '</strong></div>' +
+            '</div><h4 class="salon-ventas-subtitulo">Mesas por cerrar (esta PC)</h4>' +
+            '<div class="salon-ventas-mesas">' + (local.detalle.length ? local.detalle.map(function(it){
+                return '<span>Mesa ' + escapar(it.mesa) + ' · <b>' + dinero(it.total) + '</b></span>';
+            }).join('') : '<span>No hay mesas pendientes guardadas aquí.</span>') + '</div>' +
+            '<p id="sm-venta-nota" class="salon-ventas-nota">Los datos de las ventas se consultan a Render. Las mesas abiertas se leen de este navegador; todavía no están centralizadas.</p>' +
+            '<div class="salon-ventas-acciones">' +
+            '<button type="button" id="sm-refrescar-ventas" class="salon-pos__atajo">↻ Actualizar</button>' +
+            '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro" title="Apartar ventas finalizadas del historial visible; NO elimina documentos ni cuentas de deudores">🧹 Reiniciar historial</button></div>' +
+            '<small class="salon-ventas-advertencia">Se reinician los totales visibles y se ocultan ventas finalizadas anteriores. Los comprobantes y las cuentas de deudores quedan intactos. Esta opción no borra facturas fiscales.</small></div>';
+        Swal.fire({title:'📊 Ventas y mesas',html:html,width:'660px',
+            confirmButtonText:'Volver al salón',
+            background:'var(--card-bg)', color:'var(--text-color)',
+            didOpen:function(){
+                function cargar(){
+                    var url = root.getAttribute('data-sales-url');
+                    fetch(url, {credentials:'same-origin',cache:'no-store'})
+                    .then(function(r){return r.json().then(function(d){if(!r.ok||d.status!=='ok')throw new Error(d.mensaje||'No se pudieron leer las ventas');return d;});})
+                    .then(function(d){
+                        var t=document.getElementById('sm-venta-total');
+                        var s=document.getElementById('sm-venta-salon');
+                        var n=document.getElementById('sm-venta-sinfactura');
+                        if(t)t.textContent=dinero(d.total_registrado);
+                        if(s)s.textContent=dinero(d.total_salon);
+                        var f=document.getElementById('sm-venta-fiscal');
+                        if(f)f.textContent=dinero(d.total_facturado_fiscal || 0) + ' (' + (d.cantidad_facturas_fiscales || 0) + ')';
+                        if(n)n.textContent='Pendiente de vincular';
+                        var note=document.getElementById('sm-venta-nota');
+                        if(note)note.textContent='Solo pedidos finalizados hoy ('+d.fecha+'), sin tickets temporales. No equivalen necesariamente a cobros conciliados. No se almacena CAE: no es posible separar facturado/no facturado con certeza. Mesas abiertas: únicamente este navegador.';
+                    }).catch(function(err){
+                        var note=document.getElementById('sm-venta-nota');
+                        if(note)note.textContent='No se pudieron leer las ventas de Render: '+err.message+' · Mesas abiertas: solo este navegador.';
+                    });
+                }
+                var btn=document.getElementById('sm-refrescar-ventas');
+                if(btn)btn.addEventListener('click',cargar);
+                var limpiar=document.getElementById('sm-reiniciar-ventas');
+                if(limpiar)limpiar.addEventListener('click', function(){
+                    window.smReiniciarHistorialVentas(root.getAttribute('data-reset-sales-url'),function(){
+                        verResumenVentas();
+                    },limpiar);
+                });
+                cargar();
+            }
+        });
+    }
+    // SF_6F12F_R42_TICKET: historial compacto, ticket real bajo demanda; solo lectura.
+    function abrirHistorialFlotanteR41() {
+        var url = root.getAttribute('data-shared-history-url');
+        var ticketUrlPlantilla = root.getAttribute('data-shared-history-ticket-url');
+        if (!url || !ticketUrlPlantilla) {
+            Swal.fire({icon:'warning', title:'Historial no disponible',
+                text:'Falta publicar la API de historial y tickets R4.2.',
+                background:'var(--card-bg)', color:'var(--text-color)'});
+            return;
+        }
+        var ventas = [], medioActivo = 'todos', mozoActivo = 'todos', solicitud = 0;
+        var ticketPanel = null, cerrandoTicket = null, ticketSolicitud = 0;
+        var medios = [
+            {id:'todos', nombre:'Todos'}, {id:'efectivo', nombre:'Efectivo'},
+            {id:'debito', nombre:'Débito'}, {id:'mercadopago', nombre:'Mercado Pago'},
+            {id:'cuenta_corriente', nombre:'A cuenta'}
+        ];
+        function medioNombre(id) {
+            var medio = medios.find(function(m){return m.id === id;});
+            return medio ? medio.nombre : String(id || '');
+        }
+        function cerrarTicket() {
+            ticketSolicitud++;
+            if (ticketPanel && ticketPanel.parentNode) ticketPanel.parentNode.removeChild(ticketPanel);
+            ticketPanel = null;
+            if (cerrandoTicket) document.removeEventListener('keydown', cerrandoTicket);
+            cerrandoTicket = null;
+        }
+        function abrirTicket(id) {
+            var idNumero = Number(id);
+            if (!Number.isSafeInteger(idNumero) || idNumero < 1) return;
+            cerrarTicket();
+            var actual = ++ticketSolicitud;
+            var panel = document.createElement('div');
+            panel.className = 'sf12f-r42-overlay';
+            panel.innerHTML = '<section class="sf12f-r42-ticket" role="dialog" aria-modal="true" aria-label="Detalle del ticket">' +
+                '<header class="sf12f-r42-tickethead"><div><span class="sf12f-r42-eyebrow">DETALLE DE VENTA</span>' +
+                '<h3>Ticket #' + idNumero + '</h3></div>' +
+                '<button type="button" class="sf12f-r42-close" aria-label="Cerrar ticket">×</button></header>' +
+                '<div class="sf12f-r42-ticketbody" role="status">Consultando los productos guardados en Neon...</div>' +
+                '<footer class="sf12f-r42-footer"><span>Consulta de solo lectura</span>' +
+                '<button type="button" class="sf12f-r42-back">Volver al historial</button></footer></section>';
+            document.body.appendChild(panel);
+            ticketPanel = panel;
+            cerrandoTicket = function(evento) { if (evento.key === 'Escape') {evento.stopPropagation(); cerrarTicket();} };
+            document.addEventListener('keydown', cerrandoTicket);
+            panel.addEventListener('click', function(evento) {
+                if (evento.target === panel || evento.target.closest('.sf12f-r42-close, .sf12f-r42-back')) cerrarTicket();
+            });
+            var closeButton = panel.querySelector('.sf12f-r42-close');
+            if (closeButton) closeButton.focus();
+            var detalleURL = ticketUrlPlantilla.replace(/\/0\/$/, '/' + idNumero + '/');
+            if (detalleURL === ticketUrlPlantilla) {
+                panel.querySelector('.sf12f-r42-ticketbody').textContent = 'Dirección del ticket no configurada.';
+                return;
+            }
+            fetch(detalleURL, {credentials:'same-origin', cache:'no-store'})
+            .then(function(resp) {
+                return resp.json().catch(function(){return {};}).then(function(data){
+                    if (!resp.ok || data.status !== 'ok' || !data.ticket) throw new Error(data.mensaje || 'No se pudo consultar el ticket');
+                    return data.ticket;
+                });
+            }).then(function(ticket) {
+                if (actual !== ticketSolicitud || ticketPanel !== panel) return;
+                var cuerpo = panel.querySelector('.sf12f-r42-ticketbody');
+                var filas = Array.isArray(ticket.items) ? ticket.items : [];
+                var filaHTML = filas.map(function(item) {
+                    var opciones = Array.isArray(item.opciones) && item.opciones.length ?
+                        '<small>' + item.opciones.map(escapar).join(' · ') + '</small>' : '';
+                    return '<tr><td>' + escapar(item.cantidad) + '</td><td><strong>' + escapar(item.producto) +
+                        '</strong>' + opciones + '</td><td>' + dinero(item.precio_unitario) +
+                        '</td><td>' + dinero(item.subtotal) + '</td></tr>';
+                }).join('');
+                cuerpo.innerHTML = '<div class="sf12f-r42-meta">' +
+                    '<div><span>Mesa</span><strong>' + escapar(ticket.mesa || '-') + '</strong></div>' +
+                    '<div><span>Mozo</span><strong>' + escapar(ticket.mozo || 'Sin asignar') + '</strong></div>' +
+                    '<div><span>Fecha y hora</span><strong>' + escapar(ticket.fecha || '-') + '</strong></div>' +
+                    '<div><span>Medio</span><strong>' + escapar(medioNombre(ticket.medio)) + '</strong></div>' +
+                    '</div><div class="sf12f-r42-state">Estado: <strong>' + escapar(ticket.estado || '') + '</strong></div>' +
+                    (filas.length ? '<div class="sf12f-r42-items"><table><thead><tr><th>Cant.</th><th>Producto</th><th>Unitario</th><th>Subtotal</th></tr></thead><tbody>' +
+                        filaHTML + '</tbody></table></div>' :
+                        '<p class="sf12f-r42-noitems">Detalle de productos no disponible para esta operación.</p>') +
+                    '<div class="sf12f-r42-total"><span>TOTAL DEL TICKET</span><strong>' + dinero(ticket.total) + '</strong></div>' +
+                    (ticket.nota_nombre ? '<p class="sf12f-r42-note">' + escapar(ticket.nota_nombre) + '</p>' : '');
+            }).catch(function(err) {
+                if (actual !== ticketSolicitud || ticketPanel !== panel) return;
+                panel.querySelector('.sf12f-r42-ticketbody').textContent = 'No se pudo obtener el ticket: ' + err.message;
+            });
+        }
+        Swal.fire({
+            title:'Historial de cobros',
+            html:'<div class="sf12f-r42">' +
+                '<p class="sf12f-r42-intro">Ventas de salón confirmadas en Neon · últimas 60 operaciones no archivadas.</p>' +
+                '<div class="sf12f-r42-controls">' +
+                '<div class="sf12f-r41-filtro"><span>MEDIO DE PAGO</span><div id="sf12f-r41-medios" class="sf12f-r41-chips"></div></div>' +
+                '<div class="sf12f-r41-filtro"><span>MOZO</span><div id="sf12f-r41-mozos" class="sf12f-r41-chips"></div></div>' +
+                '<div class="sui-actions"><label class="sui-field">Fecha<input type="date" id="sui-hist-fecha"></label>' +
+                '<label class="sui-field">Facturación<select id="sui-hist-fiscal"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="pendiente">Pendiente</option><option value="incierto">En revisión</option><option value="rechazada">Rechazada</option><option value="sin_factura">Sin factura registrada</option></select></label>' +
+                '<button type="button" class="sui-button" id="sui-hist-hoy">Operaciones de hoy</button></div>' +
+                '</div><div class="sf12f-r41-barra"><span id="sf12f-r41-resumen">Consultando Neon...</span>' +
+                '<button type="button" id="sf12f-r41-actualizar">↻ Actualizar</button>' +
+                '<a class="sf-r16-corte" target="_blank" rel="noopener noreferrer" href="' + escapar(root.getAttribute('data-weekly-history-url') || '#') + '">Limpiar semana</a></div>' +
+                '<div id="sf12f-r41-tabla" class="sf12f-r41-tabla" role="region" aria-label="Resultados filtrados">Cargando...</div>' +
+                '<p id="sf12f-r41-estado" class="sf12f-r41-estado" role="status"></p></div>',
+            width:'920px',
+            confirmButtonText:'Cerrar',
+            confirmButtonColor:'var(--naranja-sterak, #ff7500)',
+            background:'var(--card-bg)', color:'var(--text-color)',
+            customClass:{popup:'sf12f-r41-popup sf12f-r42-popup'},
+            willClose: cerrarTicket,
+            didOpen:function() {
+                var pane = Swal.getHtmlContainer();
+                if (!pane) return;
+                var filtrosMedio = pane.querySelector('#sf12f-r41-medios');
+                var filtrosMozo = pane.querySelector('#sf12f-r41-mozos');
+                var resultado = pane.querySelector('#sf12f-r41-tabla');
+                var resumen = pane.querySelector('#sf12f-r41-resumen');
+                var estado = pane.querySelector('#sf12f-r41-estado');
+                var actualizar = pane.querySelector('#sf12f-r41-actualizar');
+                var fecha = pane.querySelector('#sui-hist-fecha');
+                var fiscal = pane.querySelector('#sui-hist-fiscal');
+                var hoy = pane.querySelector('#sui-hist-hoy');
+                var fechaHoy = '';
+                var estadosFiscales = {autorizada:'Autorizada',pendiente:'Pendiente',incierto:'En revisión',
+                    rechazada:'Rechazada',sin_factura:'Sin factura registrada'};
+                function boton(tipo, id, titulo, activo) {
+                    return '<button type="button" data-sf12f-filtro="' + tipo + '" data-sf12f-valor="' +
+                        escapar(id) + '" aria-pressed="' + (activo ? 'true' : 'false') + '"' +
+                        ' class="' + (activo ? 'is-active' : '') + '">' + escapar(titulo) + '</button>';
+                }
+                function dibujarFiltros() {
+                    filtrosMedio.innerHTML = medios.map(function(item){
+                        return boton('medio', item.id, item.nombre, medioActivo === item.id);
+                    }).join('');
+                    var mozos = [];
+                    ventas.forEach(function(venta){
+                        var nombre = String(venta.mozo || '').trim();
+                        if (nombre && mozos.indexOf(nombre) < 0) mozos.push(nombre);
+                    });
+                    mozos.sort(function(a,b){return a.localeCompare(b, 'es');});
+                    if (mozoActivo !== 'todos' && mozos.indexOf(mozoActivo) < 0) mozoActivo = 'todos';
+                    filtrosMozo.innerHTML = boton('mozo', 'todos', 'Todos', mozoActivo === 'todos') +
+                        mozos.map(function(nombre){return boton('mozo', nombre, nombre, mozoActivo === nombre);}).join('') +
+                        (!mozos.length ? '<span class="sf12f-r41-vacio">Sin mozos registrados</span>' : '');
+                }
+                function dibujarVentas() {
+                    var posicion = resultado.scrollTop;
+                    var visibles = ventas.filter(function(venta){
+                        return (medioActivo === 'todos' || venta.medio === medioActivo) &&
+                            (mozoActivo === 'todos' || String(venta.mozo || '').trim() === mozoActivo) &&
+                            (!fecha.value || (venta.fecha_iso || String(venta.fecha || '').slice(0,10).split('/').reverse().join('-')) === fecha.value) &&
+                            (!fiscal.value || venta.estado_fiscal === fiscal.value);
+                    });
+                    var cobrado = 0, fiado = 0;
+                    visibles.forEach(function(venta){
+                        var importe = Number(venta.total);
+                        if (!Number.isFinite(importe)) return;
+                        if (venta.medio === 'cuenta_corriente') fiado += importe;
+                        else cobrado += importe;
+                    });
+                    resumen.textContent = visibles.length + ' operación' + (visibles.length === 1 ? '' : 'es') +
+                        ' · Cobrado ' + dinero(cobrado) + (fiado ? ' · A cuenta ' + dinero(fiado) : '');
+                    if (!visibles.length) {
+                        resultado.textContent = 'No hay cobros que coincidan con los filtros seleccionados.';
+                        return;
+                    }
+                    resultado.innerHTML = '<table><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Medio</th><th>Facturación</th><th>Importe</th><th></th></tr></thead><tbody>' +
+                        visibles.map(function(venta){
+                            var id = Number(venta.id);
+                            if (!Number.isSafeInteger(id) || id < 1) return '';
+                            return '<tr class="sf12f-r42-venta" tabindex="0" role="button" data-sf12f-ticket="' + id + '"' +
+                                ' aria-label="Ver ticket de la mesa ' + escapar(venta.mesa || '') + '">' +
+                                '<td>' + escapar(venta.fecha || '') + '</td><td><b>' + escapar(venta.mesa || '') + '</b></td>' +
+                                '<td>' + escapar(venta.mozo || 'Sin asignar') + '</td><td><span class="sf12f-r42-medio">' +
+                                escapar(medioNombre(venta.medio)) + '</span></td><td>' +
+                                escapar(estadosFiscales[venta.estado_fiscal] || 'Sin datos centrales') + '</td><td class="sf12f-r42-importe">' +
+                                dinero(venta.total) + '</td><td class="sf12f-r42-indicador">Ver ›</td></tr>';
+                        }).join('') + '</tbody></table>';
+                    resultado.scrollTop = posicion;
+                }
+                function filtrar(evento) {
+                    var elegido = evento.target.closest('button[data-sf12f-filtro]');
+                    if (!elegido || !pane.contains(elegido)) return;
+                    var tipo = elegido.getAttribute('data-sf12f-filtro');
+                    var valor = elegido.getAttribute('data-sf12f-valor');
+                    if (tipo === 'medio') medioActivo = valor;
+                    if (tipo === 'mozo') mozoActivo = valor;
+                    dibujarFiltros(); dibujarVentas();
+                }
+                fecha.addEventListener('change', dibujarVentas);
+                fiscal.addEventListener('change', dibujarVentas);
+                hoy.addEventListener('click', function(){fecha.value = fechaHoy; dibujarVentas();});
+                filtrosMedio.addEventListener('click', filtrar);
+                filtrosMozo.addEventListener('click', filtrar);
+                resultado.addEventListener('click', function(evento){
+                    var fila = evento.target.closest('[data-sf12f-ticket]');
+                    if (fila && resultado.contains(fila)) abrirTicket(fila.getAttribute('data-sf12f-ticket'));
+                });
+                resultado.addEventListener('keydown', function(evento){
+                    if (evento.key !== 'Enter' && evento.key !== ' ') return;
+                    var fila = evento.target.closest('[data-sf12f-ticket]');
+                    if (fila && resultado.contains(fila)) { evento.preventDefault(); abrirTicket(fila.getAttribute('data-sf12f-ticket')); }
+                });
+                function cargar() {
+                    var consulta = ++solicitud;
+                    actualizar.disabled = true;
+                    estado.textContent = 'Actualizando historial central...';
+                    fetch(url, {credentials:'same-origin', cache:'no-store'})
+                    .then(function(resp){
+                        return resp.json().catch(function(){return {};}).then(function(data){
+                            if (!resp.ok || data.status !== 'ok' || !Array.isArray(data.ventas))
+                                throw new Error(data.mensaje || 'No se pudo consultar Neon');
+                            return data;
+                        });
+                    }).then(function(data){
+                        if (consulta !== solicitud || !document.body.contains(pane)) return;
+                        ventas = data.ventas.filter(function(v){return v && typeof v === 'object';});
+                        fechaHoy = data.fecha_hoy || '';
+                        hoy.disabled = !fechaHoy;
+                        fiscal.disabled = !ventas.some(function(v){return Boolean(v.estado_fiscal);});
+                        dibujarFiltros(); dibujarVentas();
+                        estado.textContent = 'Hacé clic en una venta para ver sus productos · Solo lectura';
+                    }).catch(function(error){
+                        if (consulta !== solicitud || !document.body.contains(pane)) return;
+                        if (!ventas.length) { resultado.textContent = 'Historial no disponible; no se modificaron ventas.'; resumen.textContent = 'Sin conexión con Neon'; }
+                        estado.textContent = 'No se pudo actualizar: ' + error.message;
+                    }).finally(function(){if (consulta === solicitud) actualizar.disabled = false;});
+                }
+                actualizar.addEventListener('click', cargar);
+                dibujarFiltros(); cargar();
+            }
+        });
+    }
+    var btnHistorialR41 = document.getElementById('sf12f-ver-historial');
+    if (btnHistorialR41) btnHistorialR41.addEventListener('click', abrirHistorialFlotanteR41);
+
+    var btnVentas=document.getElementById('salon-ver-ventas');
+    if(btnVentas)btnVentas.addEventListener('click',verResumenVentas);
+    if (btnParcial) {
+        btnParcial.addEventListener("click", toggleModoParcial);
+    }
+    if (btnAccion) {
+        btnAccion.addEventListener("click", function () {
+            if (modoParcial) {
+                cobrarParcial();
+            }
+            else {
+                cobrarMesa(false);
+            }
+        });
+    }
+    if (btnTicket) {
+        btnTicket.addEventListener("click", imprimirMesa);
+    }
+    if (btnCerrarComanda) {
+        btnCerrarComanda.addEventListener("click", cerrarComanda);
+    }
+    if (btnCerrarComandaInferior) {
+        btnCerrarComandaInferior.addEventListener("click", cerrarComanda);
+    }
+    if (btnCancelarMesa) {
+        btnCancelarMesa.addEventListener("click", cancelarMesaActual);
+    }
+    if (modalOverlay) {
+        modalOverlay.addEventListener("click", cerrarComanda);
+    }
+    document.addEventListener("keydown", function (event) {
+        if (!mesaActual) {
+            return;
+        }
+        if (event.key === "F2") {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleModoParcial();
+            return;
+        }
+        if (event.ctrlKey && event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
+            if (modoParcial) {
+                cobrarParcial();
+            }
+            else {
+                cobrarMesa(false);
+            }
+            return;
+        }
+        // Los campos de la comanda manejan sus propias flechas/Enter.
+        // No dejar que el modo parcial les robe las teclas.
+        if (modoParcial && (event.target === buscador || event.target === inputCant ||
+                            event.target === selectorMozoMesa)) {
+            return;
+        }
+        if (modoParcial) {
+            if (event.key === "ArrowDown") {
+                event.preventDefault();
+                event.stopPropagation();
+                moverFilaTeclado(1);
+                return;
+            }
+            if (event.key === "ArrowUp") {
+                event.preventDefault();
+                event.stopPropagation();
+                moverFilaTeclado(-1);
+                return;
+            }
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                event.stopPropagation();
+                toggleSeleccion(filaTeclado);
+                return;
+            }
+            if (event.key === "+" || event.key === "=") {
+                event.preventDefault();
+                event.stopPropagation();
+                cambiarPago(filaTeclado, 1);
+                return;
+            }
+            if (event.key === "-") {
+                event.preventDefault();
+                event.stopPropagation();
+                cambiarPago(filaTeclado, -1);
+                return;
+            }
+        }
+        if (event.key === "Escape") {
+            event.preventDefault();
+            if (listaSugerencias && listaSugerencias.classList.contains("is-visible")) {
+                cerrarSugerencias();
+                return;
+            }
+            if (modoParcial) {
+                cambiarModoParcial(false);
+                return;
+            }
+            if (modalEstaAbierto()) {
+                cerrarComanda();
+            }
+        }
+    });
+    document.addEventListener("click", function (event) {
+        if (!event.target.closest(".salon-pos__field--buscador")) {
+            cerrarSugerencias();
+        }
+    });
+    sincronizarPedidosWebSalon(pedidosWebIniciales);
+    window.setInterval(refrescarPedidosWebSalon, 25000);
+    window.setInterval(consultarEstadoTickets, 4500);
+    window.setTimeout(consultarEstadoTickets, 900);
+    document.addEventListener('visibilitychange',function () { if (!document.hidden) refrescarPedidosWebSalon(); });
+    window.addEventListener("pagehide", guardar);
+    window.addEventListener("beforeunload", guardar);
+    if (sf12eDesktop && respaldoUrl) {
+        // La cache solo es un backup: no renderizar ni escribir un cobro antiguo.
+        cuentas = {};
+        mesaActual = null;
+        borrarMesaActualGuardada();
+    }
+    if (mesaActual && document.querySelector(".salon-pos__mesa[data-mesa=\"" + mesaActual + "\"]")) {
+        normalizarCuenta(mesaActual);
+        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        estadoMesa.textContent = "MESA " + mesaActual;
+        mensajeSeleccionar.hidden = true;
+        mensajeSeleccionar.classList.add("is-hidden");
+        areaComanda.hidden = false;
+        render();
+    }
+    else {
+        mesaActual = null;
+        borrarMesaActualGuardada();
+        actualizarMesas();
+    }
+    // Abrimos la caja solamente después de recuperar el respaldo del servidor.
+    // El almacenamiento del navegador sirve como copia en caso de migración.
+    if (respaldoUrl) {
+        indicarRespaldo('Recuperando comandas de esta PC...', false, true);
+        fetch(respaldoUrl,{credentials:'same-origin',cache:'no-store'})
+        .then(function(res){if (!res.ok) throw new Error('No se pudo leer la base local');return res.json();})
+        .then(function(d){
+            if (d.status !== 'ok' || !d.cuentas || typeof d.cuentas !== 'object')
+                throw new Error('La copia de mesas no es válida');
+            // SF_6F12E_PILOTO_INITIAL_CONFLICT
+            if (root.getAttribute('data-sf12e-desktop') === '1' && d.sync_conflict) {
+                bloquearRespaldo(d.sync_error || 'Conflicto de mesas, revisar'); return;
+            }
+            respaldoVersion = Number(d.version || 0);
+            if (sf12dWeb) {
+                // En el primer arranque, nunca importar antiguas mesas web sin preguntar.
+                var habiaCuentas = Object.keys(cuentas).some(function (k) {
+                    var c = cuentas[k];
+                    return c && Array.isArray(c.items) && c.items.some(function(i){return Number(i.cantidad)>0;});
+                });
+                if (respaldoVersion === 0 && habiaCuentas) {
+                    try { localStorage.setItem('sf12d_respaldo_navegador_previo', JSON.stringify(cuentas)); } catch(e) {}
+                    if (window.confirm('Neon todavía no tiene mesas web. ¿Importar las mesas que estaban guardadas EN ESTE NAVEGADOR? Rechazá si ya las cobraste.')) {
+                        respaldoPendiente = true;
+                    } else { cuentas = d.cuentas; }
+                } else { cuentas = d.cuentas; }
+                ultimaFirmaGuardada = JSON.stringify(cuentas);
+                try { localStorage.setItem(storageKey, ultimaFirmaGuardada); }catch(e){}
+            } else if (sf12eDesktop) {
+                // Siempre prevalece SQLite, incluso version 0 y mesas vacias.
+                cuentas = d.cuentas;
+                ultimaFirmaGuardada = JSON.stringify(cuentas);
+                try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (_) {}
+            } else if (respaldoVersion > 0) {
+                cuentas = d.cuentas;
+                try { localStorage.setItem(storageKey,JSON.stringify(cuentas)); }catch(e){}
+            }
+            respaldoPreparado = true;
+            root.style.pointerEvents = '';
+            indicarRespaldo(sf12dWeb ? 'Mesas compartidas en Neon · versión ' + respaldoVersion : (respaldoVersion ? 'Mesas recuperadas de esta PC' : 'Caja local lista'));
+            if (sf12dWeb && respaldoPendiente) enviarRespaldo();
+            if (sf12dWeb) ultimaFirmaPedidosWebSalon = null; // rehidratar pedidos QR en la copia Neon
+            sincronizarPedidosWebSalon(pedidosWebIniciales);
+            if (mesaActual) render();
+            else actualizarMesas();
+        }).catch(function(err){ bloquearRespaldo(err.message); });
+    }
+    // SF_6F12D_WEB_SHARED: refrescar otras cajas, SIN pisar ediciones locales.
+    if (sf12dWeb) window.setInterval(function () {
+        if (!respaldoPreparado || respaldoBloqueado || respaldoGuardando ||
+            respaldoPendiente || enviando || modalEstaAbierto() || document.hidden) return;
+        fetch(respaldoUrl, {credentials:'same-origin',cache:'no-store'})
+        .then(function (res) { if (!res.ok) throw new Error('No disponible'); return res.json(); })
+        .then(function (d) {
+            if (d.status !== 'ok' || Number(d.version) === respaldoVersion) return;
+            // Un cambio remoto mientras el operador miraba una mesa: solo refresco si no hay edicion activa.
+            if (respaldoGuardando || respaldoPendiente || enviando || modalEstaAbierto()) return;
+            cuentas = d.cuentas;
+            respaldoVersion = Number(d.version);
+            ultimaFirmaGuardada = JSON.stringify(cuentas);
+            try { localStorage.setItem(storageKey, ultimaFirmaGuardada); }catch(e){}
+            actualizarMesas();
+            indicarRespaldo('Mesas actualizadas desde Neon · versión ' + respaldoVersion);
+        }).catch(function () { /* sin red: conservar estado, el CAS bloqueara el proximo cambio obsoleto */ });
+    }, 5000);
+    // SF_6F12E_R3_LATENCIA_5S: sondeo R2 exclusivo de Desktop; no se agregó otro.
+    // SF_6F12E_R2_DESKTOP_LIVE_POLL: actualizar la vista sin publicar ni cobrar.
+    // Neon -> proceso Desktop (5 s) -> SQLite -> vista (2 s). Sin WebSocket.
+    if (root.getAttribute('data-sf12e-desktop') === '1') {
+        var sf12eConsultaEnCurso = false;
+        function sf12eRefrescarDesdeSQLite() {
+            if (sf12eConsultaEnCurso || !respaldoPreparado || respaldoBloqueado ||
+                respaldoGuardando || respaldoPendiente || respaldoReintentoTimer ||
+                enviando || modoParcial || document.hidden ||
+                (window.Swal && typeof Swal.isVisible === 'function' && Swal.isVisible())) return;
+            sf12eConsultaEnCurso = true;
+            fetch(respaldoUrl, {credentials:'same-origin', cache:'no-store'})
+            .then(function (resp) {
+                if (!resp.ok) throw new Error('SQLite no disponible');
+                return resp.json();
+            })
+            .then(function (d) {
+                if (d.sync_conflict) {
+                    bloquearRespaldo(d.sync_error || 'Conflicto de mesas: no se sobreescribió SQLite');
+                    return;
+                }
+                if (d.status !== 'ok' || !d.cuentas || typeof d.cuentas !== 'object' ||
+                    Array.isArray(d.cuentas) || !Number.isSafeInteger(d.version) ||
+                    d.version <= respaldoVersion) return;
+                // Revalidar al llegar la respuesta: el operador podría haber editado
+                // mientras la petición estaba en vuelo.
+                if (respaldoBloqueado || respaldoGuardando || respaldoPendiente ||
+                    respaldoReintentoTimer || enviando || modoParcial ||
+                    (window.Swal && typeof Swal.isVisible === 'function' && Swal.isVisible())) return;
+
+                // Renderizar NO es una operación: render() llama a guardar().
+                // El flag impide POST provocados solamente por la hidratación de UI.
+                sf12eAplicandoRefrescoRemoto = true;
+                try {
+                    cuentas = d.cuentas;
+                    respaldoVersion = d.version;
+                    if (mesaActual && !Object.prototype.hasOwnProperty.call(cuentas, String(mesaActual))) {
+                        // Neon confirmo cierre en otra caja: no reconstruir la mesa de cache.
+                        mesaActual = null;
+                        borrarMesaActualGuardada();
+                        if (modalComanda) { modalComanda.classList.remove('is-open'); modalComanda.setAttribute('aria-hidden','true'); }
+                        if (modalOverlay) { modalOverlay.classList.remove('is-open'); modalOverlay.setAttribute('aria-hidden','true'); }
+                        restaurarFondoComanda();
+                        document.body.style.overflow = '';
+                    }
+                    if (modalEstaAbierto() && mesaActual) {
+                        var remota = cuentas[String(mesaActual)];
+                        if (remota) {
+                            if (estadoMesa) estadoMesa.textContent = remota.mozo_nombre ?
+                                'MESA ' + mesaActual + ' · ' + remota.mozo_nombre : 'MESA ' + mesaActual;
+                            actualizarSelectorMozo(remota);
+                        }
+                        render(); // Refresca cantidades y totales sin cerrar la comanda.
+                    } else {
+                        actualizarMesas();
+                    }
+                    ultimaFirmaGuardada = JSON.stringify(cuentas);
+                    try { localStorage.setItem(storageKey, ultimaFirmaGuardada); } catch (e) {}
+                } finally {
+                    sf12eAplicandoRefrescoRemoto = false;
+                }
+                indicarRespaldo('Mesas actualizadas automáticamente · SQLite versión ' + respaldoVersion);
+            })
+            .catch(function () { /* Offline: conservar la pantalla y las cuentas. */ })
+            .finally(function () { sf12eConsultaEnCurso = false; });
+        }
+        window.setInterval(sf12eRefrescarDesdeSQLite, 2000);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) sf12eRefrescarDesdeSQLite();
+        });
+    }
+    enfocarMesaRapida();
+})();
+
+// ==========================================================================
 // # MODAL DE BIENVENIDA DEL MENÚ PÚBLICO
 // ==========================================================================
 
@@ -4322,7 +7123,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · fiscal_comercial_5j.js · seccion de script.js
+   BUFFET · fiscal_comercial_5j.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (function(){'use strict';
@@ -4348,7 +7149,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · para_llevar_pos.js · seccion de script.js
+   BUFFET · para_llevar_pos.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood · "Para llevar" desde el MISMO catálogo y las opciones del menú público. */
@@ -4761,7 +7562,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · salon_cuentas_modal.js · seccion de script.js
+   BUFFET · salon_cuentas_modal.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood · Cuentas corrientes dentro de Salón POS, sin iframe ni pestaña externa. */
@@ -4866,7 +7667,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · salon_profesional.js · seccion de script.js
+   BUFFET · salon_profesional.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood | Paso 2A — Filtros y estado del Salón.
@@ -4955,7 +7756,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · mesas_remotas_6f12.js · seccion de script.js
+   BUFFET · mesas_remotas_6f12.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F.12A - mostrar mesas espejo de Desktop en Web SIN copiarlas
@@ -5097,7 +7898,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · dashboard_navegacion.js · seccion de script.js
+   BUFFET · dashboard_navegacion.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /*
@@ -5185,7 +7986,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · herramientas_6f4.js · seccion de script.js
+   BUFFET · herramientas_6f4.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F.8 — Configuración directa, sin pestañas ni botones repetidos.
@@ -5311,7 +8112,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · impresoras_6f3.js · seccion de script.js
+   BUFFET · impresoras_6f3.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F3. Detecta colas de Windows SOLO en el equipo que abre el navegador.
@@ -5372,7 +8173,7 @@ window.addEventListener('message', function(event){
           detectadas(form, Array.isArray(info.impresoras) ? info.impresoras : []);
           if (aviso) aviso.textContent = (info.impresoras || []).length + ' impresoras instaladas encontradas. ' + (info.advertencia || '');
         } catch (err) {
-          if (aviso) aviso.textContent = 'No se pudo conectar con SterakFood Desktop en esta PC. Abrilo o ingresá el nombre / IP manualmente.';
+          if (aviso) aviso.textContent = 'No se pudo conectar con Desktop en esta PC. Abrilo o ingresá el nombre / IP manualmente.';
         } finally { btn.disabled = false; }
       });
     });
@@ -5383,7 +8184,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · impresoras_6f6.js · seccion de script.js
+   BUFFET · impresoras_6f6.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F.6 — Vista de impresión compacta, sin alterar el guardado ni la API.
@@ -5539,7 +8340,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · configuracion_operativa_4a.js · seccion de script.js
+   BUFFET · configuracion_operativa_4a.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* Ajustes operativos por restaurante: mesas, mozos e impresoras.
@@ -5650,7 +8451,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · fiscal_historial_5j.js · seccion de script.js
+   BUFFET · fiscal_historial_5j.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (function(){'use strict';
@@ -5671,7 +8472,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · impresoras_unificadas.js · seccion de script.js
+   BUFFET · impresoras_unificadas.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* R15: este modulo pertenece a la pagina independiente de impresoras.
@@ -5679,7 +8480,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · marca_rapida.js · seccion de script.js
+   BUFFET · marca_rapida.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (() => {
@@ -5726,7 +8527,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · marca_panel_5f.js · seccion de script.js
+   BUFFET · marca_panel_5f.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 5F: pestañas de Mi negocio sin alterar los campos o el POST. */
@@ -5790,7 +8591,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · marca_visual_6a.js · seccion de script.js
+   BUFFET · marca_visual_6a.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* Vista previa en tiempo real: no guarda datos sin pulsar Guardar. */
@@ -5837,7 +8638,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · arca_diagnostico_4f.js · seccion de script.js
+   BUFFET · arca_diagnostico_4f.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 4F — Diagnóstico fiscal únicamente de lectura. */
@@ -5885,7 +8686,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · arca_panel_5e.js · seccion de script.js
+   BUFFET · arca_panel_5e.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 5E - Presentacion compacta del panel ARCA.
@@ -6026,7 +8827,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · arca_pruebas_compactas_5h1.js · seccion de script.js
+   BUFFET · arca_pruebas_compactas_5h1.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 5H.1: solo presentacion. No cambia action, method, tokens CSRF ni comportamiento fiscal. */
@@ -6116,7 +8917,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · menu_visual_6a.js · seccion de script.js
+   BUFFET · menu_visual_6a.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* Solo menú público: foto o GIF de portada elegido desde Mi negocio. */
@@ -6341,7 +9142,7 @@ window.addEventListener('message', function(event){
 })();
 
 
-/* STERAKFOOD · estado de enlace real, GET sin cobros/POST. */
+/* BUFFET · estado de enlace real, GET sin cobros/POST. */
 (function () {
   'use strict';
   function iniciar() {
@@ -6375,7 +9176,7 @@ window.addEventListener('message', function(event){
   else iniciar();
 })();
 
-/* STERAKFOOD · activar/desactivar cobros online de esta PC sin CMD. */
+/* BUFFET · activar/desactivar cobros online de esta PC sin CMD. */
 (function () {
   'use strict';
   function iniciar() {
@@ -6526,7 +9327,7 @@ window.addEventListener('message', function(event){
   }
 
   function ownerError() {
-    window.alert('No se pudo verificar el acceso de propietario. Revisá la conexión con SterakFood y volvé a intentar.');
+    window.alert('No se pudo verificar el acceso de propietario. Revisá la conexión con la web y volvé a intentar.');
   }
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
@@ -6547,7 +9348,7 @@ window.addEventListener('message', function(event){
       '<div class="sf-admin-flotante__velo" data-sf-admin-cerrar></div>' +
       '<div class="sf-admin-flotante__panel" role="document">' +
       '<header class="sf-admin-flotante__cabecera">' +
-      '<div><span class="sf-admin-flotante__mini">STERAKFOOD · AJUSTES</span><h2 id="sf-admin-flotante-titulo"></h2>' +
+      '<div><span class="sf-admin-flotante__mini">BUFFET · AJUSTES</span><h2 id="sf-admin-flotante-titulo"></h2>' +
       '<p id="sf-admin-flotante-subtitulo"></p></div>' +
       '<div class="sf-admin-flotante__botones">' +
       '<a class="sf-admin-flotante__completa" href="#" title="Abrir esta sección en pantalla completa">Pantalla completa</a>' +

@@ -23,6 +23,8 @@ class CorteSemanalR16(TestCase):
     def test_archivo_no_borrado(self, c):
         c.vendor='postgresql'; self.client.force_login(self.owner)
         r=self.client.get(self.url); self.assertEqual(r.status_code,200); self.assertEqual(r.context['cantidad'],2)
+        self.assertContains(r, '<button class="sui-button sui-button--primary" type="submit" name="confirmacion" value="ARCHIVAR">¿Seguro?</button>', html=True)
+        self.assertNotContains(r, '<input name="confirmacion"')
         self.assertEqual(self.client.post(self.url,{'confirmacion':'ARCHIVAR','plan':r.context['plan']}).status_code,200)
         self.assertEqual(Pedido.objects.count(),5)
         self.assertEqual(set(Pedido.objects.filter(archivado_ventas=True).values_list('pk',flat=True)),{self.venta.pk,self.fiado.pk})
@@ -51,7 +53,7 @@ class PlantillasR16(SimpleTestCase):
             with self.subTest(name=name):
                 self.assertIsNotNone(get_template(name))
     def test_estaticos_fuente(self):
-        names = ('css/sterakfood.css', 'script/sterakfood.js', 'desktop6c/desktop.css')
+        names = ('css/buffet.css', 'script/buffet.js', 'desktop6c/desktop.css')
         if apps.is_installed('desktop6d'):
             names += ('desktop6d/operaciones.css',)
         for name in names:

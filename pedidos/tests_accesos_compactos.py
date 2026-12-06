@@ -195,16 +195,16 @@ class CompactAccessTests(TestCase):
 
     def test_r26_bundle_publico_y_pos_independientes(self):
         from generar_bundle_publico import FOLDER, bundle
-        source = (FOLDER / 'sterakfood.js').read_text(encoding='utf-8')
-        public = (FOLDER / 'sterakfood_publico.js').read_text(encoding='utf-8')
+        source = (FOLDER / 'buffet.js').read_text(encoding='utf-8')
+        public = (FOLDER / 'buffet_publico.js').read_text(encoding='utf-8')
         self.assertEqual(public, bundle(source))
         self.assertLess(len(public), len(source) * .75)
-        self.assertContains(self.client.get(reverse('pedidos:inicio')), 'script/sterakfood_publico.js')
-        self.assertNotContains(self.client.get(reverse('pedidos:inicio')), 'script/sterakfood.js')
+        self.assertContains(self.client.get(reverse('pedidos:inicio')), 'script/buffet_publico.js')
+        self.assertNotContains(self.client.get(reverse('pedidos:inicio')), 'script/buffet.js')
         self.client.post(self.pin, {'pin': '482761'})
         r = self.client.get(self.salon)
-        self.assertContains(r, 'script/sterakfood.js')
-        self.assertNotContains(r, 'script/sterakfood_publico.js')
+        self.assertContains(r, 'script/buffet.js')
+        self.assertNotContains(r, 'script/buffet_publico.js')
 
     def test_r26_fotos_cache_no_omite_revision(self):
         from pedidos import fotos_r174 as fotos

@@ -1,6 +1,6 @@
 # R26: puerta de calidad previa al instalador
 
-- Código público generado desde la fuente compartida: `python generar_bundle_publico.py` después de cambiar sterakfood.js. Las pruebas verifican que no haya divergencia.
+- Código público generado desde la fuente compartida: `python generar_bundle_publico.py` después de cambiar buffet.js. Las pruebas verifican que no haya divergencia.
 - Render: build.sh ejecuta pruebas aisladas antes de collectstatic y migrate. Verificar que el despliegue de este commit esté live.
 - Medir el menú con `python medir_rendimiento.py`. Distinguir primer acceso, servidor activo, transferencia y renderizado en DevTools. No confundir objetivos con mediciones.
 - Windows: comprobar arranque, PIN, propietario, carta flotante, búsqueda, precios, carrito web, impresión, mesas y sincronización online/offline en entorno de prueba. No efectuar cobros reales para validar.

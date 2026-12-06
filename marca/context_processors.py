@@ -1,11 +1,11 @@
 """Identidad por instalación; los valores predeterminados conservan la estética original."""
 from django.db.utils import OperationalError, ProgrammingError
-from .models import MarcaNegocio
+from .models import MarcaNegocio, NOMBRE_CORTO_PREDETERMINADO, NOMBRE_PREDETERMINADO
 from .sterak_ui import CLAROS, TEMAS_ORIGINALES, modulo_ui, validar_apariencia
 
 DEFAULTS = {
-    'nombre': 'SterakFood',
-    'nombre_corto': 'SterakFood',
+    'nombre': NOMBRE_PREDETERMINADO,
+    'nombre_corto': NOMBRE_CORTO_PREDETERMINADO,
     'subtitulo': '',
     'color_principal': '#FF6600',
     'color_secundario': '#FF6600',

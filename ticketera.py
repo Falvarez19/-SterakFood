@@ -46,7 +46,7 @@ TICKETERA_PRINT_TOKEN = os.environ.get('TICKETERA_PRINT_TOKEN', '').strip()
 URL_FACTURAS = f'{BASE_URL}/api/tickets-fiscales-pendientes/'
 URL_FACTURAS_CONFIRMAR = f'{BASE_URL}/api/tickets-fiscales-confirmar/'
 
-NOMBRE_RESTAURANTE = os.environ.get("RESTAURANT_NAME", "SterakFood").strip() or "SterakFood"
+NOMBRE_RESTAURANTE = os.environ.get("RESTAURANT_NAME", "").strip() or "Buffet Club San Martín"
 IMPRESORA_CAJA = os.environ.get("IMPRESORA_CAJA", "FACTURA_PYTHON")
 IP_COCINA = os.environ.get("IP_COCINA", "192.168.1.100")
 IP_BARRA = os.environ.get("IP_BARRA", "192.168.1.101")

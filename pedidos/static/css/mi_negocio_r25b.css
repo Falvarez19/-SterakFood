@@ -177,3 +177,16 @@
   border-color: var(--preview-line, var(--sf-preview-border));
 }
 #sf-preview[data-sui-preview] .sf-brand__preview-tiles { gap: var(--sui-md); }
+.sf-brand__appearance-group {
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--ux-line);
+  border-radius: 10px;
+}
+.sf-brand__appearance-group > summary {
+  padding-block: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sf-brand__appearance-group[open] { padding-bottom: 14px; }
+.sf-brand__appearance-group[open] > summary { margin-bottom: 10px; }

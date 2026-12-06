@@ -1,8 +1,8 @@
 # SterakFood — Refactor controlado 2026-11-30
 
 ## Cambios reales
-- Estilos POS centralizados en `pedidos/static/css/sterakfood.css`; cada sección indica su CSS de origen.
-- JavaScript del POS centralizado en `pedidos/static/script/sterakfood.js`; cada bloque conserva su IIFE y su función.
+- Estilos POS centralizados en `pedidos/static/css/buffet.css`; cada sección indica su CSS de origen.
+- JavaScript del POS centralizado en `pedidos/static/script/buffet.js`; cada bloque conserva su IIFE y su función.
 - `salon.html` usa apariencia oscura compacta e inspector derecho en pantallas >=1180px. Mantiene el mismo HTML de operaciones, botones, funciones y atajos (`..`, `//`, `*`, `**`, `F2`). En pantallas pequeñas sigue usando el modal.
 - Desktop deja de presentar la mesa vieja desde `localStorage` antes de recibir el GET de SQLite.
 - Tras acuse de cobro confirmado de Neon, Desktop deja de emitir un POST local de mesa vacía. Bloquea interacción mientras espera lectura SQLite sin esa mesa. Si no se confirma el cierre, queda bloqueado para evitar doble cobro.

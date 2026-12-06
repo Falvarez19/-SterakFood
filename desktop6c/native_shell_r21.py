@@ -49,8 +49,11 @@ def ready():
         return False
 
 
+DESKTOP_TITLE = 'Buffet Club San Martín Desktop'
+
+
 def native_message(text, error=True):
-    ctypes.windll.user32.MessageBoxW(None, text, 'SterakFood Desktop',
+    ctypes.windll.user32.MessageBoxW(None, text, DESKTOP_TITLE,
                                    (0x10 if error else 0x30) | 0x10000)
 
 
@@ -96,7 +99,7 @@ def main():
         # The fixed local port also requires one instance across project folders.
         mutex = win32event.CreateMutex(None, False, r'Local\SterakFoodDesktop8765')
         if win32api.GetLastError() == 183 or port_open(PORT):
-            native_message('SterakFood ya está abierto o el puerto local está ocupado. Cerrá la instancia anterior.')
+            native_message('Desktop ya está abierto o el puerto local está ocupado. Cerrá la instancia anterior.')
             return 1
         # Kill child processes on abnormal parent termination as well as normal exit.
         job = win32job.CreateJobObject(None, '')
@@ -105,7 +108,7 @@ def main():
         win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, info)
         exe = Path(sys.executable).with_name('python.exe')
         if not exe.is_file():
-            raise RuntimeError('No se encontró el runtime Python de SterakFood.')
+            raise RuntimeError('No se encontró Python para iniciar Desktop.')
         env = os.environ.copy()
         env['DJANGO_SETTINGS_MODULE'] = 'SisPedidos.settings_desktop'
         env['PYTHONUNBUFFERED'] = '1'
@@ -132,7 +135,7 @@ def main():
             webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
             # WebView2's native save dialog is used for operator-requested receipts.
             webview.settings['ALLOW_DOWNLOADS'] = True
-            window = webview.create_window('SterakFood Desktop', URL, width=1280, height=800,
+            window = webview.create_window(DESKTOP_TITLE, URL, width=1280, height=800,
                 min_size=(900, 600), maximized=True, resizable=True, confirm_close=True,
                 background_color='#15191e', text_select=True)
             def monitor():
@@ -141,7 +144,7 @@ def main():
                     if failed:
                         logging.error('Servicios detenidos: %s', ', '.join(failed))
                         native_message('Servicio detenido: ' + ', '.join(failed) +
-                            '. Revisá el estado de la operación antes de seguir. Cerrá y reiniciá SterakFood cuando sea seguro.\nDiagnóstico: ' + str(logpath), False)
+                            '. Revisá el estado de la operación antes de seguir. Cerrá y reiniciá Desktop cuando sea seguro.\nDiagnóstico: ' + str(logpath), False)
                         return
             watcher = threading.Thread(target=monitor, daemon=True)
             watcher.start()
@@ -149,8 +152,8 @@ def main():
                           storage_path=str(data / 'WebView2'))
         return 0
     except Exception:
-        logging.exception('No se pudo iniciar SterakFood')
-        native_message('No se pudo iniciar SterakFood. Comprobá WebView2 y las dependencias.\nDiagnóstico: ' + str(logpath))
+        logging.exception('No se pudo iniciar Desktop')
+        native_message('No se pudo iniciar Desktop. Comprobá WebView2 y las dependencias.\nDiagnóstico: ' + str(logpath))
         return 2
     finally:
         stopping.set()

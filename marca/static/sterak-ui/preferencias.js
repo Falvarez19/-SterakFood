@@ -7,7 +7,6 @@
   const pos = document.getElementById('sf-preview');
   const menuButton = document.getElementById('sf-r25b-show-menu');
   const posButton = document.getElementById('sf-r25b-show-pos');
-  const choices = panel.querySelectorAll('[data-sui-theme-choice]');
   const publicModules = new Set(['buffet', 'foodtruck']);
   const value = (field) => panel.querySelector(`[name="ui_${field}"]`)?.value || '';
   let menuModule = 'buffet';
@@ -37,8 +36,6 @@
     panel.querySelectorAll('[data-sui-modulo]').forEach((field) => {
       field.hidden = field.dataset.suiModulo !== section;
     });
-    const theme = value('tema_' + section);
-    choices.forEach((choice) => choice.setAttribute('aria-pressed', String(choice.dataset.suiThemeChoice === theme)));
   }
 
   function showSelectedModule() {
@@ -51,13 +48,11 @@
     if (event.target === moduleSelect || event.target.name.startsWith('ui_tema_')) showSelectedModule();
   });
   document.getElementById('sf5f-tab-apariencia').addEventListener('click', showSelectedModule);
-  panel.addEventListener('click', (event) => {
-    const choice = event.target.closest('[data-sui-theme-choice]');
+  panel.querySelector('[data-sui-restore]').addEventListener('click', () => {
+    panel.querySelectorAll('select[name^="ui_"],input[name^="ui_color_"]').forEach((input) => {
+      input.value = '';
+    });
     const themeSelect = panel.querySelector(`[name="ui_tema_${moduleSelect.value}"]`);
-    if (choice) themeSelect.value = choice.dataset.suiThemeChoice;
-    else if (event.target.closest('[data-sui-restore]')) {
-      panel.querySelectorAll('select[name^="ui_"],input[name^="ui_color_"]').forEach((input) => { input.value = ''; });
-    } else return;
     themeSelect.dispatchEvent(new Event('change', { bubbles: true }));
   });
   update();

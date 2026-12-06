@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .context_processors import datos_marca, DEFAULTS
 from .models import MarcaNegocio
-from .sterak_ui import COLORES, TEMAS, apariencia_desde_formulario, campos_formulario
+from .sterak_ui import COLORES, apariencia_desde_formulario, campos_formulario
 
 HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
@@ -112,7 +112,6 @@ def configurar(request):
     return render(request, 'marca/configurar.html', {
         'marca_actual': registro,
         'sui_campos': campos_formulario(registro.apariencia_ui),
-        'sui_temas': TEMAS,
         'sui_colores': [(key, name, registro.apariencia_ui.get('color_' + key, ''))
                         for key, name in COLORES.items()],
         'puede_vincular_equipos': not getattr(settings, 'STERAK_DESKTOP_MODE', False),
@@ -129,7 +128,7 @@ def tema_css(request):
             return HttpResponse('/* Tema inválido */', content_type='text/css', status=422)
     # Sin cambios explícitos: no introducir override que cambie la paleta SterakFood.
     if not colores['colores_personalizados']:
-        contenido = '/* SterakFood: paleta original preservada. */\n'
+        contenido = '/* Paleta predeterminada. */\n'
     else:
         contenido = (
             ':root, body[data-theme="dark"], body[data-theme="light"] {'

@@ -1,6 +1,6 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
-<!-- STERAKFOOD_6F4_HERRAMIENTAS -->
+
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=26a3217c5f57">
 {% endblock %}
@@ -28,7 +28,7 @@
         Panel de control
     </h1>
 
-    {# Navegación SterakFood. Los IDs siguen iguales: otras pantallas y scripts los usan. #}
+    {# Navegación {{ restaurant_name }}. Los IDs siguen iguales: otras pantallas y scripts los usan. #}
     <nav class="panel-tabs panel-tabs--moderno sf-panel-nav" id="sf-panel-nav" aria-label="Navegación del panel">
         <button type="button" class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">Inicio</button>
         <button type="button" class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">Pedidos{% if pedidos_pendientes_count %}<span class="sf-panel-nav__count" aria-label="{{ pedidos_pendientes_count }} pendientes">{{ pedidos_pendientes_count }}</span>{% endif %}</button>
@@ -61,7 +61,6 @@
 
     {# Módulo local QR retirado: web exclusivamente en Render. #}
 
-    <!-- SterakFood: inicio operativo compacto (solo presentación, sin cambios de lógica). -->
     <div id="tab-inicio" class="tab-content">
         <section class="sf-dash-home" aria-labelledby="sf-dash-titulo">
             <header class="sf-dash-home__head">

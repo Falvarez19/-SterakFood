@@ -4,7 +4,7 @@ const form=document.getElementById('sf-marca-form'),root=form?.closest('.sf-bran
 if(!root||!select||!menu||!pos)return;
 const get=id=>document.getElementById(id),field=n=>form.elements.namedItem(n),q=(s,p=root)=>p.querySelector(s);
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
-const labels={original:['Original','Menú tradicional'],sterak_20:['Sterak 2.0','Cuadrícula'],sterak_25:['Sterak 2.5','Creativo'],sterak_30:['Sterak 3.0','Vidrio y luz'],sterak_40:['Sterak 4.0','Carta elegante']};
+const labels={original:['Original','Menú tradicional'],sterak_20:['Cuadrícula','Moderna'],sterak_25:['Creativo','Fotos destacadas'],sterak_30:['Vidrio y luz','Translúcido'],sterak_40:['Carta elegante','Editorial']};
 const palettes={original:['#151c23','#222c37','#f0f5fa','#b8c0c8','#ff9b53','#17202a','#3c4a59','#222c37'],sterak_20:['#f4f4f0','#fff','#142c45','#586575','#153754','#fff','#dce1e4','#102b45'],sterak_25:['#fbf0e4','#fffaf3','#19223c','#665b51','#ffbc36','#182137','#eadaca','#16243f'],sterak_30:['#101b2b','#202e40e8','#f3f5f9','#c0cbd8','#e7b66a','#1d2028','#516178','#18273b'],sterak_40:['#faf8f1','#faf8f1','#142a3d','#60594e','#a78650','#142a3d','#ded5c3','#102538']};
 const existing={clasico:['#0c0d0f','#17191d','#f5f5f5','#aeb5bc','#ff9b53','#111','#34363b','#17191d'],azulado:palettes.original,crema:['#f2ebdf','#fff9ef','#44382c','#665c50','#a65b20','#fff','#d9cbb7','#44382c'],blanco:['#fff','#f4f5f6','#222','#626973','#a34e19','#fff','#dadde1','#272c33'],bosque:['#101b17','#1c3027','#edf6ee','#acc4b6','#ff9b53','#111','#3b5748','#1c3027'],vino:['#21151d','#33212d','#faedf2','#d2b6c4','#ff9b53','#111','#604052','#33212d'],salvia:['#e9efe7','#f8fbf5','#293b30','#52665a','#365d42','#fff','#c4d1c5','#293b30']};
 const group=select.closest('.sf6a-group'),choices=make('div','sf-r25b-options');choices.setAttribute('role','group');choices.setAttribute('aria-label','Elegí un diseño de menú');
@@ -13,7 +13,6 @@ if(group){group.after(choices);group.hidden=true;}
 // The native select remains in the form; visible buttons update it. Without JS the original select remains available.
 const oldNote=q('.sf-r25-design>small');if(oldNote)oldNote.textContent='Elegí una tarjeta y mirá el ejemplo a la derecha. Para aplicar los cambios, pulsá Guardar cambios.';
 const setText=(s,t)=>{const e=q(s);if(e)e.textContent=t;};
-setText('#sf-colores-titulo','Colores y diseño');setText('#sf5f-panel-colores .sf-brand__section-head p','Elegí cómo se verá tu sistema y el menú que reciben tus clientes. Son opciones independientes.');
 setText('#sf5f-panel-logos .sf-brand__section-head p','Cargá tus logos. Vas a poder ver cómo quedan antes de guardar.');
 setText('#sf5f-panel-multimedia .sf-brand__section-head h2','Fondo y portada del menú');setText('#sf5f-panel-multimedia .sf-brand__section-head p','El fondo aparece detrás del menú. La portada es la imagen que se ve arriba.');
 const helps=[['sf-logo-archivo','Se usa sobre fondos oscuros. PNG, JPG o WebP · hasta 2 MB.'],['sf-logo-claro','Para fondos claros. Si no cargás otro, usamos el principal. Hasta 2 MB.'],['sf6a-bg','Imagen detrás del menú. PNG, JPG o WebP · hasta 5 MB.'],['sf6a-hero','Foto o GIF de bienvenida. Hasta 3 MB y 80 cuadros.']];
@@ -32,7 +31,7 @@ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const lightThemes=new Set(['crema','blanco','salvia','minimalist','delivery','editorial']);
 // R25B2 — palette precedence and direct access to the existing background uploader.
 const paletteBox=field('menu_paleta_diseno'),paletteNote=make('p','sf-r25b-help');paletteNote.setAttribute('role','status');paletteBox.closest('label').after(paletteNote);
-const backgroundShortcut=make('button','sf-r25b-bg-shortcut','Cambiar fondo de Sterak 3.0');backgroundShortcut.type='button';backgroundShortcut.addEventListener('click',()=>{get('sf5f-tab-multimedia')?.click();const input=get('sf6a-bg');if(input){input.focus();input.scrollIntoView({block:'center',behavior:'instant'});}});paletteNote.after(backgroundShortcut);
+const backgroundShortcut=make('button','sf-r25b-bg-shortcut','Cambiar fondo de la carta');backgroundShortcut.type='button';backgroundShortcut.addEventListener('click',()=>{get('sf5f-tab-multimedia')?.click();const input=get('sf6a-bg');if(input){input.focus();input.scrollIntoView({block:'center',behavior:'instant'});}});paletteNote.after(backgroundShortcut);
 const colorNames=['color_principal','color_secundario','color_acento'],defaultColors=['#FF6600','#FF6600','#FF8533'];
 function customPalette(){const v=colorNames.map(n=>field(n)?.value?.toUpperCase());return v.every(x=>/^#[0-9A-F]{6}$/.test(x||''))&&v.some((x,i)=>x!==defaultColors[i])?v:null;}
 function ink(hex){const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.179?'#000':'#fff';}
@@ -72,7 +71,6 @@ if(shapeSelect){const group=make('div','sf-r25b4-photo-options');group.id='sf-r2
 const settings4=get('sf5f-panel-tarjetas');if(settings4){const note=make('p','sf-r25b-help');note.id='sf-r25b4-mode-note';note.setAttribute('role','status');settings4.append(note);}
 const manualFields4=new Set(['menu_borde_px','menu_boton_estilo','menu_sombra_tarjetas','menu_color_boton']);
 for(const event of ['input','change'])form.addEventListener(event,e=>{if(manualFields4.has(e.target.name)){const auto=field('menu_formas_auto');if(auto)auto.checked=false;}},true);
-get('sf5f-tab-tarjetas')?.addEventListener('click',()=>view('menu'));
 function render(){typographyR25B3();geometryR25B4();const d=Object.hasOwn(labels,select.value)?select.value:'original',moduleTheme=menu.dataset.sfUiTema,own=!moduleTheme&&field('menu_paleta_diseno')?.checked&&d!=='original',general=field('tema_sistema')?.value,theme=moduleTheme||(field('tema_publico_modo')?.value==='personalizado'?field('tema_publico')?.value:general);
 const p=moduleTheme?['var(--sui-bg)','var(--sui-surface)','var(--sui-text)','var(--sui-muted)','var(--sui-button)','var(--sui-button-text)','var(--sui-line)','var(--sui-surface)']:[...(own?palettes[d]:(existing[theme]||existing.azulado))];
 const custom=customPalette();if(!moduleTheme&&!own&&custom){p[4]=custom[0];p[5]=ink(custom[0]);p[6]=custom[2];p[7]=custom[1];}
@@ -96,7 +94,10 @@ const main=local('logo')||(!field('borrar_logo')?.checked?urls.logo:menu.dataset
 }
 const menuBtn=get('sf-r25b-show-menu'),posBtn=get('sf-r25b-show-pos');function view(kind){const publicMenu=kind==='menu';menu.hidden=!publicMenu;pos.hidden=publicMenu;menuBtn.setAttribute('aria-pressed',String(publicMenu));posBtn.setAttribute('aria-pressed',String(!publicMenu));}
 menuBtn.addEventListener('click',()=>view('menu'));posBtn.addEventListener('click',()=>view('pos'));
-get('sf5f-tab-tipografia')?.addEventListener('click',()=>view('menu'));
+for (const id of ['sf5f-panel-tipografia', 'sf5f-panel-tarjetas']) {
+  const group = get(id);
+  group?.addEventListener('toggle', () => { if (group.open) view('menu'); });
+}
 form.addEventListener('input',render);form.addEventListener('change',render);reduced.addEventListener?.('change',render);form.addEventListener('click',e=>{if(e.target.closest('[data-sf-palette]')){if(select.value!=='original')paletteBox.checked=false;queueMicrotask(render);}});window.addEventListener('pagehide',e=>{if(!e.persisted)for(const v of temp.values())URL.revokeObjectURL(v.url);});
 root.classList.add('sf-r25b-ready');get('sf-r25b-view-tabs').hidden=false;view('menu');render();
 })();

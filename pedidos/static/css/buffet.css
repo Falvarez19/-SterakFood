@@ -1,6 +1,6 @@
 
 /* ======================================================
-   STERAKFOOD · estilos.css 
+   BUFFET · estilos.css
    ====================================================== */
 @font-face{font-family:Caveat;src:url("../sterak-ui/vendor/caveat.woff2") format("woff2");font-display:swap;font-weight:700}
 /* SterakFood: paleta ORIGINAL recuperada (negro + naranja).
@@ -9133,7 +9133,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {
 
 
 /* ======================================================
-   STERAKFOOD · impresoras_modal_6f11.css 
+   BUFFET · impresoras_modal_6f11.css
    ====================================================== */
 /* SterakFood 6F.11. Modal comun a Salón, Panel y Operación offline. */
 #sterak-printer-modal-6f11[hidden] { display: none !important; }
@@ -9187,7 +9187,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {
 
 
 /* ======================================================
-   STERAKFOOD · salon_profesional.css 
+   BUFFET · salon_profesional.css
    ====================================================== */
 /* SterakFood | Paso 2A — Salón y Mesas
    Diseño operativo, responsive y accesible.
@@ -9321,7 +9321,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {
 
 
 /* ======================================================
-   STERAKFOOD · salon_comanda_profesional.css 
+   BUFFET · salon_comanda_profesional.css
    ====================================================== */
 /*
  * SterakFood | Paso 2B - Cuenta manual de Salón
@@ -9451,10 +9451,10 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {
 
 
 /* ======================================================
-   STERAKFOOD · salon_caja_profesional.css 
+   BUFFET · salon_caja_profesional.css
    ====================================================== */
 /*
- * STERAKFOOD · Salón / Paso 2C · Caja manual profesional
+ * BUFFET · Salón / Paso 2C · Caja manual profesional
  * ======================================================
  * Solo composición y jerarquía visual del modal de cuenta.
  * No modifica los manejadores de caja, QR, división, facturas o impresión.
@@ -9787,7 +9787,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {
 
 
 /* ======================================================
-   STERAKFOOD · salon_comanda_compacta.css 
+   BUFFET · salon_comanda_compacta.css
    ====================================================== */
 /*
  * STERAKFOOD / PASO 2D - Comanda de salón compacta
@@ -9953,7 +9953,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {
 
 
 /* ======================================================
-   STERAKFOOD · salon_mozo_apertura.css 
+   BUFFET · salon_mozo_apertura.css
    ====================================================== */
 /* SterakFood · Paso 2E: asignación de mozo ANTES de abrir una mesa.
    La selección es solo de interfaz: los cobros, QR y ticket no cambian. */
@@ -9967,7 +9967,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app:hover {
 
 
 /* ======================================================
-   STERAKFOOD · salon_foco_y_nav.css 
+   BUFFET · salon_foco_y_nav.css
    ====================================================== */
 /* SterakFood · Paso 2F — Salón, accesos superiores y foco.
    Alcance: solo Salón. El CSS no altera pagos, comanda, QR ni impresión.
@@ -9990,7 +9990,7 @@ body:has(#salon-pos.salon-pos--clasico) > .navbar {
 
 
 /* ======================================================
-   STERAKFOOD · para_llevar_busqueda_rapida.css 
+   BUFFET · para_llevar_busqueda_rapida.css
    ====================================================== */
 /* SterakFood · Paso 3A: búsqueda útil para caja, sin cambios en cocina. */
 .pl-busqueda { position:relative; }
@@ -10006,7 +10006,7 @@ body:has(#salon-pos.salon-pos--clasico) > .navbar {
 
 
 /* ======================================================
-   STERAKFOOD · para_llevar_compacto_3b.css 
+   BUFFET · para_llevar_compacto_3b.css
    ====================================================== */
 /* SterakFood / Paso 3B - Para llevar: menos desplazamiento en el trabajo diario.
    Solo cambia presentación. No modifica pedidos, precios, cobros ni cocina.
@@ -10109,7 +10109,7 @@ body:has(#salon-pos.salon-pos--clasico) > .navbar {
 
 
 /* ======================================================
-   STERAKFOOD · para_llevar_tarjetas_3c.css 
+   BUFFET · para_llevar_tarjetas_3c.css
    ====================================================== */
 /*
  * SterakFood · Paso 3C — catálogo legible en Para llevar.
@@ -10277,7 +10277,7 @@ body[data-theme="light"] #pl-dialog .pl-boton-sumar {
 
 
 /* ======================================================
-   STERAKFOOD · mesas_remotas_6f12.css 
+   BUFFET · mesas_remotas_6f12.css
    ====================================================== */
 /* 6F.12A: indicadores discretos de mesas Desktop, SIN editar cuentas del navegador. */
 .sf12-mensaje {display:inline-block; margin:.35rem 0; font-size:.79rem; font-weight:600; color:#d97706}
@@ -10291,7 +10291,7 @@ body[data-theme="light"] #pl-dialog .pl-boton-sumar {
 
 
 /* ======================================================
-   STERAKFOOD · historial_ventas_6f12f.css 
+   BUFFET · historial_ventas_6f12f.css
    ====================================================== */
 /* 6F.12F R4: historial de cobros central en modal de Salon. */
 .sf12f-history { margin: 14px 0 10px; text-align: left; }
@@ -10384,7 +10384,7 @@ body[data-theme="light"] #pl-dialog .pl-boton-sumar {
 
 
 /* ======================================================
-   STERAKFOOD · herramientas_6f4.css 
+   BUFFET · herramientas_6f4.css
    ====================================================== */
 /* SterakFood 6F.8 — Configuración directa (solo #tab-config).
    Mantener aquí todos los ajustes visuales de Herramientas; no agregar CSS nuevo. */
@@ -10425,7 +10425,7 @@ body[data-theme="light"] #pl-dialog .pl-boton-sumar {
 
 
 /* ======================================================
-   STERAKFOOD · impresoras_6f3.css 
+   BUFFET · impresoras_6f3.css
    ====================================================== */
 /* SterakFood 6F3 — adicional mínimo al diseño oscuro/naranja existente. */
 .sf6f3-field[hidden], [data-sf6f3-sector][hidden]{display:none!important}
@@ -10439,7 +10439,7 @@ body[data-theme="light"] #pl-dialog .pl-boton-sumar {
 
 
 /* ======================================================
-   STERAKFOOD · impresoras_6f6.css 
+   BUFFET · impresoras_6f6.css
    ====================================================== */
 /* SterakFood 6F.6: una fila por destino, un campo activo, contraste correcto. */
 #sm-impresoras-vincular,
@@ -10476,7 +10476,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · configuracion_operativa_4a.css 
+   BUFFET · configuracion_operativa_4a.css
    ====================================================== */
 /* Configuracion operativa v4A. Aislamiento: solo afecta a la pantalla .sf-op.
    Los colores heredan el tema de SterakFood; nada de CSS embebido. */
@@ -10528,7 +10528,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · impresoras_unificadas.css 
+   BUFFET · impresoras_unificadas.css
    ====================================================== */
 /* SterakFood 6F.9: un solo formulario compacto por terminal, sin tarjetas duplicadas. */
 .sf9-wrap{max-width:1100px;padding-top:16px;color:#efefef}
@@ -10566,7 +10566,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · fiscal_historial_5j.css 
+   BUFFET · fiscal_historial_5j.css
    ====================================================== */
 
 .sf5j-historial{max-width:1150px;margin:25px auto;padding:20px}
@@ -10579,7 +10579,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · arca_ensayo_5h.css 
+   BUFFET · arca_ensayo_5h.css
    ====================================================== */
 /* SterakFood 5H: prueba controlada de Factura C y botón 5G compacto. */
 .sf-arca .sf5h-box {margin-top:12px; padding:18px;}
@@ -10602,7 +10602,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · arca_propietario.css 
+   BUFFET · arca_propietario.css
    ====================================================== */
 /* SterakFood 4E: configuración fiscal exclusiva del propietario.
    No contiene claves ni utiliza estilos embebidos; conserva el tema del negocio. */
@@ -10676,7 +10676,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · arca_panel_5e.css 
+   BUFFET · arca_panel_5e.css
    ====================================================== */
 /* SterakFood 5E: navegacion compacta ARCA. Amplia estilos 4E-5D, no los reemplaza. */
 .sf-arca--5e{max-width:1250px;margin:20px auto;padding:0 20px 24px;}
@@ -10713,7 +10713,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · arca_pruebas_compactas_5h1.css 
+   BUFFET · arca_pruebas_compactas_5h1.css
    ====================================================== */
 /* SterakFood 5H.1: compactacion progresiva SOLO de la pestaña Pruebas.
  * Si JS no carga, permanece la pantalla 5H original completa y operativa.
@@ -10751,7 +10751,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · marca_panel_5f.css 
+   BUFFET · marca_panel_5f.css
    ====================================================== */
 /* SterakFood 5F — Mi negocio compacto. Solo afecta .sf-brand--5f. */
 .sf-brand--5f { max-width:1360px; margin:24px auto 36px; padding:0 18px; }
@@ -10812,7 +10812,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ======================================================
-   STERAKFOOD · marca_visual_6a.css 
+   BUFFET · marca_visual_6a.css
    ====================================================== */
 /* SterakFood 6A: se aplica exclusivamente dentro de Mi negocio. */
 .sf-brand--5f .sf-brand__5f-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%;}
@@ -10846,7 +10846,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 
 
 /* ============================================================
-   STERAKFOOD · DISEÑO POS 2026 · INSPIRACIÓN PANEL DE SALÓN
+   BUFFET · DISEÑO POS 2026 · INSPIRACIÓN PANEL DE SALÓN
    Solamente #salon-pos.salon-pos--inspiracion; conserva atajos,
    opciones fiscales, mozos, para llevar, impresoras y modal en móvil.
    ============================================================ */
@@ -10962,7 +10962,7 @@ body[data-theme="dark"] #sm-impresoras-form.sf66-ready :is(input,select),
 }
 
 /* =====================================================================
-   STERAKFOOD · SALÓN NUEVO 2026 · DOS MODOS, MISMA LÓGICA ORIGINAL
+   BUFFET · SALÓN NUEVO 2026 · DOS MODOS, MISMA LÓGICA ORIGINAL
    No se reemplazan botones de cobro, atajos, impresoras o módulos del POS.
    ===================================================================== */
 #salon-pos.salon-pos--inspiracion { --sf-new-border:#343f4a; --sf-new-panel:#181f28; --sf-new-accent:#ef852d; }
@@ -12980,4 +12980,20 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
     .ticket-marca p:last-of-type, .ticket-identidad h2, .ticket-identidad p,
     .ticket-items small, .ticket-nota, .ticket-cantidad { color: #000; }
   }
+}
+/* El desplegable de Salón usa la misma tipografía y los mismos iconos que la barra. */
+#salon-menu-herramientas .salon-pos__herramienta-boton {
+  font: inherit;
+  text-decoration: none;
+}
+#salon-menu-herramientas .salon-pos__herramienta-boton:focus-visible {
+  outline: 2px solid var(--sui-accent, var(--marca-principal));
+  outline-offset: -2px;
+}
+#salon-menu-herramientas .salon-pos__herramienta-icono {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: currentColor;
 }

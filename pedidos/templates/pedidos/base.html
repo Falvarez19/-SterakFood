@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=sterak-ui-4">
+    <link rel="stylesheet" href="{% static 'css/buffet.css' %}?v=bb37930dd015">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -18,15 +18,15 @@
     <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=0660ac5c6c0f">
     {% endif %}
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
-    <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=r25l3">
+    <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=a4137565edd1">
     {% endif %}
     {% block extra_css %}{% endblock %}
-    {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=wifi-qr-en-pantalla">{% endif %}
+    {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=dadf5078a082">{% endif %}
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
     {% endif %}
 
-    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
     <link rel="manifest" href="{% url 'marca:manifiesto' %}">
     <meta name="theme-color" content="#0a0b0d">
     <meta name="mobile-web-app-capable" content="yes">
@@ -48,10 +48,10 @@
     </script>
 
     <script>window.STERAK_CONTACT_WHATSAPP = "{{ restaurant_whatsapp|escapejs }}";</script>
-    <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}">
-    <script src="{% static 'sterak-ui/vendor/sweetalert2.min.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}?v=a1173e56fd47">
+    <script src="{% static 'sterak-ui/vendor/sweetalert2.min.js' %}?v=f4bfbd113bc5" defer></script>
 <!-- sf6f11-modal-impresoras -->
-<link rel="stylesheet" href="{% static 'css/checkout_r25g3.css' %}?v=r25k-pagos" data-r25g5="R25G5_INTEGRACIONES" data-r25g4="R25G4_PAGOS">
+<link rel="stylesheet" href="{% static 'css/checkout_r25g3.css' %}?v=c2ca3d854897" data-r25g5="R25G5_INTEGRACIONES" data-r25g4="R25G4_PAGOS">
 </head>
 
 <!-- STERAK_R16_APARIENCIA -->
@@ -146,14 +146,14 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=sterak-ui-3"></script>
+    <script src="{% static 'script/buffet_publico.js' %}?v=97c355f364d5"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=sterak-ui-3"></script>
+    <script src="{% static 'script/buffet.js' %}?v=8b5ff5ca2d77"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
-    {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=wifi-copiar-clave" defer></script>{% endif %}
+    {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}
 <!-- sf6f11-modal-impresoras -->
-<script src="{% static 'script/checkout_r25g3.js' %}?v=2"></script>
+<script src="{% static 'script/checkout_r25g3.js' %}?v=ded35cd558e7"></script>
 </body>
 </html>
