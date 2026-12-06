@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
 {% block nav_acciones %}<form method="post" action="{% url 'marca:cerrar_propietario' %}">{% csrf_token %}<input type="hidden" name="volver" value="panel"><button type="submit" class="btn-nav-ghost">Volver al panel</button></form>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=r25b6"><link rel="stylesheet" href="{% static 'css/menu_diseno_preview_r25.css' %}?v=r25a2"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=r25b7"><link rel="stylesheet" href="{% static 'css/menu_diseno_preview_r25.css' %}?v=r25a2"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
 {% block content %}
 <div class="sf-brand sf-brand--5f">
   <header class="sf-brand__header">
@@ -225,7 +225,7 @@
             <button type="button" id="sf-r25b-show-menu" aria-pressed="true" aria-controls="sf-r25b-menu">Menú del cliente</button>
             <button type="button" id="sf-r25b-show-pos" aria-pressed="false" aria-controls="sf-preview">Sistema de caja</button>
           </div>
-          <div class="sf-brand__preview" id="sf-preview">
+          <div class="sf-brand__preview" id="sf-preview" data-sui-preview>
             <div class="sf-brand__previewtop">
               <img id="sf-preview-logo" src="{% url 'marca:logo' %}" alt="Logo del negocio">
               <strong id="sf-preview-nombre">{{ marca_actual.nombre }}</strong>
@@ -239,7 +239,7 @@
             </div>
           </div>
 
-          <div id="sf-r25b-menu" class="sf-r25b-menu" hidden data-layout="{{ marca_actual.menu_diseno }}" data-logo="{% url 'marca:logo' %}" data-light="{% url 'marca:logo_claro' %}" data-default-logo="{% static 'img/logo.png' %}" data-has-light="{{ marca_actual.logo_claro_png|yesno:'1,0' }}" data-sample="{% static 'img/r25b_sample0.jpg' %}" data-cover-mime="{{ marca_actual.menu_portada_mime }}" {% if marca_actual.menu_fondo_archivo %}data-background="{% url 'marca:menu_fondo_6a' %}"{% endif %} {% if marca_actual.menu_portada_archivo %}data-cover-url="{% url 'marca:menu_portada_6a' %}"{% endif %}>
+          <div id="sf-r25b-menu" class="sf-r25b-menu" hidden data-sui-preview data-layout="{{ marca_actual.menu_diseno }}" data-logo="{% url 'marca:logo' %}" data-light="{% url 'marca:logo_claro' %}" data-default-logo="{% static 'img/logo.png' %}" data-has-light="{{ marca_actual.logo_claro_png|yesno:'1,0' }}" data-sample="{% static 'img/r25b_sample0.jpg' %}" data-cover-mime="{{ marca_actual.menu_portada_mime }}" {% if marca_actual.menu_fondo_archivo %}data-background="{% url 'marca:menu_fondo_6a' %}"{% endif %} {% if marca_actual.menu_portada_archivo %}data-cover-url="{% url 'marca:menu_portada_6a' %}"{% endif %}>
             <div class="sf-r25b-menu__brand"><img id="sf-r25b-logo" src="{% url 'marca:logo' %}" alt=""><strong id="sf-r25b-name">{{ marca_actual.nombre }}</strong></div>
             <div class="sf-r25b-menu__hero"><div><strong>Nuestro menú</strong><small>Elegí tu plato favorito</small></div><img id="sf-r25b-cover" src="{% static 'img/r25b_sample0.jpg' %}" alt="Portada de ejemplo"></div>
             <div class="sf-r25b-menu__categories" aria-label="Categorías de ejemplo"><span>Parrilla</span><span>Minutas</span><span>Bebidas</span></div>
@@ -270,4 +270,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=1" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=r25b6" defer></script><script src="{% static 'script/menu_diseno_preview_r25.js' %}?v=r25a2" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=2" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=r25b7" defer></script><script src="{% static 'script/menu_diseno_preview_r25.js' %}?v=r25a2" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}

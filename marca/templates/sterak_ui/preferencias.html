@@ -1,4 +1,3 @@
-{% load static %}
 <div class="sui-stack sui-preferencias" data-sui-preferencias>
   <input type="hidden" name="ui_ajustes" value="1">
   <label class="sui-field">Personalizar
@@ -24,17 +23,6 @@
   </div>
   <div class="sui-theme-options" aria-label="Miniaturas de temas">
     {% for clave, nombre in sui_temas.items %}<button type="button" class="sui-theme-sample sui-button" data-sui-theme-choice="{{ clave }}" data-sf-ui-tema="{{ clave }}" aria-pressed="false">{{ nombre }}</button>{% endfor %}
-  </div>
-  <div class="sui-preview" data-sui-preview data-sf-ui-tema="{{ sui_tema }}">
-    <div class="sui-preview-header"><img src="{% url 'marca:logo' %}" alt="" loading="lazy">{{ marca_actual.nombre }}</div>
-    <div class="sui-preview-productos" data-sui-preview-carta>
-      <div class="sui-card"><img src="{% static 'img/r25b_sample1.jpg' %}" alt="" loading="lazy"><span>Choripán completo</span></div>
-      <div class="sui-card"><img src="{% static 'img/r25b_sample2.jpg' %}" alt="" loading="lazy"><span>Milanesa napolitana</span></div>
-    </div>
-    <div class="sui-grid" data-sui-preview-operacion hidden>
-      <div class="sui-card"><span class="sui-badge">Disponible</span><strong>Mesa 1</strong></div>
-      <div class="sui-card"><span class="sui-badge">Con consumos</span><strong>Mesa 2</strong></div>
-    </div>
   </div>
   <button class="sui-button" type="button" data-sui-restore>Restaurar opciones de apariencia</button>
 </div>
