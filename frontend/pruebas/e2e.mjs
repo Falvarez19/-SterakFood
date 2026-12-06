@@ -107,6 +107,26 @@ try {
     await page.screenshot({path:join(salida,'ventana-mesa.png')});
     await c.close();
   });
+  if (modo === 'web' && motor === 'chromium') {
+    await caso('Historial filtra por fecha y estado fiscal sin escribir ventas', async () => {
+      const c = await contexto({viewport:{width:1440,height:900}});
+      await c.route('**/salon/api/historial-ventas-6f12f/', route => route.fulfill({json:{
+        status:'ok',fecha_hoy:'2026-12-06',ventas:[
+          {id:1,fecha:'06/12/2026 12:10',fecha_iso:'2026-12-06',mesa:'17',mozo:'Mozo de ensayo',medio:'efectivo',total:'8400',estado_fiscal:'autorizada'},
+          {id:2,fecha:'05/12/2026 17:30',fecha_iso:'2026-12-05',mesa:'51',mozo:'Mozo de ensayo',medio:'debito',total:'1700',estado_fiscal:'sin_factura'},
+        ],
+      }}));
+      const page = await sesion(c,'salon');
+      await page.locator('#sf12f-ver-historial').click();
+      await expect(page.locator('[data-sf12f-ticket]')).toHaveCount(2);
+      await page.screenshot({path:join(salida,'historial.png')});
+      await page.locator('#sui-hist-hoy').click();
+      await expect(page.locator('[data-sf12f-ticket]')).toHaveCount(1);
+      await page.locator('#sui-hist-fiscal').selectOption('sin_factura');
+      await expect(page.locator('#sf12f-r41-tabla')).toContainText('No hay cobros');
+      await c.close();
+    });
+  }
   if (modo==='desktop') {
     await caso('Caja Foodtruck funciona con toda salida a Internet bloqueada', async () => {
       const c=await contexto({viewport:{width:1366,height:900}});

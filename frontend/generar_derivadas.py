@@ -8,6 +8,7 @@ ASSETS = Path(__file__).resolve().parents[1] / 'pedidos' / 'static' / 'img'
 
 for origen, destino, ancho in (
     ('fondo-buffet.png', 'fondo-buffet-menu.webp', 1320),
+    ('fondo-buffet.png', 'fondo-buffet-celular.webp', 710),
     ('mostrador-foodtruck.webp', 'mostrador-foodtruck-menu.webp', 1240),
     ('mostrador-foodtruck.webp', 'mostrador-foodtruck-tarjeta.webp', 740),
 ):

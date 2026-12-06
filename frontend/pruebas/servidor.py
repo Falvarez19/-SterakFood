@@ -25,6 +25,12 @@ from django.conf import settings
 
 settings.DEBUG = True
 settings.MEDIA_ROOT = profile / 'media'
+comprimido = os.getenv('STERAK_QA_COMPRIMIR') == '1'
+if comprimido:
+    settings.STATIC_ROOT = profile / 'staticfiles'
+    settings.STORAGES = {**settings.STORAGES, 'staticfiles': {
+        'BACKEND':'whitenoise.storage.CompressedStaticFilesStorage',
+    }}
 settings.ALLOWED_HOSTS = ["127.0.0.1"]
 settings.DATABASES["default"]["NAME"] = profile / "demo.sqlite3"
 settings.DESKTOP_FOODTRUCK_OFFLINE = desktop
@@ -115,7 +121,13 @@ for key, (name, query) in routes.items():
         urls[key] = reverse(name) + query
     except NoReverseMatch:
         continue
-with make_server("127.0.0.1", 0, StaticFilesHandler(get_wsgi_application())) as server:
+if comprimido:
+    from whitenoise import WhiteNoise
+    call_command('collectstatic', verbosity=0, interactive=False)
+    app = WhiteNoise(get_wsgi_application(), root=str(settings.STATIC_ROOT), prefix='static/')
+else:
+    app = StaticFilesHandler(get_wsgi_application())
+with make_server("127.0.0.1", 0, app) as server:
     (profile / "conexion.json").write_text(json.dumps({
         "base": f"http://127.0.0.1:{server.server_port}", "session": session.session_key, "routes": urls,
         "account": account.pk,

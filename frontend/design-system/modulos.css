@@ -81,3 +81,8 @@ body[data-sf-ui] .sf-chart-row{min-width:0}
  body[data-sf-ui] .nav-container{flex-direction:row;align-items:center;justify-content:space-between}
  body[data-sf-ui] .nav-acciones{flex-wrap:wrap;justify-content:flex-end}
 }
+
+body[data-sf-ui] .navbar .nav-acciones #btn-instalar-nav{
+  background:var(--sui-surface);color:var(--sui-text);border:1px solid var(--sui-line);
+}
+body[data-sf-ui] .navbar .nav-acciones #btn-instalar-nav:hover{background:var(--sui-dim)}

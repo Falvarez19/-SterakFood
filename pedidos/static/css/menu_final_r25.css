@@ -94,6 +94,10 @@ body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto :is(h1,p,.hero-kicke
 body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto>p {display:block!important;}
 body[data-sf-scope="publico"] #sf-r25-menu-hero .sf-r25-hero-photo {display:none!important;}
 @media(max-width:768px){
+ body[data-sf-scope="publico"]:has(#sf-r25-menu-hero.hero--foodtruck){--sf-menu-fondo:url('../img/mostrador-foodtruck-tarjeta.webp');}
+ body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno:not(.hero--foodtruck){
+  background:linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))),var(--sf-hero-fondo,url('../img/fondo-buffet-celular.webp')) center / cover no-repeat !important;
+ }
  body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {margin:10px 10px 16px!important;padding:20px 16px!important;}
  body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-content {flex-direction:column!important;text-align:center;gap:8px;}
  body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto {text-align:center;}

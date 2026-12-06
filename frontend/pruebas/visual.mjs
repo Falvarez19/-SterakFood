@@ -38,7 +38,7 @@ try {
         }));
         let axe = [];
         if (['menu','login','salon','contingencia'].includes(nombre)) {
-          axe = (await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length}));
+          axe = (await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length,selectores:v.nodes.map(n=>n.target)}));
         }
         resultados.push({nombre,viewport:viewport.width,status:response?.status(),final:new URL(page.url()).pathname,errores,axe,...estado});
       } catch (error) {

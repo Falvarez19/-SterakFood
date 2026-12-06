@@ -4925,6 +4925,9 @@ function eliminarOpinion(opinionId, url) {
                 '<div class="sf12f-r42-controls">' +
                 '<div class="sf12f-r41-filtro"><span>MEDIO DE PAGO</span><div id="sf12f-r41-medios" class="sf12f-r41-chips"></div></div>' +
                 '<div class="sf12f-r41-filtro"><span>MOZO</span><div id="sf12f-r41-mozos" class="sf12f-r41-chips"></div></div>' +
+                '<div class="sui-actions"><label class="sui-field">Fecha<input type="date" id="sui-hist-fecha"></label>' +
+                '<label class="sui-field">Facturación<select id="sui-hist-fiscal"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="pendiente">Pendiente</option><option value="incierto">En revisión</option><option value="rechazada">Rechazada</option><option value="sin_factura">Sin factura registrada</option></select></label>' +
+                '<button type="button" class="sui-button" id="sui-hist-hoy">Operaciones de hoy</button></div>' +
                 '</div><div class="sf12f-r41-barra"><span id="sf12f-r41-resumen">Consultando Neon...</span>' +
                 '<button type="button" id="sf12f-r41-actualizar">↻ Actualizar</button>' +
                 '<a class="sf-r16-corte" target="_blank" rel="noopener noreferrer" href="' + escapar(root.getAttribute('data-weekly-history-url') || '#') + '">Limpiar semana</a></div>' +
@@ -4945,6 +4948,12 @@ function eliminarOpinion(opinionId, url) {
                 var resumen = pane.querySelector('#sf12f-r41-resumen');
                 var estado = pane.querySelector('#sf12f-r41-estado');
                 var actualizar = pane.querySelector('#sf12f-r41-actualizar');
+                var fecha = pane.querySelector('#sui-hist-fecha');
+                var fiscal = pane.querySelector('#sui-hist-fiscal');
+                var hoy = pane.querySelector('#sui-hist-hoy');
+                var fechaHoy = '';
+                var estadosFiscales = {autorizada:'Autorizada',pendiente:'Pendiente',incierto:'En revisión',
+                    rechazada:'Rechazada',sin_factura:'Sin factura registrada'};
                 function boton(tipo, id, titulo, activo) {
                     return '<button type="button" data-sf12f-filtro="' + tipo + '" data-sf12f-valor="' +
                         escapar(id) + '" aria-pressed="' + (activo ? 'true' : 'false') + '"' +
@@ -4969,7 +4978,9 @@ function eliminarOpinion(opinionId, url) {
                     var posicion = resultado.scrollTop;
                     var visibles = ventas.filter(function(venta){
                         return (medioActivo === 'todos' || venta.medio === medioActivo) &&
-                            (mozoActivo === 'todos' || String(venta.mozo || '').trim() === mozoActivo);
+                            (mozoActivo === 'todos' || String(venta.mozo || '').trim() === mozoActivo) &&
+                            (!fecha.value || (venta.fecha_iso || String(venta.fecha || '').slice(0,10).split('/').reverse().join('-')) === fecha.value) &&
+                            (!fiscal.value || venta.estado_fiscal === fiscal.value);
                     });
                     var cobrado = 0, fiado = 0;
                     visibles.forEach(function(venta){
@@ -4984,7 +4995,7 @@ function eliminarOpinion(opinionId, url) {
                         resultado.textContent = 'No hay cobros que coincidan con los filtros seleccionados.';
                         return;
                     }
-                    resultado.innerHTML = '<table><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Medio</th><th>Importe</th><th></th></tr></thead><tbody>' +
+                    resultado.innerHTML = '<table><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Medio</th><th>Facturación</th><th>Importe</th><th></th></tr></thead><tbody>' +
                         visibles.map(function(venta){
                             var id = Number(venta.id);
                             if (!Number.isSafeInteger(id) || id < 1) return '';
@@ -4992,7 +5003,8 @@ function eliminarOpinion(opinionId, url) {
                                 ' aria-label="Ver ticket de la mesa ' + escapar(venta.mesa || '') + '">' +
                                 '<td>' + escapar(venta.fecha || '') + '</td><td><b>' + escapar(venta.mesa || '') + '</b></td>' +
                                 '<td>' + escapar(venta.mozo || 'Sin asignar') + '</td><td><span class="sf12f-r42-medio">' +
-                                escapar(medioNombre(venta.medio)) + '</span></td><td class="sf12f-r42-importe">' +
+                                escapar(medioNombre(venta.medio)) + '</span></td><td>' +
+                                escapar(estadosFiscales[venta.estado_fiscal] || 'Sin datos centrales') + '</td><td class="sf12f-r42-importe">' +
                                 dinero(venta.total) + '</td><td class="sf12f-r42-indicador">Ver ›</td></tr>';
                         }).join('') + '</tbody></table>';
                     resultado.scrollTop = posicion;
@@ -5006,6 +5018,9 @@ function eliminarOpinion(opinionId, url) {
                     if (tipo === 'mozo') mozoActivo = valor;
                     dibujarFiltros(); dibujarVentas();
                 }
+                fecha.addEventListener('change', dibujarVentas);
+                fiscal.addEventListener('change', dibujarVentas);
+                hoy.addEventListener('click', function(){fecha.value = fechaHoy; dibujarVentas();});
                 filtrosMedio.addEventListener('click', filtrar);
                 filtrosMozo.addEventListener('click', filtrar);
                 resultado.addEventListener('click', function(evento){
@@ -5031,6 +5046,9 @@ function eliminarOpinion(opinionId, url) {
                     }).then(function(data){
                         if (consulta !== solicitud || !document.body.contains(pane)) return;
                         ventas = data.ventas.filter(function(v){return v && typeof v === 'object';});
+                        fechaHoy = data.fecha_hoy || '';
+                        hoy.disabled = !fechaHoy;
+                        fiscal.disabled = !ventas.some(function(v){return Boolean(v.estado_fiscal);});
                         dibujarFiltros(); dibujarVentas();
                         estado.textContent = 'Hacé clic en una venta para ver sus productos · Solo lectura';
                     }).catch(function(error){
