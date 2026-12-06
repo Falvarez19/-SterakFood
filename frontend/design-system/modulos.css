@@ -1,0 +1,52 @@
+body[data-sf-ui] .navbar{border-bottom:1px solid var(--sui-line);background:var(--sui-surface)}
+body[data-sf-ui] .nav-container{min-height:56px;max-width:1540px;gap:var(--sui-md);padding:6px var(--sui-lg)}
+body[data-sf-ui] .nav-logo{width:33px;height:42px;object-fit:contain}
+body[data-sf-ui] .navbar .marca{display:flex;align-items:center;min-width:0;gap:var(--sui-sm)}
+body[data-sf-ui] .navbar .logo-texto{font:650 clamp(.87rem,2.2vw,1.12rem)/1.15 var(--sui-font);letter-spacing:-.025em;color:var(--sui-text)}
+body[data-sf-ui] .nav-acciones{display:flex;align-items:center;gap:var(--sui-sm)}
+body[data-sf-ui] .nav-acciones :is(.btn-nav-ghost,.btn-instalar-app){font-size:.84rem;min-height:36px;padding:6px 11px;border-radius:8px}
+body[data-sf-ui] :is(.sf-dash-home,.salon-pos,.sf-brand,.sf-admin-wrap,.panel-container){font-family:var(--sui-font)}
+body[data-sf-ui] :is(.sf-dash-home,.sf-brand,.sm-herramientas-central){width:min(100% - 2 * var(--sui-lg),1340px);margin-inline:auto}
+body[data-sf-ui] :is(.sf-dash-home__section,.salon-pos__card,.sf-brand__section,.sm-herramientas-central,.sf-foodtruck-card,.cuenta-card){
+  border-radius:var(--sui-radius);border-color:var(--sui-line);background:var(--sui-surface);color:var(--sui-text)
+}
+body[data-sf-ui] :is(.salon-pos__card,.sf-brand__section,.sf-dash-home__section){padding:var(--sui-lg)}
+body[data-sf-ui] :is(.sf-dash-home,.salon-pos,.sf-brand,.sm-herramientas-central) :is(h1,h2,h3){letter-spacing:-.027em;font-family:var(--sui-heading)}
+body[data-sf-ui] .salon-pos :is(.salon-pos__atajo,.mesa-rapida__input){min-height:var(--sui-control);border-radius:8px}
+body[data-sf-ui] .salon-pos :is(.salon-pos__atajos,.sf-salon-mesas-tools){gap:var(--sui-sm)}
+body[data-sf-ui] .salon-pos :is(.salon-pos__contador,.sf-salon-mesas-tools){font-variant-numeric:tabular-nums}
+body[data-sf-ui] .salon-pos :is(.salon-mesa-card,.salon-pos__mesa){border-radius:var(--sui-radius)}
+body[data-sf-ui] .salon-pos :is(.salon-pos__tool-ventana,.sc-dialog__window){border-radius:var(--sui-radius);box-shadow:var(--sui-shadow)}
+body[data-sf-ui] .sf-brand__5f-tabs{gap:4px;overflow-x:auto}
+body[data-sf-ui] .sf-brand__5f-tab{flex:none;min-height:var(--sui-control);border-radius:8px 8px 0 0}
+body[data-sf-ui] .sf-brand__5f-tab[aria-selected=true]{background:var(--sui-dim);color:var(--sui-text)}
+.sui-preferencias{gap:var(--sui-md);margin-block:var(--sui-md)}
+.sui-preferencias .sui-grid{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+.sui-preview{container-type:inline-size;padding:var(--sui-md);border-radius:var(--sui-radius);border:1px solid var(--sui-line);background:var(--sui-bg);color:var(--sui-text)}
+.sui-preview-header{display:flex;align-items:center;gap:12px;font:650 1.18rem var(--sui-heading);margin-bottom:10px}
+.sui-preview-header img{width:34px;height:44px;object-fit:contain}
+.sui-preview-productos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sui-preview-productos .sui-card{padding:8px;display:grid;gap:6px}
+.sui-preview-productos img{width:100%;height:76px;object-fit:cover;border-radius:4px}
+.sui-preview:is([data-sf-ui-layout="lista"],[data-sf-ui-layout="tradicional"],[data-sf-ui-layout="editorial"]) .sui-preview-productos{grid-template-columns:1fr}
+.sui-preview[data-sf-ui-layout="lista"] .sui-card{grid-template-columns:72px 1fr;align-items:center}
+.sui-preview[data-sf-ui-layout="tradicional"] .sui-card img{display:none}
+.sui-preview[data-sf-ui-layout="bento"] .sui-card:first-child{grid-column:1/-1}
+.sui-theme-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px}
+.sui-theme-sample{display:flex;align-items:center;gap:6px;min-height:40px;font-size:.8rem;padding:4px 6px}
+.sui-theme-sample::before{content:"";width:16px;height:16px;flex:none;border-radius:50%;border:1px solid var(--sui-line);background:var(--sui-accent)}
+.sui-theme-sample[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--sui-accent)}
+.sui-login{max-width:440px;margin:clamp(22px,7dvh,85px) auto;padding:var(--sui-lg)}
+.sui-login img{width:42px;height:52px;object-fit:contain}
+.sui-login .sui-button{width:100%}
+.sui-chart{display:grid;gap:8px}
+.sui-chart-row{display:grid;grid-template-columns:minmax(70px,160px) minmax(65px,1fr) auto;gap:8px;align-items:center;font-size:.83rem}
+.sui-chart-row meter{width:100%;height:12px;accent-color:var(--sui-accent)}
+@media(max-width:640px){
+ body[data-sf-ui] .nav-container{padding-inline:10px;gap:6px}
+ body[data-sf-ui] .nav-acciones{gap:4px}
+ body[data-sf-ui] .nav-acciones :is(.btn-nav-ghost,.btn-instalar-app){padding-inline:7px;font-size:.75rem}
+ body[data-sf-ui] .nav-logo{width:27px;height:36px}
+ body[data-sf-ui] .navbar .marca{gap:6px}
+ body[data-sf-ui] .nav-acciones .sf-wifi-trigger{width:38px;height:38px;flex-basis:38px}
+}

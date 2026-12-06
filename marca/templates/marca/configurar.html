@@ -33,6 +33,7 @@
     <nav class="sf-brand__5f-tabs" aria-label="Apartados de Mi negocio" role="tablist">
       <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-datos" aria-controls="sf5f-panel-datos" aria-selected="true" data-sf5f-target="datos">Información</button>
       <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-logos" aria-controls="sf5f-panel-logos" aria-selected="false" data-sf5f-target="logos">Logos</button>
+      <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-apariencia" aria-controls="sf5f-panel-apariencia" aria-selected="false" data-sf5f-target="apariencia">Apariencia</button>
       <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-colores" aria-controls="sf5f-panel-colores" aria-selected="false" data-sf5f-target="colores">Colores</button>
       <!-- STERAKFOOD_6A_PERSONALIZACION_VISUAL -->
       <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-tipografia" aria-controls="sf5f-panel-tipografia" aria-selected="false" data-sf5f-target="tipografia">Tipografía</button>
@@ -84,6 +85,10 @@
           <p class="sf-brand__hint">Formatos PNG, JPG o WebP. Hasta 2 MB cada uno.</p>
         </section>
 
+        <section class="sf-brand__section" data-sf5f-section="apariencia" role="tabpanel" aria-labelledby="sf5f-tab-apariencia" id="sf5f-panel-apariencia" hidden>
+          <div class="sf-brand__section-head"><h2>Apariencia</h2><p>Elegí el tema, la densidad y la distribución de cada carta.</p></div>
+          {% include 'sterak_ui/preferencias.html' %}
+        </section>
         <section class="sf-brand__section" data-sf5f-section="colores" role="tabpanel" aria-labelledby="sf5f-tab-colores" id="sf5f-panel-colores">
           <div class="sf-brand__section-head">
             <h2 id="sf-colores-titulo">Colores de la interfaz</h2>
@@ -264,4 +269,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'script/mi_negocio_r25b.js' %}?v=r25b6" defer></script><script src="{% static 'script/menu_diseno_preview_r25.js' %}?v=r25a2" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=1" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=r25b6" defer></script><script src="{% static 'script/menu_diseno_preview_r25.js' %}?v=r25a2" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}

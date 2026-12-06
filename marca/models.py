@@ -45,6 +45,7 @@ class MarcaNegocio(models.Model):
     menu_sombra_tarjetas = models.BooleanField(default=True)
     menu_borde_px = models.PositiveSmallIntegerField(default=14)
     menu_boton_estilo = models.CharField(max_length=12, default='normal')
+    apariencia_ui = models.JSONField(default=dict, blank=True)
 
     actualizado = models.DateTimeField(auto_now=True)
 

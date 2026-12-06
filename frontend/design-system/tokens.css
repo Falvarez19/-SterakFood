@@ -1,0 +1,58 @@
+@font-face{font-family:Inter UI;src:url("vendor/inter.woff2") format("woff2");font-display:swap;font-weight:100 900}
+@font-face{font-family:Fraunces UI;src:url("vendor/fraunces.woff2") format("woff2");font-display:swap;font-weight:100 900}
+
+body[data-sf-ui],.sui-preview{
+  --sui-bg:var(--bg-color,#141a20);--sui-surface:var(--card-bg,#20272e);
+  --sui-text:var(--text-color,#eef1f5);--sui-muted:var(--texto-mutado,#aab6c1);
+  --sui-line:var(--borde,#45515b);--sui-accent:var(--marca-principal,var(--naranja-sterak,#eb995b));
+  --sui-dim:color-mix(in srgb,var(--sui-accent) 15%,var(--sui-surface));
+  --sui-button:var(--sui-accent);--sui-button-text:#fff;
+  --sui-ok:#42ac7d;--sui-warning:#e7a757;--sui-danger:#df777b;
+  --sui-xs:4px;--sui-sm:8px;--sui-md:12px;--sui-lg:20px;--sui-xl:32px;
+  --sui-radius:12px;--sui-control:42px;
+  --sui-shadow:0 12px 42px #151a2320;--sui-motion:160ms;
+  --sui-font:"Inter UI",system-ui,sans-serif;--sui-heading:var(--sui-font);
+  --sui-glow:24%;--sui-photo-height:160px;
+}
+[data-sf-ui-tema="premium-glow"],[data-sf-ui-tema="dark-luxury"]{
+  --sui-bg:#111c19;--sui-surface:#1d2b25;--sui-text:#f0f6f2;--sui-muted:#bccac1;
+  --sui-line:#41594d;--sui-accent:var(--marca-principal,#7ed2aa);--sui-button-text:#102019;
+  --sui-button:color-mix(in srgb,var(--sui-accent) 52%,#c1f4d5);
+  --sui-shadow:0 18px 48px #080e1060;
+}
+[data-sf-ui-tema="dark-luxury"]{
+  --sui-bg:#171618;--sui-surface:#242126;--sui-text:#fbf2e6;--sui-muted:#d3c5b9;
+  --sui-line:#514751;--sui-accent:var(--marca-acento,#d3ae70);--sui-heading:"Fraunces UI",Georgia,serif;
+  --sui-button:#e1bf8b;--sui-button-text:#272018;--sui-radius:7px;
+}
+[data-sf-ui-tema="minimalist"],[data-sf-ui-tema="delivery"],[data-sf-ui-tema="editorial"]{
+  --sui-bg:#f7f4ec;--sui-surface:#fffdf8;--sui-text:#252322;--sui-muted:#5f5952;
+  --sui-line:#d9d1c3;--sui-accent:var(--marca-principal,#285847);
+  --sui-button:#285847;--sui-button-text:#fff;--sui-heading:"Fraunces UI",Georgia,serif;
+}
+[data-sf-ui-tema="delivery"]{
+  --sui-bg:#f4f7f4;--sui-surface:#fff;--sui-text:#162620;--sui-muted:#495c52;
+  --sui-line:#cbdad0;--sui-button:#17674d;--sui-heading:var(--sui-font);--sui-radius:18px;
+}
+[data-sf-ui-tema="editorial"]{
+  --sui-bg:#f5eee3;--sui-surface:#fffbf3;--sui-text:#2d2920;--sui-muted:#68594c;
+  --sui-line:#dcd0bc;--sui-button:#694a38;--sui-radius:5px;
+}
+body[data-sf-ui-tema]{
+  background-color:var(--sui-custom-bg,var(--sui-bg));color:var(--sui-custom-text,var(--sui-text));
+  font-family:var(--sui-font);
+}
+body[data-sf-ui-tema]:is([data-sf-ui-tema="premium-glow"],[data-sf-ui-tema="minimalist"],
+[data-sf-ui-tema="delivery"],[data-sf-ui-tema="dark-luxury"],[data-sf-ui-tema="editorial"]){
+  --bg-color:var(--sui-bg);--card-bg:var(--sui-surface);--text-color:var(--sui-text);--texto-mutado:var(--sui-muted);--borde:var(--sui-line);
+  --naranja-sterak:var(--sui-accent);--sfui-surface:var(--sui-surface);--sfui-line:var(--sui-line);
+  --sfui-orange:var(--sui-accent);--sfui-muted:var(--sui-muted);
+}
+body[data-sf-ui-densidad="compacta"]{--sui-md:8px;--sui-lg:14px;--sui-xl:22px;--sui-control:38px;--sui-radius:9px}
+body[data-sf-ui-densidad="comoda"]{--sui-md:16px;--sui-lg:26px;--sui-xl:40px;--sui-control:48px}
+body[data-sf-ui-brillo="suave"]{--sui-glow:12%}
+body[data-sf-ui-brillo="alto"]{--sui-glow:44%}
+body[data-sf-ui-foto="chica"]{--sui-photo-height:114px}
+body[data-sf-ui-foto="grande"]{--sui-photo-height:220px}
+body[data-sf-ui-paleta="personalizada"]{--sui-button:var(--sui-custom-button,var(--sui-accent))}
+@media(prefers-reduced-motion:reduce){body[data-sf-ui]{--sui-motion:0ms}}

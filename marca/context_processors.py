@@ -1,6 +1,7 @@
 """Identidad por instalación; los valores predeterminados conservan la estética original."""
 from django.db.utils import OperationalError, ProgrammingError
 from .models import MarcaNegocio
+from .sterak_ui import CLAROS, modulo_ui, validar_apariencia
 
 DEFAULTS = {
     'nombre': 'SterakFood',
@@ -24,6 +25,7 @@ DEFAULTS = {
     'menu_boton_estilo': 'normal',  # R25B4: public button style
     'menu_mostrar_portada': True,
     'menu_portada_mime': '',
+    'apariencia_ui': {},
 }
 
 
@@ -84,4 +86,22 @@ def marca_context(request):
             contexto['wifi_clientes'] = wifi_publica()
         except (OperationalError, ProgrammingError):
             contexto['wifi_clientes'] = None
+    interfaz = validar_apariencia(marca['apariencia_ui'])
+    modulo = modulo_ui(request, publico)
+    tema_ui = interfaz.get(f'tema_{modulo}', tema)
+    carta = publico and match.url_name in ('inicio', 'carta_pos')
+    puesto = modulo if modulo in ('buffet', 'foodtruck') else 'buffet'
+    distribucion = interfaz.get(f'lista_{puesto}', '') if carta else ''
+    if tema_ui != tema or distribucion:
+        contexto['sf_tema_base'] = 'light' if tema_ui in CLAROS else 'dark'
+        if distribucion:
+            contexto.pop('sf_menu_diseno', None)
+    contexto.update(
+        sui_tema=tema_ui,
+        sui_layout=distribucion,
+        sui_densidad=interfaz.get(f'densidad_{modulo}', 'compacta' if modulo == 'salon' else 'normal'),
+        sui_modulo=modulo,
+        sui_carta=carta,
+        sui_preferencias=interfaz,
+    )
     return contexto

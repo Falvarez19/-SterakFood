@@ -233,13 +233,16 @@ def apply_snapshot(link, snapshot, token):
             'menu_color_boton','menu_portada_mime','menu_mostrar_portada',
             'menu_oscurecer','menu_tarjetas_iguales','menu_sombra_tarjetas',
             'menu_borde_px','menu_boton_estilo','menu_mostrar_fotos',
-            'menu_diseno','menu_animaciones','menu_paleta_diseno','menu_formas_auto','menu_forma_foto')  # R25B4: visual preferences
+            'menu_diseno','menu_animaciones','menu_paleta_diseno','menu_formas_auto','menu_forma_foto','apariencia_ui')  # R25B4: visual preferences
         if brand_data:
             brand, _ = MarcaNegocio.objects.get_or_create(pk=1)
             # A pre-R17.5C.1 server has no mode field. Until it updates,
             # unified clients use its public palette (the migration reference).
             from marca.context_processors import TEMAS_VALIDOS
             datos_visual = dict(brand_data)
+            if 'apariencia_ui' in datos_visual:
+                from marca.sterak_ui import validar_apariencia
+                datos_visual['apariencia_ui'] = validar_apariencia(datos_visual['apariencia_ui'])
             if type(datos_visual.get('tema_unificado')) is not bool:
                 datos_visual.pop('tema_unificado', None)
                 if brand.tema_unificado and datos_visual.get('tema_publico') in TEMAS_VALIDOS:

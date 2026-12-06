@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=wifi-caja-foodtruck">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=sterak-ui-1">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
     {% endif %}
 
+    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=1">
     <link rel="manifest" href="{% url 'marca:manifiesto' %}">
     <meta name="theme-color" content="#0a0b0d">
     <meta name="mobile-web-app-capable" content="yes">
@@ -47,13 +48,14 @@
     </script>
 
     <script>window.STERAK_CONTACT_WHATSAPP = "{{ restaurant_whatsapp|escapejs }}";</script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}">
+    <script src="{% static 'sterak-ui/vendor/sweetalert2.min.js' %}" defer></script>
 <!-- sf6f11-modal-impresoras -->
 <link rel="stylesheet" href="{% static 'css/checkout_r25g3.css' %}?v=r25k-pagos" data-r25g5="R25G5_INTEGRACIONES" data-r25g4="R25G4_PAGOS">
 </head>
 
 <!-- STERAK_R16_APARIENCIA -->
-<body{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
+<body {% include 'sterak_ui/atributos.html' %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
 <div id="sf-qr-tema-meta" data-tema="{{ tema_menu_publico|default:'oscuro' }}" data-pedidos="{{ buffet_habilitado|yesno:'1,0' }}" hidden></div>
     <nav class="navbar">
         <div class="nav-container">
@@ -66,7 +68,7 @@
             <div class="nav-acciones">
                 {% if wifi_en_navbar and wifi_clientes %}
                 <a class="sf-wifi-trigger" href="{% url 'marca:wifi_publico' %}" data-wifi-open aria-label="Wi-Fi de invitados" title="Wi-Fi de invitados">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></svg>
+                    {% include 'sterak_ui/icono.html' with icono='wifi' %}
                 </a>
                 {% endif %}
                 <button id="btn-instalar-nav" class="btn-instalar-app" type="button">
@@ -78,7 +80,7 @@
                     <a href="{% url 'pedidos:inicio' %}" class="btn-nav-ghost">Menú</a>
                     
                     {% if buffet_habilitado %}
-                    <button class="btn-nav-cart-icon" onclick="abrirCarrito()">
+                    <button type="button" class="btn-nav-cart-icon" aria-label="Ver pedido" aria-controls="carrito-sidebar" onclick="abrirCarrito()" hidden>
                         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="21" r="1"></circle>
                             <circle cx="20" cy="21" r="1"></circle>
@@ -108,19 +110,17 @@
         {% block content %}{% endblock %}
     </main>
 
+    {% if buffet_habilitado and sf_tema_publico %}
     <div id="carrito-overlay" class="carrito-overlay" onclick="cerrarCarrito()"></div>
 
-    <div id="carrito-sidebar" class="carrito-sidebar">
+    <div id="carrito-sidebar" class="carrito-sidebar" role="dialog" aria-modal="true" aria-labelledby="sui-cart-titulo" inert>
         <div class="carrito-header">
-            <h3 style="margin: 0;">Tu Pedido 🛒</h3>
-            <button type="button" class="btn-cerrar" onclick="cerrarCarrito()">×</button>
+            <h3 id="sui-cart-titulo">Tu pedido</h3>
+            <button type="button" class="btn-cerrar" aria-label="Cerrar carrito" onclick="cerrarCarrito()">×</button>
         </div>
         
-        <!-- 🔥 NUEVO AVISO DE 30 MINUTOS 🔥 -->
-        <div style="background-color: rgba(223, 178, 62, 0.15); color: #b8860b; padding: 10px 15px; font-size: 0.85rem; text-align: center; border-bottom: 1px solid var(--borde);">
-            ⏳ Tu pedido se guarda por <strong>30 minutos</strong>. Pasado ese tiempo, el carrito se vaciará automáticamente.
-        </div>
-        
+        <p class="sui-muted">El carrito guarda tus productos durante 30 minutos.</p>
+
         <div id="carrito-items" class="carrito-items"></div>
         
         <div class="carrito-footer">
@@ -137,14 +137,15 @@
 
     <!-- R25G3_ENTREGAS -->
     {% include 'pedidos/checkout_r25g3.html' %}
+    {% endif %}
 
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=r26-wifi-mostradores"></script>
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=sterak-ui-1"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=r26-caja-foodtruck"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=sterak-ui-1"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=wifi-copiar-clave" defer></script>{% endif %}

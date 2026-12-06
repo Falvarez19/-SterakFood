@@ -81,15 +81,9 @@
     <header id="sf-r25-menu-hero" class="hero hero-menu-moderno{% if puesto_activo.slug == 'foodtruck' %} hero--foodtruck{% endif %}">
         <div class="hero-content">
             <div class="hero-texto">
-                <span class="hero-kicker">
-                    {{ restaurant_name|upper }}
-                </span>
                 <h1>
                     {{ puesto_activo.nombre }}
                 </h1>
-                <p>
-                    Elegí lo que quieras. ¡Que tengas buen provecho!
-                </p>
             </div>
             <div class="hero-logo-side">
                 <img
@@ -99,7 +93,7 @@
             </div>
         </div>
     </header>
-    <main id="sf-r25-menu-root" class="container menu-principal-moderno" data-r254-motion="{{ marca.menu_animaciones|yesno:'1,0' }}"{% if not marca.menu_formas_auto or marca.menu_diseno == 'original' %} data-r254-button="{{ marca.menu_boton_estilo }}"{% endif %}>
+    <section id="sf-r25-menu-root" aria-label="Productos del menú" class="container menu-principal-moderno" data-r254-motion="{{ marca.menu_animaciones|yesno:'1,0' }}"{% if not marca.menu_formas_auto or marca.menu_diseno == 'original' %} data-r254-button="{{ marca.menu_boton_estilo }}"{% endif %}>
         {% regroup productos by categoria.nombre as categorias_lista %}
         {% if mostrar_promociones %}
         <!-- # PROMOCIONES -->
@@ -346,18 +340,6 @@
 
         {% endif %}
 
-        <!-- # CARTA COMPLETA -->
-        <section class="menu-completo-header">
-            <span class="categoria-kicker">
-                CARTA COMPLETA
-            </span>
-            <h2>
-                Explorá el menú
-            </h2>
-            <p>
-                Abrí la categoría que quieras ver.
-            </p>
-        </section>
         <!-- # CATEGORÍAS -->
         {% for categoria in categorias_lista %}
         <section
@@ -395,7 +377,7 @@
                 "
             >
                 {% for producto in categoria.list %}
-                <article class="tarjeta-producto">
+                <article class="tarjeta-producto"{% if producto.en_promocion %} data-sui-destacado{% endif %}>
                     {% if marca.menu_mostrar_fotos and producto.imagen %}
                     <div class="tarjeta-imagen">
                         <img
@@ -465,7 +447,7 @@
             </p>
         </div>
         {% endfor %}
-    </main>
+    </section>
     <!-- # ACORDEÓN DE CATEGORÍAS -->
     <script>
         function toggleGrilla(

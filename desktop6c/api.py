@@ -79,7 +79,7 @@ def catalog(request):
         'menu_mostrar_portada','menu_oscurecer','menu_tarjetas_iguales',
         'menu_sombra_tarjetas','menu_borde_px','menu_boton_estilo','menu_mostrar_fotos',
         'menu_diseno','menu_animaciones','menu_paleta_diseno',  # R25A_MENU_DISENO
-        'menu_formas_auto','menu_forma_foto',  # R25B4: safe visual fields
+        'menu_formas_auto','menu_forma_foto','apariencia_ui',  # R25B4: safe visual fields
     )
     binary_fields = ('logo_png','logo_claro_png','menu_fondo_archivo','menu_portada_archivo')
     brand = MarcaNegocio.objects.filter(pk=1).only(*visual_fields, 'actualizado').first()

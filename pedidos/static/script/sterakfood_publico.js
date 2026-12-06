@@ -103,15 +103,40 @@ function agregarAlCarrito(productoId) {
             }
         });
 }
+let focoAntesDelCarrito;
 function abrirCarrito() {
-    document.getElementById('carrito-sidebar').classList.add('abierto');
+    const carrito = document.getElementById('carrito-sidebar');
+    if (!carrito || carrito.classList.contains('abierto')) return;
+    focoAntesDelCarrito = document.activeElement;
+    carrito.inert = false;
+    carrito.classList.add('abierto');
+    carrito.querySelector('.btn-cerrar')?.focus({preventScroll: true});
     document.getElementById('carrito-overlay').classList.add('activo');
     cargarDetalleCarrito();
 }
 function cerrarCarrito() {
-    document.getElementById('carrito-sidebar').classList.remove('abierto');
+    const carrito = document.getElementById('carrito-sidebar');
+    if (!carrito || !carrito.classList.contains('abierto')) return;
+    carrito.classList.remove('abierto');
     document.getElementById('carrito-overlay').classList.remove('activo');
+    carrito.inert = true;
+    focoAntesDelCarrito?.focus({preventScroll: true});
+    focoAntesDelCarrito = null;
 }
+document.addEventListener('keydown', (event) => {
+    const carrito = document.querySelector('#carrito-sidebar.abierto');
+    if (!carrito || document.querySelector('#modal-entrega.activo')) return;
+    if (event.key === 'Escape') cerrarCarrito();
+    if (event.key !== 'Tab') return;
+    const controls = [...carrito.querySelectorAll('button:not(:disabled), a[href]')].filter(control => control.offsetWidth);
+    const first = controls[0];
+    const last = controls.at(-1);
+    const outside = !carrito.contains(document.activeElement);
+    if (event.shiftKey ? outside || document.activeElement === first : outside || document.activeElement === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+    }
+});
 function cargarDetalleCarrito() {
     fetch('/carrito/ver/')
         .then(res => res.json())
@@ -6405,13 +6430,26 @@ window.addEventListener('message', function(event){
      });
    });
    principal.prepend(caja);principal.prepend(nav);
+   if ('IntersectionObserver' in window) {
+     const observer = new IntersectionObserver((entries) => {
+       const visible = entries.filter(entry => entry.isIntersecting).sort((a,b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+       if (!visible) return;
+       const at = secciones.indexOf(visible.target);
+       [...nav.children].forEach((button,index) => {
+         button.classList.toggle('is-active', index === at);
+         if (index === at) button.setAttribute('aria-current', 'true');
+         else button.removeAttribute('aria-current');
+       });
+     }, {rootMargin:'-110px 0px -42% 0px'});
+     secciones.forEach(section => observer.observe(section));
+   }
    if(meta.dataset.pedidos==='1'){
-     const pie=document.createElement('div');pie.className='sf-qr-pedido-fijo';
+     const pie=document.createElement('div');pie.className='sf-qr-pedido-fijo';pie.hidden=true;
      const btn=document.createElement('button');btn.type='button';btn.className='sf-qr-pedido-fijo__abrir';
      btn.textContent='Ver pedido';btn.addEventListener('click',()=>{if(typeof window.abrirCarrito==='function')window.abrirCarrito();});
      pie.appendChild(btn);document.body.appendChild(pie);
      const badge=document.getElementById('badge-contador');
-     if(badge){const actualizar=()=>{btn.textContent='Ver pedido ('+(badge.textContent.trim()||'0')+')';};
+     if(badge){const actualizar=()=>{const cantidad=Number(badge.textContent.trim());pie.hidden=!cantidad;badge.closest('button').hidden=!cantidad;};
        actualizar();new MutationObserver(actualizar).observe(badge,{childList:true,characterData:true,subtree:true});}
    }
  }

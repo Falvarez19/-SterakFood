@@ -304,6 +304,7 @@ def inicio(request, carta_preview=False):
         else Producto.objects.none()
     )
     # Resolver las imágenes de bienvenida una sola vez y solo si se usan.
+    request.sterak_ui_puesto = puesto_activo.slug if puesto_activo else None
     popup_urls = bienvenida_popup_urls() if not carta_preview and getattr(config, 'mostrar_bienvenida', False) else []
     # ==========================================================
     # RENDER
