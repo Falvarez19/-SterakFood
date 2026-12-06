@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/buffet.css' %}?v=bb37930dd015">
+    <link rel="stylesheet" href="{% static 'css/buffet.css' %}?v=e67ac00a4b6f">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -128,10 +128,10 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/buffet_publico.js' %}?v=7dd9468b278b"></script>
+    <script src="{% static 'script/buffet_publico.js' %}?v=26d581dca580"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/buffet.js' %}?v=4b6d50d61496"></script>
+    <script src="{% static 'script/buffet.js' %}?v=0ece006dc035"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}

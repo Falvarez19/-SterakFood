@@ -12477,6 +12477,27 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
   margin: 0;
 }
 
+.caja-foodtruck__acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+
+.caja-foodtruck__sonido[hidden],
+#caja-foodtruck-aviso:empty,
+#caja-foodtruck-estado:empty { display: none; }
+
+.caja-foodtruck__sonido[aria-pressed="true"] {
+  border-color: var(--caja-marca);
+  background: var(--sf-admin-selected-bg, var(--caja-fondo));
+}
+
+.caja-foodtruck #caja-foodtruck-aviso:not(:empty) {
+  margin-block: .65rem;
+  font-weight: 700;
+}
+
 .caja-foodtruck__cabecera h1 {
   font-size: clamp(1.55rem, 3vw, 2.15rem);
   letter-spacing: -.025em;

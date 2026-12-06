@@ -10,7 +10,8 @@
         {% if not puesto %}Caja sin catálogo{% elif foodtruck_offline %}Caja local · Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}{% else %}Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}{% endif %}
       </p>
     </div>
-    <div>
+    <div class="caja-foodtruck__acciones">
+      {% include 'pedidos/sonido_pedidos.html' with clase='caja-foodtruck__sonido' only %}
       {% if foodtruck_offline and not conexion_foodtruck.vinculada %}
         <a class="btn-nav-ghost" href="{% url 'desktop6c:vincular_codigo' %}">Vincular caja</a>
       {% endif %}
@@ -20,6 +21,7 @@
       </button>
     </div>
   </header>
+  <p id="caja-foodtruck-aviso" role="status"></p>
   <p id="caja-foodtruck-estado" role="status"></p>
   {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
   <div id="caja-foodtruck-pedidos" data-url="{% url 'pedidos:caja_foodtruck' %}" data-canal="{{ canal }}">

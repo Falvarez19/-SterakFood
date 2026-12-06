@@ -1,3 +1,4 @@
+{% load l10n %}
 {% with estado=conexion_foodtruck %}
 <div class="caja-foodtruck__conexion" aria-label="Estado de sincronización">
   <span data-estado="{% if estado.enlace_ok %}ok{% elif estado.vinculada %}offline{% else %}pendiente{% endif %}">
@@ -34,7 +35,8 @@
   <div><dt>Online activos</dt><dd>{{ resumen.online }}</dd></div>
 </dl>
 {% endif %}
-<section class="caja-foodtruck__tablero" aria-labelledby="caja-foodtruck-titulo-pedidos">
+<section class="caja-foodtruck__tablero" aria-labelledby="caja-foodtruck-titulo-pedidos"
+         data-ultimo-local="{{ resumen.ultimo_local|default:0|unlocalize }}" data-ultimo-web="{{ ultimo_web|unlocalize }}">
   <header class="caja-foodtruck__barra">
     <h2 id="caja-foodtruck-titulo-pedidos">{% if canal == 'ventas' %}Ventas{% else %}Pedidos{% endif %}</h2>
     <nav class="caja-foodtruck__filtros" aria-label="Canal de pedidos">

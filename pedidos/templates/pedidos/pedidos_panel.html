@@ -4,12 +4,7 @@
     <header class="sf-pedidos__cabecera">
         <h2 class="sui-heading" id="sf-pedidos-titulo">Pedidos web y mostradores</h2>
         <div class="sf-pedidos__herramientas">
-            <button type="button" id="sf-pedidos-sonido" class="sui-button sf-pedidos__sonido" aria-pressed="false" hidden>
-                <svg class="sui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>Activar sonido</span>
-            </button>
+            {% include 'pedidos/sonido_pedidos.html' with clase='sf-pedidos__sonido' only %}
             <button type="button" id="sm-reiniciar-ventas-panel" class="sui-button sf-pedidos__reiniciar"
                     data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}">
                 Reiniciar historial

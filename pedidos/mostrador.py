@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import connection
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Max, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -57,10 +57,12 @@ def caja_foodtruck(request):
     pedidos = (Pedido.objects.filter(punto_venta=puesto).filter(Q(archivado_ventas=False) | Q(estado='listo'))
                if puesto else Pedido.objects.none())
     en_curso = Q(estado__in=['pendiente', 'preparacion'])
+    listos = Q(estado='listo')
     resumen = pedidos.aggregate(
         en_curso=Count('pk', filter=en_curso),
-        listos=Count('pk', filter=Q(estado='listo')),
-        online=Count('pk', filter=(en_curso | Q(estado='listo')) & Q(para_llevar__isnull=True)),
+        listos=Count('pk', filter=listos),
+        online=Count('pk', filter=(en_curso | listos) & Q(para_llevar__isnull=True)),
+        ultimo_local=Max('pk', filter=en_curso | listos),
     )
     canal = request.GET.get('canal', 'todos')
     contexto_ventas = {}
@@ -75,6 +77,7 @@ def caja_foodtruck(request):
     elif canal != 'ventas':
         canal = 'todos'
     pedidos_web = []
+    ultimo_web = 0
     web_conectada = False
     if offline:
         from .foodtruck_web import leer_pedidos_web
@@ -84,7 +87,9 @@ def caja_foodtruck(request):
         remotos = copia['pedidos']
         resumen['en_curso'] += sum(p['estado'] in ('pendiente', 'preparacion') for p in remotos)
         resumen['listos'] += sum(p['estado'] == 'listo' for p in remotos)
-        resumen['online'] = sum(p['estado'] in ('pendiente', 'preparacion', 'listo') for p in remotos)
+        activos_web = [p for p in remotos if p['estado'] in ('pendiente', 'preparacion', 'listo')]
+        resumen['online'] = len(activos_web)
+        ultimo_web = max((p['id'] for p in activos_web), default=0)
         if canal != 'directa':
             pedidos_web = remotos
         if canal == 'online':
@@ -101,6 +106,7 @@ def caja_foodtruck(request):
         'canal': canal, 'resumen': resumen, 'foodtruck_offline': offline,
         'verificacion_mp': bool(credenciales_por_api()),
         'pedidos_web': pedidos_web, 'web_conectada': web_conectada, 'conexion_foodtruck': estado,
+        'ultimo_web': ultimo_web,
         **contexto_ventas,
     })
 
