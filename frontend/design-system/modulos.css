@@ -83,6 +83,10 @@ body[data-sf-ui] .sf-chart-row{min-width:0}
 }
 
 body[data-sf-ui] .navbar .nav-acciones #btn-instalar-nav{
-  background:var(--sui-surface);color:var(--sui-text);border:1px solid var(--sui-line);
+  background:var(--sui-surface)!important;color:var(--sui-text)!important;border:1px solid var(--sui-line);
 }
-body[data-sf-ui] .navbar .nav-acciones #btn-instalar-nav:hover{background:var(--sui-dim)}
+body[data-sf-ui] .navbar .nav-acciones #btn-instalar-nav:hover{background:var(--sui-dim)!important}
+/* Las reglas heredadas del POS aplican el acento directamente al texto. */
+body[data-sf-ui][data-sf-theme] .navbar .marca .logo-texto{color:var(--sui-text)!important}
+body[data-sf-ui] .sf12-mensaje{color:var(--sui-text);padding-inline:4px}
+body[data-sf-ui] .sf12-mensaje.sf12-alerta{color:var(--sui-text);border-inline-start:2px solid var(--sui-danger)}
