@@ -1,13 +1,12 @@
 {% extends 'pedidos/base.html' %}
 {% load static sf_fotos_r174 %}
 {% block title %}Menú {{ puesto_activo.nombre }} | {{ restaurant_name }}{% endblock %}
-{% block extra_css %}{% if wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=wifi-icono-2">{% endif %}{% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
 <!-- STERAKFOOD_6A_PERSONALIZACION_VISUAL -->
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=r25b3">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=r25l4-fondo">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=r25l4-fotos-mostradores">
 <span id="sf-menu-visual-config" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{% url 'marca:logo' %}" hidden></span>
 
     {% if welcome_modal_enabled and bienvenida_popup_urls %}
@@ -79,7 +78,7 @@
     </div>
     {% endif %}
     <!-- # HERO -->
-    <header id="sf-r25-menu-hero" class="hero hero-menu-moderno">
+    <header id="sf-r25-menu-hero" class="hero hero-menu-moderno{% if puesto_activo.slug == 'foodtruck' %} hero--foodtruck{% endif %}">
         <div class="hero-content">
             <div class="hero-texto">
                 <span class="hero-kicker">
@@ -91,11 +90,6 @@
                 <p>
                     Elegí lo que quieras. ¡Que tengas buen provecho!
                 </p>
-                {% if wifi_clientes %}
-                <a class="sf-wifi-trigger" href="{% url 'marca:wifi_publico' %}" data-wifi-open aria-label="Wi-Fi de invitados" title="Wi-Fi de invitados">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></svg>
-                </a>
-                {% endif %}
             </div>
             <div class="hero-logo-side">
                 <img
@@ -105,12 +99,6 @@
             </div>
         </div>
     </header>
-    {% if wifi_clientes %}
-    <dialog class="sf-wifi-dialog" id="sf-wifi-dialog" aria-labelledby="sf-wifi-titulo">
-        <div class="sf-wifi-cabecera"><h2 id="sf-wifi-titulo">Wi-Fi para clientes</h2><form method="dialog"><button class="sf-wifi-boton" type="submit" aria-label="Cerrar Wi-Fi">Cerrar</button></form></div>
-        {% include 'marca/wifi_datos.html' with wifi_modal=True %}
-    </dialog>
-    {% endif %}
     <main id="sf-r25-menu-root" class="container menu-principal-moderno" data-r254-motion="{{ marca.menu_animaciones|yesno:'1,0' }}"{% if not marca.menu_formas_auto or marca.menu_diseno == 'original' %} data-r254-button="{{ marca.menu_boton_estilo }}"{% endif %}>
         {% regroup productos by categoria.nombre as categorias_lista %}
         {% if mostrar_promociones %}
@@ -517,4 +505,4 @@
     </script>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'script/menu_final_r25.js' %}?v=r25b4" defer></script>{% if wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=wifi-icono-2" defer></script>{% endif %}{% endblock %}
+{% block extra_js %}<script src="{% static 'script/menu_final_r25.js' %}?v=r25b4" defer></script>{% endblock %}

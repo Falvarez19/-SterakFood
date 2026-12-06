@@ -7,20 +7,22 @@
     <h1 class="bienvenida-titulo">¡Hola! ¿Donde vas a pedir hoy?</h1>
     <p class="bienvenida-subtitulo">Seleccioná el mostrador desde donde vas a retirar tu pedido.</p>
     <div class="puestos-grid">
+        {% static 'img/mostrador-foodtruck.webp' as foto_foodtruck %}
+        {% static 'img/mostrador-buffet.jpg' as foto_buffet %}
         {% for puesto in puestos %}
             {% with slug_lower=puesto.slug|lower %}
             <a href="{% url 'pedidos:inicio' %}?puesto={{ puesto.slug|urlencode }}"
                class="tarjeta-puesto
-                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}tarjeta-con-fondo{% endif %}"
+                      {% if slug_lower == 'foodtruck' or 'menu' in slug_lower or 'buffet' in slug_lower %}tarjeta-con-fondo tarjeta-puesto--foto{% elif 'barra' in slug_lower %}tarjeta-con-fondo{% endif %}"
                style="
-                      {% if 'menu' in slug_lower or 'buffet' in slug_lower or 'barra' in slug_lower %}background-image: url('{% if sf_bienvenida_fondo %}{% url 'marca:menu_fondo_6a' %}{% else %}{% static 'img/fondo-buffet.png' %}{% endif %}');{% endif %}
+                      {% if slug_lower == 'foodtruck' %}background-image: url('{{ foto_foodtruck }}');
+                      {% elif 'menu' in slug_lower or 'buffet' in slug_lower %}background-image: url('{{ foto_buffet }}');
+                      {% elif 'barra' in slug_lower %}background-image: url('{% if sf_bienvenida_fondo %}{% url 'marca:menu_fondo_6a' %}{% else %}{% static 'img/fondo-buffet.png' %}{% endif %}');{% endif %}
                "
             >
-                <div class="puesto-icono">
-                    {% if 'Buffet' in puesto.nombre or 'Menú' in puesto.nombre %}
-                    {% elif 'Foodtruck' in puesto.nombre %}🚐
-                    {% else %}🏪{% endif %}
-                </div>
+                {% if slug_lower != 'foodtruck' and 'menu' not in slug_lower and 'buffet' not in slug_lower and 'Buffet' not in puesto.nombre and 'Menú' not in puesto.nombre %}
+                <div class="puesto-icono" aria-hidden="true">🏪</div>
+                {% endif %}
                 <div class="puesto-nombre">{{ puesto.nombre }}</div>
             </a>
             {% endwith %}

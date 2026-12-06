@@ -54,8 +54,10 @@ def marca_context(request):
     marca = datos_marca()
     # Sobrescribe el nombre genérico del contexto anterior sin modificar la vista.
     match = getattr(request, 'resolver_match', None)
-    publico = bool(match and match.namespace == 'pedidos' and match.url_name in (
+    menu_publico = bool(match and match.namespace == 'pedidos' and match.url_name in (
         'bienvenida', 'inicio', 'carta_pos', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
+    wifi_publico = bool(match and match.namespace == 'marca' and match.url_name == 'wifi_publico')
+    publico = menu_publico or wifi_publico
     tema = tema_efectivo(marca, publico)
     contexto = {'marca': marca, 'restaurant_name': marca['nombre'],
                 'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
@@ -75,7 +77,9 @@ def marca_context(request):
                 contexto['sf_menu_cover'] = MarcaNegocio.objects.filter(pk=1, menu_portada_archivo__isnull=False).exists()
             if marca.get('menu_paleta_diseno', True):
                 contexto['sf_tema_base'] = 'dark' if diseno == 'sterak_30' else 'light'
+    if menu_publico and match.url_name in ('bienvenida', 'inicio', 'carta_pos'):
         from .wifi_invitados import wifi_publica
+        contexto['wifi_en_navbar'] = True
         try:
             contexto['wifi_clientes'] = wifi_publica()
         except (OperationalError, ProgrammingError):

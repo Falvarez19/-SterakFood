@@ -14,7 +14,10 @@
       {% if foodtruck_offline and not conexion_foodtruck.vinculada %}
         <a class="btn-nav-ghost" href="{% url 'desktop6c:vincular_codigo' %}">Vincular caja</a>
       {% endif %}
-      <button type="button" class="caja-foodtruck__venta" id="pl-abrir"{% if not puesto %} disabled{% endif %}><span aria-hidden="true">+</span> Nueva venta directa</button>
+      <button type="button" class="caja-foodtruck__venta" id="pl-abrir" aria-haspopup="dialog" aria-controls="pl-dialog">
+        <svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Nuevo pedido
+      </button>
     </div>
   </header>
   <p id="caja-foodtruck-estado" role="status"></p>

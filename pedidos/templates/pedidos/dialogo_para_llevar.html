@@ -19,6 +19,7 @@
           </nav>
           <button type="button" class="pl-close" data-pl-close aria-label="Cerrar">✕</button>
         </header>
+        {% if puesto_foodtruck %}<p id="pl-aviso" class="pl-aviso pl-aviso--foodtruck" role="status" aria-live="polite"></p>{% endif %}
         <div class="pl-content" id="pl-contenido-nuevo">
           <section class="pl-editor" aria-label="Catálogo del menú público">
             <div class="pl-seccion-titulo">
@@ -77,7 +78,7 @@
             <footer class="pl-checkout-footer">
               {% load entregas_r25 %}{% sf_delivery_fee as delivery_fee %}<small id="pl-envio-importe" data-fee="{{ delivery_fee }}" hidden></small><div class="pl-total"><span>Total del pedido</span><strong id="pl-total">$ 0</strong></div>
               <button type="button" id="pl-enviar" class="pl-enviar">{% if puesto_foodtruck %}Guardar pedido{% else %}🖨 Enviar a cocina{% endif %}</button>
-              <p id="pl-aviso" class="pl-aviso" role="status" aria-live="polite"></p>
+              {% if not puesto_foodtruck %}<p id="pl-aviso" class="pl-aviso" role="status" aria-live="polite"></p>{% endif %}
             </footer>
           </section>
         </div>

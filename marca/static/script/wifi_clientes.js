@@ -1,19 +1,20 @@
 (function () {
   'use strict';
-  const esIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const esAndroid = /Android/i.test(navigator.userAgentData?.platform || navigator.userAgent);
+  const esAndroid = /Android/i.test(navigator.userAgentData?.platform || '') || /Android/i.test(navigator.userAgent);
 
-  document.querySelectorAll('[data-wifi-info]').forEach(function (datos) {
-    const panelQR = datos.querySelector('[data-wifi-qr-panel]');
-    if (esIOS) {
-      panelQR.hidden = true;
-    } else if (esAndroid) {
-      datos.prepend(panelQR);
-      datos.querySelector('[data-wifi-acceso]').open = false;
-      panelQR.querySelector('[data-wifi-save]').hidden = false;
-    }
-  });
+  if (esAndroid) {
+    document.querySelectorAll('[data-wifi-android]').forEach(function (link) {
+      const alternativa = encodeURIComponent(link.href);
+      link.href = 'intent:#Intent;action=android.settings.WIFI_SETTINGS;S.browser_fallback_url=' + alternativa + ';end';
+      link.hidden = false;
+      const datos = link.closest('[data-wifi-info]');
+      const clave = datos.querySelector('[data-wifi-copy="clave"]')?.closest('.sf-wifi-campo').querySelector('input');
+      if (clave) link.addEventListener('click', function () {
+        // Copiar dentro del toque para que Android pueda abrir los ajustes.
+        navigator.clipboard?.writeText(clave.value).catch(() => {});
+      });
+    });
+  }
 
   document.querySelectorAll('[data-wifi-open]').forEach(function (link) {
     const dialog = document.getElementById('sf-wifi-dialog');
@@ -21,9 +22,18 @@
     link.addEventListener('click', function (event) {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      const qr = dialog.querySelector('[data-wifi-qr-panel]:not([hidden]) [data-wifi-src]');
-      if (qr && !qr.getAttribute('src')) qr.src = qr.dataset.wifiSrc;
       if (!dialog.open) dialog.showModal();
+    });
+  });
+  document.querySelectorAll('[data-wifi-qr]').forEach(function (panel) {
+    const imagen = panel.querySelector('img');
+    panel.addEventListener('toggle', function () {
+      if (!panel.open || imagen.hasAttribute('src')) return;
+      imagen.addEventListener('load', function () {
+        imagen.hidden = false;
+        panel.querySelector('[data-wifi-qr-enlace]').hidden = true;
+      }, {once:true});
+      imagen.src = imagen.dataset.src;
     });
   });
   document.querySelectorAll('[data-wifi-copy]').forEach(function (button) {

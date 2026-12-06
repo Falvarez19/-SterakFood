@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=foodtruck-ventas">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=wifi-caja-foodtruck">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=r25l3">
     {% endif %}
     {% block extra_css %}{% endblock %}
+    {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=wifi-opciones">{% endif %}
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
     {% endif %}
@@ -63,6 +64,11 @@
             </a>
             
             <div class="nav-acciones">
+                {% if wifi_en_navbar and wifi_clientes %}
+                <a class="sf-wifi-trigger" href="{% url 'marca:wifi_publico' %}" data-wifi-open aria-label="Wi-Fi de invitados" title="Wi-Fi de invitados">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></svg>
+                </a>
+                {% endif %}
                 <button id="btn-instalar-nav" class="btn-instalar-app" type="button">
                     Descargar App
                 </button>
@@ -85,6 +91,15 @@
             </div>
         </div>
     </nav>
+    {% if wifi_en_navbar and wifi_clientes %}
+    <dialog class="sf-wifi-dialog" id="sf-wifi-dialog" aria-labelledby="sf-wifi-titulo">
+        <div class="sf-wifi-cabecera">
+            <h2 id="sf-wifi-titulo">Wi-Fi de invitados</h2>
+            <form method="dialog"><button class="sf-wifi-boton" type="submit" aria-label="Cerrar Wi-Fi">Cerrar</button></form>
+        </div>
+        {% include 'marca/wifi_datos.html' %}
+    </dialog>
+    {% endif %}
 
     {% if request.session.dashboard_auth or request.user.is_superuser %}
     <form id="sf-owner-session-form" method="post" action="{% url 'marca:cerrar_propietario' %}" hidden>{% csrf_token %}</form>
@@ -126,12 +141,13 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=r26-integral"></script>
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=r26-wifi-mostradores"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=r26-foodtruck-ventas"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=r26-caja-foodtruck"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
+    {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=wifi-opciones" defer></script>{% endif %}
 <!-- sf6f11-modal-impresoras -->
 <script src="{% static 'script/checkout_r25g3.js' %}?v=2"></script>
 </body>

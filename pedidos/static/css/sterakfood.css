@@ -153,6 +153,8 @@ input:checked + .slider:before { transform: translateX(21px); }
 .tarjeta-con-fondo .puesto-icono { display: block !important; position: relative; z-index: 2; margin-bottom: 8px; }
 .puesto-nombre { font-size: 1.15rem !important; font-weight: 300 !important; text-transform: uppercase; letter-spacing: 2.5px; position: relative; z-index: 2; margin: 0 !important; padding: 0 !important; }
 .tarjeta-con-fondo .puesto-nombre { color: var(--dorado-sanmartin) !important; text-shadow: 2px 2px 4px rgba(0,0,0,0.8) !important; }
+.tarjeta-puesto--foto { aspect-ratio: 3 / 2; }
+.tarjeta-puesto--foto .puesto-nombre { font-weight: 700 !important; }
 [data-theme='dark'] .puesto-nombre { color: var(--dorado-sanmartin) !important; }
 .proximamente-card { pointer-events: none; opacity: 0.85; background-color: #f0f0f0 !important; border: 2px solid #ccc !important; }
 .proximamente-card .puesto-nombre { color: #555555 !important; text-shadow: none !important; }
@@ -12439,12 +12441,13 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
 
 /* Foodtruck: caja, vista previa del ticket y salida térmica. */
 .caja-foodtruck {
-  --caja-marca: var(--verde-sanmartin, #1e7b45);
-  --caja-borde: var(--borde, #394551);
-  --caja-fondo: var(--card-bg, #202b37);
-  --caja-suave: var(--texto-mutado, #abb8c5);
-  width: min(calc(100% - 2rem), 90rem);
-  margin: clamp(1rem, 3vw, 2rem) auto;
+  --caja-marca: var(--sfui-orange, var(--naranja-sterak));
+  --caja-borde: var(--sfui-line, var(--borde));
+  --caja-fondo: var(--sfui-surface, var(--card-bg));
+  --caja-suave: var(--sfui-muted, var(--texto-mutado));
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px clamp(10px, 1.3vw, 20px) 24px;
 }
 
 .caja-foodtruck__cabecera,
@@ -12463,12 +12466,11 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
 .caja-foodtruck__tablero {
   background: var(--caja-fondo);
   border: 1px solid var(--caja-borde);
-  border-radius: 1rem;
+  border-radius: 12px;
 }
 
 .caja-foodtruck__cabecera {
-  border-inline-start: 4px solid var(--caja-marca);
-  padding: clamp(1rem, 2.4vw, 1.75rem);
+  padding: 16px clamp(14px, 1.8vw, 24px);
 }
 
 .caja-foodtruck :is(h1, h2, h3, p, dd) {
@@ -12515,16 +12517,22 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
 }
 
 .caja-foodtruck__venta {
-  background: #196839;
-  color: #fff;
-  border: 1px solid #2a9a59;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  background: var(--sf-admin-selected-bg, var(--caja-fondo));
+  color: var(--sf-admin-selected-text, var(--text-color));
+  border: 1px solid var(--caja-marca);
 }
 
-.caja-foodtruck__venta span {
-  display: inline-block;
-  margin-inline-end: .3rem;
-  font-size: 1.2em;
+#pl-dialog[data-foodtruck] .pl-aviso--foodtruck {
+  margin: 0;
+  padding: .55rem 1rem;
+  background: var(--card-bg);
+  border-block-end: 1px solid var(--borde);
 }
+#pl-dialog[data-foodtruck] .pl-aviso--foodtruck:empty { display: none; }
 
 .caja-foodtruck__resumen {
   display: grid;
@@ -12608,7 +12616,10 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
   color: var(--text-color);
 }
 
-.caja-foodtruck__filtros [aria-current] { border-color: var(--caja-marca); }
+.caja-foodtruck__filtros [aria-current] {
+  background: var(--sf-admin-selected-bg, var(--caja-fondo));
+  border-color: var(--caja-marca);
+}
 
 .caja-foodtruck__pedidos {
   display: grid;
@@ -12682,7 +12693,7 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
 
 .caja-foodtruck__pedido button:hover,
 .caja-foodtruck__ticket:hover,
-.caja-foodtruck__venta:hover { border-color: #42bc79; }
+.caja-foodtruck__venta:hover { border-color: var(--caja-marca); filter: brightness(1.12); }
 
 .caja-foodtruck__vacio {
   grid-column: 1 / -1;

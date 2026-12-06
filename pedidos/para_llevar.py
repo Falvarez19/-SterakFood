@@ -161,7 +161,10 @@ def pedidos_para_llevar(request):
     if request.GET.get('puesto') == FOODTRUCK:
         puesto = PuntoVenta.objects.filter(slug=FOODTRUCK).first()
         if puesto is None:
-            return JsonResponse({'status': 'error', 'mensaje': 'El Foodtruck no está configurado.'}, status=404)
+            mensaje = ('El catálogo del Foodtruck todavía no llegó a esta caja. Vinculá la caja o volvé a cargarlo.'
+                       if getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False)
+                       else 'El Foodtruck no está configurado.')
+            return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=404)
     if request.method == 'GET':
         recientes = timezone.now() - timedelta(days=1)
         qs = (Pedido.objects.filter(tipo_entrega='para_llevar', para_llevar__isnull=False, punto_venta=puesto)
@@ -169,7 +172,8 @@ def pedidos_para_llevar(request):
               .filter(Q(tipo_pago=SIN_COBRAR) | Q(estado__in=['pendiente', 'preparacion', 'listo']) | Q(fecha_creacion__gte=recientes))
               .select_related('para_llevar', 'entrega_r25').prefetch_related('items').order_by('-id')[:60])
         return JsonResponse({'status': 'ok', 'pedidos': [_serialize(p) for p in qs],
-                             'catalogo': [_serializar_catalogo(p) for p in _catalogo_publico(puesto)]})
+                             'catalogo': [_serializar_catalogo(p) for p in _catalogo_publico(puesto)],
+                             'catalogo_abierto': puesto.abierto if puesto is not None else True})
 
     data = _leer_json(request)
     if data is None:
