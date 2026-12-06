@@ -117,7 +117,7 @@
     {% if buffet_habilitado and sf_tema_publico %}
     <div id="carrito-overlay" class="carrito-overlay" onclick="cerrarCarrito()"></div>
 
-    <div id="carrito-sidebar" class="carrito-sidebar" role="dialog" aria-modal="true" aria-labelledby="sui-cart-titulo" inert>
+    <div id="carrito-sidebar" class="carrito-sidebar" role="dialog" aria-modal="true" aria-labelledby="sui-cart-titulo" data-sui-fotos="{{ marca.menu_mostrar_fotos|yesno:'1,0' }}" inert>
         <div class="carrito-header">
             <h3 id="sui-cart-titulo">Tu pedido</h3>
             <button type="button" class="btn-cerrar" aria-label="Cerrar carrito" onclick="cerrarCarrito()">×</button>

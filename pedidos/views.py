@@ -404,7 +404,6 @@ def agregar_al_carrito(request, producto_id):
     return JsonResponse({'status': 'ok', 'total_items': total_items})
 def ver_carrito(request):
     from .fotos_r174 import foto_url
-    from marca.context_processors import datos_marca
 
     carrito = obtener_carrito_seguro(request)
     items = []
@@ -421,7 +420,7 @@ def ver_carrito(request):
         except (KeyError, ValueError, TypeError, OverflowError):
             continue
     productos = Producto.objects.select_related('categoria').in_bulk(ids)
-    fotos = bool(productos) and datos_marca()['menu_mostrar_fotos']
+    fotos = request.GET.get('fotos') == '1'
     for llave, data in carrito.items():
         try:
             prod = productos[int(data['producto_id'])]

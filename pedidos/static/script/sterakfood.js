@@ -137,7 +137,9 @@ document.addEventListener('keydown', (event) => {
     }
 });
 function cargarDetalleCarrito() {
-    fetch('/carrito/ver/')
+    const carrito = document.getElementById('carrito-sidebar');
+    if (!carrito) return;
+    fetch(carrito.dataset.suiFotos === '1' ? '/carrito/ver/?fotos=1' : '/carrito/ver/')
         .then(res => res.json())
         .then(datos => {
             const moneda = new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2});

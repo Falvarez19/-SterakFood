@@ -79,6 +79,18 @@ node frontend/pruebas/e2e.mjs RUTA_DE_PERFIL_AISLADO/conexion.json CARPETA_PRUEB
 
 Cambiar el modo del servidor a `desktop` para los flujos locales. Los parámetros de motor aceptan `chromium`, `firefox` y `webkit`. Para ver los cambios respecto de la referencia, ejecutar `git diff --name-status 5a60c87..HEAD`.
 
+`frontend/pruebas/temas.mjs` comprueba las 60 combinaciones por medio del formulario y la carta. Para repetir Lighthouse con la compresión que usa el alojamiento, iniciar los dos perfiles con `STERAK_QA_COMPRIMIR=1`. Usar el mismo motor, datos y perfil móvil simulado para comparar.
+
+| Lighthouse local, carta móvil | Referencia | Renovado |
+| --- | ---: | ---: |
+| Rendimiento | 64 | 92 |
+| Accesibilidad | 95 | 100 |
+| Transferencia estimada | 2,89 MB | 0,50 MB |
+| LCP simulado | 15,20 s | 3,12 s |
+| CLS | 0,000 | 0,00008 |
+
+Las mediciones pertenecen a perfiles de laboratorio con compresión de estáticos. El LCP simulado quedó por encima del objetivo orientativo de 2,5 segundos. No se midió INP de usuarios reales. Los navegadores de ensayo bloquearon conexiones externas durante las operaciones offline y evitaron enviar mensajes de WhatsApp.
+
 ## Render y Neon
 
 Con aprobación, probar primero el commit y las dos migraciones aditivas sobre un entorno aislado con PostgreSQL. Verificar los flujos de sincronización con una terminal descartable, incluida reconexión y rechazo de estados antiguos. El script de compilación instala las dependencias, ejecuta los gates Django en entorno limpio y reúne los estáticos precompilados antes de las migraciones. Render utiliza el proceso existente. Node es una dependencia de desarrollo.
