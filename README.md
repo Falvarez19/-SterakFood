@@ -1,19 +1,69 @@
-# SterakFood — Sistema POS gastronómico web
+# Buffet Club San Martín
 
-Base comercializable para restaurantes, cafeterías y buffets. Django en servidor (Render/PostgreSQL) y navegador para mesas, catálogo, pedidos QR, cobros, cuentas corrientes y ventas. **No hay POS local**. Las ticketeras de Windows pueden requerir el agente dedicado `ticketera.py` para imprimir sin diálogo.
+![Escudo de Buffet Club San Martín](pedidos/static/img/logo.png)
 
-## Funciones (código actualizado desde San Martín)
-- Salón POS: mesas, mozos, división, cobros manuales, cuentas corrientes, Ventas, edición rápida e impresión.
-- Menú web, pedidos QR, preferencias del local, panel de administración.
-- ARCA WSAA + WSFEv1 en módulo experimental: `*` manual, autorización de Factura B y cola de impresión fiscal.
-- Marca y servicios configurables por instalación (`RESTAURANT_NAME`, `PANEL_PIN`, credenciales de WhatsApp y ARCA).
+Sistema de gastronomía de SM. Django sirve la carta pública, el panel de operaciones y **SM Gestión**, la aplicación instalable para propietarios. La caja de Salón y Foodtruck también puede operar desde Desktop con SQLite. Render y Neon guardan los datos centrales.
 
-## Instalación
-Leer primero **INSTRUCCIONES_ACTUALIZACION.md**. Crear `.env` local fuera de Git con valores de `.env.example`.
-El código trae migraciones de `0001` a `0025`, pero **no debe desplegarse en producción sin probar en staging**.
+![SM Gestión, datos ficticios de la instancia de ensayo](docs/capturas/gestion-inicio.png)
 
-## Seguridad
-Las credenciales de terceros que existían en copias anteriores ya no están incluidas. Es necesario **rotar las claves Green API antiguas**. No incluir ningún `.p12` de ARCA ni bases privadas en Git.
+## Funciones y estado
 
-## Estado fiscal
-La emisión real está **deshabilitada** por defecto. Las pruebas incluidas son simuladas, no se verificó homologación/producción con ARCA ni la impresión física. DTMaxNet puede continuar como respaldo, evitando uso simultáneo del mismo punto de venta fiscal.
+| Área | Alcance |
+| --- | --- |
+| Carta pública | Buffet, Foodtruck, categorías, precios, Wi-Fi y pedidos según mostrador |
+| Operación | Salón POS, mozos, cuentas, historial, caja del Foodtruck, preparación e impresión |
+| Apariencia | Logos, tipos de letra, fondos, temas, densidad y distribuciones |
+| Gestión | Inicio móvil, consultas, comprobantes por WhatsApp, sesiones, contingencia y Web Push configurable |
+| Desktop | SQLite, sincronización, cajas separadas por perfil e impresión local |
+| Pendientes de verificación física | Instalación y push en teléfonos reales, impresoras físicas y operación fiscal externa |
+
+## Desarrollo en Windows
+
+En PowerShell, desde el clon de SisteMaSM:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:SECRET_KEY = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:DEBUG = 'True'
+$env:STERAK_PRODUCTION = '0'
+Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe manage.py migrate --noinput
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
+
+Usá una carpeta de desarrollo independiente. Entrá a `http://127.0.0.1:8000/gestion/` con ese usuario. El comando `createsuperuser` crea una cuenta administrativa individual. El PIN operativo se configura por entorno y se usa para Salón POS.
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe frontend/versionar_estaticos.py
+.\.venv\Scripts\python.exe manage.py collectstatic --noinput
+.\.venv\Scripts\python.exe manage.py test --noinput
+```
+
+## Estructura
+
+| Ruta | Responsabilidad |
+| --- | --- |
+| `SisPedidos/`, `PedidosSM/` | Ajustes compartidos, ajustes Desktop y entrada WSGI de Render |
+| `pedidos/` | Catálogo, pedidos, ventas, Salon POS, comprobantes y SM Gestión |
+| `marca/` | Apariencia, acceso individual, identidad e infraestructura del manifest |
+| `desktop6c/`, `desktop6d/`, `desktop6e/` | Instalación, impresión, operación local y protocolos de sincronización |
+| `frontend/design-system/` | Fuentes y componentes editables de Sterak UI |
+| `frontend/pruebas/`, `tests/`, pruebas Django | Verificación funcional, visual y de contratos |
+| `docs/` | Guías de instalación, operación, pruebas y entrega |
+
+## Documentación
+
+- [Arquitectura y desarrollo](docs/ARQUITECTURA.md)
+- [Instalación, Render, Neon, respaldos y rollback](docs/INSTALACION.md)
+- [Desktop, impresoras, sincronización e instalador](docs/ESCRITORIO.md)
+- [SM Gestión, PWA y Web Push](docs/PWA.md)
+- [Manual de uso y contingencia](docs/MANUAL_DE_USUARIO.md)
+- [Pruebas y auditoría](docs/PRUEBAS.md)
+- [Manual integral PDF](docs/manuales/Manual_Integral_Buffet_Club_San_Martin.pdf)
+- [Informe técnico PDF](docs/manuales/Informe_Tecnico_Auditoria_Sterak_UI.pdf)
+
+La versión de esta entrega se prepara en `desarrollo/sm-gestion-entrega-final`. Las variables de referencia están en [`.env.example`](.env.example). Consultá [Seguridad](SECURITY.md) antes de configurar credenciales o habilitar notificaciones.
