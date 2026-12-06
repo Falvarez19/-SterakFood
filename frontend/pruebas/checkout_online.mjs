@@ -42,6 +42,7 @@ try {
   const telefono = carta.locator('#telefono_cliente');
   const avanzar = carta.locator('#sf-entrega-next');
   await carta.getByText('Paso 1 de 2', { exact: true }).waitFor();
+  await carta.getByText('Retirar en el Buffet', { exact: true }).waitFor();
   await carta.locator('#nombre_cliente').fill('Cliente de ensayo');
   assert.equal(await telefono.isVisible(), true);
   await avanzar.click();
@@ -112,7 +113,7 @@ try {
   assert.equal(await carta.locator('#seguimiento-whatsapp').isVisible(), false);
 
   const foodtruck = await abrirCheckout(config.routes.foodtruck);
-  await foodtruck.getByRole('heading', { name: 'Retiro en el Foodtruck' }).waitFor();
+  await foodtruck.getByRole('heading', { name: 'Retirar en el Foodtruck' }).waitFor();
   assert.equal(await foodtruck.locator('#sf-entrega-progress').isVisible(), false);
   assert.equal(await foodtruck.locator('#sf-entrega-next').isVisible(), false);
   const confirmar = foodtruck.locator('#sf-entrega-submit');

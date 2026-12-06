@@ -11,7 +11,7 @@
         <section data-checkout-step="{% if puesto_activo.slug == 'foodtruck' %}pago{% else %}entrega{% endif %}">
           {% if puesto_activo.slug == 'foodtruck' %}
             <input type="radio" name="tipo_entrega" value="mostrador" checked hidden>
-            <h3>Retiro en el Foodtruck</h3>
+            <h3>Retirar en el Foodtruck</h3>
           {% else %}
             <h3>¿Cómo querés recibirlo?</h3>
             <div class="sf-entrega-options">
@@ -21,7 +21,7 @@
               </label>
               <label class="opcion-card">
                 <input type="radio" name="tipo_entrega" value="mostrador" onchange="toggleFormularioMesa()" checked>
-                <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">▣</span><strong>Retiro en el local</strong></span>
+                <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">▣</span><strong>{% if puesto_activo.slug == 'menu' %}Retirar en el Buffet{% else %}Retiro en el local{% endif %}</strong></span>
               </label>
               {% if delivery_fee != '' %}
                 <label class="opcion-card">
