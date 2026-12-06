@@ -5,12 +5,13 @@ from unittest.mock import patch
 from decimal import Decimal
 
 import requests
-from django.test import TestCase, override_settings, Client
+from django.test import TestCase, override_settings, Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from pedidos.models import Pedido, PedidoParaLlevar, CorteHistorialVentas, CuentaCorriente
+from pedidos.models import Pedido, PedidoParaLlevar, CorteHistorialVentas, CuentaCorriente, PuntoVenta
 from pedidos.cierre_sincronizado_r192 import archivar_central
+from pedidos.foodtruck_web import accion_web, lista_web
 from desktop6e.historial_ventas_6f12f import _ventas_neon
 
 
@@ -61,6 +62,61 @@ class CierreR192Tests(TestCase):
         self.assertEqual(a.json(), b.json())
         self.assertFalse(Pedido.objects.get(pk=nueva.pk).archivado_ventas)
         self.assertEqual(CorteHistorialVentas.objects.count(), 1)
+
+    def test_panel_entrega_venta_directa_archivada_con_ticket_confirmado(self):
+        puesto = PuntoVenta.objects.create(nombre='Foodtruck', slug='foodtruck')
+        pedido = self.venta(tipo_entrega='para_llevar', punto_venta=puesto, nombre_cliente='Venta de ensayo')
+        PedidoParaLlevar.objects.create(pedido=pedido, solicitud_id=uuid4(), fecha_cobro=timezone.now())
+        salon = self.venta()
+        self.assertEqual(self.post().status_code, 200)
+        pedido.refresh_from_db()
+        corte = pedido.corte_ventas
+
+        entregar = reverse('pedidos:cambiar_estado_pedido', args=[pedido.pk, 'entregado'])
+        cancelar = reverse('pedidos:cambiar_estado_pedido', args=[pedido.pk, 'cancelado'])
+        panel = self.client.get(reverse('pedidos:panel_control'))
+        self.assertContains(panel, entregar)
+        self.assertContains(panel, reverse('pedidos:imprimir_foodtruck', args=[pedido.pk]))
+        self.assertNotContains(panel, cancelar)
+        self.assertContains(self.client.get(reverse('pedidos:caja_foodtruck')), entregar)
+        self.assertEqual(self.client.post(cancelar).status_code, 409)
+        self.assertEqual(self.client.post(
+            reverse('pedidos:cambiar_estado_pedido', args=[salon.pk, 'entregado'])).status_code, 409)
+
+        respuesta = self.client.post(entregar, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(respuesta.status_code, 409)
+        self.assertIn('impresión', respuesta.json()['mensaje'])
+        self.assertEqual(self.client.post(reverse('pedidos:api_marcar_impreso', args=[pedido.pk])).status_code, 200)
+        for _ in range(2):
+            respuesta = self.client.post(entregar, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(respuesta.json()['estado'], 'entregado')
+        pedido.refresh_from_db()
+        corte.refresh_from_db()
+        self.assertTrue(pedido.archivado_ventas)
+        self.assertEqual(pedido.corte_ventas_id, corte.pk)
+        self.assertEqual(corte.total_archivado, Decimal('200.00'))
+        self.assertNotContains(self.client.get(reverse('pedidos:panel_control')), entregar)
+
+    @patch('pedidos.foodtruck_web._equipo_web', return_value=True)
+    def test_pedido_online_listo_sigue_operativo_despues_del_cierre(self, equipo_web):
+        puesto = PuntoVenta.objects.create(nombre='Foodtruck', slug='foodtruck')
+        pedido = self.venta(tipo_entrega='mostrador', punto_venta=puesto, nombre_cliente='Pedido desde la carta')
+        self.assertEqual(self.post().status_code, 200)
+        ruta_entrega = reverse('pedidos:cambiar_estado_pedido', args=[pedido.pk, 'entregado'])
+        self.assertContains(self.client.get(reverse('pedidos:panel_control')), ruta_entrega)
+
+        fabrica = RequestFactory()
+        listado = fabrica.get('/', HTTP_X_STERAK_INSTALLATION=str(uuid4()))
+        self.assertEqual([fila['id'] for fila in json.loads(lista_web(listado).content)['pedidos']], [pedido.pk])
+        accion = fabrica.post('/')
+        self.assertEqual(accion_web(accion, pedido.pk, 'listo').status_code, 409)
+        self.assertEqual(accion_web(accion, pedido.pk, 'entregado').status_code, 200)
+        self.assertEqual(accion_web(accion, pedido.pk, 'entregado').status_code, 200)
+        self.assertEqual(json.loads(lista_web(listado).content)['pedidos'], [])
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.estado, 'entregado')
+        self.assertTrue(pedido.archivado_ventas)
 
     def test_rechaza_sin_sesion_y_confirmacion(self):
         self.assertEqual(Client().post(self.url, '{}', content_type='application/json').status_code, 403)

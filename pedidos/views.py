@@ -1121,19 +1121,37 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
-    pedido = get_object_or_404(Pedido, id=pedido_id)
     if nuevo_estado not in ('pendiente','preparacion','listo','entregado','cancelado'):
         return JsonResponse({'status':'error','mensaje':'Estado inválido'}, status=400)
-    if pedido.archivado_ventas or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
-        return JsonResponse({'status':'error','mensaje':'Venta cerrada protegida'}, status=409)
-    if pedido.tipo_pago in ('mercadopago','nave') and pedido.estado == 'pendiente' and not pedido.mercado_pago_id and nuevo_estado not in ('pendiente','cancelado'):
-        return JsonResponse({'status':'error','mensaje':'Pago pendiente de confirmación'}, status=409)
-    pedido.estado = nuevo_estado
-    if nuevo_estado == 'preparacion':
-        pedido.impreso_caja = False
-        cache.delete(f'solo_cuenta_{pedido.id}')
-    pedido.save()
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest': return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
+    with transaction.atomic():
+        pedido = get_object_or_404(Pedido.objects.select_for_update(), id=pedido_id)
+        registro_salon = ((pedido.nombre_cliente or '').upper().startswith('POS SALON')
+                          or pedido.tipo_pago == 'ticket_salon_temporal')
+        entrega_de_archivado = nuevo_estado == 'entregado' and pedido.estado in ('listo', 'entregado')
+        if registro_salon:
+            return JsonResponse({'status': 'error', 'mensaje': 'Esta operación se gestiona desde Salón/POS.'}, status=409)
+        if pedido.archivado_ventas and not entrega_de_archivado:
+            return JsonResponse({'status': 'error', 'mensaje': 'La venta ya está archivada y su historial está protegido.'}, status=409)
+        pago_pendiente = (pedido.tipo_pago in ('mercadopago', 'nave') and pedido.estado == 'pendiente'
+                          and not pedido.mercado_pago_id)
+        if pago_pendiente and nuevo_estado not in ('pendiente', 'cancelado'):
+            return JsonResponse({'status':'error','mensaje':'Pago pendiente de confirmación'}, status=409)
+        if (nuevo_estado == 'entregado' and pedido.estado != 'entregado'
+                and pedido.tipo_entrega == 'para_llevar' and hasattr(pedido, 'para_llevar')):
+            from .para_llevar import impedimento_entrega
+
+            if mensaje := impedimento_entrega(pedido):
+                return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=409)
+        if pedido.estado != nuevo_estado or nuevo_estado == 'preparacion':
+            campos = ['estado']
+            pedido.estado = nuevo_estado
+            if nuevo_estado == 'preparacion':
+                pedido.impreso_caja = False
+                campos.append('impreso_caja')
+                cache.delete(f'solo_cuenta_{pedido.id}')
+            pedido.save(update_fields=campos)
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
     return redirect('pedidos:panel_control')
 def eliminar_todo_historial(request):
     # Compatibility for old bookmarked route: NEVER delete order history on GET.
@@ -2560,7 +2578,8 @@ def pedidos_del_panel():
     """
     return (
         Pedido.objects
-        .filter(Q(archivado_ventas=False) | Q(tipo_entrega='para_llevar', estado__in=['pendiente', 'preparacion', 'listo']))
+        .filter(Q(archivado_ventas=False) | Q(estado='listo')
+                | Q(tipo_entrega='para_llevar', estado__in=['pendiente', 'preparacion']))
         .exclude(tipo_pago='ticket_salon_temporal')
         .exclude(tipo_entrega='mesa', nombre_cliente__istartswith='POS SALON')
     )

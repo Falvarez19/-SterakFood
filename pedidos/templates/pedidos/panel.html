@@ -271,8 +271,11 @@
                                     margin-top: 5px;
                                 "
                             >
-                                {{ pedido.get_estado_display }}
+                                {{ pedido.get_estado_display|capfirst }}
                             </span>
+                            {% if pedido.archivado_ventas %}
+                                <small class="sui-muted">Venta archivada</small>
+                            {% endif %}
                             <br>
                             <small
                                 style="
@@ -394,48 +397,53 @@
                                     flex-wrap: wrap;
                                 "
                             >
-                                {% if pedido.estado == 'pendiente' or pedido.estado == 'preparacion' %}
-                                    <a
-                                        href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'listo' %}"
-                                        class="btn-panel btn-verde"
-                                        onclick="cambiarEstadoAjax(event, this, 'listo')"
-                                    >
-                                        ✅ Listo
-                                    </a>
-                                    <a
-                                        href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'preparacion' %}"
-                                        class="btn-panel btn-amarillo"
-                                        onclick="cambiarEstadoAjax(event, this, 'preparacion')"
-                                    >
-                                        🍳 Prep
-                                    </a>
+                                {% if not pedido.archivado_ventas %}
+                                    {% if pedido.estado == 'pendiente' or pedido.estado == 'preparacion' %}
+                                        <a
+                                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'listo' %}"
+                                            class="btn-panel btn-verde"
+                                            onclick="cambiarEstadoAjax(event, this)"
+                                        >
+                                            ✅ Listo
+                                        </a>
+                                        <a
+                                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'preparacion' %}"
+                                            class="btn-panel btn-amarillo"
+                                            onclick="cambiarEstadoAjax(event, this)"
+                                        >
+                                            🍳 Prep
+                                        </a>
+                                    {% endif %}
                                 {% endif %}
                                 {% if pedido.estado == 'listo' %}
                                     <a
                                         href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'entregado' %}"
                                         class="btn-panel btn-gris"
-                                        onclick="cambiarEstadoAjax(event, this, 'entregado')"
+                                        onclick="cambiarEstadoAjax(event, this)"
                                     >
                                         ✔️ Entregado
                                     </a>
                                 {% endif %}
-                                <button
-                                    class="btn-panel btn-azul"
-                                    onclick="imprimirCuentaDirecto('{% url 'pedidos:ticket_mesa' pedido.id %}')"
-                                    style="
-                                        padding: 6px 12px;
-                                    "
-                                >
-                                    🖨️ Cuenta
-                                </button>
-                                {% if pedido.estado != 'cancelado' and pedido.estado != 'entregado' %}
+                                {% if pedido.punto_venta.slug == 'foodtruck' %}
+                                    {% if pedido.estado != 'cancelado' %}
+                                        <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}" target="_blank" rel="noopener">
+                                            {% csrf_token %}
+                                            <button class="btn-panel btn-azul" type="submit">🖨️ Imprimir ticket</button>
+                                        </form>
+                                    {% endif %}
+                                {% else %}
+                                    <button class="btn-panel btn-azul" type="button" onclick="imprimirCuentaDirecto('{% url 'pedidos:ticket_mesa' pedido.id %}')">
+                                        🖨️ Cuenta
+                                    </button>
+                                {% endif %}
+                                {% if not pedido.archivado_ventas and pedido.estado != 'cancelado' and pedido.estado != 'entregado' %}
                                     <a
                                         href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}"
                                         class="btn-panel btn-rojo"
                                         style="
                                             padding: 6px 12px;
                                         "
-                                        onclick="cambiarEstadoAjax(event, this, 'cancelado', true)"
+                                        onclick="cambiarEstadoAjax(event, this, true)"
                                     >
                                         ❌
                                     </a>

@@ -80,7 +80,7 @@
         <h3>Pedido {% if foodtruck_offline %}local {% endif %}{% if pedido.numero_mostrador %}{{ pedido.numero_mostrador }}{% else %}#{{ pedido.pk }}{% endif %}</h3>
         <span class="caja-foodtruck__canal">{% if pedido.para_llevar %}Venta directa{% else %}Online{% endif %}</span>
       </header>
-      <p class="caja-foodtruck__detalle"><span>{{ pedido.get_estado_display }}</span><time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:"H:i" }}</time></p>
+      <p class="caja-foodtruck__detalle"><span>{{ pedido.get_estado_display|capfirst }}</span><time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:"H:i" }}</time></p>
       <ul>
         {% for item in pedido.items.all %}
           <li>{{ item.cantidad }} × {{ item.producto.nombre }}</li>
@@ -95,7 +95,7 @@
           </form>
           <a class="caja-foodtruck__ticket" href="{% url 'pedidos:ticket_foodtruck' pedido.pk %}">Ver ticket</a>
         {% endif %}
-        {% if not pedido.para_llevar %}
+        {% if not pedido.para_llevar or pedido.estado == 'listo' %}
           {% if pedido.estado == 'pendiente' %}
             <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}">Preparar</button>
           {% elif pedido.estado == 'preparacion' %}

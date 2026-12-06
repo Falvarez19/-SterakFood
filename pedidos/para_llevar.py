@@ -336,10 +336,16 @@ def estado_para_llevar(request, pedido_id):
             return JsonResponse({'status': 'error', 'mensaje': 'Pedido no encontrado.'}, status=404)
         if pedido.estado in ('cancelado', 'entregado'):
             return JsonResponse({'status': 'error', 'mensaje': 'Pedido cerrado.'}, status=409)
-        if estado == 'entregado' and pedido.tipo_pago == SIN_COBRAR:
-            return JsonResponse({'status': 'error', 'mensaje': 'Primero registrá el cobro.'}, status=409)
-        if estado == 'entregado' and not pedido.impreso_caja:
-            return JsonResponse({'status': 'error', 'mensaje': 'La comanda sigue pendiente de impresión en cocina.'}, status=409)
+        if estado == 'entregado' and (mensaje := impedimento_entrega(pedido)):
+            return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=409)
         pedido.estado = estado
         pedido.save(update_fields=['estado'])
     return JsonResponse({'status': 'ok', 'mensaje': 'Estado actualizado.'})
+
+
+def impedimento_entrega(pedido):
+    if pedido.tipo_pago == SIN_COBRAR:
+        return 'Primero registrá el cobro.'
+    if not pedido.impreso_caja:
+        return 'La comanda sigue pendiente de impresión.'
+    return ''

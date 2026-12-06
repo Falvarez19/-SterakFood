@@ -52,7 +52,7 @@ def caja_foodtruck(request):
     if url_web and not offline:
         return redirect(url_web)
     puesto = PuntoVenta.objects.filter(slug=FOODTRUCK).first() if offline else get_object_or_404(PuntoVenta, slug=FOODTRUCK)
-    pedidos = (Pedido.objects.filter(punto_venta=puesto, archivado_ventas=False)
+    pedidos = (Pedido.objects.filter(punto_venta=puesto).filter(Q(archivado_ventas=False) | Q(estado='listo'))
                if puesto else Pedido.objects.none())
     en_curso = Q(estado__in=['pendiente', 'preparacion'])
     resumen = pedidos.aggregate(

@@ -1382,12 +1382,13 @@ document.addEventListener("DOMContentLoaded", function() {
         abrirTab(tabGuardada, document.getElementById('btn-tab-' + tabGuardada));
     }
 });
-function cambiarEstadoAjax(event, elemento, nuevoEstado, requiereConfirmacion=false) {
+function cambiarEstadoAjax(event, elemento, requiereConfirmacion = false) {
     event.preventDefault();
-    if(requiereConfirmacion) {
+    if (elemento.getAttribute('aria-disabled') === 'true') return;
+    if (requiereConfirmacion) {
         Swal.fire({
             title: '¿Seguro que querés cancelar?',
-            text: "Esta acción no se puede deshacer.",
+            text: 'El pedido se marcará como cancelado.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc3545',
@@ -1396,76 +1397,38 @@ function cambiarEstadoAjax(event, elemento, nuevoEstado, requiereConfirmacion=fa
             background: 'var(--card-bg)',
             color: 'var(--text-color)'
         }).then((result) => {
-            if (result.isConfirmed) { procesarCambioEstado(elemento, nuevoEstado); }
+            if (result.isConfirmed) procesarCambioEstado(elemento);
         });
     } else {
-        procesarCambioEstado(elemento, nuevoEstado);
+        procesarCambioEstado(elemento);
     }
 }
-function procesarCambioEstado(elemento, nuevoEstado) {
-    const url = elemento.getAttribute('href');
+
+async function procesarCambioEstado(elemento) {
+    if (elemento.getAttribute('aria-disabled') === 'true') return;
     const textoOriginal = elemento.innerHTML;
-    elemento.innerHTML = '⏳...';
-    elemento.style.pointerEvents = 'none';
-    fetch(url, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':obtenerCsrfDashboard()}}).then(res=>{if(!res.ok)throw new Error('Operación no autorizada o inválida');return res;})
-    .then(res => res.json())
-    .then(data => {
-        if(data.status === 'ok') {
-            const tr = elemento.closest('tr');
-            tr.style.transition = "0.3s";
-            const etiqueta = tr.querySelector('.badge-estado');
-            const contenedorBotones = tr.querySelector('td:last-child div');
-            if(nuevoEstado === 'cancelado') {
-                tr.style.opacity = '0.5';
-                if(etiqueta) {
-                    etiqueta.innerText = 'Cancelado';
-                    etiqueta.style.background = 'var(--error, #dc3545)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-cancelado";
-                }
-                if(contenedorBotones) contenedorBotones.style.display = 'none';
-            } else if (nuevoEstado === 'listo') {
-                tr.style.borderLeft = '5px solid var(--verde-sanmartin, #28a745)';
-                if(etiqueta) {
-                    etiqueta.innerText = '¡Listo!';
-                    etiqueta.style.background = 'var(--verde-sanmartin, #28a745)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-listo";
-                }
-            } else if (nuevoEstado === 'entregado') {
-                tr.style.opacity = '0.5';
-                tr.style.borderLeft = '5px solid var(--texto-mutado, #6c757d)';
-                if(etiqueta) {
-                    etiqueta.innerText = 'Entregado';
-                    etiqueta.style.background = 'var(--texto-mutado, #6c757d)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-entregado";
-                }
-                if(contenedorBotones) contenedorBotones.style.display = 'none';
-            } else if (nuevoEstado === 'demorado') {
-                if(etiqueta) {
-                    etiqueta.innerText = 'Demorado';
-                    etiqueta.style.background = '#fd7e14';
-                    etiqueta.style.color = 'white';
-                }
-                elemento.innerHTML = textoOriginal;
-                elemento.style.pointerEvents = 'auto';
-            } else {
-                if(etiqueta) {
-                    etiqueta.innerText = 'En Preparación';
-                    etiqueta.style.background = 'var(--azul-sanmartin, #007bff)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-preparacion";
-                }
-                elemento.innerHTML = textoOriginal;
-                elemento.style.pointerEvents = 'auto';
-            }
+    elemento.textContent = 'Guardando…';
+    elemento.setAttribute('aria-disabled', 'true');
+    try {
+        const respuesta = await fetch(elemento.href, {
+            method: 'POST',
+            headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': obtenerCsrfDashboard()}
+        }).catch(() => { throw new Error('No se pudo contactar al servidor. Revisá la conexión.'); });
+        const datos = await respuesta.json().catch(() => null);
+        if (!respuesta.ok || datos?.status !== 'ok') {
+            const mensajes = {
+                403: 'La sesión venció. Volvé a ingresar al panel.',
+                404: 'El pedido ya no está disponible. Actualizá el panel.'
+            };
+            throw new Error(mensajes[respuesta.status] || datos?.mensaje || 'El servidor no pudo actualizar el pedido.');
         }
-    }).catch(error => {
+        window.location.reload();
+    } catch (error) {
         elemento.innerHTML = textoOriginal;
-        elemento.style.pointerEvents = 'auto';
-        Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error de conexión.', background: 'var(--card-bg)', color: 'var(--text-color)' });
-    });
+        elemento.removeAttribute('aria-disabled');
+        Swal.fire({icon: 'error', title: 'No se pudo actualizar el pedido', text: error.message,
+            background: 'var(--card-bg)', color: 'var(--text-color)'});
+    }
 }
 function editarPrecioAjax(event, form) {
     event.preventDefault();

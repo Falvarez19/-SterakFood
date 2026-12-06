@@ -37,7 +37,7 @@ def _error(mensaje, status):
 def _pedidos_web():
     return Pedido.objects.filter(
         punto_venta__slug=FOODTRUCK, tipo_entrega='mostrador',
-        archivado_ventas=False, para_llevar__isnull=True,
+        para_llevar__isnull=True,
     ).exclude(estado='cancelado').exclude(
         Q(tipo_pago__in=['mercadopago', 'nave'], estado='pendiente') &
         (Q(mercado_pago_id__isnull=True) | Q(mercado_pago_id=''))
@@ -50,7 +50,7 @@ def lista_web(request):
     if not _equipo_web(request):
         return _error('Equipo no autorizado.', 403)
     prioridad = Case(When(estado__in=SIGUIENTE_ESTADO, then=Value(0)), default=Value(1))
-    pedidos = _pedidos_web().prefetch_related('items__producto').order_by(
+    pedidos = _pedidos_web().filter(Q(archivado_ventas=False) | Q(estado='listo')).prefetch_related('items__producto').order_by(
         prioridad, '-fecha_creacion', '-pk')[:LIMITE]
     return JsonResponse({
         'instalacion': str(UUID(request.headers['X-Sterak-Installation'])),
@@ -74,13 +74,16 @@ def accion_web(request, pedido_id, accion):
         return _error('Equipo no autorizado.', 403)
     pedidos = _pedidos_web().filter(pk=pedido_id)
     if accion == 'imprimir':
-        pedido = pedidos.select_related('para_llevar').prefetch_related('items__producto').first()
+        pedido = (pedidos.filter(Q(archivado_ventas=False) | Q(estado='listo'))
+                  .prefetch_related('items__producto').first())
         if not pedido:
             return _error('El pedido web ya no está disponible.', 404)
         return JsonResponse({'status': 'ok', **datos_ticket_web(pedido, UUID(request.headers['X-Sterak-Device']))})
     estados = {nuevo: actual for actual, nuevo in SIGUIENTE_ESTADO.items()}
     if accion not in estados:
         return _error('Acción no válida.', 400)
+    if accion != 'entregado':
+        pedidos = pedidos.filter(archivado_ventas=False)
     if pedidos.filter(estado=estados[accion]).update(estado=accion) or pedidos.filter(estado=accion).exists():
         return JsonResponse({'status': 'ok'})
     return _error('El pedido cambió en la web. Revisá su estado antes de continuar.', 409)
