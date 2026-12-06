@@ -8,12 +8,13 @@
 
 $ErrorActionPreference = 'Stop'
 $destino = (New-Item -ItemType Directory -Path $Salida -Force).FullName
-$trabajo = (New-Item -ItemType Directory -Path (Join-Path $destino ('compilacion-' + [guid]::NewGuid().ToString('N')))).FullName
+$trabajo = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('sm-' + [guid]::NewGuid().ToString('N').Substring(0, 12)))).FullName
 $componentes = (New-Item -ItemType Directory -Path (Join-Path $trabajo 'componentes')).FullName
 $copia = (New-Item -ItemType Directory -Path (Join-Path $trabajo 'payload')).FullName
 $origen = (Resolve-Path -LiteralPath $Payload).Path
 foreach ($carpeta in @('app', 'runtime')) {
-    Copy-Item -LiteralPath (Join-Path $origen $carpeta) -Destination $copia -Recurse
+    & robocopy (Join-Path $origen $carpeta) (Join-Path $copia $carpeta) /E /XD __pycache__ /XF '*.pyc' /NFL /NDL /NJH /NJS /NP /R:1 /W:1
+    if ($LASTEXITCODE -ge 8) { throw "No se pudo copiar $carpeta. Código $LASTEXITCODE." }
 }
 
 $datos = @{

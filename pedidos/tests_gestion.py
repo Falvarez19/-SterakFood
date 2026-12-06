@@ -1,10 +1,13 @@
 """Contratos de la PWA privada con datos de prueba y sin servicios externos."""
 import base64
+import json
 from io import BytesIO
+from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -13,6 +16,8 @@ from desktop6e.models import WebSharedSalon
 from pedidos.models import (
     Configuracion,
     CuentaCorriente,
+    GestionAviso,
+    GestionEnvio,
     GestionSesion,
     GestionSuscripcion,
     Pedido,
@@ -74,6 +79,7 @@ class GestionTests(TestCase):
         self.assertIn('no-store', respuesta['Cache-Control'])
         self.assertContains(self.client.get(reverse('gestion:mesas')), 'Minuta QA')
         self.assertContains(self.client.get(reverse('gestion:cuenta', args=[cuenta.pk])), 'Ver o compartir comprobante')
+        self.assertContains(self.client.get(reverse('gestion:historial')), 'Historial de ventas')
 
     def test_revocacion_invalida_sesion_y_no_afecta_otra_cuenta(self):
         primero, segundo, socio = Client(), Client(), Client()
@@ -103,3 +109,19 @@ class GestionTests(TestCase):
         datos['endpoint'] = 'https://example.invalid/endpoint'
         self.assertEqual(cliente.post(url, datos, content_type='application/json', **headers).status_code, 400)
         self.assertEqual(GestionSuscripcion.objects.count(), 1)
+
+    @override_settings(SM_VAPID_PUBLICA='demo', SM_VAPID_PRIVADA='demo', SM_VAPID_CONTACTO='mailto:qa@example.invalid')
+    def test_despacho_no_repite_avisos_y_solo_entrega_preferencias(self):
+        self.client.force_login(self.propietario)
+        self.client.get(reverse('gestion:inicio'))
+        sesion = GestionSesion.objects.get(usuario=self.propietario)
+        suscripcion = GestionSuscripcion.objects.create(
+            sesion=sesion, endpoint='https://fcm.googleapis.com/fcm/send/demo', claves={}, eventos=['pedido'])
+        aviso = GestionAviso.objects.create(tipo='pedido', referencia=17)
+        GestionAviso.objects.create(tipo='cierre', referencia=18)
+        with patch('pywebpush.webpush') as enviar:
+            call_command('enviar_notificaciones_gestion')
+            call_command('enviar_notificaciones_gestion')
+        enviar.assert_called_once()
+        self.assertEqual(json.loads(enviar.call_args.kwargs['data']), {'tipo': 'pedido', 'id': aviso.pk})
+        self.assertEqual(GestionEnvio.objects.get(suscripcion=suscripcion).resultado, 'enviado')

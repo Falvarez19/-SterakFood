@@ -23,7 +23,7 @@
 .sf-r25b-ready #sf5f-panel-multimedia>.sf6a-controls{display:grid!important;grid-template-columns:1fr 1fr!important;gap:14px!important;}
 .sf-r25b-ready .sf-r25-design{padding:14px!important;border:1px solid var(--ux-line)!important;border-radius:12px!important;min-width:0;}
 .sf-r25b-ready .sf-r25-design legend{font-size:18px;}
-.sf-r25b-ready #sf-r25-preview,.sf-r25b-ready #sf6a-preview{display:none!important;}
+.sf-r25b-ready #sf6a-preview{display:none!important;}
 .sf-r25b-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0;}
 .sf-r25b-option{position:relative;min-width:0;display:grid;gap:7px;text-align:left;border:1px solid var(--ux-line);border-radius:10px;padding:8px;background:var(--ux-panel);color:var(--ux-text);cursor:pointer;min-height:116px;}
 .sf-r25b-option strong{font-size:14px;line-height:1.2;overflow-wrap:anywhere;}.sf-r25b-option small{font-size:12px;color:var(--ux-muted);}

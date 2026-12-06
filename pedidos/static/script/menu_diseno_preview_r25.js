@@ -1,2 +1,0 @@
-/* R25A_MENU_DISENO — local owner preview; no requests or HTML interpolation. */
-(()=>{'use strict';const select=document.getElementById('sf-r25-diseno'),preview=document.getElementById('sf-r25-preview');if(!select||!preview)return;const allowed=new Set(['original','sterak_20','sterak_25','sterak_30','sterak_40']);const render=()=>{preview.dataset.layout=allowed.has(select.value)?select.value:'original';};select.addEventListener('change',render);render();})();
