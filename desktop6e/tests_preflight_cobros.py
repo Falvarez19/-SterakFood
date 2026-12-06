@@ -62,9 +62,11 @@ class ComprobacionSinEscrituras(TestCase):
         return [status, remote]
 
     def _run_with(self, respuestas):
+        # La prueba conserva la transacción de Django al simular el proceso Desktop.
         with patch('desktop6e.preflight_cobro_6f12f.clean_server_url',
                    return_value='https://sterakfood-igel.onrender.com'), \
              patch('desktop6e.preflight_cobro_6f12f.decrypt_token', return_value='x' * 40), \
+             patch('desktop6e.preflight_cobro_6f12f.close_old_connections'), \
              patch('desktop6e.preflight_cobro_6f12f._consultar_json', side_effect=respuestas) as call:
             resultado = revisar_mesa('7')
             self.assertEqual(call.call_count, len(respuestas))
