@@ -3,6 +3,8 @@
 
 La carta, las modalidades de entrega y los temas siguen usando las vistas existentes. Cada revisión del carrito tiene una operación durable ligada a su sesión. Si se pierde la respuesta, volver a confirmar recupera el mismo pedido. El servidor vuelve a validar catálogo, mostrador, cantidades, opciones, descuentos y envío.
 
+En la carta del Buffet, el cliente elige cómo recibir el pedido y completa sus datos en una pantalla. En la siguiente elige el pago y confirma. Los pedidos en mesa piden nombre y número de mesa. El retiro y el envío piden un teléfono de contacto. En Foodtruck se completa el retiro y el pago en una sola pantalla.
+
 ## Efectivo
 
 1. El cliente confirma. Django guarda el pedido como **Pendiente de confirmación** y genera el enlace de WhatsApp con cantidades, productos, subtotales y total. Si el navegador bloquea la apertura, el enlace sigue en el seguimiento. Para un detalle excepcionalmente largo, el seguimiento permite copiar el texto completo.
@@ -26,7 +28,7 @@ Con webhook firmado, el flujo funciona aunque el comprador cierre la pestaña. E
 | Listo o entregado | Continuación del flujo habitual |
 | Rechazado o cancelado | Solicitud cerrada |
 
-Se limita la cantidad de pedidos nuevos por sesión y por huella de teléfono válido. Una red Wi-Fi compartida no agrupa los clientes en el mismo límite. La bitácora registra la decisión y los excesos con identificadores y huellas, sin volcar teléfonos ni credenciales.
+Se limita la cantidad de pedidos nuevos por sesión. En las modalidades que piden teléfono también se limita por huella de teléfono válido. Una red Wi-Fi compartida no agrupa los clientes en el mismo límite. La bitácora registra la decisión y los excesos con identificadores y huellas, sin volcar teléfonos ni credenciales.
 
 ## Cocina, caja y contingencias
 

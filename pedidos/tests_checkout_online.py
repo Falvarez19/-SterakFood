@@ -42,7 +42,7 @@ class CheckoutOnlineTests(TestCase):
         sesion.save()
         self.impresora = {'HTTP_X_TICKETERA_TOKEN': 'ensayo-sin-secretos', 'HTTP_X_TICKETERA_PROTOCOLO': '2'}
 
-    def comprar(self, pago='efectivo', modalidad='mostrador'):
+    def comprar(self, pago='efectivo', modalidad='mostrador', *, incluir_telefono=True):
         self.client.get(reverse('pedidos:inicio'), {'puesto': self.puesto.slug})
         for producto in [self.tostado, self.tostado, self.gaseosa]:
             r = self.client.post(reverse('pedidos:agregar_al_carrito', args=[producto.pk]),
@@ -50,8 +50,10 @@ class CheckoutOnlineTests(TestCase):
             self.assertEqual(r.json()['status'], 'ok')
         carrito = self.client.get(reverse('pedidos:ver_carrito')).json()
         request = {'tipo_pago': pago, 'tipo_entrega': modalidad, 'numero_mesa': '14' if modalidad == 'mesa' else '',
-                   'nombre_cliente': 'Cliente demostración', 'telefono_cliente': '11 2345 6789',
+                   'nombre_cliente': 'Cliente demostración',
                    'revision': carrito['revision'], 'total': '0.01'}
+        if incluir_telefono:
+            request['telefono_cliente'] = '11 2345 6789'
         r = self.client.post(reverse('pedidos:procesar_pedido'), request)
         self.assertEqual(r.status_code, 200, r.content)
         return r.json(), request
@@ -68,6 +70,8 @@ class CheckoutOnlineTests(TestCase):
         datos, request = self.comprar(modalidad='mesa')
         pedido = Pedido.objects.get(pk=datos['pedido_id'])
         self.assertEqual(pedido.estado, 'pendiente_confirmacion')
+        self.assertEqual(pedido.numero_mesa, '14')
+        self.assertEqual(pedido.telefono_cliente, '')
         self.assertEqual(pedido.total, Decimal('3000.00'))
         url = urlsplit(datos['whatsapp_url'])
         self.assertEqual((url.netloc, url.path), ('wa.me', '/5491123456789'))
@@ -92,6 +96,7 @@ class CheckoutOnlineTests(TestCase):
         self.assertEqual(self.estado(pedido.pk, 'listo').status_code, 409)
         self.assertEqual(self.estado(pedido.pk, 'preparacion').status_code, 200)
         meta = CheckoutPedido.objects.get(pedido=pedido)
+        self.assertEqual(meta.contacto, '')
         self.assertTrue(meta.actor_decision.startswith('panel:'))
         self.assertIsNotNone(meta.fecha_decision)
         self.assertEqual(self.estado(pedido.pk, 'preparacion').status_code, 200)
@@ -105,6 +110,9 @@ class CheckoutOnlineTests(TestCase):
     def test_rechazo_visible_y_sin_comanda(self):
         datos, _ = self.comprar()
         pedido = datos['pedido_id']
+        meta = CheckoutPedido.objects.select_related('pedido').get(pedido_id=pedido)
+        self.assertEqual(meta.pedido.telefono_cliente, '11 2345 6789')
+        self.assertTrue(meta.contacto)
         self.assertEqual(self.estado(pedido, 'rechazado').status_code, 200)
         self.assertEqual(self.estado(pedido, 'preparacion').status_code, 409)
         self.assertNotIn(pedido, self.cola())
@@ -129,12 +137,14 @@ class CheckoutOnlineTests(TestCase):
         with patch('pedidos.pagos_seguros_r23.mercadopago.SDK') as sdk:
             crear = sdk.return_value.preference.return_value.create
             crear.return_value = {'response': {'id': 'preferencia-ensayo'}}
-            datos, request = self.comprar('mercadopago')
+            datos, request = self.comprar('mercadopago', modalidad='mesa', incluir_telefono=False)
             repite = self.client.post(reverse('pedidos:procesar_pedido'), request)
             self.assertEqual(datos['pedido_id'], repite.json()['pedido_id'])
             crear.assert_called_once()
         self.assertNotIn('whatsapp_url', datos)
         pedido = Pedido.objects.get(pk=datos['pedido_id'])
+        self.assertEqual(pedido.telefono_cliente, '')
+        self.assertEqual(pedido.numero_mesa, '14')
         confirmar = reverse('pedidos:confirmar_pago_mercadopago', args=[pedido.pk])
         pago = {'id': 123, 'status': 'pending', 'external_reference': referencia_checkout(pedido),
                 'transaction_amount': '3000.00', 'currency_id': 'ARS', 'collector_id': 456, 'live_mode': True}

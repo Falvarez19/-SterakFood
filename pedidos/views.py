@@ -565,9 +565,9 @@ def _crear_checkout_online(request, carrito, clave, sesion):
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos por el celular estan desactivados por alta demanda.'})
     from .pagos_seguros_r23 import validar_linea, MAX_TOTAL
     nombre = request.POST.get('nombre_cliente', '').strip()
-    telefono = request.POST.get('telefono_cliente', '').strip()
     pago = request.POST.get('tipo_pago', 'mercadopago')
     tipo_entrega = request.POST.get('tipo_entrega', 'mostrador')
+    telefono = '' if tipo_entrega == 'mesa' else request.POST.get('telefono_cliente', '').strip()
     if request.session.get('puesto_carrito') == FOODTRUCK and tipo_entrega != 'mostrador':
         return JsonResponse({'status': 'error', 'mensaje': 'El Foodtruck solo entrega pedidos en el mostrador.'}, status=400)
     numero_mesa = request.POST.get('numero_mesa', '').strip()

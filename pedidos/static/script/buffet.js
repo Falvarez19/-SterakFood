@@ -337,18 +337,18 @@ function cerrarModalEntrega() {
 function toggleFormularioMesa() {
     const opcionMesa = document.querySelector('input[name="tipo_entrega"]:checked');
     const pagoEfectivo = document.querySelector('input[name="tipo_pago"]:checked');
+    const enMesa = opcionMesa?.value === 'mesa';
+    const aDomicilio = opcionMesa?.value === 'domicilio';
     const formMesa = document.getElementById('form-mesa');
     const formTelefono = document.getElementById('form-telefono');
-    // R25G3_ENTREGAS: phone lives in first step.
-    if (formTelefono) { formTelefono.classList.remove('oculto'); formTelefono.style.display = ''; }
-    if (formMesa) {
-        if (opcionMesa && opcionMesa.value === 'mesa') {
-            formMesa.classList.remove('oculto');
-            formMesa.style.display = 'flex';
-        } else {
-            formMesa.classList.add('oculto');
-            formMesa.style.display = 'none';
-        }
+    const telefono = document.getElementById('telefono_cliente');
+    const direccion = document.getElementById('sf-address');
+    if (formMesa) formMesa.hidden = !enMesa;
+    if (formTelefono) formTelefono.hidden = enMesa;
+    if (direccion) direccion.hidden = !aDomicilio;
+    if (telefono) {
+        telefono.disabled = enMesa;
+        telefono.required = !enMesa;
     }
     const totalTexto = document.getElementById('carrito-precio-total').innerText;
     const totalOriginal = parseFloat(totalTexto) || 0;
@@ -379,9 +379,9 @@ function toggleFormularioMesa() {
         if(avisoDescuento) avisoDescuento.style.display = 'none';
         if(modalTotalOriginal) modalTotalOriginal.style.display = 'none';
     }
-    const envio = opcionMesa?.value === 'domicilio' ? Number(document.getElementById('form-checkout')?.dataset.fee || 0) : 0;
+    const envio = aDomicilio ? Number(document.getElementById('form-checkout')?.dataset.fee || 0) : 0;
     const importeEnvio = document.getElementById('sf-envio-importe');
-    if (importeEnvio) { importeEnvio.hidden = opcionMesa?.value !== 'domicilio'; importeEnvio.textContent = 'Envío: $' + envio.toFixed(2); }
+    if (importeEnvio) { importeEnvio.hidden = !aDomicilio; importeEnvio.textContent = 'Envío: $' + envio.toFixed(2); }
     totalFinal += envio;
     if (modalTotalFinal) {
         modalTotalFinal.innerText = '$' + totalFinal.toFixed(2);
@@ -395,7 +395,6 @@ function validarYEnviar(event) {
     if (event) event.preventDefault();
     let nombreCliente = document.getElementById('nombre_cliente').value.trim();
     const telefonoInput = document.getElementById('telefono_cliente');
-    const telefonoCliente = telefonoInput ? telefonoInput.value.trim() : "";
     const comentarios = document.getElementById('comentarios_pedido') ? document.getElementById('comentarios_pedido').value.trim() : "";
     const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
     const tipoPagoElement = document.querySelector('input[name="tipo_pago"]:checked');
@@ -411,6 +410,7 @@ function validarYEnviar(event) {
     }
     const tipoEntrega = tipoEntregaElement.value;
     const tipoPago = tipoPagoElement.value;
+    const telefonoCliente = tipoEntrega === 'mesa' ? '' : (telefonoInput?.value.trim() || '');
     let numeroMesa = "";
     if (nombreCliente === "") {
         Swal.fire({
@@ -421,11 +421,11 @@ function validarYEnviar(event) {
         });
         return;
     }
-    if (tipoPago === 'efectivo' && telefonoCliente === "") {
+    if (tipoEntrega !== 'mesa' && telefonoCliente === '') {
         Swal.fire({
             icon: 'warning',
             title: 'Teléfono requerido',
-            text: 'Por favor dejanos tu WhatsApp para coordinar el pago.',
+            text: 'Ingresá un teléfono de contacto para tu pedido.',
             confirmButtonColor: '#1e7b45'
         });
         return;
@@ -453,14 +453,17 @@ function validarYEnviar(event) {
         nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99);
     }
     const checkoutSubmit = document.getElementById('sf-entrega-submit');
+    const checkoutError = document.getElementById('sf-entrega-error');
     if (checkoutSubmit?.disabled) return;
     if (checkoutSubmit) checkoutSubmit.disabled = true;
+    if (checkoutError) checkoutError.hidden = true;
 
     // Reservar la pestaña durante el gesto del cliente. Si el navegador la bloquea,
     // el mismo enlace queda disponible en el seguimiento.
     const whatsapp = tipoPago === 'efectivo' ? window.open('about:blank', '_blank') : null;
     if (whatsapp) whatsapp.opener = null;
     Swal.fire({
+        target: '#modal-entrega',
         title: 'Guardando tu pedido…',
         imageUrl: '/static/img/wok-seguimiento.gif',
         imageWidth: 120,
@@ -472,7 +475,7 @@ function validarYEnviar(event) {
     });
     const formData = new FormData();
     formData.append('nombre_cliente', nombreCliente);
-    formData.append('telefono_cliente', telefonoCliente);
+    if (telefonoCliente) formData.append('telefono_cliente', telefonoCliente);
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
@@ -506,8 +509,11 @@ function validarYEnviar(event) {
         const mensaje = error instanceof TypeError || error.name === 'TimeoutError' || error instanceof SyntaxError
             ? 'Revisá tu conexión y volvé a confirmar para recuperar el mismo pedido.'
             : error.message;
-        Swal.fire({icon: 'error', title: 'No pudimos confirmar el pedido', text: mensaje,
-            background: 'var(--card-bg)', color: 'var(--text-color)'});
+        Swal.close();
+        if (checkoutError) {
+            checkoutError.textContent = 'No pudimos confirmar el pedido. ' + mensaje;
+            checkoutError.hidden = false;
+        }
     })
     .finally(() => { if (checkoutSubmit) checkoutSubmit.disabled = false; });
 }
