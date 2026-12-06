@@ -47,6 +47,7 @@ class WifiInvitadosTests(TestCase):
         self.assertContains(acceso_wifi, 'Invitados')
         self.assertContains(acceso_wifi, 'clave;1234')
         self.assertContains(acceso_wifi, 'data-wifi-copy="clave"')
+        self.assertNotContains(acceso_wifi, 'data-wifi-android')
         self.assertContains(acceso_wifi, 'Mostrar código QR')
         self.assertNotContains(acceso_wifi, 'data-wifi-qr open')
         self.assertNotContains(acceso_wifi, f' src="{self.qr}"')
@@ -67,7 +68,8 @@ class WifiInvitadosTests(TestCase):
         html = respuesta.content.decode(respuesta.charset)
         barra = html.split('<nav class="navbar">', 1)[1].split('</nav>', 1)[0]
         self.assertIn('data-wifi-open', barra)
-        self.assertContains(respuesta, 'data-wifi-android hidden')
+        self.assertContains(respuesta, 'data-wifi-copy="clave"')
+        self.assertNotContains(respuesta, 'data-wifi-android')
         self.assertNotContains(respuesta, f' src="{self.qr}"')
         bienvenida = self.client.get(reverse('pedidos:bienvenida'))
         self.assertContains(bienvenida, 'data-wifi-open', count=1)

@@ -1,21 +1,5 @@
 (function () {
   'use strict';
-  const esAndroid = /Android/i.test(navigator.userAgentData?.platform || '') || /Android/i.test(navigator.userAgent);
-
-  if (esAndroid) {
-    document.querySelectorAll('[data-wifi-android]').forEach(function (link) {
-      const alternativa = encodeURIComponent(link.href);
-      link.href = 'intent:#Intent;action=android.settings.WIFI_SETTINGS;S.browser_fallback_url=' + alternativa + ';end';
-      link.hidden = false;
-      const datos = link.closest('[data-wifi-info]');
-      const clave = datos.querySelector('[data-wifi-copy="clave"]')?.closest('.sf-wifi-campo').querySelector('input');
-      if (clave) link.addEventListener('click', function () {
-        // Copiar dentro del toque para que Android pueda abrir los ajustes.
-        navigator.clipboard?.writeText(clave.value).catch(() => {});
-      });
-    });
-  }
-
   document.querySelectorAll('[data-wifi-open]').forEach(function (link) {
     const dialog = document.getElementById('sf-wifi-dialog');
     if (!dialog || typeof dialog.showModal !== 'function') return;

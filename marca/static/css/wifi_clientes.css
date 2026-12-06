@@ -1,12 +1,12 @@
 .sf-wifi-trigger,.sf-wifi-boton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;box-sizing:border-box;padding:8px 14px;border:1px solid var(--borde,#58616c);border-radius:9px;background:var(--card-bg,#fff);color:var(--text-color,#222);font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
-.navbar .sf-wifi-trigger,.sf-wifi-conectar{
+.navbar .sf-wifi-trigger{
   --wifi-acento:var(--sf-qr-acento,var(--naranja-sterak));
   color:var(--sf-qr-foreground,var(--text-color));
   background:color-mix(in srgb,var(--wifi-acento) 17%,var(--sf-qr-surface,var(--card-bg)));
   border-color:color-mix(in srgb,var(--wifi-acento) 55%,var(--sf-qr-border,var(--borde)));
 }
 .navbar .sf-wifi-trigger{flex:0 0 44px;width:44px;height:44px;padding:0}
-.navbar .sf-wifi-trigger:is(:hover,:focus-visible),.sf-wifi-conectar:hover{border-color:var(--wifi-acento)}
+.navbar .sf-wifi-trigger:is(:hover,:focus-visible){border-color:var(--wifi-acento)}
 .sf-wifi-trigger svg{flex-shrink:0}
 .sf-wifi-dialog{box-sizing:border-box;width:min(420px,calc(100% - 28px));max-height:calc(100dvh - 28px);margin:auto;padding:18px;border:1px solid var(--borde,#58616c);border-radius:15px;background:var(--card-bg,#fff);color:var(--text-color,#222);overflow:auto;box-shadow:0 14px 44px #0005}
 .sf-wifi-dialog::backdrop{background:#0009}
