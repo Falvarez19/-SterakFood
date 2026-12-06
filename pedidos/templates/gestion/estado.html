@@ -1,0 +1,10 @@
+<section class="sui-card sui-stack" aria-labelledby="gestion-estado">
+  <h2 id="gestion-estado">Sincronización</h2>
+  <dl class="gestion-datos">
+    <div><dt>Estado</dt><dd>{{ estado }}</dd></div>
+    <div><dt>Última recepción de Desktop</dt><dd>{{ ultima|date:"d/m/Y H:i:s"|default:"Sin confirmación" }}</dd></div>
+    <div><dt>Última copia de mesas</dt><dd>{{ respaldo|date:"d/m/Y H:i:s"|default:"Sin copia disponible" }}</dd></div>
+    <div><dt>Impresoras</dt><dd>El estado físico se consulta desde Desktop.</dd></div>
+  </dl>
+  <p class="sui-muted">{{ aviso }}</p>
+</section>

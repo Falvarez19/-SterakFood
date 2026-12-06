@@ -17,6 +17,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .context_processors import datos_marca, DEFAULTS
 from .models import MarcaNegocio
+from .pwa import icono as icono_pwa, manifest as manifest_pwa, nombre_gestion
 from .sterak_ui import COLORES, apariencia_desde_formulario, campos_formulario
 
 HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
@@ -169,29 +170,14 @@ def logo_claro(request):
 
 
 def manifiesto(request):
-    """PWA por negocio: nombre e iconos sin tocar manifest.json a mano."""
-    marca = datos_marca()
-    response = JsonResponse({
-        'name': marca['nombre'],
-        'short_name': marca['nombre_corto'],
-        'start_url': '/',
-        'scope': '/',
-        'display': 'standalone',
-        'background_color': '#121212',
-        'theme_color': marca['color_principal'],
-        'icons': [
-            {'src': reverse('marca:logo'), 'sizes': 'any', 'purpose': 'any'},
-        ],
-    })
-    response['Cache-Control'] = 'no-store'
-    return response
+    return manifest_pwa()
 
 
 # STERAKFOOD_4B_ACCESO_PROPIETARIO_START
 @xframe_options_sameorigin
 @never_cache
 @require_http_methods(['GET', 'POST'])
-def acceso(request):
+def acceso(request, gestion=False):
     """Autenticación dentro de SterakFood, sin enviar al Django Admin.
 
     NO sustituir por el PIN del cajero: identidad visual y logos son ajustes
@@ -200,13 +186,25 @@ def acceso(request):
     from django.contrib.auth import login as iniciar_sesion
     from django.contrib.auth.forms import AuthenticationForm
 
-    ajax = (request.method == 'POST' and request.GET.get('sf_modal') == '1'
+    if gestion and getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        return HttpResponse(status=404)
+
+    seccion = request.GET.get('seccion', '')
+    if seccion not in ('mesas', 'caja', 'cuentas', 'pedidos', 'contingencia', 'dispositivos', 'historial'):
+        seccion = ''
+
+    def destino():
+        if gestion:
+            return redirect('gestion:' + (seccion or 'inicio'))
+        return _marca_destino(request, 'marca:configurar')
+
+    ajax = (not gestion and request.method == 'POST' and request.GET.get('sf_modal') == '1'
             and (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
                  or request.GET.get('sf_ajax') == '1'))
     if autorizado(request):
         if ajax:
             return JsonResponse({'ok': True, 'next': reverse('marca:configurar') + '?sf_modal=1'})
-        return _marca_destino(request, 'marca:configurar')
+        return destino()
     form = AuthenticationForm(request=request, data=request.POST or None)
     try:
         valid = request.method == 'POST' and form.is_valid()
@@ -227,7 +225,7 @@ def acceso(request):
                 request.session.set_expiry(0)
             if ajax:
                 return JsonResponse({'ok': True, 'next': reverse('marca:configurar') + '?sf_modal=1'})
-            return _marca_destino(request, 'marca:configurar')
+            return destino()
         form.add_error(None, 'Esta cuenta no tiene permiso para administrar la identidad del negocio.')
     if ajax:
         return JsonResponse({'ok': False, 'error': 'Usuario o contraseña incorrectos, o acceso no disponible. Verificá tus credenciales de la web.'}, status=401)
@@ -236,7 +234,9 @@ def acceso(request):
     if getattr(settings, 'STERAK_DESKTOP_MODE', False):
         from desktop6c.models import DesktopLink
         propietario_central = DesktopLink.objects.exists()
-    return render(request, 'marca/acceso.html', {'form': form, 'sf_modal': request.GET.get('sf_modal') == '1',
+    return render(request, 'marca/acceso.html', {'form': form, 'sf_modal': not gestion and request.GET.get('sf_modal') == '1',
+                                               'gestion_nombre': nombre_gestion() if gestion else '',
+                                               'gestion_seccion': seccion if gestion else '',
                                                'propietario_central': propietario_central})
 # STERAKFOOD_4B_ACCESO_PROPIETARIO_END
 

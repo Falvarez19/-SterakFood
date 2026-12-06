@@ -1,0 +1,22 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Cuenta corriente{% endblock %}
+{% block contenido %}
+<a href="{% url 'gestion:cuentas' %}">Volver a Cuentas</a>
+<h1 class="sui-heading">{{ cuenta.nombre }}</h1>
+<section class="sui-card sui-stack">
+  <strong>Saldo $ {{ cuenta.saldo|floatformat:"2g" }}</strong>
+  <button class="sui-button" type="button" data-sui-whatsapp="cuenta" data-ref="{{ cuenta.pk }}">Ver o compartir comprobante</button>
+</section>
+<section class="sui-card"><h2>Movimientos recientes</h2>
+  <ul class="gestion-lista">
+    {% for movimiento in movimientos %}
+    <li><span>{{ movimiento.get_tipo_display }} · {{ movimiento.fecha|date:"d/m/Y H:i" }}<small>{{ movimiento.descripcion }}</small></span><strong>$ {{ movimiento.monto|floatformat:"2g" }}</strong>
+      {% if movimiento.tipo == 'pago' or movimiento.tipo == 'favor' %}
+      <button type="button" class="sui-button" data-sui-whatsapp="pago" data-ref="{{ cuenta.pk }}" data-movimiento="{{ movimiento.pk }}">Comprobante</button>
+      {% endif %}
+    </li>
+    {% empty %}<li>Esta cuenta no tiene movimientos.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}
+{% block dialogos %}{% include 'pedidos/whatsapp_dialogo.html' %}{% endblock %}

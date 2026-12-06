@@ -1,0 +1,34 @@
+{% load static %}
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block titulo %}Inicio{% endblock %} · {{ gestion_nombre }}</title>
+  {% include 'sterak_ui/pwa_meta.html' %}
+  <link rel="icon" type="image/png" href="{% url 'marca:icono_pwa' 192 'any' %}">
+  <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
+  <link rel="stylesheet" href="{% static 'sterak-ui/gestion.css' %}?v=02d165dcedae">
+  <script src="{% static 'sterak-ui/gestion.js' %}?v=944d0b32e237" defer></script>
+</head>
+<body {% include 'sterak_ui/atributos.html' %}>
+  <a class="sui-skip" href="#gestion-contenido">Ir al contenido</a>
+  <header class="gestion-cabecera">
+    <a href="{% url 'gestion:inicio' %}"><img src="{% url 'marca:logo' %}" width="32" height="40" alt="">{{ gestion_nombre }}</a>
+    <span class="sui-muted">{{ request.user.get_username }}</span>
+  </header>
+  <main id="gestion-contenido" class="sui-stack gestion-contenido">
+    <p class="sui-notice" data-gestion-offline hidden>Se perdió la conexión. Verificá los datos al volver a conectarte.</p>
+    <button class="sui-button" type="button" data-pwa-actualizar hidden>Actualizar y recargar</button>
+    {% block contenido %}{% endblock %}
+  </main>
+  <nav class="gestion-barra" aria-label="Navegación de gestión">
+    <a href="{% url 'gestion:inicio' %}"{% if tab == 'inicio' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='layout-grid' %}Inicio</a>
+    <a href="{% url 'gestion:mesas' %}"{% if tab == 'mesas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}Mesas</a>
+    <a href="{% url 'gestion:caja' %}"{% if tab == 'caja' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='wallet' %}Caja</a>
+    <a href="{% url 'gestion:cuentas' %}"{% if tab == 'cuentas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='message-circle' %}Cuentas</a>
+    <a href="{% url 'gestion:mas' %}"{% if tab == 'mas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='menu' %}Más</a>
+  </nav>
+  {% block dialogos %}{% endblock %}
+</body>
+</html>

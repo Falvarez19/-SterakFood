@@ -1,0 +1,21 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Más opciones{% endblock %}
+{% block contenido %}
+<h1 class="sui-heading">Más opciones</h1>
+<ul class="sui-card gestion-lista">
+  <li><a href="{% url 'gestion:pedidos' %}">Pedidos</a></li>
+  <li><a href="{% url 'gestion:historial' %}">Historial de ventas</a></li>
+  <li><a href="{% url 'gestion:contingencia' %}">Modo contingencia</a></li>
+  <li><a href="{% url 'gestion:dispositivos' %}">Dispositivos y notificaciones</a></li>
+  <li><a href="{% url 'marca:configurar' %}">Mi negocio</a></li>
+  <li><a href="{% url 'pedidos:whatsapp_configurar' %}">Configurar WhatsApp</a></li>
+  {% if request.session.dashboard_auth %}
+  <li><a href="{% url 'pedidos:salon' %}">Salón POS y mozos</a></li>
+  <li><a href="{% url 'pedidos:panel_menu_ventana' %}">Productos y precios</a></li>
+  <li><a href="{% url 'pedidos:impresoras_unificadas' %}">Impresoras</a></li>
+  <li><a href="{% url 'pedidos:panel_control' %}?tab=config">Herramientas</a></li>
+  {% endif %}
+</ul>
+{% include 'sterak_ui/instalar_pwa.html' %}
+<form method="post" action="{% url 'gestion:salir' %}">{% csrf_token %}<button class="sui-button" type="submit">Cerrar sesión</button></form>
+{% endblock %}

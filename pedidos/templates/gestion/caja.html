@@ -1,0 +1,23 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Caja{% endblock %}
+{% block contenido %}
+<header><h1 class="sui-heading">{% if fecha %}Historial de ventas{% else %}Caja de la jornada{% endif %}</h1><p class="sui-muted">Consulta de ventas registradas en el servidor.</p></header>
+{% if fecha %}
+<form method="get" class="sui-card sui-actions">
+  <label class="sui-field">Fecha<input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}"></label>
+  <button class="sui-button" type="submit">Consultar</button>
+</form>
+{% endif %}
+<dl class="sui-card gestion-datos">
+  <div><dt>Recaudado</dt><dd>$ {{ recaudado|floatformat:"2g" }}</dd></div>
+  <div><dt>Ventas con operaciones a cuenta</dt><dd>$ {{ total|floatformat:"2g" }}</dd></div>
+  <div><dt>Último cierre confirmado</dt><dd>{{ corte.fecha|date:"d/m/Y H:i"|default:"Sin cierre registrado" }}</dd></div>
+</dl>
+{% include 'gestion/medios.html' %}
+<section class="sui-card"><h2>Ventas recientes</h2>
+  <ul class="gestion-lista">
+    {% for venta in ventas_recientes %}<li><span>#{{ venta.pk }} · {{ venta.fecha_creacion|date:"H:i" }} · {{ venta.tipo_entrega }}</span><strong>$ {{ venta.total|floatformat:"2g" }}</strong></li>
+    {% empty %}<li>Sin ventas registradas.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

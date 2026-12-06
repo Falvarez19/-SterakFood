@@ -1,0 +1,27 @@
+{% extends 'gestion/base.html' %}
+{% block contenido %}
+<header><h1 class="sui-heading">Estado del negocio</h1><p class="sui-muted">{% now "l j/m/Y" %}</p></header>
+<div class="gestion-indicadores">
+  <a class="sui-card" href="{% url 'gestion:caja' %}">Recaudado hoy<strong>$ {{ recaudado|floatformat:"2g" }}</strong></a>
+  <a class="sui-card" href="{% url 'gestion:mesas' %}">Mesas abiertas<strong>{% if mesas_conocidas %}{{ abiertas }}{% else %}Sin datos{% endif %}</strong></a>
+  <a class="sui-card" href="{% url 'gestion:pedidos' %}">Pedidos en curso<strong>{{ pendientes }}</strong></a>
+  <a class="sui-card" href="{% url 'gestion:cuentas' %}">Saldos pendientes<strong>$ {{ deudas.total|floatformat:"2g" }}</strong></a>
+</div>
+<dl class="sui-card gestion-datos">
+  <div><dt>Ventas registradas</dt><dd>{{ cantidad_ventas }}</dd></div>
+  <div><dt>Mesas disponibles según la última copia</dt><dd>{{ libres|default_if_none:"Sin datos" }}</dd></div>
+  <div><dt>Consumos pendientes de mesas compartidas</dt><dd>{% if mesas_conocidas %}$ {{ consumos|floatformat:"2g" }}{% else %}Sin datos{% endif %}</dd></div>
+  <div><dt>Cuentas con deuda</dt><dd>{{ deudas.cantidad }}</dd></div>
+</dl>
+{% include 'gestion/medios.html' %}
+{% include 'gestion/estado.html' %}
+{% if ventas_recientes %}
+<section class="sui-card sui-stack">
+  <h2>Actividad reciente</h2>
+  <ul class="gestion-lista">
+    {% for venta in ventas_recientes|slice:":3" %}<li><span>Venta {{ venta.pk }} · {{ venta.fecha_creacion|date:"H:i" }}</span><strong>$ {{ venta.total|floatformat:"2g" }}</strong></li>{% endfor %}
+  </ul>
+  <a href="{% url 'gestion:historial' %}">Ver historial</a>
+</section>
+{% endif %}
+{% endblock %}

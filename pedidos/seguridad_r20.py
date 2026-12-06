@@ -27,6 +27,7 @@ class LimiteAccesoMiddleware:
         rutas = {
             reverse('pedidos:login_dashboard').rstrip('/'): 'pin',
             reverse('marca:acceso').rstrip('/'): 'propietario',
+            reverse('gestion:acceso').rstrip('/'): 'propietario',
             reverse('admin:login').rstrip('/'): 'admin',
         }
         rutas.update({
@@ -77,6 +78,7 @@ class PrivacidadOperativaMiddleware:
                    or (path.startswith('/mi-negocio/') and not path.startswith(
                        ('/mi-negocio/logo', '/mi-negocio/tema.css', '/mi-negocio/menu-',
                         '/mi-negocio/manifest.webmanifest')) and path not in ('/mi-negocio/wifi/', '/mi-negocio/wifi/qr.png')))
-        if private:
+        if private or (path.startswith('/gestion/') and request.resolver_match
+                       and request.resolver_match.url_name not in ('manifest', 'worker')):
             response['Cache-Control'] = 'private, no-store'
         return response

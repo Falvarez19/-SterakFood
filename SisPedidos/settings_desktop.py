@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import secrets
+from configparser import ConfigParser
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +24,13 @@ if len(SECRET_DESKTOP) < 50:
 os.environ['SECRET_KEY'] = SECRET_DESKTOP
 
 from .settings import *  # noqa: F401,F403,E402
+
+DESKTOP_FOODTRUCK_OFFLINE = (PROJECT_ROOT / 'DESKTOP_FOODTRUCK_OFFLINE').is_file()
+_instalacion = PROJECT_ROOT / 'DESKTOP_NAME'
+DESKTOP_INSTALL_NAME = _instalacion.read_text(encoding='utf-8-sig').strip() if _instalacion.is_file() else ''
+_accesos = ConfigParser(interpolation=None)
+_accesos.read(PROJECT_ROOT / 'Caja Foodtruck.url', encoding='ascii')
+DESKTOP_FOODTRUCK_WEB_URL = _accesos.get('InternetShortcut', 'URL', fallback='')
 
 SECRET_KEY = SECRET_DESKTOP
 DEBUG = False

@@ -27,25 +27,7 @@
     {% endif %}
 
     <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
-    <link rel="manifest" href="{% url 'marca:manifiesto' %}">
-    <meta name="theme-color" content="#0a0b0d">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="{{ restaurant_name }}">
-    <link rel="apple-touch-icon" href="{% url 'marca:logo' %}">
-
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js').then(function(registration) {
-                    console.log('App lista para instalarse.');
-                }).catch(function(error) {
-                    console.log('Fallo el Service Worker:', error);
-                });
-            });
-        }
-    </script>
+    {% if sf_tema_publico %}{% include 'sterak_ui/pwa_meta.html' %}{% endif %}
 
     <script>window.STERAK_CONTACT_WHATSAPP = "{{ restaurant_whatsapp|escapejs }}";</script>
     <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}?v=a1173e56fd47">

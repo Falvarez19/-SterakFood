@@ -52,14 +52,18 @@ def ready():
 DESKTOP_TITLE = 'Buffet Club San Martín Desktop'
 
 
-def native_message(text, error=True):
-    ctypes.windll.user32.MessageBoxW(None, text, DESKTOP_TITLE,
+def native_message(text, error=True, *, title=DESKTOP_TITLE):
+    ctypes.windll.user32.MessageBoxW(None, text, title,
                                    (0x10 if error else 0x30) | 0x10000)
 
 
 def commands(executable):
+    foodtruck = (ROOT / 'DESKTOP_FOODTRUCK_OFFLINE').is_file()
     for name, args in SERVICES:
-        yield name, [str(executable), *args]
+        if name != 'mesas' or not foodtruck:
+            yield name, [str(executable), *args]
+    if foodtruck:
+        yield 'pedidos del Foodtruck', [str(executable), 'manage.py', 'desktop_foodtruck_web_loop']
 
 
 def stop_children(children):
@@ -77,7 +81,7 @@ def stop_children(children):
             proc.wait(timeout=4)
 
 
-def main():
+def main(title=DESKTOP_TITLE):
     if sys.platform != 'win32':
         raise RuntimeError('Este lanzador requiere Windows.')
     import win32api
@@ -101,6 +105,9 @@ def main():
         if win32api.GetLastError() == 183 or port_open(PORT):
             native_message('Desktop ya está abierto o el puerto local está ocupado. Cerrá la instancia anterior.')
             return 1
+        app_id = ROOT / 'DESKTOP_APP_ID'
+        if app_id.is_file():
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id.read_text(encoding='ascii').strip())
         # Kill child processes on abnormal parent termination as well as normal exit.
         job = win32job.CreateJobObject(None, '')
         info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
@@ -135,7 +142,7 @@ def main():
             webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
             # WebView2's native save dialog is used for operator-requested receipts.
             webview.settings['ALLOW_DOWNLOADS'] = True
-            window = webview.create_window(DESKTOP_TITLE, URL, width=1280, height=800,
+            window = webview.create_window(title, URL, width=1280, height=800,
                 min_size=(900, 600), maximized=True, resizable=True, confirm_close=True,
                 background_color='#15191e', text_select=True)
             def monitor():
@@ -148,8 +155,10 @@ def main():
                         return
             watcher = threading.Thread(target=monitor, daemon=True)
             watcher.start()
+            icono = ROOT / 'DESKTOP_ICON.ico'
+            opciones = {'icon': str(icono)} if icono.is_file() else {}
             webview.start(gui='edgechromium', debug=False, private_mode=False,
-                          storage_path=str(data / 'WebView2'))
+                          storage_path=str(data / 'WebView2'), **opciones)
         return 0
     except Exception:
         logging.exception('No se pudo iniciar Desktop')

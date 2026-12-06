@@ -1,0 +1,55 @@
+/* Administración móvil basada en los componentes y colores de Sterak UI. */
+body { margin: 0; }
+[hidden] { display: none !important; }
+.gestion-cabecera {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(8px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+  gap: 12px;
+  background: var(--sui-surface);
+  border-bottom: 1px solid var(--sui-line);
+}
+.gestion-cabecera a, .gestion-cabecera img { display: inline-flex; align-items: center; gap: 8px; object-fit: contain; }
+.gestion-cabecera a { font-weight: 720; }
+.gestion-cabecera span { font-size: .8rem; overflow-wrap: anywhere; }
+.gestion-contenido { box-sizing: border-box; width: min(760px, 100%); margin: auto; padding: 18px 14px calc(86px + env(safe-area-inset-bottom)); }
+.gestion-contenido :is(h1, h2, p) { margin-block: 0 8px; }
+.gestion-contenido h1 { font-size: clamp(1.65rem, 5vw, 2.2rem); }
+.gestion-contenido h2 { font-size: 1.12rem; }
+.gestion-contenido :is(a, button, summary):focus-visible, .gestion-barra a:focus-visible { outline: 2px solid var(--sui-accent); outline-offset: 3px; }
+.gestion-contenido a, .gestion-cabecera a, .gestion-barra a { color: inherit; }
+.gestion-barra {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  background: var(--sui-surface);
+  border-top: 1px solid var(--sui-line);
+}
+.gestion-barra a { display: grid; justify-items: center; align-content: center; min-height: 48px; gap: 3px; text-decoration: none; font-size: .78rem; }
+.gestion-barra a[aria-current="page"] { background: var(--sui-dim); border-radius: 10px; font-weight: 720; }
+.gestion-barra .sui-icon { width: 20px; height: 20px; }
+.gestion-indicadores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.gestion-indicadores a { text-decoration: none; font-size: .86rem; }
+.gestion-indicadores strong { display: block; font: 700 clamp(1rem, 4.5vw, 1.35rem) var(--sui-heading); margin-top: 6px; overflow-wrap: anywhere; }
+.gestion-datos { display: grid; gap: 10px; margin: 0; }
+.gestion-datos div, .gestion-lista li, .gestion-medio div, .gestion-detalle summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gestion-datos dd { margin: 0; font-weight: 640; text-align: end; }
+.gestion-lista { list-style: none; margin-block: 0; padding-inline-start: 0; }
+.gestion-lista li { flex-wrap: wrap; padding: 10px 4px; overflow-wrap: anywhere; }
+.gestion-lista.sui-card { padding: var(--sui-md); }
+.gestion-lista li + li { border-top: 1px solid var(--sui-line); }
+.gestion-lista small { display: block; color: var(--sui-muted); }
+.gestion-detalle summary, .gestion-instalacion summary { cursor: pointer; min-height: 30px; }
+.gestion-buscar label { flex: 1; min-width: 10rem; }
+.gestion-medio meter { width: 100%; accent-color: var(--sui-accent); }
+body:has(input:focus, textarea:focus) .gestion-barra { display: none; }
+@media (min-width: 760px) {
+  .gestion-indicadores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gestion-barra { max-width: 760px; margin-inline: auto; border-inline: 1px solid var(--sui-line); border-radius: 12px 12px 0 0; }
+}

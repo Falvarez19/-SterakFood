@@ -575,6 +575,8 @@ def procesar_pedido(request):
                 DetallePedido(pedido=pedido, producto=prod, cantidad=cant,
                               precio_unitario=precio, **campos)
                 for prod, cant, campos, precio in filas])
+            from .gestion.push import registrar_aviso
+            registrar_aviso('pedido', pedido.pk)
     except (Producto.DoesNotExist, ValueError, TypeError, KeyError, InvalidOperation):
         return JsonResponse({'status':'error','mensaje':'El menú cambió o el carrito contiene datos inválidos. Revisá el pedido.'}, status=400)
     # Preserve access in this customer's session, not via a guessable ID.
@@ -2655,10 +2657,8 @@ def salon_resumen_ventas_api(request):
     hoy = timezone.localdate()
     # Los tickets de control no son ventas. Solo pedidos finalizados del día.
     # Un pedido de cliente aún en preparación no se toma como cobrado.
-    pedidos = (Pedido.objects.filter(fecha_creacion__date=hoy, archivado_ventas=False)
-               .filter(Q(estado__in=['listo', 'entregado']) |
-                       Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
-               .exclude(tipo_pago__in=['ticket_salon_temporal', 'pendiente_para_llevar']))
+    from .ventas_jornada import ventas_registradas
+    pedidos = ventas_registradas(hoy)
     total = pedidos.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     salon = (pedidos.filter(tipo_entrega='mesa')
              .aggregate(importe=Sum('total'))['importe'] or Decimal('0.00'))

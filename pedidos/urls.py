@@ -2,6 +2,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 # SISTEMA SM: rutas de la aplicación Pedidos
 from django.views.generic import TemplateView
 from django.urls import path
+from marca import pwa
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
 from . import whatsapp_views
 from .mostrador import caja_foodtruck, ticket_foodtruck
@@ -128,8 +129,8 @@ urlpatterns = [
     # ==========================================
     # 6. VOLVIENDOLO UNA APP
     # ==========================================
-    path('manifest.json', TemplateView.as_view(template_name='manifest.json', content_type='application/json')),
-    path('sw.js', TemplateView.as_view(template_name='sw.js', content_type='application/javascript')),
+    path('manifest.json', pwa.publico),
+    path('sw.js', pwa.worker),
 
     # SAN MARTIN - CUENTAS CORRIENTES Y COMPROBANTES
     path('dashboard/cuentas/crear/', views.crear_cuenta_corriente, name='crear_cuenta_corriente'),

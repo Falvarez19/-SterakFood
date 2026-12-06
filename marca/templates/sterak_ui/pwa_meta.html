@@ -1,0 +1,15 @@
+{% load static %}
+{% if gestion_nombre %}
+  <link rel="manifest" href="{% url 'gestion:manifest' %}">
+  <meta name="apple-mobile-web-app-title" content="{{ gestion_nombre }}">
+  <script src="{% static 'sterak-ui/pwa.js' %}?v=99cd5bb0b7b3" data-worker="{% url 'gestion:worker' %}" defer></script>
+{% else %}
+  <link rel="manifest" href="{% url 'marca:manifiesto' %}">
+  <meta name="apple-mobile-web-app-title" content="{{ restaurant_name }}">
+  <script src="{% static 'sterak-ui/pwa.js' %}?v=99cd5bb0b7b3" data-worker="/sw.js" defer></script>
+{% endif %}
+<meta name="theme-color" content="{{ marca.color_principal|default:'#151c23' }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="{% url 'marca:icono_pwa' 180 'any' %}">

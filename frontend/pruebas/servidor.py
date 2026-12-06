@@ -92,12 +92,18 @@ if not desktop:
 Pedido.objects.get_or_create(nombre_cliente='Venta de ensayo', defaults={
     'estado':'entregado', 'total':'8400', 'tipo_pago':'efectivo','tipo_entrega':'mesa',
 })
-session = SessionStore()
-session["dashboard_auth"] = True
-session[SESSION_KEY] = str(owner.pk)
-session[BACKEND_SESSION_KEY] = "django.contrib.auth.backends.ModelBackend"
-session[HASH_SESSION_KEY] = owner.get_session_auth_hash()
-session.save()
+def crear_sesion_ensayo():
+    session = SessionStore()
+    session["dashboard_auth"] = True
+    session[SESSION_KEY] = str(owner.pk)
+    session[BACKEND_SESSION_KEY] = "django.contrib.auth.backends.ModelBackend"
+    session[HASH_SESSION_KEY] = owner.get_session_auth_hash()
+    session.save()
+    return session.session_key
+
+
+sesion = crear_sesion_ensayo()
+sesiones_gestion = {perfil: crear_sesion_ensayo() for perfil in ("iphone", "android")}
 routes = {
     "portada": ("pedidos:bienvenida", ""), "menu": ("pedidos:inicio", "?puesto=menu"),
     "foodtruck": ("pedidos:inicio", "?puesto=foodtruck"),
@@ -129,7 +135,8 @@ else:
     app = StaticFilesHandler(get_wsgi_application())
 with make_server("127.0.0.1", 0, app) as server:
     (profile / "conexion.json").write_text(json.dumps({
-        "base": f"http://127.0.0.1:{server.server_port}", "session": session.session_key, "routes": urls,
+        "base": f"http://127.0.0.1:{server.server_port}", "session": sesion, "routes": urls,
+        "sesiones_gestion": sesiones_gestion,
         "account": account.pk,
     }), encoding="utf-8")
     server.serve_forever()

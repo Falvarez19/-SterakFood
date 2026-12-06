@@ -72,6 +72,8 @@ def archivar_central(operacion, origen):
             raise ValueError('Operación de cierre perteneciente a otro origen.')
         if not corte.confirmado:
             _archivar(corte, candidatos())
+            from .gestion.push import registrar_aviso
+            registrar_aviso('cierre', corte.pk)
         return _acuse(corte)
 
 

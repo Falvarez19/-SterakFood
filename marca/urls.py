@@ -44,4 +44,5 @@ urlpatterns = [
     path('logo.png', views.logo, name='logo'),
     path('logo-claro.png', views.logo_claro, name='logo_claro'),
     path('manifest.webmanifest', views.manifiesto, name='manifiesto'),
+    path('iconos/<int:medida>/<str:tipo>.png', views.icono_pwa, name='icono_pwa'),
 ]

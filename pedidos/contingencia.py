@@ -60,16 +60,8 @@ def cuentas_por_terminal():
     return cuentas
 
 
-def contexto_contingencia():
-    copias = copias_mesas()
-    mesas = [
-        {'numero': numero, 'mozo': mesa.get('mozo_nombre', ''), 'fuente': fuente,
-         'origen': origen, 'fecha': fecha}
-        for origen, fuente, snapshot, fecha in copias
-        for numero, mesa in snapshot.items()
-        if isinstance(mesa, dict) and mesa.get('items')
-    ]
-    mesas.sort(key=lambda m: (m['fuente'], int(m['numero']) if m['numero'].isdecimal() else 0))
+def contexto_contingencia(*, copias=None, incluir_listados=True):
+    copias = copias_mesas() if copias is None else copias
     respaldo = max((c[3] for c in copias), default=None)
     ultima = None
     if escritorio():
@@ -92,6 +84,16 @@ def contexto_contingencia():
                 Desktop6f12ManagedDevice.objects.filter(installation_id=vinculacion, activated=True).aggregate(a=Max('last_seen_at'))['a'],
             )), default=None)
         estado = 'Recepción reciente' if ultima and timezone.now() - ultima < timedelta(minutes=5) else 'Sin recepción reciente'
-    return {'mesas': mesas, 'respaldo': respaldo, 'ultima': ultima, 'estado': estado, 'aviso': AVISO,
-            'cuentas': CuentaCorriente.objects.filter(activa=True).only('pk','nombre').order_by('nombre')[:300],
-            'cuentas_terminal': cuentas_por_terminal()}
+    contexto = {'respaldo': respaldo, 'ultima': ultima, 'estado': estado, 'aviso': AVISO}
+    if incluir_listados:
+        mesas = [
+            {'numero': numero, 'mozo': mesa.get('mozo_nombre', ''), 'fuente': fuente,
+             'origen': origen, 'fecha': fecha}
+            for origen, fuente, snapshot, fecha in copias
+            for numero, mesa in snapshot.items()
+            if isinstance(mesa, dict) and mesa.get('items')
+        ]
+        mesas.sort(key=lambda m: (m['fuente'], int(m['numero']) if m['numero'].isdecimal() else 0))
+        contexto.update(mesas=mesas, cuentas_terminal=cuentas_por_terminal(),
+                        cuentas=CuentaCorriente.objects.filter(activa=True).only('pk', 'nombre').order_by('nombre')[:300])
+    return contexto

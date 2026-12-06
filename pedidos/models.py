@@ -1,6 +1,7 @@
 from datetime import time
 # SISTEMA SM: modelos de datos del buffet
 from django.db import models
+from django.conf import settings
 # ==========================================
 # MODELO: PUNTO DE VENTA (Mostradores físicos)
 # ==========================================
@@ -396,6 +397,42 @@ class CorteHistorialVentas(models.Model):
 
     def __str__(self):
         return f'Corte #{self.id} · {self.fecha:%d/%m/%Y %H:%M}'
+
+
+class GestionSesion(models.Model):
+    """Identifica una instalación o navegador mediante su sesión de Django."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    clave_sesion = models.CharField(max_length=40, unique=True, editable=False)
+    dispositivo = models.CharField(max_length=80)
+    creado = models.DateTimeField(auto_now_add=True)
+    vence = models.DateTimeField(db_index=True)
+
+
+class GestionSuscripcion(models.Model):
+    sesion = models.ForeignKey(GestionSesion, on_delete=models.CASCADE, related_name='suscripciones')
+    endpoint = models.URLField(max_length=500, unique=True)
+    claves = models.JSONField()
+    eventos = models.JSONField(default=list)
+    creada = models.DateTimeField(auto_now=True)
+
+
+class GestionAviso(models.Model):
+    tipo = models.CharField(max_length=20)
+    referencia = models.PositiveBigIntegerField()
+    creado = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['tipo', 'referencia'], name='gestion_aviso_unico')]
+
+
+class GestionEnvio(models.Model):
+    aviso = models.ForeignKey(GestionAviso, on_delete=models.CASCADE)
+    suscripcion = models.ForeignKey(GestionSuscripcion, on_delete=models.CASCADE)
+    resultado = models.CharField(max_length=20, default='reservado')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['aviso', 'suscripcion'], name='gestion_envio_unico')]
 
 
 # v157 - Configuración de la impresora del local. No se comparte con clientes.

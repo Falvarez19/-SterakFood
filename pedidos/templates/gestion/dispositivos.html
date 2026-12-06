@@ -1,0 +1,31 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Dispositivos{% endblock %}
+{% block contenido %}
+<h1 class="sui-heading">Dispositivos y notificaciones</h1>
+<section class="sui-card sui-stack">
+  <h2>Sesiones activas</h2>
+  <ul class="gestion-lista">
+    {% for sesion in sesiones %}<li>
+      <span>{{ sesion.dispositivo }}{% if sesion.pk == actual.pk %} · Este dispositivo{% endif %}<small>{{ sesion.creado|date:"d/m/Y H:i" }}</small></span>
+      {% if sesion.pk != actual.pk %}
+      <form method="post" action="{% url 'gestion:revocar' sesion.pk %}">{% csrf_token %}<button class="sui-button" type="submit">Revocar</button></form>
+      {% endif %}
+    </li>{% endfor %}
+  </ul>
+</section>
+{% if vapid %}
+<form class="sui-card sui-stack" data-gestion-push="{{ vapid }}" action="{% url 'gestion:notificaciones' %}">
+  {% csrf_token %}
+  <h2>Notificaciones de este dispositivo</h2>
+  <label><input type="checkbox" name="evento" value="pedido" {% if not suscripciones or 'pedido' in suscripciones.0.eventos %}checked{% endif %}> Nuevos pedidos online</label>
+  <label><input type="checkbox" name="evento" value="cierre" {% if not suscripciones or 'cierre' in suscripciones.0.eventos %}checked{% endif %}> Cierres de turno confirmados</label>
+  <div class="sui-actions">
+    <button class="sui-button sui-button--primary" type="submit">Activar o actualizar</button>
+    <button class="sui-button" type="button" data-gestion-push-baja>Desactivar</button>
+  </div>
+  <p class="sui-muted" role="status">{% if suscripciones %}Notificaciones activadas.{% endif %}</p>
+</form>
+{% else %}
+<p class="sui-card">Las notificaciones todavía no están configuradas en este servidor.</p>
+{% endif %}
+{% endblock %}
