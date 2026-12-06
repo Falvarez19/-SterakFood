@@ -12282,7 +12282,7 @@ body.sf-menu-qr-premium[data-sf-theme] .sf-qr-pedido-fijo__abrir{min-height:44px
 /* STERAK_R17_3_POS */
 body[data-sf-theme]{--sfui-bg:var(--bg-color);--sfui-surface:var(--card-bg);--sfui-raised:var(--card-bg);--sfui-line:var(--borde);--sfui-muted:var(--texto-mutado);--sfui-text:var(--text-color);--sfui-orange:var(--naranja-sterak);}
 body[data-sf-theme]:has(#salon-pos.salon-pos--inspiracion) .navbar{background:var(--card-bg)!important;border-color:var(--borde)!important;}
-body[data-sf-theme]:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto{color:var(--naranja-sterak)!important;}
+body:not([data-sf-ui])[data-sf-theme]:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto{color:var(--naranja-sterak)!important;}
 body[data-sf-theme] #salon-pos.salon-pos--inspiracion{background:var(--bg-color)!important;color:var(--text-color)!important;}
 body[data-sf-theme] #salon-pos.salon-pos--inspiracion :is(.salon-pos__header,.salon-pos__barra-discreta,.salon-pos__mesas-panel,.salon-pos__tool-ventana,.salon-pos__tool-ventana-header,.salon-pos__tool-ventana-cuerpo){background:var(--card-bg)!important;color:var(--text-color)!important;border-color:var(--borde)!important;}
 body[data-sf-theme] .sf-dash-panel :is(.sf-dash-home__numbers,.sf-dash-home__shortcut,.sf-dash-home__connection,.sf-dash-home__notice,.sf-dash-home__links a,.sf-dash-home__links button,.sf-panel-nav__more-menu){background:var(--card-bg)!important;color:var(--text-color)!important;border-color:var(--borde)!important;}
