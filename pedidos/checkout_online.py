@@ -52,9 +52,12 @@ def exceso_pedidos(sesion, contacto):
     ).count() >= 10)
 
 
-def whatsapp_mostrador(puesto):
+def whatsapp_mostrador(puesto, *, preferir_puesto=False):
     ajustes = WhatsAppAjustes.objects.filter(pk=1).values_list('datos', flat=True).first() or {}
-    for numero in (os.environ.get('RESTAURANT_WHATSAPP'), getattr(puesto, 'telefono', ''), ajustes.get('principal')):
+    local = getattr(puesto, 'telefono', '')
+    principal = os.environ.get('RESTAURANT_WHATSAPP')
+    numeros = (local, principal) if preferir_puesto else (principal, local)
+    for numero in (*numeros, ajustes.get('principal')):
         if numero:
             try:
                 return numero_whatsapp(numero, ajustes.get('region') or 'AR')

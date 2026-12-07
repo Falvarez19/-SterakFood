@@ -24,6 +24,14 @@ try {
     const pagina = await cliente.newPage();
     await pagina.clock.setFixedTime(new Date('2026-12-07T13:00:00-03:00'));
     await pagina.goto(config.base + ruta);
+    const contacto = pagina.locator('.sf-carta-whatsapp');
+    await contacto.waitFor();
+    const [chat] = await Promise.all([cliente.waitForEvent('page'), contacto.click()]);
+    await chat.waitForURL('https://wa.me/**');
+    assert.equal(wa.hostname, 'wa.me');
+    assert.equal(wa.searchParams.get('text'), 'Hola, tengo una consulta.');
+    await chat.close();
+
     const [agregado] = await Promise.all([
       pagina.waitForResponse(r => r.url().includes('/carrito/agregar/')),
       pagina.evaluate(() => {
@@ -32,8 +40,13 @@ try {
       }),
     ]);
     assert.equal((await agregado.json()).status, 'ok');
+    const pie = pagina.locator('.sf-qr-pedido-fijo');
+    await pie.waitFor();
+    const [boton, barra] = await Promise.all([contacto.boundingBox(), pie.boundingBox()]);
+    assert.ok(boton.y + boton.height <= barra.y, 'WhatsApp debe quedar encima de Ver pedido.');
     await pagina.evaluate(() => window.abrirCarrito());
     await pagina.locator('#carrito-items .item-carrito').first().waitFor();
+    assert.equal(await contacto.isVisible(), false);
     await pagina.getByRole('button', { name: 'Continuar', exact: true }).click();
     return pagina;
   }

@@ -4,7 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=9793924e738b">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=52e271142685">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=dba4189e443a">
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
@@ -430,6 +430,13 @@
         {% endif %}
 
     </section>
+    {% if contacto_whatsapp_url %}
+      <a class="sf-carta-whatsapp" href="{{ contacto_whatsapp_url }}" target="_blank" rel="noopener noreferrer"
+         aria-label="Contactar a {{ puesto_activo.nombre|default:restaurant_name }} por WhatsApp">
+        {% include 'sterak_ui/icono.html' with icono='message-circle' %}
+        WhatsApp
+      </a>
+    {% endif %}
     <!-- # ACORDEÓN DE CATEGORÍAS -->
     <script>
         function toggleGrilla(

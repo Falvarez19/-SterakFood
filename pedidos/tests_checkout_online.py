@@ -66,6 +66,20 @@ class CheckoutOnlineTests(TestCase):
         return {p['id']: p for p in self.panel.get(reverse('pedidos:api_pedidos_pendientes'),
                                                     **self.impresora).json()['pedidos']}
 
+    def test_contacto_publico_de_cada_mostrador(self):
+        foodtruck = PuntoVenta.objects.create(slug='foodtruck', nombre='Foodtruck', telefono='+54 9 11 2345 6788')
+        menu = reverse('pedidos:inicio')
+        buffet = self.client.get(menu, {'puesto': self.puesto.slug})
+        self.assertContains(buffet, 'https://wa.me/5491123456789?text=')
+        carta_foodtruck = self.client.get(menu, {'puesto': foodtruck.slug})
+        self.assertContains(carta_foodtruck, 'https://wa.me/5491123456788?text=')
+        self.assertNotContains(carta_foodtruck, 'https://wa.me/5491123456789?text=')
+        foodtruck.telefono = ''
+        foodtruck.save(update_fields=['telefono'])
+        with patch.dict('os.environ', {'RESTAURANT_WHATSAPP': ''}):
+            sin_numero = self.client.get(menu, {'puesto': foodtruck.slug})
+        self.assertNotContains(sin_numero, 'sf-carta-whatsapp')
+
     def test_efectivo_whatsapp_recarga_y_aceptacion_manual_con_qr(self):
         datos, request = self.comprar(modalidad='mesa')
         pedido = Pedido.objects.get(pk=datos['pedido_id'])
