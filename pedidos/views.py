@@ -307,13 +307,10 @@ def inicio(request, carta_preview=False):
     # Resolver las imágenes de bienvenida una sola vez y solo si se usan.
     request.sterak_ui_puesto = puesto_activo.slug if puesto_activo else None
     popup_urls = bienvenida_popup_urls() if not carta_preview and getattr(config, 'mostrar_bienvenida', False) else []
-    contacto_whatsapp_url = ''
+    contacto = {}
     if not carta_preview and not getattr(settings, 'STERAK_DESKTOP_MODE', False):
-        from .checkout_online import whatsapp_mostrador
-        from .comprobantes_digitales import enlace_whatsapp
-        numero = whatsapp_mostrador(puesto_activo, preferir_puesto=True)
-        if numero:
-            contacto_whatsapp_url = enlace_whatsapp(numero, 'Hola, tengo una consulta.')
+        from .checkout_online import contacto_carta
+        contacto = contacto_carta(puesto_activo)
     # ==========================================================
     # RENDER
     # ==========================================================
@@ -336,7 +333,7 @@ def inicio(request, carta_preview=False):
             'descuento_porcentaje': getattr(config, 'descuento_efectivo_porcentaje', 10),
             'mostrar_promociones': getattr(config, 'mostrar_promociones', True),
             'carta_preview': carta_preview,
-            'contacto_whatsapp_url': contacto_whatsapp_url,
+            'contacto_carta': contacto,
             **({'wifi_clientes': None} if carta_preview else {}),
             'mostrar_opiniones': not carta_preview and getattr(config, 'mostrar_opiniones', True),
             'mostrar_google_reviews': not carta_preview and getattr(config, 'mostrar_google_reviews', True),

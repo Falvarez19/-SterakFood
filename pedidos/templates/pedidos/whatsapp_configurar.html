@@ -1,11 +1,12 @@
 {% extends 'pedidos/base.html' %}
-{% block title %}WhatsApp y comprobantes digitales · {{ restaurant_name }}{% endblock %}
+{% block title %}Contacto y comprobantes digitales · {{ restaurant_name }}{% endblock %}
 {% block content %}
 <section class="sui-shell sui-stack">
   <header class="sui-header">
-    <h1 class="sui-heading">WhatsApp y comprobantes digitales</h1>
+    <h1 class="sui-heading">Contacto y comprobantes digitales</h1>
     <a class="sui-button" href="{% url 'marca:configurar' %}">Volver a Mi negocio</a>
   </header>
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
   <form method="post" class="sui-stack sui-card">
     {% csrf_token %}
     {{ form.non_field_errors }}

@@ -107,7 +107,7 @@ body[data-sf-scope="publico"] #sf-r25-menu-hero .sf-r25-hero-photo {display:none
 }
 
 /* Contacto directo desde la carta */
-.sf-carta-whatsapp {
+.sf-carta-contacto {
   position: fixed;
   z-index: 111;
   inset-inline-end: max(12px, env(safe-area-inset-right));
@@ -125,9 +125,9 @@ body[data-sf-scope="publico"] #sf-r25-menu-hero .sf-r25-hero-photo {display:none
   font-weight: 700;
   text-decoration: none;
 }
-.sf-carta-whatsapp:hover { background: #105331; color: #fff; }
-.sf-carta-whatsapp:focus-visible { outline: 3px solid var(--r254-ink, currentColor); outline-offset: 3px; }
-body:has(.sf-qr-pedido-fijo:not([hidden])) .sf-carta-whatsapp {
+.sf-carta-contacto:hover { background: #105331; color: #fff; }
+.sf-carta-contacto:focus-visible { outline: 3px solid var(--r254-ink, currentColor); outline-offset: 3px; }
+body:has(.sf-qr-pedido-fijo:not([hidden])) .sf-carta-contacto {
   inset-block-end: calc(max(10px, env(safe-area-inset-bottom)) + 72px);
 }
-body:has(#carrito-sidebar.abierto, #modal-entrega.activo, dialog[open]) .sf-carta-whatsapp { display: none; }
+body:has(#carrito-sidebar.abierto, #modal-entrega.activo, dialog[open]) .sf-carta-contacto { display: none; }

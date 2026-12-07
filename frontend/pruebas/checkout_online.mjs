@@ -24,7 +24,7 @@ try {
     const pagina = await cliente.newPage();
     await pagina.clock.setFixedTime(new Date('2026-12-07T13:00:00-03:00'));
     await pagina.goto(config.base + ruta);
-    const contacto = pagina.locator('.sf-carta-whatsapp');
+    const contacto = pagina.locator('.sf-carta-contacto');
     await contacto.waitFor();
     const [chat] = await Promise.all([cliente.waitForEvent('page'), contacto.click()]);
     await chat.waitForURL('https://wa.me/**');
@@ -140,7 +140,27 @@ try {
   assert.equal(respuesta.ok(), true);
   assert.match(respuesta.request().postData(), /name="telefono_cliente"/);
   await foodtruck.getByRole('heading', { name: 'Pedido pendiente de confirmación' }).waitFor();
-  console.log('OK: mesa sin teléfono, retiro y pago en una pantalla para Foodtruck, WhatsApp y recuperación del pedido.');
+  await tablero.goto(config.base + config.routes['mi-negocio']);
+  await tablero.getByRole('link', { name: /Contacto y comprobantes digitales/ }).click();
+  const selectorContacto = tablero.getByLabel('Botón de contacto en la carta');
+  async function guardarContacto(modo) {
+    await selectorContacto.selectOption(modo);
+    await tablero.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await tablero.getByText('Configuración guardada.', { exact: true }).waitFor();
+    assert.equal(await selectorContacto.inputValue(), modo);
+  }
+
+  await guardarContacto('llamada');
+  await foodtruck.goto(config.base + config.routes.foodtruck);
+  const llamar = foodtruck.getByRole('link', { name: 'Llamar a Foodtruck' });
+  await llamar.waitFor();
+  assert.match(await llamar.getAttribute('href'), /^tel:\+[0-9]+$/);
+  assert.equal(await llamar.getAttribute('target'), null);
+
+  await guardarContacto('desactivado');
+  await foodtruck.reload();
+  assert.equal(await foodtruck.locator('.sf-carta-contacto').count(), 0);
+  console.log('OK: contacto configurable, llamada directa, WhatsApp y flujo de pedido en Buffet y Foodtruck.');
 } finally {
   await browser.close();
 }

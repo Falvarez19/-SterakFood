@@ -4,7 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=9793924e738b">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=dba4189e443a">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=dcb25bdb80bd">
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
@@ -430,12 +430,18 @@
         {% endif %}
 
     </section>
-    {% if contacto_whatsapp_url %}
-      <a class="sf-carta-whatsapp" href="{{ contacto_whatsapp_url }}" target="_blank" rel="noopener noreferrer"
-         aria-label="Contactar a {{ puesto_activo.nombre|default:restaurant_name }} por WhatsApp">
-        {% include 'sterak_ui/icono.html' with icono='message-circle' %}
-        WhatsApp
-      </a>
+    {% if contacto_carta %}
+      {% with nombre=puesto_activo.nombre|default:restaurant_name %}
+        <a class="sf-carta-contacto" href="{{ contacto_carta.url }}"
+           {% if contacto_carta.whatsapp %}target="_blank" rel="noopener noreferrer" aria-label="Contactar a {{ nombre }} por WhatsApp"{% else %}aria-label="Llamar a {{ nombre }}"{% endif %}>
+          {% if contacto_carta.whatsapp %}
+            {% include 'sterak_ui/icono.html' with icono='message-circle' %}
+            WhatsApp
+          {% else %}
+            Llamar
+          {% endif %}
+        </a>
+      {% endwith %}
     {% endif %}
     <!-- # ACORDEÓN DE CATEGORÍAS -->
     <script>

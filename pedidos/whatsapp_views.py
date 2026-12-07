@@ -6,6 +6,7 @@ import json
 import logging
 
 from django.conf import settings
+from django.contrib import messages
 from django.core import signing
 from django.db import transaction
 from django.db.models import Sum
@@ -32,6 +33,7 @@ from .models import (
 from .whatsapp_forms import WhatsAppForm, NUMEROS
 
 DEFAULTS = {'region': 'AR', 'formato': 'texto', 'escudo': 'principal', 'frecuentes': [],
+            'contacto_carta': 'whatsapp',
             'bienvenida': '', 'agradecimiento': '¡Gracias por tu visita!'}
 SALT = 'sterak.comprobante.accion'
 
@@ -55,7 +57,11 @@ def configurar(request):
     initial = {**datos, 'frecuentes': '\n'.join(f"{r['nombre']} | {r['numero']}" for r in datos['frecuentes'])}
     form = WhatsAppForm(request.POST if request.method == 'POST' else None, initial=initial)
     if request.method == 'POST' and form.is_valid():
-        WhatsAppAjustes.objects.update_or_create(pk=1, defaults={'datos': form.cleaned_data})
+        valores = form.cleaned_data
+        if not valores['contacto_carta']:
+            valores['contacto_carta'] = datos['contacto_carta']
+        WhatsAppAjustes.objects.update_or_create(pk=1, defaults={'datos': valores})
+        messages.success(request, 'Configuración guardada.')
         return redirect('pedidos:whatsapp_configurar')
     historial = ComprobanteDigitalAccion.objects.all()[:30]
     return render(request, 'pedidos/whatsapp_configurar.html', {'form': form, 'historial': historial})

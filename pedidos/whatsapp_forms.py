@@ -8,6 +8,12 @@ FORMATOS = {'texto': 'Texto de WhatsApp', 'pdf': 'PDF', 'png': 'PNG'}
 
 
 class WhatsAppForm(forms.Form):
+    contacto_carta = forms.ChoiceField(
+        label='Botón de contacto en la carta',
+        choices=(('desactivado', 'Desactivado'), ('whatsapp', 'WhatsApp'), ('llamada', 'Llamada directa')),
+        required=False,
+        help_text='Usa el número de cada mostrador. Si no hay uno válido, usa el número general.',
+    )
     region = forms.CharField(label='País predeterminado (código de dos letras)', max_length=2, initial='AR')
     principal = forms.CharField(label=NUMEROS['principal'], max_length=32, required=False)
     administracion = forms.CharField(label=NUMEROS['administracion'], max_length=32, required=False)

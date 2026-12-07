@@ -52,18 +52,39 @@ def exceso_pedidos(sesion, contacto):
     ).count() >= 10)
 
 
-def whatsapp_mostrador(puesto, *, preferir_puesto=False):
-    ajustes = WhatsAppAjustes.objects.filter(pk=1).values_list('datos', flat=True).first() or {}
+def _ajustes_whatsapp():
+    return WhatsAppAjustes.objects.filter(pk=1).values_list('datos', flat=True).first() or {}
+
+
+def _telefono_mostrador(puesto, ajustes, *, preferir_puesto=False):
     local = getattr(puesto, 'telefono', '')
     principal = os.environ.get('RESTAURANT_WHATSAPP')
-    numeros = (local, principal) if preferir_puesto else (principal, local)
-    for numero in (*numeros, ajustes.get('principal')):
+    numero_general = ajustes.get('principal')
+    numeros = (local, numero_general, principal) if preferir_puesto else (principal, local, numero_general)
+    for numero in numeros:
         if numero:
             try:
                 return numero_whatsapp(numero, ajustes.get('region') or 'AR')
             except ErrorComprobante:
                 continue
     return ''
+
+
+def whatsapp_mostrador(puesto):
+    return _telefono_mostrador(puesto, _ajustes_whatsapp())
+
+
+def contacto_carta(puesto):
+    ajustes = _ajustes_whatsapp()
+    modo = ajustes.get('contacto_carta', 'whatsapp')
+    if modo not in ('whatsapp', 'llamada'):
+        return {}
+    numero = _telefono_mostrador(puesto, ajustes, preferir_puesto=True)
+    if not numero:
+        return {}
+    if modo == 'llamada':
+        return {'url': f'tel:+{numero}', 'whatsapp': False}
+    return {'url': enlace_whatsapp(numero, 'Hola, tengo una consulta.'), 'whatsapp': True}
 
 
 def datos_whatsapp(pedido, numero):

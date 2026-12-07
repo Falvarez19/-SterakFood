@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import connection, connections
 from django.test import Client, TestCase, TransactionTestCase, override_settings
@@ -78,7 +79,36 @@ class CheckoutOnlineTests(TestCase):
         foodtruck.save(update_fields=['telefono'])
         with patch.dict('os.environ', {'RESTAURANT_WHATSAPP': ''}):
             sin_numero = self.client.get(menu, {'puesto': foodtruck.slug})
-        self.assertNotContains(sin_numero, 'sf-carta-whatsapp')
+        self.assertNotContains(sin_numero, 'sf-carta-contacto')
+
+    def test_propietario_configura_llamada_whatsapp_y_visibilidad_del_contacto(self):
+        foodtruck = PuntoVenta.objects.create(slug='foodtruck', nombre='Foodtruck', telefono='+54 9 11 2345 6788')
+        propietario = get_user_model().objects.create(username='dueño-contacto', is_superuser=True)
+        admin = Client()
+        admin.force_login(propietario)
+        configuracion = reverse('pedidos:whatsapp_configurar')
+        carta = reverse('pedidos:inicio')
+        opciones = {'region': 'AR', 'formato': 'texto', 'escudo': 'principal', 'principal': '+54 9 11 2345 6787'}
+
+        def guardar(modo):
+            return admin.post(configuracion, {**opciones, 'contacto_carta': modo})
+
+        self.assertRedirects(guardar('llamada'), configuracion, fetch_redirect_response=False)
+        self.assertContains(self.client.get(carta, {'puesto': foodtruck.slug}), 'href="tel:+5491123456788"')
+        self.assertContains(self.client.get(carta, {'puesto': self.puesto.slug}), 'href="tel:+5491123456787"')
+
+        invalida = guardar('otro')
+        self.assertEqual(invalida.status_code, 200)
+        self.assertContains(self.client.get(carta), 'href="tel:+5491123456787"')
+
+        self.assertRedirects(self.panel.post(configuracion, {**opciones, 'contacto_carta': 'desactivado'}),
+                             reverse('marca:acceso'), fetch_redirect_response=False)
+        self.assertContains(self.client.get(carta), 'href="tel:+5491123456787"')
+        self.assertRedirects(guardar('desactivado'), configuracion, fetch_redirect_response=False)
+        self.assertNotContains(self.client.get(carta, {'puesto': foodtruck.slug}), 'sf-carta-contacto')
+
+        self.assertRedirects(guardar('whatsapp'), configuracion, fetch_redirect_response=False)
+        self.assertContains(self.client.get(carta, {'puesto': foodtruck.slug}), 'https://wa.me/5491123456788?text=')
 
     def test_efectivo_whatsapp_recarga_y_aceptacion_manual_con_qr(self):
         datos, request = self.comprar(modalidad='mesa')
