@@ -114,7 +114,24 @@ try {
   const ocupada = salon.locator('[data-mesa="43"]');
   await expect(ocupada).toHaveClass(/is-ocupada/);
   await expect(ocupada).toBeVisible();
-  console.log('OK: rangos, ocultar mesa libre, conservar ocupada, arrastrar en cuadros y plano y abrir Freddy por el 34.');
+  await pagina.locator('#salon-menu-herramientas summary').click();
+  await pagina.getByRole('link', { name: /Configurar restaurante/ }).click();
+  const ventana = pagina.frameLocator('#sf-admin-flotante iframe');
+  await ventana.getByLabel('Vista del Salón').selectOption('cuadros');
+  const cuadrosVentana = ventana.locator('#sf-plano-config-mapa [data-sf-plano-num]');
+  const origenVentana = cuadrosVentana.locator('xpath=self::*[@data-sf-plano-num="34"]');
+  const destinoVentana = cuadrosVentana.locator('xpath=self::*[@data-sf-plano-num="30"]');
+  await origenVentana.scrollIntoViewIfNeeded();
+  const destino = await destinoVentana.boundingBox();
+  await arrastrar(origenVentana, {x: destino.x + destino.width / 2, y: destino.y + destino.height / 2});
+  await expect(cuadrosVentana.first()).toHaveAttribute('data-sf-plano-num', '30');
+  await ventana.getByRole('button', { name: 'Guardar distribución' }).click();
+  await expect(ventana.locator('#sf-plano-estado')).toContainText('Distribución guardada');
+  await pagina.locator('#sf-admin-flotante').getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await pagina.reload();
+  await expect(salon).not.toHaveClass(/sf-salon-plano/);
+  await expect(salon.locator('button[data-mesa]:visible').first()).toHaveAttribute('data-mesa', '30');
+  console.log('OK: rangos, mesas ocupadas, arrastre en configuración abierta desde Salón y acceso a Freddy por el 34.');
 } finally {
   await browser.close();
 }
