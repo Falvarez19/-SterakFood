@@ -2274,11 +2274,13 @@ def salon(request):
             .annotate(saldo_pos=Sum('movimientos__monto'))
             .order_by('nombre', 'id')
     ]
-    # Paso 4A: solo cambia la cantidad de botones, no los datos de las cuentas.
-    numero_mesas_visibles = max(1, min(200, int(getattr(config, 'numero_mesas_visibles', 100))))
+    from .salon_layout import mesas_visibles
     plano = DistribucionSalon.objects.filter(pk=1).values('modo', 'mesas').first()
+    orden = mesas_visibles(plano['mesas'] if plano else {}, config.numero_mesas_visibles)
+    seleccion = set(orden)
     return render(request, 'pedidos/salon.html', {
-        'mesas': range(1, 201), 'cantidad_mesas_inicial': numero_mesas_visibles,
+        'mesas': orden + [n for n in range(1, 201) if n not in seleccion],
+        'cantidad_mesas_inicial': len(orden), 'mesas_visibles': seleccion,
         'plano_inicial': plano, 'productos': productos_js,
         'mozos': mozos_js, 'pedidos_web_salon': _salon_items_pedidos_web(),
         'cuentas_corrientes_pos': cuentas_credito_js,

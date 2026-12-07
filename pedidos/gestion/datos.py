@@ -5,7 +5,8 @@ from django.db.models import Count, Sum
 
 from pedidos.comprobantes_digitales import ErrorComprobante, importe
 from pedidos.contingencia import contexto_contingencia, copias_mesas
-from pedidos.models import Configuracion, CorteHistorialVentas, CuentaCorriente, Pedido
+from pedidos.models import Configuracion, CorteHistorialVentas, CuentaCorriente, DistribucionSalon, Pedido
+from pedidos.salon_layout import mesas_visibles
 from pedidos.ventas_jornada import ventas_registradas
 
 
@@ -63,7 +64,8 @@ def inicio_gestion():
     capacidad = Configuracion.objects.filter(pk=1).values_list('numero_mesas_visibles', flat=True).first()
     libres = None
     if capacidad is not None and any(c[0] == 'salon' for c in copias):
-        libres = sum(str(i) not in centrales for i in range(1, capacidad + 1))
+        plano = DistribucionSalon.objects.filter(pk=1).values_list('mesas', flat=True).first()
+        libres = sum(str(i) not in centrales for i in mesas_visibles(plano, capacidad))
     deudas = cuentas_activas().filter(saldo__gt=0).aggregate(cantidad=Count('pk'), total=Sum('saldo', default=0))
     pendientes = Pedido.objects.filter(estado__in=('pendiente_confirmacion', 'pendiente', 'preparacion')).exclude(
         tipo_pago='ticket_salon_temporal').count()

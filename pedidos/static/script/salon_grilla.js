@@ -8,10 +8,16 @@
     const botones = Array.from(grilla.querySelectorAll('button.salon-pos__mesa[data-mesa]'));
     const controles = Array.from(root.querySelectorAll('[data-sf-vista]'));
     let posiciones = {};
-    const inicial = Math.max(1, Math.min(200, Number(root.dataset.sfMesasInicial || botones.length) || 100));
+    const configuradas = botones.filter(boton => boton.dataset.sfFueraConfiguracion !== '1');
+    const indices = new Map(configuradas.map((boton, indice) => [Number(boton.dataset.mesa), indice]));
     function defaultPos(n) {
-      const i=n-1, cols=10, filas=Math.max(2,Math.ceil(inicial/10));
-      return {x:Math.round(5+(i%cols)*9.4),y:Math.min(90,Math.round(5+Math.floor(i/cols)*85/(filas-1))),forma:'redonda'};
+      const indice = indices.get(n) ?? (n - 1);
+      const filas = Math.max(2, Math.ceil(configuradas.length / 10));
+      return {
+        x: Math.round(5 + (indice % 10) * 9.4),
+        y: Math.min(90, Math.round(5 + Math.floor(indice / 10) * 85 / (filas - 1))),
+        forma: 'redonda',
+      };
     }
     function titulo(n, p) {
       const alias = typeof p.etiqueta==='string' ? p.etiqueta.trim() : '';
@@ -27,13 +33,9 @@
     function aplicar(datos) {
       posiciones=datos&&typeof datos==='object'?datos:{};
       const meta=posiciones.__config__||{};
-      const cantidad=Math.max(1,Math.min(200,Number(meta.cantidad)||inicial));
-      // Altura del plano escala con cantidad, nunca con el numero visible personalizado.
-      grilla.style.setProperty('--sf-altura-plano',Math.max(560,Math.ceil(cantidad/10)*80+100)+'px');
+      grilla.style.setProperty('--sf-altura-plano', Math.max(560, Math.ceil(configuradas.length / 10) * 80 + 100) + 'px');
       botones.forEach(b=>{
         const n=Number(b.dataset.mesa), p=posiciones[String(n)]||defaultPos(n);
-        b.hidden=n>cantidad;
-        b.dataset.sfFueraConfiguracion=n>cantidad?'1':'0';
         b.dataset.sfForma=p.forma==='rectangular'?'rectangular':'redonda';
         b.dataset.sfSillas=String(p.sillas===0?0:(Number(p.sillas)||4));
         b.style.setProperty('--sf-plano-x',(Number(p.x)||0)+'%');
@@ -43,6 +45,7 @@
         const texto=titulo(n,p);
         b.dataset.sfTituloMesa=texto;
         b.title=texto+' · ID operativo '+n;
+        if (texto !== 'Mesa ' + n) b.setAttribute('aria-label', 'Abrir ' + texto + ' (mesa ' + n + ')');
         const numero=b.querySelector('.salon-pos__mesa-numero');
         if(numero && numero.textContent.trim()!==texto) numero.textContent=texto;
       });
@@ -54,18 +57,22 @@
       const key=String(n), p=posiciones[key]||{};
       return titulo(Number(n),p);
     };
-    const rapida=document.getElementById('input-mesa-rapida');
-    if(rapida)rapida.addEventListener('keydown',e=>{
-      if(e.key!=='Enter'||!rapida.value.trim())return;
-      const dato=rapida.value.trim().toLocaleLowerCase('es');
-      const match=botones.find(b=>{
-        const id=Number(b.dataset.mesa),p=posiciones[String(id)]||{};
-        return String(p.numero_visible||id)===dato ||
-          (p.etiqueta&&p.etiqueta.trim().toLocaleLowerCase('es')===dato);
-      });
-      if(match)rapida.value=match.dataset.mesa;
-      // El listener original del POS abre la mesa. Este listener no lo reemplaza.
-    },true);
+    const rapida = document.getElementById('input-mesa-rapida');
+    rapida?.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      const dato = rapida.value.trim().toLocaleLowerCase('es');
+      if (!dato) return;
+
+      const numero = /^[0-9]+$/.test(dato) ? Number(dato) : null;
+      const posicion = boton => posiciones[boton.dataset.mesa] || {};
+      const mesa = numero === null
+        ? botones.find(boton => posicion(boton).etiqueta?.toLocaleLowerCase('es') === dato)
+        : configuradas.find(boton => Number(boton.dataset.mesa) === numero)
+          || configuradas.find(boton => posicion(boton).numero_visible === numero)
+          || botones.find(boton => Number(boton.dataset.mesa) === numero)
+          || botones.find(boton => posicion(boton).numero_visible === numero);
+      if (mesa) rapida.value = mesa.dataset.mesa;
+    }, true);
     const plano = JSON.parse(document.getElementById('sf-salon-plano-inicial').textContent);
     const mesas = plano?.mesas || {};
     aplicar({...mesas, __config__: {...mesas.__config__, modo: plano?.modo || 'cuadros'}});

@@ -25,6 +25,15 @@ def _res(d, code=200):
     return response
 
 
+def mesas_visibles(mesas, cantidad_inicial):
+    """IDs operativos en orden de grilla, con compatibilidad con planos anteriores."""
+    meta = (mesas or {}).get('__config__') or {}
+    if 'visibles' in meta:
+        return meta['visibles']
+    cantidad = max(1, min(200, meta.get('cantidad', cantidad_inicial)))
+    return list(range(1, cantidad + 1))
+
+
 def _validar(data):
     """Verifica únicamente datos de diseño; ningún identificador POS se renumera.
 
@@ -38,12 +47,19 @@ def _validar(data):
     if modo not in ('cuadros', 'plano') or not isinstance(mesas, dict) or len(mesas) > 201:
         raise ValueError('Modo o cantidad de mesas inválidos.')
     meta = mesas.get('__config__')
+    seleccion = None
     if meta is not None:
-        if not isinstance(meta, dict) or set(meta) - {'cantidad', 'tema_menu', 'modo'}:
+        if not isinstance(meta, dict) or set(meta) - {'cantidad', 'tema_menu', 'modo', 'visibles'}:
             raise ValueError('Configuración visual inválida.')
         cantidad = meta.get('cantidad')
         if type(cantidad) is not int or not 1 <= cantidad <= 200:
             raise ValueError('Cantidad de mesas inválida.')
+        if 'visibles' in meta:
+            seleccion = meta['visibles']
+            if (not isinstance(seleccion, list) or len(seleccion) != cantidad
+                    or any(type(n) is not int or not 1 <= n <= 200 for n in seleccion)
+                    or len(set(seleccion)) != cantidad):
+                raise ValueError('Elegí mesas distintas del 1 al 200.')
         tema = meta.get('tema_menu', 'oscuro')
         if tema not in ('oscuro', 'crema'):
             raise ValueError('Tema del menú inválido.')
@@ -53,8 +69,6 @@ def _validar(data):
         cantidad = 200
         tema = 'oscuro'
     limpio = {}
-    visibles = set()
-    etiquetas = set()
     for numero, posicion in mesas.items():
         if numero == '__config__':
             continue
@@ -76,15 +90,6 @@ def _validar(data):
         n_visible = posicion.get('numero_visible', int(numero))
         if type(n_visible) is not int or not 1 <= n_visible <= 99999:
             raise ValueError('Número visible de mesa inválido.')
-        if int(numero) <= cantidad:
-            if n_visible in visibles:
-                raise ValueError('Dos mesas activas tienen el mismo número visible.')
-            visibles.add(n_visible)
-            if etiqueta.strip():
-                clave_etiqueta = etiqueta.strip().casefold()
-                if clave_etiqueta in etiquetas:
-                    raise ValueError('Dos mesas activas tienen el mismo nombre.')
-                etiquetas.add(clave_etiqueta)
         ancho = posicion.get('ancho', 68)
         alto = posicion.get('alto', 60)
         sillas = posicion.get('sillas', 4)
@@ -94,8 +99,23 @@ def _validar(data):
             raise ValueError('Tamaño o sillas de mesa inválidos.')
         limpio[numero] = {'x': x, 'y': y, 'forma': forma, 'ancho': ancho, 'alto': alto,
                           'sillas': sillas, 'etiqueta': etiqueta.strip(), 'numero_visible': n_visible}
+    ids_activos = seleccion if seleccion is not None else [int(k) for k in limpio if int(k) <= cantidad]
+    numeros = set()
+    nombres = set()
+    for numero in ids_activos:
+        posicion = limpio.get(str(numero), {})
+        visible = posicion.get('numero_visible', numero)
+        nombre = posicion.get('etiqueta', '').casefold()
+        if visible in numeros:
+            raise ValueError('Dos mesas activas tienen el mismo número visible.')
+        if nombre and nombre in nombres:
+            raise ValueError('Dos mesas activas tienen el mismo nombre.')
+        numeros.add(visible)
+        nombres.add(nombre)
     if meta is not None:
         limpio['__config__'] = {'cantidad': cantidad, 'tema_menu': tema, 'modo': modo}
+        if seleccion is not None:
+            limpio['__config__']['visibles'] = seleccion
     return modo, limpio
 
 

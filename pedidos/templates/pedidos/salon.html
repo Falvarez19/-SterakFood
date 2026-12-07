@@ -363,19 +363,20 @@
 
 <div class="sf-salon-mesas-tools" aria-label="Estado y filtros de mesas">
   <div class="sf-salon-mesas-stats" aria-label="Resumen del salón">
-    <span><strong id="sf-salon-total-mesas">{{ mesas|length }}</strong> mesas</span>
+    <span><strong id="sf-salon-total-mesas">{{ cantidad_mesas_inicial }}</strong> mesas</span>
     <span class="sf-salon-separador" aria-hidden="true">·</span>
     <span><strong id="sf-salon-mesas-ocupadas">0</strong> ocupadas</span>
     <span class="sf-salon-separador" aria-hidden="true">·</span>
-    <span><strong id="sf-salon-mesas-libres">{{ mesas|length }}</strong> libres</span>
+    <span><strong id="sf-salon-mesas-libres">{{ cantidad_mesas_inicial }}</strong> libres</span>
   </div>
   <div class="sf-salon-mesas-filtros" role="group" aria-label="Mostrar mesas">
     <button type="button" data-sf-filtro-mesa="todas" aria-pressed="true">Todas</button>
     <button type="button" data-sf-filtro-mesa="ocupadas" aria-pressed="false">Ocupadas</button>
     <button type="button" data-sf-filtro-mesa="libres" aria-pressed="false">Libres</button>
   </div>
+  <a class="btn-nav-ghost" href="{% url 'pedidos:configuracion_operativa' %}#editor-salon">Editar mesas</a>
 </div>
-<p class="sf-salon-resultado" id="sf-salon-mesas-visibles" role="status" aria-live="polite">Mostrando {{ mesas|length }} mesas</p>
+<p class="sf-salon-resultado" id="sf-salon-mesas-visibles" role="status" aria-live="polite">Mostrando {{ cantidad_mesas_inicial }} mesas</p>
 <p class="sf-salon-sin-resultados" id="sf-salon-sin-resultados" hidden>No hay mesas con este estado.</p>
 
 <div
@@ -395,6 +396,7 @@
                     class="salon-pos__mesa"
 
                     data-mesa="{{ mesa }}"
+                    {% if mesa not in mesas_visibles %}data-sf-fuera-configuracion="1" hidden{% endif %}
 
                     aria-label="Abrir mesa {{ mesa }}"
 
@@ -427,7 +429,7 @@
          ===================================================== -->
 
     {{ plano_inicial|json_script:"sf-salon-plano-inicial" }}
-    <script src="{% static 'script/salon_grilla.js' %}?v=e539770f416f" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
+    <script src="{% static 'script/salon_grilla.js' %}?v=0548723d2356" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
     <div
 
         id="salon-modal-overlay"

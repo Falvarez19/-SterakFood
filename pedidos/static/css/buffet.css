@@ -11983,7 +11983,7 @@ body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
   #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {grid-column:1/-1!important;}
 }
 /* Los filtros de mesa se basan en [hidden]; nunca volver a mostrar una mesa filtrada. */
-#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa[hidden] { display:none!important; }
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa[hidden] { display:none!important; }
 
 @media(max-width:760px) {
   #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {padding:8px!important;gap:6px!important;}
@@ -12031,7 +12031,6 @@ body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
 #sf-operacion .sf-plano-config__controles input,
 #sf-operacion .sf-plano-config__controles select {width:100%;min-width:0;border:1px solid #4b5a68;border-radius:5px;
   background:#202a35;color:#edf2f7;font:inherit;padding:9px 10px;margin-top:6px;}
-#sf-operacion #sf-plano-agregar {background:#ec842d;color:#101922;border:0;font-weight:800;}
 #sf-operacion .sf-plano-config__mapa {min-width:0;width:100%;background:#1b242e;}
 #sf-operacion .sf-plano-config__mesa {
   width:var(--sf-ancho-mesa,68px)!important;max-width:none!important;min-width:0!important;

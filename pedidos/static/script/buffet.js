@@ -8570,20 +8570,6 @@ window.addEventListener('message', function(event){
     return info;
   };
 
-  document.getElementById('op-mesas-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const btn = form.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      const numero = Number(form.elements.numero_mesas_visibles.value);
-      if (!Number.isInteger(numero) || numero < 1 || numero > 200) throw new Error('Elegí entre 1 y 200 mesas.');
-      await leer(await fetch(raiz.dataset.mesasUrl, {method: 'POST', credentials: 'same-origin', headers: {...cabeceras, 'Content-Type': 'application/json'}, body: JSON.stringify({numero_mesas_visibles: numero})}));
-      mensaje('op-mesas-estado', 'Guardado. Volvé a Salón para ver la nueva grilla.', false);
-    } catch(e) { mensaje('op-mesas-estado', e.message, true); }
-    finally {btn.disabled = false;}
-  });
-
   const lista = document.getElementById('op-mozos-lista');
   const actualizarTotal = () => {
     document.getElementById('op-mozos-total').textContent = lista.querySelectorAll('li[data-mozo-id]').length + ' registrados';
@@ -9143,209 +9129,358 @@ window.addEventListener('message', function(event){
  if(logoImg && logo)logoImg.src=logo;
 })();
 
-/* STERAK_EDITOR_PERSONALIZABLE_20261201 - solo configuracion */
+/* Editor de mesas y distribución de Salón. */
 (function () {
   'use strict';
   function iniciar() {
-    const seccion=document.getElementById('editor-salon');
-    const mapa=document.getElementById('sf-plano-config-mapa');
-    if(!seccion||!mapa)return;
-    const modo=document.getElementById('sf-plano-modo');
-    const numeroSelect=document.getElementById('sf-plano-mesa');
-    const forma=document.getElementById('sf-plano-forma');
-    const alias=document.getElementById('sf-plano-alias');
-    const numeroVisible=document.getElementById('sf-plano-numero-visible');
-    const ancho=document.getElementById('sf-plano-ancho');
-    const alto=document.getElementById('sf-plano-alto');
-    const sillas=document.getElementById('sf-plano-sillas');
-    const tema=document.getElementById('sf-menu-tema');
-    const visibleInput=document.getElementById('op-cantidad-mesas');
-    const estado=document.getElementById('sf-plano-estado');
-    const guardar=document.getElementById('sf-plano-guardar');
-    const centrar=document.getElementById('sf-plano-centrar');
-    const agregar=document.getElementById('sf-plano-agregar');
-    const reintentar=document.getElementById('sf-plano-reintentar');
-    let version=0, posiciones={}, meta={}, activo='1', puedeEditar=false, leyendo=false;
-    function habilitarEdicion(habilitada) {
-      puedeEditar=habilitada;
-      guardar.disabled=!habilitada;
-      [modo,numeroSelect,forma,alias,numeroVisible,ancho,alto,sillas,agregar,centrar].forEach(el=>{if(el)el.disabled=!habilitada;});
-      mapa.inert=!habilitada;
+    const obtener = id => document.getElementById(id);
+    const seccion = obtener('editor-salon');
+    if (!seccion) return;
+
+    const mapa = obtener('sf-plano-config-mapa');
+    const modo = obtener('sf-plano-modo');
+    const selector = obtener('sf-plano-mesa');
+    const forma = obtener('sf-plano-forma');
+    const alias = obtener('sf-plano-alias');
+    const numeroVisible = obtener('sf-plano-numero-visible');
+    const ancho = obtener('sf-plano-ancho');
+    const alto = obtener('sf-plano-alto');
+    const sillas = obtener('sf-plano-sillas');
+    const tema = obtener('sf-menu-tema');
+    const form = obtener('sf-plano-visibles');
+    const rangos = obtener('sf-plano-rangos');
+    const aplicar = form.querySelector('button');
+    const ocultar = obtener('sf-plano-ocultar');
+    const guardar = obtener('sf-plano-guardar');
+    const centrar = obtener('sf-plano-centrar');
+    const estado = obtener('sf-plano-estado');
+    const reintentar = obtener('sf-plano-reintentar');
+    const csrf = document.querySelector('#sf-op-csrf [name="csrfmiddlewaretoken"]').value;
+    const tarjetas = new Map();
+    const opciones = new Map();
+
+    let version = 0;
+    let posiciones = {};
+    let seleccion = [];
+    let activa = 1;
+    let editable = false;
+    let escritorio = false;
+    let gesto = null;
+
+    const limitar = (n, min, max) => Math.max(min, Math.min(max, n));
+    const planoVisual = () => modo.value === 'plano';
+    const consecutivas = cantidad => Array.from({length: cantidad}, (_, i) => i + 1);
+
+    function informar(texto, error = false) {
+      estado.textContent = texto;
+      estado.dataset.error = error ? '1' : '0';
     }
-    let gesto=null, suprimirClick=false;
-    const limitar=(n,a,b)=>Math.max(a,Math.min(b,n));
-    const cantidad=()=>limitar(Number(visibleInput?.value)||100,1,200);
-    const informar=(s,error=false)=>{estado.textContent=s;estado.dataset.error=error?'1':'0';};
-    const defaults=n=>({x:Math.round(5+((n-1)%10)*9.4),y:Math.round(5+Math.floor((n-1)/10)*85/Math.max(1,Math.ceil(cantidad()/10)-1)),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
-    const pos=n=>{
-      const k=String(n);if(!posiciones[k])posiciones[k]=defaults(n);
-      return posiciones[k];
-    };
-    function editarFormulario() {
-      const p=pos(Number(activo));
-      numeroSelect.value=activo;
-      forma.value=p.forma;
-      alias.value=p.etiqueta||'';
-      numeroVisible.value=p.numero_visible||Number(activo);
-      ancho.value=p.ancho||68;alto.value=p.alto||60;
-      sillas.value=p.sillas===0?0:(p.sillas||4);
-      mapa.querySelectorAll('[data-sf-plano-num]').forEach(b=>b.classList.toggle('is-selected',b.dataset.sfPlanoNum===activo));
+
+    function habilitar(habilitada) {
+      editable = habilitada;
+      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, rangos, aplicar, guardar, centrar]) {
+        control.disabled = !habilitada;
+      }
+      ocultar.disabled = !habilitada || seleccion.length <= 1;
+      mapa.inert = !habilitada;
     }
-    function nombre(n,p) { return (p.etiqueta||'').trim() || ('Mesa '+(p.numero_visible||n)); }
-    function vistaEditor() {
-      mapa.dataset.sfModoEditor=modo.value==='plano'?'plano':'cuadros';
-      seccion.querySelectorAll('[data-sf-solo-plano]').forEach(el=>el.hidden=modo.value!=='plano');
+
+    function ubicacion(indice) {
+      const filas = Math.max(2, Math.ceil(seleccion.length / 10));
+      return {
+        x: Math.round(5 + (indice % 10) * 9.4),
+        y: Math.round(5 + Math.floor(indice / 10) * 85 / (filas - 1)),
+      };
     }
-    modo.addEventListener('change',()=>{vistaEditor();informar('Vista seleccionada. Guardá para aplicarla al Salón.');});
-    function pintarMesa(n) {
-      const b=mapa.querySelector('[data-sf-plano-num="'+n+'"]');
-      if(!b)return;
-      const p=pos(n);
-      b.dataset.sfForma=p.forma;
-      b.dataset.sfSillas=String(p.sillas===0?0:(p.sillas||4));
-      b.style.setProperty('--sf-plano-x',p.x+'%');b.style.setProperty('--sf-plano-y',p.y+'%');
-      b.style.setProperty('--sf-ancho-mesa',(p.ancho||68)+'px');
-      b.style.setProperty('--sf-alto-mesa',(p.alto||60)+'px');
-      b.textContent=nombre(n,p);
-      b.title='Mesa operativa '+n+' · '+nombre(n,p);
-      b.setAttribute('aria-label','Editar '+nombre(n,p)+' (ID '+n+')');
-      const opt=Array.from(numeroSelect.options).find(o=>o.value===String(n));
-      if(opt)opt.textContent='ID '+n+' · '+nombre(n,p);
+
+    function leerRangos() {
+      const numeros = new Set();
+      for (const rango of rangos.value.split(/[,;]/)) {
+        const coincidencia = rango.trim().match(/^([0-9]{1,3})(?:\s*[-–—]\s*([0-9]{1,3}))?$/);
+        if (!coincidencia) throw Error('Usá números o rangos separados por comas. Ejemplo: 30-43, 50, 88-99.');
+        const desde = Number(coincidencia[1]);
+        const hasta = Number(coincidencia[2] || desde);
+        if (desde < 1 || hasta > 200 || desde > hasta) throw Error('Ingresá rangos ascendentes entre 1 y 200.');
+        for (let numero = desde; numero <= hasta; numero++) numeros.add(numero);
+      }
+      return numeros;
     }
+
+    function escribirRangos() {
+      const numeros = seleccion.slice().sort((a, b) => a - b);
+      const grupos = [];
+      let desde = numeros[0];
+      let hasta = desde;
+      for (const numero of numeros.slice(1)) {
+        if (numero !== hasta + 1) {
+          grupos.push(desde === hasta ? String(desde) : desde + '-' + hasta);
+          desde = numero;
+        }
+        hasta = numero;
+      }
+      grupos.push(desde === hasta ? String(desde) : desde + '-' + hasta);
+      rangos.value = grupos.join(', ');
+    }
+
+    function nombre(numero, mesa) {
+      return mesa.etiqueta.trim() || 'Mesa ' + mesa.numero_visible;
+    }
+
+    function pintarMesa(numero) {
+      const mesa = posiciones[numero];
+      const tarjeta = tarjetas.get(numero);
+      const titulo = nombre(numero, mesa);
+      tarjeta.dataset.sfForma = mesa.forma;
+      tarjeta.dataset.sfSillas = String(mesa.sillas);
+      tarjeta.style.setProperty('--sf-plano-x', mesa.x + '%');
+      tarjeta.style.setProperty('--sf-plano-y', mesa.y + '%');
+      tarjeta.style.setProperty('--sf-ancho-mesa', mesa.ancho + 'px');
+      tarjeta.style.setProperty('--sf-alto-mesa', mesa.alto + 'px');
+      tarjeta.textContent = titulo;
+      tarjeta.title = 'Mesa operativa ' + numero + ' · ' + titulo;
+      tarjeta.setAttribute('aria-label', 'Editar ' + titulo + ' (ID ' + numero + ')');
+      opciones.get(numero).textContent = 'ID ' + numero + ' · ' + titulo;
+    }
+
+    function seleccionar(numero) {
+      activa = numero;
+      const mesa = posiciones[numero];
+      selector.value = String(numero);
+      forma.value = mesa.forma;
+      alias.value = mesa.etiqueta;
+      numeroVisible.value = mesa.numero_visible;
+      ancho.value = mesa.ancho;
+      alto.value = mesa.alto;
+      sillas.value = mesa.sillas;
+      tarjetas.forEach((tarjeta, n) => tarjeta.classList.toggle('is-selected', n === numero));
+    }
+
+    function actualizarVista() {
+      mapa.dataset.sfModoEditor = modo.value;
+      seccion.querySelectorAll('[data-sf-solo-plano]').forEach(el => { el.hidden = !planoVisual(); });
+    }
+
     function pintar() {
-      const n=cantidad();
-      vistaEditor();
-      mapa.style.setProperty('--sf-layout-altura',Math.max(300,Math.ceil(n/10)*100+90)+'px');
-      numeroSelect.replaceChildren();mapa.replaceChildren();
-      for(let i=1;i<=n;i++){
-        const p=pos(i), opt=document.createElement('option');
-        opt.value=String(i);opt.textContent='ID '+i+' · '+nombre(i,p);numeroSelect.appendChild(opt);
-        const b=document.createElement('button');b.type='button';b.className='sf-plano-config__mesa';
-        b.dataset.sfPlanoNum=String(i);b.setAttribute('aria-label','Editar mesa ID '+i);mapa.appendChild(b);
-        pintarMesa(i);
-      }
-      if(Number(activo)>n)activo=String(n);
-      editarFormulario();
+      tarjetas.clear();
+      opciones.clear();
+      selector.replaceChildren();
+      mapa.replaceChildren();
+      mapa.style.setProperty('--sf-layout-altura', Math.max(360, Math.ceil(seleccion.length / 10) * 100 + 90) + 'px');
+      seleccion.forEach((numero, indice) => {
+        posiciones[numero] = {
+          ...ubicacion(indice), forma: 'redonda', ancho: 68, alto: 60,
+          sillas: 4, etiqueta: '', numero_visible: numero, ...posiciones[numero],
+        };
+        const opcion = document.createElement('option');
+        opcion.value = String(numero);
+        opciones.set(numero, opcion);
+        selector.append(opcion);
+
+        const tarjeta = document.createElement('button');
+        tarjeta.type = 'button';
+        tarjeta.className = 'sf-plano-config__mesa';
+        tarjeta.dataset.sfPlanoNum = String(numero);
+        tarjetas.set(numero, tarjeta);
+        mapa.append(tarjeta);
+        pintarMesa(numero);
+      });
+      seleccionar(tarjetas.has(activa) ? activa : seleccion[0]);
+      ocultar.disabled = !editable || seleccion.length <= 1;
     }
-    function seleccionar(n) {activo=String(n);editarFormulario();}
-    function cambiarForma(n) {const p=pos(n);p.forma=p.forma==='redonda'?'rectangular':'redonda';pintarMesa(n);editarFormulario();}
-    mapa.addEventListener('pointerdown',e=>{
-      const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
-      seleccionar(Number(b.dataset.sfPlanoNum));
-      if(modo.value!=='plano')return;
-      gesto={b,id:e.pointerId,x:e.clientX,y:e.clientY,movio:false};
-      b.setPointerCapture(e.pointerId);
-    });
-    mapa.addEventListener('pointermove',e=>{
-      if(!gesto||e.pointerId!==gesto.id)return;
-      const g=gesto;
-      if(!g.movio&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<6)return;
-      g.movio=true;const rect=mapa.getBoundingClientRect(),p=pos(Number(activo));
-      p.x=limitar(Math.round((e.clientX-rect.left)/rect.width*100),0,90);
-      p.y=limitar(Math.round((e.clientY-rect.top)/rect.height*100),0,90);
-      pintarMesa(Number(activo));
-    });
-    mapa.addEventListener('pointerup',e=>{
-      if(!gesto||e.pointerId!==gesto.id)return;
-      suprimirClick=gesto.movio;gesto=null;
-    });
-    mapa.addEventListener('pointercancel',()=>{gesto=null;suprimirClick=false;});
-    mapa.addEventListener('click',e=>{
-      const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
-      if(suprimirClick){suprimirClick=false;return;}
-      const n=Number(b.dataset.sfPlanoNum);
-      seleccionar(n);
-    });
-    numeroSelect.addEventListener('change',()=>seleccionar(Number(numeroSelect.value)));
-    forma.addEventListener('change',()=>{pos(Number(activo)).forma=forma.value;pintarMesa(Number(activo));});
-    alias.addEventListener('input',()=>{pos(Number(activo)).etiqueta=alias.value.slice(0,40);pintarMesa(Number(activo));});
-    numeroVisible.addEventListener('input',()=>{
-      const v=Number(numeroVisible.value);if(!Number.isInteger(v)||v<1||v>99999)return;
-      pos(Number(activo)).numero_visible=v;pintarMesa(Number(activo));
-    });
-    ancho.addEventListener('input',()=>{pos(Number(activo)).ancho=limitar(Number(ancho.value),48,180);pintarMesa(Number(activo));});
-    alto.addEventListener('input',()=>{pos(Number(activo)).alto=limitar(Number(alto.value),45,120);pintarMesa(Number(activo));});
-    sillas.addEventListener('change',()=>{pos(Number(activo)).sillas=Number(sillas.value);pintarMesa(Number(activo));});
-    visibleInput?.addEventListener('change',pintar);
-    agregar.addEventListener('click',()=>{
-      const n=cantidad();if(n>=200)return informar('Máximo 200 mesas.',true);
-      visibleInput.value=String(n+1);activo=String(n+1);pintar();
-      informar('Mesa agregada al editor. Guardá la distribución para publicarla.',false);
-    });
-    centrar.addEventListener('click',()=>{
-      if(!window.confirm('¿Reacomodar las posiciones? Los cambios no se aplicarán hasta guardar.'))return;
-      const n=cantidad();for(let i=1;i<=n;i++){
-        const antes=pos(i),p=defaults(i);
-        posiciones[String(i)]={...antes,x:p.x,y:p.y};
-      }
-      pintar();informar('Posiciones iniciales. Guardá para publicar.',false);
-    });
-    guardar.addEventListener('click',async()=>{
-      if(!puedeEditar||guardar.disabled)return;
-      guardar.disabled=true;
-      informar('Guardando distribución…');
-      try {
-        const n=cantidad(), usados=new Set(), nombres=new Set();
-        for(let i=1;i<=n;i++){
-          const p=pos(i), visible=Number(p.numero_visible||i);
-          if(!Number.isInteger(visible)||visible<1||visible>99999)throw Error('Número visible inválido en ID '+i);
-          if(usados.has(visible))throw Error('Número visible repetido: '+visible);
-          usados.add(visible);
-          const name=String(p.etiqueta||'').trim().toLocaleLowerCase('es');
-          if(name&&nombres.has(name))throw Error('Nombre de mesa repetido: '+name);
-          if(name)nombres.add(name);
-        }
-        const datos={...posiciones,__config__:{cantidad:n,tema_menu:tema.value,modo:modo.value}};
-        // La propiedad modo se conserva fuera de __config__ por compatibilidad con Django.
-        const csrf=document.querySelector('#sf-op-csrf input[name="csrfmiddlewaretoken"]')?.value||'';
-        const r=await fetch(seccion.dataset.layoutUrl,{method:'POST',credentials:'same-origin',
-          headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
-          body:JSON.stringify({version,modo:modo.value,mesas:datos})});
-        const d=await r.json().catch(()=>({}));
-        if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo guardar el salón.');
-        version=d.version;posiciones=d.mesas||datos;
-        pintar();
-        informar('Distribución guardada. Volvé al Salón o recargalo para ver la nueva vista y los nombres.',false);
-        // Mantener el ajuste clásico local sin depender de recargar.
-        const opForm=document.getElementById('op-mesas-form');
-        if(opForm)opForm.requestSubmit();
-      }catch(err){informar(err.message||'Error al guardar.',true);}finally{guardar.disabled=false;}
-    });
-    async function cargarDistribucion() {
-      if(leyendo)return;
-      leyendo=true;
-      habilitarEdicion(false);
-      reintentar.hidden=true;
-      informar('Comprobando conexión y distribución…');
-      try {
-        const r=await fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'});
-        if(!r.ok)throw Error('No se pudo leer la distribución (HTTP '+r.status+').');
-        const d=await r.json();
-        if(d.status!=='ok'||!d.mesas||typeof d.mesas!=='object')throw Error('Plano incompatible.');
-        posiciones=d.mesas;version=d.version;
-        meta=posiciones.__config__||{};
-        if(Number.isInteger(meta.cantidad))visibleInput.value=String(meta.cantidad);
-        modo.value=d.modo==='plano'?'plano':'cuadros';
-        tema.value=meta.tema_menu==='crema'?'crema':'oscuro';
-        pintar();
-        if(d.sincronizacion==='offline'){
-          informar('Solo lectura: Render no confirmó la conexión con Neon. No se puede guardar la distribución. Reintentá la conexión.',true);
-          reintentar.hidden=false;
-        } else {
-          habilitarEdicion(true);
-          informar('Distribución cargada. Elegí una mesa para editarla.');
-        }
-      }catch(err){
-        informar((err.message||'No se pudo comprobar la conexión.')+' Guardado deshabilitado.',true);
-        reintentar.hidden=false;
-      }finally{leyendo=false;}
+
+    function aplicarSeleccion() {
+      const numeros = leerRangos();
+      seleccion = seleccion.filter(numero => numeros.delete(numero));
+      seleccion.push(...numeros);
+      escribirRangos();
+      pintar();
     }
-    habilitarEdicion(false);
-    pintar();
-    reintentar.addEventListener('click',cargarDistribucion);
-    cargarDistribucion();
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!editable) return;
+      try {
+        aplicarSeleccion();
+        informar(seleccion.length + ' mesas visibles. Guardá la distribución para aplicarla al Salón.');
+      } catch (error) {
+        informar(error.message, true);
+        rangos.focus();
+      }
+    });
+
+    ocultar.addEventListener('click', () => {
+      const numero = activa;
+      seleccion = seleccion.filter(n => n !== numero);
+      escribirRangos();
+      pintar();
+      informar('Mesa ' + numero + ' quitada de la selección. Guardá para aplicar el cambio.');
+      if (ocultar.disabled) selector.focus();
+    });
+
+    function reordenar(origen, destino) {
+      const indice = seleccion.indexOf(destino);
+      if (origen === destino || indice === -1) return;
+      seleccion.splice(seleccion.indexOf(origen), 1);
+      seleccion.splice(indice, 0, origen);
+      pintar();
+      tarjetas.get(origen).focus({preventScroll: true});
+      informar('Mesa ' + origen + ' movida. Guardá para aplicar el cambio.');
+    }
+
+    function moverEnPlano(numero, x, y) {
+      posiciones[numero].x = limitar(Math.round(x), 0, 90);
+      posiciones[numero].y = limitar(Math.round(y), 0, 90);
+      pintarMesa(numero);
+    }
+
+    mapa.addEventListener('pointerdown', event => {
+      const tarjeta = event.target.closest('[data-sf-plano-num]');
+      if (!editable || !tarjeta || event.button !== 0 || !event.isPrimary) return;
+      const numero = Number(tarjeta.dataset.sfPlanoNum);
+      seleccionar(numero);
+      const {x, y} = posiciones[numero];
+      gesto = {tarjeta, numero, puntero: event.pointerId, inicioX: event.clientX,
+        inicioY: event.clientY, x, y, movido: false, destino: null};
+      tarjeta.setPointerCapture(event.pointerId);
+    });
+
+    mapa.addEventListener('pointermove', event => {
+      if (gesto?.puntero !== event.pointerId) return;
+      const dx = event.clientX - gesto.inicioX;
+      const dy = event.clientY - gesto.inicioY;
+      if (!gesto.movido && Math.hypot(dx, dy) < 6) return;
+      gesto.movido = true;
+      if (planoVisual()) {
+        moverEnPlano(gesto.numero, gesto.x + 100 * dx / mapa.clientWidth, gesto.y + 100 * dy / mapa.clientHeight);
+      } else {
+        const destino = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-sf-plano-num]');
+        gesto.destino?.classList.remove('is-destino');
+        gesto.destino = destino && destino !== gesto.tarjeta && mapa.contains(destino) ? destino : null;
+        gesto.destino?.classList.add('is-destino');
+      }
+    });
+
+    function terminarGesto(event) {
+      if (gesto?.puntero !== event.pointerId) return;
+      const {numero, movido, destino, x, y} = gesto;
+      gesto = null;
+      destino?.classList.remove('is-destino');
+      if (!movido) return;
+      if (event.type === 'pointerup') {
+        if (destino) reordenar(numero, Number(destino.dataset.sfPlanoNum));
+        else if (planoVisual()) informar('Mesa ' + numero + ' movida. Guardá para aplicar el cambio.');
+      } else if (planoVisual()) {
+        moverEnPlano(numero, x, y);
+      }
+    }
+    mapa.addEventListener('pointerup', terminarGesto);
+    mapa.addEventListener('pointercancel', terminarGesto);
+    mapa.addEventListener('lostpointercapture', terminarGesto);
+
+    mapa.addEventListener('click', event => {
+      const tarjeta = event.target.closest('[data-sf-plano-num]');
+      if (editable && tarjeta) seleccionar(Number(tarjeta.dataset.sfPlanoNum));
+    });
+
+    mapa.addEventListener('keydown', event => {
+      const numero = Number(event.target.dataset.sfPlanoNum);
+      const paso = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+      if (!editable || !tarjetas.has(numero) || !paso) return;
+      event.preventDefault();
+      seleccionar(numero);
+      const [dx, dy] = paso;
+      if (planoVisual()) {
+        const {x, y} = posiciones[numero];
+        moverEnPlano(numero, x + 2 * dx, y + 2 * dy);
+        informar('Mesa ' + numero + ' movida. Guardá para aplicar el cambio.');
+      } else {
+        const columnas = getComputedStyle(mapa).gridTemplateColumns.split(' ').length;
+        reordenar(numero, seleccion[seleccion.indexOf(numero) + dx + columnas * dy]);
+      }
+    });
+
+    selector.addEventListener('change', () => seleccionar(Number(selector.value)));
+    modo.addEventListener('change', actualizarVista);
+    for (const [control, campo, transformar] of [
+      [forma, 'forma', String], [alias, 'etiqueta', String], [numeroVisible, 'numero_visible', Number],
+      [ancho, 'ancho', Number], [alto, 'alto', Number], [sillas, 'sillas', Number],
+    ]) {
+      control.addEventListener('input', () => {
+        if (!control.checkValidity() || (control !== alias && !control.value)) return;
+        posiciones[activa][campo] = transformar(control.value);
+        pintarMesa(activa);
+      });
+    }
+
+    centrar.addEventListener('click', () => {
+      if (!window.confirm('¿Reacomodar las posiciones?')) return;
+      seleccion.forEach((numero, indice) => {
+        Object.assign(posiciones[numero], ubicacion(indice));
+        pintarMesa(numero);
+      });
+      informar('Posiciones reacomodadas. Guardá para aplicar el cambio.');
+    });
+
+    guardar.addEventListener('click', async () => {
+      if (!editable) return;
+      try {
+        aplicarSeleccion();
+        habilitar(false);
+        informar('Guardando distribución…');
+        const datos = {
+          ...posiciones,
+          __config__: {cantidad: seleccion.length, visibles: seleccion, tema_menu: tema.value, modo: modo.value},
+        };
+        const respuesta = await fetch(seccion.dataset.layoutUrl, {
+          method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+          body: JSON.stringify({version, modo: modo.value, mesas: datos}),
+        });
+        const resultado = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok || resultado.status !== 'ok') throw Error(resultado.mensaje || 'No se pudo guardar el Salón.');
+        version = resultado.version;
+        posiciones = resultado.mesas;
+        pintar();
+        informar(escritorio ? 'Distribución guardada en esta PC.' : 'Distribución guardada. Volvé al Salón para verla.');
+      } catch (error) {
+        informar(error.message, true);
+      } finally {
+        habilitar(true);
+      }
+    });
+
+    async function cargar() {
+      habilitar(false);
+      reintentar.hidden = true;
+      informar('Cargando distribución…');
+      try {
+        const respuesta = await fetch(seccion.dataset.layoutUrl, {credentials: 'same-origin', cache: 'no-store'});
+        if (!respuesta.ok) throw Error('No se pudo leer la distribución.');
+        const resultado = await respuesta.json();
+        if (resultado.status !== 'ok' || !resultado.mesas) throw Error('Distribución incompatible.');
+        posiciones = resultado.mesas;
+        version = resultado.version;
+        escritorio = resultado.sincronizacion === 'offline';
+        const meta = posiciones.__config__ || {};
+        seleccion = Array.isArray(meta.visibles) ? meta.visibles.slice()
+          : consecutivas(limitar(Number(meta.cantidad || form.dataset.cantidadInicial) || 100, 1, 200));
+        modo.value = resultado.modo === 'plano' ? 'plano' : 'cuadros';
+        tema.value = meta.tema_menu === 'crema' ? 'crema' : 'oscuro';
+        escribirRangos();
+        actualizarVista();
+        pintar();
+        habilitar(true);
+        informar('');
+      } catch (error) {
+        informar(error.message, true);
+        reintentar.hidden = false;
+      }
+    }
+
+    reintentar.addEventListener('click', cargar);
+    cargar();
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();
 })();
 

@@ -8,14 +8,14 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/buffet.css' %}?v=e67ac00a4b6f">
+    <link rel="stylesheet" href="{% static 'css/buffet.css' %}?v=bd6e740ab545">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
     <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
-    <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=0660ac5c6c0f">
+    <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=632f78364861">
     {% endif %}
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=a4137565edd1">
@@ -127,10 +127,10 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/buffet_publico.js' %}?v=24ace106c4a7"></script>
+    <script src="{% static 'script/buffet_publico.js' %}?v=79d8ac84c41f"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/buffet.js' %}?v=582a5fd2cb23"></script>
+    <script src="{% static 'script/buffet.js' %}?v=ebddeac936b3"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}
