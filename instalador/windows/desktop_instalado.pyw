@@ -26,7 +26,8 @@ def preparar_perfil(notificar):
     exe = Path(sys.executable).with_name("python.exe")
     for command, args in (
         ("migrate", ("--noinput",)),
-        ("collectstatic", ("--noinput",)),
+        # El paquete puede traer fechas anteriores a la última copia del perfil.
+        ("collectstatic", ("--noinput", "--clear")),
         ("desktop_setup", ()),
     ):
         result = subprocess.run(
