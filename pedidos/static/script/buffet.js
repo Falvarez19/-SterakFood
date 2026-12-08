@@ -4373,7 +4373,7 @@ function eliminarOpinion(opinionId, url) {
         if (!cuenta || enviando) return;
         var etiqueta = root.querySelector('[data-mesa="' + mesaActual + '"] .salon-pos__mesa-numero')?.textContent;
         window.sterakComprobanteAbrir?.(this, {
-            origen: 'mesa', ref: String(mesaActual), etiqueta: etiqueta,
+            origen: 'mesa', ref: String(mesaActual), etiqueta: etiqueta, ticket: true,
             mesa: {
                 mozo_nombre: cuenta.mozo_nombre,
                 pagos_digitales: cuenta.pagos_digitales,

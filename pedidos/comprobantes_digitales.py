@@ -37,10 +37,12 @@ def numero_whatsapp(numero, region='AR'):
     return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)[1:]
 
 
-def enlace_whatsapp(numero, mensaje):
+def enlace_whatsapp(numero, mensaje=''):
     if not re.fullmatch(r'[1-9]\d{6,14}', numero):
         raise ErrorComprobante('El número internacional es inválido.')
-    url = f'https://wa.me/{numero}?' + urlencode({'text': mensaje})
+    url = f'https://wa.me/{numero}'
+    if mensaje:
+        url += '?' + urlencode({'text': mensaje})
     if len(url) > 7400:
         raise ErrorComprobante('El detalle es muy largo para WhatsApp. Usá PDF o copiá el resumen.')
     return url
@@ -83,15 +85,26 @@ class Comprobante:
     negocio: str
     titulo: str
     referencia: str
-    detalles: tuple[str, ...]
+    datos: tuple[str, ...]
     total: str
     agradecimiento: str
     aviso: str = ''
     saludo: str = ''
+    columnas: tuple[str, ...] = ()
+    filas: tuple[tuple[str, ...], ...] = ()
+    notas: tuple[str, ...] = ()
 
     @property
     def encabezado(self):
         return f'{self.titulo} · {self.referencia}'
+
+    @property
+    def detalles(self):
+        if len(self.columnas) == 3:
+            filas = (f'{producto} · {precio} c/u · {subtotal}' for producto, precio, subtotal in self.filas)
+        else:
+            filas = (' · '.join(fila) for fila in self.filas)
+        return (*self.datos, *filas, *self.notas)
 
     def texto(self):
         return '\n'.join(filter(None, (
@@ -109,26 +122,32 @@ def cuenta_mesa(numero, etiqueta, cuenta, negocio, agradecimiento, *, descuento=
         raise ErrorComprobante(str(exc)) from exc
     if not cuenta.get('items'):
         raise ErrorComprobante('La mesa está libre o todavía no tiene consumos disponibles.')
-    detalles = [f'Emitido {fecha_local(emitido)}']
+    datos = [f'Emitido {fecha_local(emitido)}']
     if cuenta.get('mozo_nombre'):
-        detalles.append('Mozo · ' + texto_corto(cuenta['mozo_nombre'], 100))
+        datos.append('Mozo · ' + texto_corto(cuenta['mozo_nombre'], 100))
+    filas = []
     total = CERO
     for line in cuenta['items']:
         unidades = int(Decimal(str(line['cantidad'])))
         precio = importe(line['precio'])
         parcial = unidades * precio
         total += parcial
-        detalles.append(f"{unidades} × {texto_corto(line.get('nombre'), 200)} · {moneda(precio)} c/u · {moneda(parcial)}")
+        filas.append((f"{unidades} × {texto_corto(line.get('nombre'), 200)}", moneda(precio), moneda(parcial)))
+    notas = []
     if beneficio:
-        detalles.append(f'Descuento vigente al pagar en efectivo · {beneficio}%')
+        notas.append(f'Descuento vigente al pagar en efectivo · {beneficio}%')
     if descuento:
-        detalles.append(f'Descuento registrado · {moneda(descuento)}')
+        notas.append(f'Descuento registrado · {moneda(descuento)}')
     for pago in cuenta.get('pagos_digitales', [])[:25]:
         if not isinstance(pago, dict):
             continue
-        detalles.append(f"Pago parcial ya descontado · {moneda(pago.get('monto'))} · {texto_corto(pago.get('medio'), 45)}")
-    return Comprobante(negocio, 'Cuenta de mesa', texto_corto(etiqueta, 60) or f'Mesa {numero}', tuple(detalles),
-                       f'Total pendiente · {moneda(total - descuento)}', agradecimiento, aviso, saludo)
+        notas.append(f"Pago parcial ya descontado · {moneda(pago.get('monto'))} · {texto_corto(pago.get('medio'), 45)}")
+    referencia = texto_corto(etiqueta, 60)
+    if referencia == numero or not referencia:
+        referencia = f'Mesa {numero}'
+    return Comprobante(negocio, 'Cuenta de mesa', referencia, tuple(datos),
+                       f'Total pendiente · {moneda(total - descuento)}', agradecimiento, aviso, saludo,
+                       columnas=('Cant. / Producto', 'P. unit.', 'Importe'), filas=tuple(filas), notas=tuple(notas))
 
 
 def saldo_texto(saldo, prefijo='Saldo'):
@@ -137,23 +156,25 @@ def saldo_texto(saldo, prefijo='Saldo'):
 
 def estado_cuenta(nombre, movimientos, negocio, agradecimiento, *, modo='detalle', desde='', hasta='',
                   aviso='', saldo=None, anterior=None, saludo='', pago=None, emitido=None):
-    filas = [f'Emitido {fecha_local(emitido)}']
+    datos = [f'Emitido {fecha_local(emitido)}']
     if pago:
-        filas.extend((f"Registrado {fecha_local(pago['fecha'])}", texto_corto(pago['descripcion'], 180)))
+        datos.extend((f"Registrado {fecha_local(pago['fecha'])}", texto_corto(pago['descripcion'], 180)))
         total = 'Pago registrado · ' + moneda(abs(importe(pago['monto'])))
-        return Comprobante(negocio, 'Comprobante de pago', nombre, tuple(filas), total, agradecimiento, aviso, saludo)
+        return Comprobante(negocio, 'Comprobante de pago', nombre, tuple(datos), total, agradecimiento, aviso, saludo)
     if modo == 'periodo':
-        filas.append(f'Movimientos del {desde} al {hasta}')
-        filas.append(saldo_texto(anterior, 'Saldo anterior'))
+        datos.append(f'Movimientos del {desde} al {hasta}')
+        datos.append(saldo_texto(anterior, 'Saldo anterior'))
+    filas = []
     if modo != 'saldo':
         for mov in movimientos:
             titulo = TIPOS.get(mov['tipo'], 'Movimiento')
-            filas.append(f"{fecha_local(mov['fecha'])} · {titulo} · {texto_corto(mov['descripcion'], 180)} · {moneda(mov['monto'])}")
+            detalle = ' · '.join(filter(None, (fecha_local(mov['fecha']), titulo, texto_corto(mov['descripcion'], 180))))
+            filas.append((detalle, moneda(mov['monto'])))
         if not movimientos:
-            filas.append('Sin movimientos en el período.')
-    return Comprobante(negocio, 'Estado de cuenta', nombre, tuple(filas),
+            datos.append('Sin movimientos en el período.')
+    return Comprobante(negocio, 'Estado de cuenta', nombre, tuple(datos),
                       saldo_texto(saldo, 'Saldo al cierre del período' if modo == 'periodo' else 'Saldo registrado'),
-                      agradecimiento, aviso, saludo)
+                      agradecimiento, aviso, saludo, columnas=('Movimiento', 'Importe'), filas=tuple(filas))
 
 
 def periodo(desde, hasta):
@@ -167,32 +188,65 @@ def periodo(desde, hasta):
 
 
 def crear_pdf(recibo, logo):
-    from reportlab.lib.colors import HexColor
-    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_RIGHT
     from reportlab.lib.styles import ParagraphStyle
-    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.lib.units import mm
+    from reportlab.platypus import HRFlowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table
 
     output = BytesIO()
-    documento = SimpleDocTemplate(output, title=recibo.titulo, author=recibo.negocio, leftMargin=39, rightMargin=39)
-    titulo = ParagraphStyle('titulo', fontName='Helvetica-Bold', fontSize=19, leading=24,
-                            textColor=HexColor('#193d30'), alignment=TA_CENTER, spaceAfter=8, splitLongWords=True)
-    central = ParagraphStyle('central', fontSize=10, leading=14, alignment=TA_CENTER, spaceAfter=12)
-    normal = ParagraphStyle('linea', fontSize=10, leading=14, spaceAfter=5, splitLongWords=True)
-    final = ParagraphStyle('total', fontName='Helvetica-Bold', fontSize=12, leading=17, spaceBefore=9, spaceAfter=7)
+    ancho, margen = 80 * mm, 4 * mm
+    # SimpleDocTemplate agrega seis puntos de relleno en cada borde del marco.
+    util = ancho - 2 * margen - 12
+    normal = ParagraphStyle('linea', fontName='Helvetica', fontSize=8, leading=10, spaceAfter=3)
+    central = ParagraphStyle('central', parent=normal, alignment=TA_CENTER)
+    titulo = ParagraphStyle('titulo', parent=central, fontName='Helvetica-Bold', fontSize=12, leading=14)
+    subtitulo = ParagraphStyle('subtitulo', parent=central, fontName='Helvetica-Bold', fontSize=9, leading=11)
+    fila = ParagraphStyle('fila', parent=normal, spaceAfter=0)
+    monto = ParagraphStyle('importe', parent=fila, alignment=TA_RIGHT)
+    final = ParagraphStyle('total', parent=normal, fontName='Helvetica-Bold', fontSize=11, leading=14, spaceAfter=5)
+
+    def texto(linea, estilo=normal):
+        return Paragraph(escape(linea.replace('−', '-')), estilo)
+
+    def separador():
+        return HRFlowable(width='100%', thickness=0.55, color=colors.grey, dash=(2, 2), spaceBefore=4, spaceAfter=5)
+
     flow = []
     if logo:
         from PIL import Image as Raster
         with Raster.open(BytesIO(logo)) as im:
             w, h = im.size
-        scale = min(58 / w, 58 / h)
+        scale = min(37 / w, 37 / h)
         flow.append(Image(BytesIO(logo), w * scale, h * scale))
-        flow.append(Spacer(1, 8))
-    flow.extend((Paragraph(escape(recibo.negocio), titulo), Paragraph(escape(recibo.encabezado), central),
-                 Paragraph('Comprobante comercial no fiscal', central)))
-    for line in (recibo.saludo, recibo.aviso, *recibo.detalles):
-        if line:
-            flow.append(Paragraph(escape(line.replace('−', '-')), normal))
-    flow.extend((Paragraph(escape(recibo.total), final), Paragraph(escape(recibo.agradecimiento), normal)))
+        flow.append(Spacer(1, 4))
+    flow.extend((texto(recibo.negocio, titulo), texto(recibo.titulo.upper(), subtitulo),
+                 texto(recibo.referencia, central), separador()))
+    flow.extend(texto(linea) for linea in (recibo.saludo, recibo.aviso, *recibo.datos) if linea)
+    if recibo.filas:
+        proporciones = (0.46, 0.25, 0.29) if len(recibo.columnas) == 3 else (0.69, 0.31)
+        estilos = (fila, *([monto] * (len(recibo.columnas) - 1)))
+        cabecera = [Paragraph(f'<b>{escape(columna)}</b>', estilo) for columna, estilo in zip(recibo.columnas, estilos)]
+        celdas = [[texto(valor, estilo) for valor, estilo in zip(linea, estilos)] for linea in recibo.filas]
+        flow.append(Table([cabecera, *celdas], colWidths=[util * p for p in proporciones], repeatRows=1,
+                          style=[('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                                 ('LINEABOVE', (0, 0), (-1, 0), 0.55, colors.grey),
+                                 ('LINEBELOW', (0, 0), (-1, 0), 0.55, colors.grey),
+                                 ('LEFTPADDING', (0, 0), (-1, -1), 0),
+                                 ('RIGHTPADDING', (0, 0), (-1, -1), 3)]))
+    flow.extend(texto(linea) for linea in recibo.notas)
+    pie = [separador(), texto(recibo.total, final)]
+    if recibo.agradecimiento:
+        pie.append(texto(recibo.agradecimiento, central))
+    pie.append(texto('TICKET NO FISCAL · NO VÁLIDO COMO FACTURA', central))
+
+    altura = 2 * margen + 12
+    for bloque in (*flow, *pie):
+        altura += bloque.wrap(util, 240 * mm)[1] + bloque.getSpaceBefore() + bloque.getSpaceAfter()
+    documento = SimpleDocTemplate(output, title=recibo.titulo, author=recibo.negocio,
+                                   pagesize=(ancho, min(240 * mm, max(65 * mm, altura + 3))),
+                                   leftMargin=margen, rightMargin=margen, topMargin=margen, bottomMargin=margen)
+    flow.append(KeepTogether(pie))
     documento.build(flow)
     return output.getvalue()
 

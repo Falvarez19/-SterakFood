@@ -256,8 +256,9 @@ def comprobante(request):
         origen = datos['origen']
         if accion == 'enlace':
             numero = numero_whatsapp(datos.get('telefono'), config['region'])
-            url = enlace_whatsapp(numero, texto)
-            evento = _audit(request, origen, referencia, 'texto', 'enlace_preparado', numero)
+            archivo = datos.get('formato') == 'pdf'
+            url = enlace_whatsapp(numero, '' if archivo else texto)
+            evento = _audit(request, origen, referencia, 'pdf' if archivo else 'texto', 'enlace_preparado', numero)
             return JsonResponse({'url': url, 'audit': signing.dumps({'id': evento.pk, 'sesion':_sesion(request)}, salt=SALT)})
         if accion not in ('pdf', 'png'):
             raise ErrorComprobante('Elegí un formato válido.')
@@ -274,7 +275,11 @@ def comprobante(request):
             return JsonResponse({'error': 'No pudimos generar el archivo. Podés copiar el resumen.'}, status=500)
         evento = _audit(request, origen, referencia, accion, 'archivo_generado')
         respuesta = HttpResponse(contenido, content_type='application/pdf' if accion == 'pdf' else 'image/png')
-        respuesta['Content-Disposition'] = f'attachment; filename="comprobante.{accion}"'
+        nombre = 'comprobante'
+        if accion == 'pdf':
+            nombre = f'ticket-mesa-{referencia}' if origen in ('mesa', 'copia_mesa') else (
+                'comprobante-pago' if origen == 'pago' else 'estado-de-cuenta')
+        respuesta['Content-Disposition'] = f'attachment; filename="{nombre}.{accion}"'
         respuesta['X-Comprobante-Accion'] = signing.dumps({'id': evento.pk, 'sesion':_sesion(request)}, salt=SALT)
         return respuesta
     except signing.SignatureExpired:

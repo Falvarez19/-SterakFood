@@ -57,11 +57,11 @@ try {
       await expect(dialog.locator('[data-sui-wa-texto]')).toContainText('Milanesa con papas');
       await expect(dialog.locator('[data-sui-wa-texto]')).toContainText('29.600');
       await dialog.locator('select[name="formato"]').selectOption('pdf');
-      await dialog.getByRole('button',{name:'Generar archivo'}).click();
+      await dialog.getByRole('button',{name:'Generar PDF'}).click();
       await expect(dialog.locator('[data-sui-wa-estado]')).toContainText('Confirmá');
       await dialog.locator('[name=confirmar]').check();
-      await dialog.getByRole('button',{name:'Generar archivo'}).click();
-      await expect(dialog.getByRole('link',{name:'Guardar archivo'})).toBeVisible();
+      await dialog.getByRole('button',{name:'Generar PDF'}).click();
+      await expect(dialog.getByRole('link',{name:'Guardar PDF'})).toBeVisible();
       await page.screenshot({path:join(salida,'comprobante-mesa.png')});
       await dialog.locator('select[name="formato"]').selectOption('png');
       await dialog.getByRole('button',{name:'Generar archivo'}).click();
@@ -73,6 +73,12 @@ try {
   }
   await caso('cuenta corriente, saldo parcial, validación del teléfono y enlace supervisado', async () => {
     const c=await contexto({viewport:{width:1366,height:900}});
+    await c.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', {value: ({files}) => files[0].type === 'application/pdf'});
+      Object.defineProperty(navigator, 'share', {value: async ({files}) => {
+        window.pdfCompartido = {nombre:files[0].name, firma:await files[0].slice(0, 4).text()};
+      }});
+    });
     const page=await sesion(c,'cuentas');
     const card=page.locator('#cuenta-'+perfil.account);
     await card.locator('summary').click();
@@ -92,8 +98,12 @@ try {
     await card.getByRole('button',{name:'Enviar por WhatsApp'}).click();
     const dialog=page.getByRole('dialog');
     await expect(dialog.locator('[data-sui-wa-texto]')).toContainText('9.500');
+    await expect(dialog.locator('[download]')).toHaveAttribute('download','estado-de-cuenta.pdf');
+    await dialog.getByRole('button',{name:'Compartir PDF'}).click();
+    await expect.poll(() => page.evaluate(() => window.pdfCompartido)).toEqual({nombre:'estado-de-cuenta.pdf', firma:'%PDF'});
     await dialog.locator('select[name="detalle"]').selectOption('saldo');
     await expect(dialog.locator('[data-sui-wa-texto]')).not.toContainText('Consumo de ensayo');
+    await dialog.locator('select[name="formato"]').selectOption('texto');
     await dialog.locator('input[name=telefono]').fill('111');
     await dialog.getByRole('button',{name:'Preparar WhatsApp'}).click();
     await expect(dialog.locator('[data-sui-wa-estado]')).toContainText(/número/i);
@@ -105,6 +115,7 @@ try {
   });
   await caso('Salón POS, Enter, mozo y botón digital junto a Ticket', async () => {
     const c=await contexto({viewport:{width:1440,height:900}});
+    await c.addInitScript(() => Object.defineProperty(navigator, 'canShare', {value: () => false}));
     const page=await sesion(c,'salon');
     await page.keyboard.press('Enter');
     await expect(page.locator('#input-mesa-rapida')).toBeFocused();
@@ -118,6 +129,23 @@ try {
     await expect(page.locator('#sui-whatsapp-mesa')).toBeVisible();
     await expect(page.locator('#btn-imprimir-mesa')).toBeVisible();
     await page.screenshot({path:join(salida,'ventana-mesa.png')});
+    const productos = page.locator('#buscador');
+    await productos.fill('Limonada');
+    await productos.press('Enter');
+    await page.locator('#sui-whatsapp-mesa').click();
+    const dialog = page.getByRole('dialog',{name:'Enviar por WhatsApp'});
+    await expect(dialog.locator('[data-sui-wa-texto]')).toContainText('Limonada');
+    const guardar = dialog.getByRole('link',{name:'Guardar PDF'});
+    await expect(guardar).toHaveAttribute('download','ticket-mesa-2.pdf');
+    const descarga = page.waitForEvent('download');
+    await guardar.click();
+    const pdf = await descarga;
+    const destino = join(salida, 'ticket-mesa-2.pdf');
+    await pdf.saveAs(destino);
+    expect((await readFile(destino)).subarray(0, 4).toString()).toBe('%PDF');
+    await dialog.locator('[name=telefono]').fill('011 15 2345-6789');
+    await dialog.locator('[name=telefono]').press('Tab');
+    await expect(dialog.getByRole('link',{name:'Abrir WhatsApp'})).toHaveAttribute('href','https://wa.me/5491123456789');
     await c.close();
   });
   if (modo === 'web' && motor === 'chromium') {

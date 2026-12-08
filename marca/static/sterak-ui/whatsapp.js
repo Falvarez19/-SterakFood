@@ -19,6 +19,11 @@
   let source, focusBefore, objectURL, file, fileAudit, deferred, previewToken, generation = 0, ready = false;
 
   function setStatus(text) { status.textContent = text; }
+  function setLink(url, audit = '') {
+    whatsapp.href = url;
+    whatsapp.dataset.audit = audit;
+    whatsapp.hidden = false;
+  }
   function clearLink() {
     whatsapp.hidden = true;
     whatsapp.removeAttribute('href');
@@ -32,8 +37,9 @@
     download.removeAttribute('href');
   }
   function setFormat() {
-    submit.textContent = field('formato').value === 'texto' ? 'Preparar WhatsApp' : 'Generar archivo';
-    form.querySelector('[data-sui-wa-destinatario]').hidden = field('formato').value !== 'texto';
+    const format = field('formato').value;
+    submit.textContent = {texto:'Preparar WhatsApp', pdf:'Generar PDF', png:'Generar archivo'}[format];
+    form.querySelector('[data-sui-wa-destinatario]').hidden = format === 'png';
   }
   function data() {
     return {...source, detalle: field('detalle').value, desde: field('desde').value, hasta: field('hasta').value,
@@ -53,7 +59,7 @@
     }
     return res;
   }
-  async function loadPreview({suggestPhone = false} = {}) {
+  async function loadPreview({suggestPhone = false, preparePdf = false} = {}) {
     const current = ++generation;
     ready = false;
     submit.disabled = true;
@@ -77,6 +83,9 @@
     } finally {
       if (current === generation) submit.disabled = !ready;
     }
+    if (current === generation && ready && preparePdf && aviso.hidden && field('formato').value === 'pdf') {
+      form.requestSubmit();
+    }
   }
   function loadOptions(select, data) {
     while (select.length > 1) select.remove(1);
@@ -95,8 +104,10 @@
       if (source !== current) return;
       if (initial) {
         loadOptions(field('frecuente'), result.frecuentes);
-        field('formato').value = result.formato;
-        setFormat();
+        if (!source.ticket) {
+          field('formato').value = result.formato;
+          setFormat();
+        }
       }
       loadOptions(field('cliente'), result.clientes);
     } catch { /* El ingreso manual sigue disponible. */ }
@@ -104,6 +115,7 @@
   function open(trigger, info) {
     if (dialog.open) return;
     form.reset();
+    if (info.ticket) field('formato').value = 'pdf';
     setFormat();
     loadOptions(field('frecuente'), []);
     loadOptions(field('cliente'), []);
@@ -116,7 +128,7 @@
     form.querySelector('[data-sui-wa-cuenta]').hidden = !['cuenta','copia_cuenta'].includes(info.origen);
     dialog.showModal();
     void loadPeople({initial:true});
-    void loadPreview({suggestPhone:true});
+    void loadPreview({suggestPhone:true, preparePdf:info.ticket});
   }
   window.sterakComprobanteAbrir = open;
   document.addEventListener('click', (event) => {
@@ -124,7 +136,7 @@
     if (!button) return;
     open(button, {origen:button.dataset.suiWhatsapp, ref:button.dataset.ref,
       movimiento:button.dataset.movimiento, fuente:button.dataset.fuente,
-      contingencia: button.dataset.contingencia === '1'});
+      contingencia:button.dataset.contingencia === '1', ticket:button.hasAttribute('data-sui-wa-ticket')});
   });
   dialog.addEventListener('close', () => {
     generation++;
@@ -133,14 +145,47 @@
     clearFile();
     focusBefore?.focus({preventScroll:true});
   });
+  function setValidatedLink(result) {
+    const url = new URL(result.url);
+    if (url.origin !== 'https://wa.me') throw new Error('El enlace de WhatsApp es inválido.');
+    setLink(url.href, result.audit);
+  }
+  async function loadPdfChat() {
+    if (file?.type !== 'application/pdf') return;
+    const currentFile = file;
+    const phone = field('telefono').value.trim();
+    const isCurrent = () => file === currentFile && phone === field('telefono').value.trim();
+    if (!phone) {
+      setLink('https://web.whatsapp.com/');
+      return;
+    }
+    clearLink();
+    try {
+      const response = await send('enlace', {formato:'pdf', telefono:phone});
+      const result = await response.json();
+      if (isCurrent()) setValidatedLink(result);
+    } catch (error) {
+      if (isCurrent()) {
+        setLink('https://web.whatsapp.com/');
+        setStatus(error.message + ' Podés elegir el chat desde WhatsApp.');
+      }
+    }
+  }
   field('telefono').addEventListener('input', clearLink);
+  field('telefono').addEventListener('change', loadPdfChat);
   whatsapp.addEventListener('click', () => {
-    void send('audit', {audit:whatsapp.dataset.audit, estado:'enlace_abierto'}).catch(() => {});
-    setStatus('Revisá el destinatario y confirmá desde WhatsApp.');
+    if (whatsapp.dataset.audit) {
+      void send('audit', {audit:whatsapp.dataset.audit, estado:'enlace_abierto'}).catch(() => {});
+    }
+    setStatus(file?.type === 'application/pdf' ? 'Adjuntá el PDF guardado en el chat.' : 'Revisá el destinatario y confirmá desde WhatsApp.');
   });
   form.addEventListener('change', (event) => {
     const {name, value} = event.target;
-    if (name === 'frecuente' || name === 'cliente') { field('telefono').value = value; clearLink(); }
+    if (name === 'frecuente' || name === 'cliente') {
+      field('telefono').value = value;
+      clearLink();
+      void loadPdfChat();
+    }
     if (name === 'formato') { clearFile(); setFormat(); }
     if (['detalle','desde','hasta'].includes(name)) {
       field('confirmar').checked = false;
@@ -190,29 +235,35 @@
     setStatus(format === 'texto' ? 'Preparando WhatsApp…' : 'Generando archivo…');
     try {
       const res = await send(format === 'texto' ? 'enlace' : format);
-      if (current !== generation) return;
       if (format === 'texto') {
         const result = await res.json();
-        const url = new URL(result.url);
-        if (url.origin !== 'https://wa.me') throw new Error('El enlace de WhatsApp es inválido.');
-        whatsapp.href = url.href;
-        whatsapp.dataset.audit = result.audit;
-        whatsapp.hidden = false;
+        if (current !== generation || format !== field('formato').value) return;
+        setValidatedLink(result);
         whatsapp.focus();
         setStatus('Número verificado. Abrí WhatsApp para revisar el destinatario.');
       } else {
-        clearFile();
         const blob = await res.blob();
-        file = new File([blob], 'comprobante.' + format, {type:blob.type});
+        if (current !== generation || format !== field('formato').value) return;
+        clearFile();
+        const name = res.headers.get('Content-Disposition')?.match(/filename="([a-z0-9.-]+)"/i)?.[1];
+        file = new File([blob], name || 'comprobante.' + format, {type:blob.type});
         fileAudit = res.headers.get('X-Comprobante-Accion');
         objectURL = URL.createObjectURL(file);
         download.href = objectURL;
         download.download = file.name;
+        download.textContent = format === 'pdf' ? 'Guardar PDF' : 'Guardar archivo';
         download.hidden = false;
+        share.textContent = format === 'pdf' ? 'Compartir PDF' : 'Compartir archivo';
         share.hidden = !navigator.canShare?.({files:[file]});
-        setStatus('Comprobante listo.');
+        if (format === 'pdf') {
+          setStatus(share.hidden ? 'Guardá el PDF para adjuntarlo en WhatsApp.' : 'Elegí WhatsApp y el destinatario al compartir el PDF.');
+          void loadPdfChat();
+        } else {
+          setStatus('Comprobante listo.');
+        }
       }
     } catch (error) {
+      if (current !== generation || format !== field('formato').value) return;
       if (error.status === 409) {
         field('confirmar').checked = false;
         await loadPreview();
@@ -224,12 +275,14 @@
   });
   share.addEventListener('click', async () => {
     if (!file || !navigator.canShare?.({files:[file]})) return;
+    const currentFile = file;
     try {
       await navigator.share({files:[file], title:'Comprobante'});
+      if (file !== currentFile) return;
       void send('audit', {audit:fileAudit, estado:'selector_completado'}).catch(() => {});
       setStatus('El dispositivo completó la acción de compartir.');
     } catch (error) {
-      if (error.name !== 'AbortError') setStatus('Guardá el archivo para adjuntarlo desde WhatsApp.');
+      if (file === currentFile && error.name !== 'AbortError') setStatus('Guardá el archivo para adjuntarlo desde WhatsApp.');
     }
   });
 })();

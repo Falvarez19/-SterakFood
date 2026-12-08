@@ -26,7 +26,7 @@
 
                         <div class="cuenta-card__body">
                             <div class="cuenta-ticket-acciones">
-                                <button type="button" class="sui-button" data-sui-whatsapp="cuenta" data-ref="{{ cuenta.pk }}">{% include 'sterak_ui/icono.html' with icono='message-circle' %} Enviar por WhatsApp</button>
+                                <button type="button" class="sui-button" data-sui-whatsapp="cuenta" data-sui-wa-ticket data-ref="{{ cuenta.pk }}">{% include 'sterak_ui/icono.html' with icono='message-circle' %} Enviar por WhatsApp</button>
                                 <button type="button" class="cuenta-ticket-btn"
                                     data-cuenta-imprimir-url="{% url 'pedidos:imprimir_estado_cuenta' cuenta.id %}">
                                     🖨 Imprimir estado de cuenta

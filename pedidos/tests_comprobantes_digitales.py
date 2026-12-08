@@ -81,6 +81,16 @@ class ComprobantesDigitalesTests(TestCase):
             numero_whatsapp('+541234')
         self.assertEqual(numero_whatsapp('005491123456789'), '5491123456789')
 
+    def test_enlace_para_adjuntar_pdf_no_incluye_el_detalle(self):
+        self.pin()
+        resultado = self.api(**self.mesa, accion='enlace', formato='pdf', telefono='011 15 2345-6789').json()
+        self.assertEqual(resultado['url'], 'https://wa.me/5491123456789')
+        self.assertEqual(ComprobanteDigitalAccion.objects.get().formato, 'pdf')
+        pdf = self.api(**self.mesa, accion='pdf')
+        self.assertEqual(pdf.status_code, 200, pdf.content[:120])
+        self.assertEqual(pdf['Content-Disposition'], 'attachment; filename="ticket-mesa-7.pdf"')
+        self.assertRegex(pdf.content, rb'/MediaBox\s*\[\s*0\s+0\s+226\.77\d+')
+
     def test_remite_saldo_periodo_pago_y_formatos(self):
         self.pin()
         origen = {'origen':'cuenta','ref':self.cuenta.pk}
