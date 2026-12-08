@@ -12336,6 +12336,9 @@ body[data-sf-theme] .sf-dash-panel .sf-panel-nav .panel-tab-btn:not(.active){col
 body[data-sf-theme] .sf-dash-panel .sf-panel-nav .panel-tab-btn.active{color:var(--naranja-sterak)!important;}
 body:has(#pl-dialog:not([hidden]),.salon-pos__tool-overlay:not([hidden])) #salon-pos.salon-pos--inspiracion{isolation:auto!important;}
 body:has(#pl-dialog:not([hidden]),.salon-pos__tool-overlay:not([hidden]))>.navbar{z-index:1!important;}
+@media(max-width:760px){
+  body:has(#salon-comanda-modal.is-open)>.navbar{visibility:hidden;}
+}
 #pl-dialog.pl-overlay{box-sizing:border-box!important;inset:0!important;padding:clamp(8px,2dvh,20px)!important;z-index:13000!important;}
 #pl-dialog .pl-window{box-sizing:border-box!important;min-height:0!important;min-width:0!important;width:min(1500px,100%)!important;height:min(900px,100%)!important;max-width:100%!important;max-height:100%!important;margin:0!important;flex:0 1 auto!important;}
 #pl-dialog .pl-head{flex:0 0 auto!important;align-items:center!important;flex-wrap:wrap!important;}
