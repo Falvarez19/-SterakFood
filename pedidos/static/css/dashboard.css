@@ -1,17 +1,20 @@
 /* R17.5C: only shared dashboard, not public menu, POS or embedded editors. */
 body:not([data-sf-embed="1"]):has(.sf175c-dashboard)>main{padding-top:clamp(10px,1.5vw,24px)!important;width:100%;max-width:none}
-body:not([data-sf-embed="1"]) main>.sf175c-dashboard{width:calc(100% - 48px)!important;max-width:1440px!important;margin:12px auto 32px!important;padding:0 0 24px!important;min-width:0}
+body:not([data-sf-embed="1"]) main>.sf175c-dashboard{width:calc(100% - 2 * clamp(12px,2vw,28px))!important;max-width:1800px!important;margin:12px auto 32px!important;padding:0 0 24px!important;min-width:0}
+.sf175c-dashboard :is(.sf-dash-home,#sm-herramientas-central){width:100%;margin-inline:0;box-sizing:border-box}
 .sf175c-dashboard .panel-titulo-principal{font-size:clamp(22px,1.7vw,28px)!important;line-height:1.25!important;margin-bottom:14px!important}
 .sf175c-dashboard .sf-panel-nav .panel-tab-btn,.sf175c-dashboard .sf-panel-nav__more-trigger{font-size:14px!important}
 .sf175c-dashboard .sf-panel-nav{gap:0 22px!important}
 .sf175c-dashboard #tab-config .sm-herramientas-central,.sf175c-dashboard #tab-config .sm-herramientas-operaciones,.sf175c-dashboard #tab-config .config-sistema{padding:16px!important;border:1px solid var(--borde)!important;border-radius:10px!important;background:var(--card-bg)!important;margin:0 0 14px!important;min-width:0}
 .sf175c-dashboard #tab-config .sm-herramientas-central__titulo{margin-bottom:12px}
+.sf175c-dashboard #tab-config .sm-herramientas-central__volver{display:inline-flex;align-items:center;min-height:36px;padding:6px 10px;border:1px solid var(--borde);border-radius:7px;color:var(--text-color)}
+.sf175c-dashboard #tab-config .sm-herramientas-central__volver:hover{border-color:var(--naranja-sterak)}
 .sf175c-dashboard #tab-config :is(.sm-herramientas-central__titulo h2,.config-sistema__header h2,.sm-herramientas-operaciones h3){font-size:19px!important;line-height:1.3!important;letter-spacing:-.015em!important;margin:0 0 4px!important;font-weight:700!important;color:var(--text-color)!important}
 .sf175c-dashboard #tab-config :is(.sm-herramientas-central__titulo p,.config-sistema__header p){font-size:13px!important;color:var(--texto-mutado)!important;opacity:1!important}
 .sf175c-dashboard #tab-config .sm-herramientas-central__grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.sf175c-dashboard #tab-config .sm-herramientas-central__grid>:is(a,button){min-height:78px;padding:10px 12px!important;border-radius:8px!important;gap:4px!important;justify-content:center;align-items:stretch}
-.sf175c-dashboard #tab-config .sm-herramientas-central__grid b{font-size:14px!important;display:flex;align-items:center;gap:8px;font-weight:700;line-height:1.35}
-.sf175c-dashboard #tab-config .sm-herramientas-central__grid small{font-size:12px!important;line-height:1.35;opacity:1!important;margin-left:32px;overflow-wrap:anywhere}
+.sf175c-dashboard #tab-config .sm-herramientas-central__grid>:is(a,button){min-height:72px;padding:10px 12px!important;border-radius:8px!important;gap:3px!important;justify-content:flex-start;align-items:stretch}
+.sf175c-dashboard #tab-config .sm-herramientas-central__grid b{font-size:14px!important;display:flex;align-items:center;gap:8px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.sf175c-dashboard #tab-config .sm-herramientas-central__grid small{font-size:12px!important;line-height:1.4;opacity:1!important;margin-left:32px;overflow-wrap:anywhere}
 .sf175c-icon{width:24px;height:24px;display:inline-grid;place-items:center;color:var(--naranja-sterak);flex:none}
 .sf175c-icon svg{width:19px;height:19px}
 .sf175c-dashboard #tab-config .panel-inicio-v4__herramientas{padding:8px 0 0!important;border:0!important;box-shadow:none!important;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0!important}
@@ -39,7 +42,7 @@ body:not([data-sf-embed="1"]) main>.sf175c-dashboard{width:calc(100% - 48px)!imp
 .sf175c-dashboard #tab-config .popup-bienvenida-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 .sf175c-dashboard #tab-config :is(a,button,summary):focus-visible{outline:2px solid var(--naranja-sterak);outline-offset:2px}
 @media(max-width:1050px){.sf175c-dashboard #tab-config .sm-herramientas-central__grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:760px){body:not([data-sf-embed="1"]) main>.sf175c-dashboard{width:calc(100% - 24px)!important}.sf175c-dashboard #tab-config .sm-herramientas-central__grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sf175c-settings-grid{grid-template-columns:1fr}.sf175c-dashboard #tab-config .config-ayuda-v2{grid-template-columns:1fr}.sf175c-dashboard #tab-config .panel-inicio-v4__herramientas-botones{justify-content:flex-start}}
+@media(max-width:760px){.sf175c-dashboard #tab-config .sm-herramientas-central__grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sf175c-settings-grid{grid-template-columns:1fr}.sf175c-dashboard #tab-config .config-ayuda-v2{grid-template-columns:1fr}.sf175c-dashboard #tab-config .panel-inicio-v4__herramientas-botones{justify-content:flex-start}}
 @media(max-width:430px){.sf175c-dashboard #tab-config .sm-herramientas-central__grid{grid-template-columns:1fr}.sf175c-dashboard #tab-config :is(.sm-herramientas-central,.sm-herramientas-operaciones,.config-sistema){padding:10px!important}.sf175c-dashboard #tab-config .config-fila{flex-wrap:wrap}}
 
 /* Pedidos web y mostradores */

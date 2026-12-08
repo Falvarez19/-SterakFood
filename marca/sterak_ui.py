@@ -16,10 +16,8 @@ DISTRIBUCIONES = {
     'editorial': 'Editorial', 'tradicional': 'Carta tradicional',
 }
 DENSIDADES = {'compacta': 'Compacta', 'normal': 'Normal', 'comoda': 'Cómoda'}
-MODULOS = {
-    'admin': 'Administración', 'operacion': 'Operación', 'salon': 'Salón POS y Caja Foodtruck',
-    'buffet': 'Carta Buffet', 'foodtruck': 'Carta Foodtruck',
-}
+MODULOS = ('admin', 'buffet', 'foodtruck')
+MODULOS_ANTERIORES = ('operacion', 'salon')
 COLORES = {'texto': 'Texto', 'precios': 'Precios', 'fondo': 'Fondo', 'botones': 'Botones'}
 CAMPOS = {
     **{f'tema_{modulo}': TEMAS for modulo in MODULOS},
@@ -48,6 +46,16 @@ def validar_apariencia(datos, *, estricto=False):
             resultado[clave] = valor
         elif valor and estricto:
             raise ValueError('Revisá las opciones de tema, distribución y densidad.')
+    for ajuste, opciones in (('tema', TEMAS), ('densidad', DENSIDADES)):
+        clave_panel = f'{ajuste}_admin'
+        if clave_panel in resultado:
+            continue
+        # Los perfiles anteriores podían personalizar el salón o los pedidos por separado.
+        for modulo in MODULOS_ANTERIORES:
+            valor = datos.get(f'{ajuste}_{modulo}')
+            if isinstance(valor, str) and valor in opciones:
+                resultado[clave_panel] = valor
+                break
     for clave in COLORES:
         valor = datos.get(f'color_{clave}', '')
         if isinstance(valor, str) and HEX.fullmatch(valor):
@@ -66,9 +74,9 @@ def apariencia_desde_formulario(post):
 def campos_formulario(preferencias):
     preferencias = validar_apariencia(preferencias)
     etiquetas = {
-        **{f'tema_{clave}': f'Tema · {nombre}' for clave, nombre in MODULOS.items()},
-        **{f'densidad_{clave}': f'Densidad · {nombre}' for clave, nombre in MODULOS.items()},
-        'lista_buffet': 'Distribución Buffet', 'lista_foodtruck': 'Distribución Foodtruck',
+        **{f'tema_{clave}': 'Tema' for clave in MODULOS},
+        **{f'densidad_{clave}': 'Espaciado' for clave in MODULOS},
+        'lista_buffet': 'Distribución', 'lista_foodtruck': 'Distribución',
         'foto': 'Tamaño de las fotos', 'descripciones': 'Descripciones',
         'fotos_tradicional': 'Fotos en carta tradicional',
         'brillo': 'Intensidad del brillo', 'superficie': 'Superficies públicas',

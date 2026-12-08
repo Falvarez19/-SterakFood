@@ -88,7 +88,8 @@ def marca_context(request):
             contexto['wifi_clientes'] = None
     interfaz = validar_apariencia(marca['apariencia_ui'])
     modulo = modulo_ui(request, publico)
-    tema_ui = interfaz.get(f'tema_{modulo}', tema)
+    preferencias_modulo = modulo if publico else 'admin'
+    tema_ui = interfaz.get(f'tema_{preferencias_modulo}', tema)
     if tema_ui != tema:
         contexto['sf_tema'] = tema_ui if tema_ui in TEMAS_ORIGINALES else ('crema' if tema_ui in CLAROS else 'clasico')
     carta = publico and match.url_name in ('inicio', 'carta_pos')
@@ -101,7 +102,7 @@ def marca_context(request):
     contexto.update(
         sui_tema=tema_ui,
         sui_layout=distribucion,
-        sui_densidad=interfaz.get(f'densidad_{modulo}', 'compacta' if modulo == 'salon' else 'normal'),
+        sui_densidad=interfaz.get(f'densidad_{preferencias_modulo}', 'compacta' if modulo == 'salon' else 'normal'),
         sui_modulo=modulo,
         sui_carta=carta,
         sui_preferencias=interfaz,

@@ -43,12 +43,13 @@ try {
   await forma.click();
   await expect(page.getByRole('group', {name: 'Forma de las fotos'})).toBeVisible();
   await forma.click();
-  const previewToggle = page.getByRole('button', {name:'Mostrar/ocultar vista previa'});
+  const previewToggle = page.getByRole('button', {name:'Vista previa',exact:true});
   await previewToggle.click();
   const menu = page.locator('#sf-r25b-menu');
   const cards = menu.locator('.sf-r25b-menu__item');
   const buffet = page.locator('[name="ui_tema_buffet"]');
   const moduleSelect = page.locator('[data-sui-preview-module]');
+  await expect(moduleSelect.locator('option')).toHaveText(['Carta Buffet', 'Carta Foodtruck', 'Panel completo']);
   await expect(menu).toBeVisible();
   const baseColor = await cards.first().evaluate(el => getComputedStyle(el).backgroundColor);
   await buffet.selectOption('minimalist');
@@ -60,12 +61,17 @@ try {
   await moduleSelect.selectOption('foodtruck');
   await page.locator('[name="ui_tema_foodtruck"]').selectOption('editorial');
   await expect(cards.first()).toHaveCSS('background-color', 'rgb(255, 251, 243)');
-  await moduleSelect.selectOption('salon');
+  await moduleSelect.selectOption('admin');
   const pos = page.locator('#sf-preview');
   await expect(pos).toBeVisible();
-  await page.locator('[name="ui_tema_salon"]').selectOption('dark-luxury');
+  await expect(page.getByText('Detalles de las cartas', {exact: true})).toBeHidden();
+  await expect(page.locator('#sf-r25b-view-tabs')).toBeHidden();
+  await page.locator('[name="ui_tema_admin"]').selectOption('dark-luxury');
   await expect(pos).toHaveCSS('background-color', 'rgb(23, 22, 24)');
+  await expect(pos).toContainText('Panel de control');
+  await expect(page.locator('#sf-preview-modulo')).toHaveText('Panel completo');
   await moduleSelect.selectOption('buffet');
+  await expect(page.getByText('Detalles de las cartas', {exact: true})).toBeVisible();
   await expect(cards.first()).toHaveCSS('background-color', 'rgb(29, 43, 37)');
   await page.screenshot({path:join(destino,'mi-negocio-selector.png'),animations:'disabled'});
   await buffet.selectOption('');
@@ -73,6 +79,21 @@ try {
   await page.goto(ajustes);
   await previewToggle.click();
   await expect(cards.first()).toHaveCSS('background-color', baseColor);
+  await page.getByRole('tab',{name:'Apariencia'}).click();
+  await buffet.selectOption('minimalist');
+  await moduleSelect.selectOption('foodtruck');
+  await page.locator('[name="ui_tema_foodtruck"]').selectOption('editorial');
+  await moduleSelect.selectOption('admin');
+  await page.locator('[name="ui_tema_admin"]').selectOption('dark-luxury');
+  await page.getByRole('button',{name:'Guardar cambios'}).click();
+  await expect(page.getByRole('status').getByText(/Personalización guardada/)).toBeVisible();
+  for (const [route, theme] of [
+    ['menu','minimalist'], ['foodtruck','editorial'], ['dashboard','dark-luxury'],
+    ['checkout','dark-luxury'], ['salon','dark-luxury'], ['caja-foodtruck','dark-luxury'],
+  ]) {
+    await page.goto(info.base + info.routes[route]);
+    await expect(page.locator('body')).toHaveAttribute('data-sf-ui-tema', theme);
+  }
   await page.goto(info.base + info.routes.salon);
   const tools = page.locator('#salon-menu-herramientas');
   await tools.locator('summary').click();

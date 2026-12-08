@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import MarcaNegocio
-from .sterak_ui import DISTRIBUCIONES, TEMAS, campos_formulario, validar_apariencia
+from .sterak_ui import DISTRIBUCIONES, TEMAS, validar_apariencia
 from pedidos.models import PuntoVenta
 
 
@@ -46,3 +46,20 @@ class SterakUITests(TestCase):
         self.brand.refresh_from_db()
         self.assertEqual(self.brand.apariencia_ui, {'tema_buffet':'premium-glow', 'lista_buffet':'bento'})
         self.assertEqual(validar_apariencia({'color_texto':'#gghhii','tema_buffet':[]}), {})
+
+    def test_tema_compartido_en_panel_y_cajas(self):
+        owner = get_user_model().objects.create_superuser(username='panel', password='test')
+        self.client.force_login(owner)
+        session = self.client.session
+        session['dashboard_auth'] = True
+        session.save()
+        self.brand.apariencia_ui = {'tema_admin': 'dark-luxury', 'tema_salon': 'crema',
+                                   'tema_operacion': 'vino', 'tema_buffet': 'editorial'}
+        self.brand.save()
+        for ruta in ('/dashboard/', '/dashboard/?tab=pedidos', reverse('pedidos:salon'),
+                     reverse('pedidos:caja_foodtruck'), reverse('pedidos:configuracion_operativa'),
+                     reverse('marca:configurar')):
+            with self.subTest(ruta=ruta):
+                self.assertContains(self.client.get(ruta), 'data-sf-ui-tema="dark-luxury"')
+        self.assertContains(self.client.get('/menu/?puesto=menu'), 'data-sf-ui-tema="editorial"')
+        self.assertEqual(validar_apariencia({'tema_salon': 'crema'}), {'tema_admin': 'crema'})

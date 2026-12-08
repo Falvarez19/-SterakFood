@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=74730e6d70e7">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=134edd60d6e3">
 {% endblock %}
 {% block title %}Panel | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}
@@ -292,7 +292,9 @@
                 <a class="sm-herramientas-central__volver" href="{% url 'pedidos:salon' %}">← Volver a Mesas</a>
             </div>
             <div class="sm-herramientas-central__grid">
-                <a href="{% url 'pedidos:contingencia' %}"><b>{% include 'sterak_ui/icono.html' with icono='circle-alert' %} Modo contingencia</b><small>Consultar y compartir cuentas</small></a>
+                <a href="{% url 'pedidos:contingencia' %}">
+                    <b><span class="sf175c-icon">{% include 'sterak_ui/icono.html' with icono='circle-alert' %}</span><span>Modo contingencia</span></b><small>Consultar y compartir cuentas</small>
+                </a>
                 <button type="button" data-salon-tool-open="catalogo" aria-controls="salon-tool-dialog-catalogo" aria-haspopup="dialog">
                     <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6" transform="translate(0 -1) scale(1 .9)"/></svg></span><span>Precios del salón</span></b><small>Buscar códigos, actualizar precios y productos</small>
                 </button>

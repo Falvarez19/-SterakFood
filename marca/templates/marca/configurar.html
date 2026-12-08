@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
 {% block nav_acciones %}<form method="post" action="{% url 'marca:cerrar_propietario' %}">{% csrf_token %}<input type="hidden" name="volver" value="panel"><button type="submit" class="btn-nav-ghost">Volver al panel</button></form>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=6ace950af4dc"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=30135f72f7fc"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
 {% block content %}
 <div class="sf-brand sf-brand--5f">
   <header class="sf-brand__header">
@@ -21,14 +21,17 @@
   </header>
   {% for message in messages %}<p class="sf-brand__message" role="status">{{ message }}</p>{% endfor %}
 
-<div class="sf-brand__5f-summary" aria-label="Resumen del negocio">
-    <div class="sf-brand__5f-tile"><small>Nombre comercial</small><strong>{{ marca_actual.nombre }}</strong></div>
-    <div class="sf-brand__5f-tile"><small>Nombre corto</small><strong>{{ marca_actual.nombre_corto }}</strong></div>
-    <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:whatsapp_configurar' %}"><strong>Contacto y comprobantes digitales</strong><small>Botón de la carta y destinatarios</small></a>
-    <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><small>Menú público</small><strong>Wi-Fi de invitados</strong><small>Red, contraseña y QR</small></a>
-    <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><small>Solo propietario</small><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
-    <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}"><small>Pagos y descuentos</small><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>
-  </div>
+  <details class="sf-brand__accesos" open>
+    <summary>Datos y accesos del negocio</summary>
+    <div class="sf-brand__5f-summary" aria-label="Resumen del negocio">
+      <div class="sf-brand__5f-tile"><strong>{{ marca_actual.nombre }}</strong><small>Nombre comercial</small></div>
+      <div class="sf-brand__5f-tile"><strong>{{ marca_actual.nombre_corto }}</strong><small>Nombre corto</small></div>
+      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:whatsapp_configurar' %}"><strong>Contacto y comprobantes digitales</strong><small>Botón de la carta y destinatarios</small></a>
+      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><strong>Wi-Fi de invitados</strong><small>Red, contraseña y QR</small></a>
+      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
+      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}"><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>
+    </div>
+  </details>
   <form method="post" enctype="multipart/form-data" id="sf-marca-form">
     {% csrf_token %}
     <nav class="sf-brand__5f-tabs" aria-label="Apartados de Mi negocio" role="tablist">
@@ -38,7 +41,7 @@
 
       <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-multimedia" aria-controls="sf5f-panel-multimedia" aria-selected="false" data-sf5f-target="multimedia">Multimedia</button>
     </nav>
-    <button type="button" class="sf-brand__5f-tab sf-brand__5f-preview-toggle" aria-controls="sf5f-preview" aria-expanded="false">Mostrar/ocultar vista previa</button>
+    <button type="button" class="sf-brand__5f-tab sf-brand__5f-preview-toggle" aria-controls="sf5f-preview" aria-expanded="false">Vista previa</button>
     <div class="sf-brand__layout">
       <div class="sf-brand__settings">
         <section class="sf-brand__section" data-sf5f-section="datos" role="tabpanel" aria-labelledby="sf5f-tab-datos" id="sf5f-panel-datos">
@@ -84,32 +87,24 @@
         </section>
 
         <section class="sf-brand__section" data-sf5f-section="apariencia" role="tabpanel" aria-labelledby="sf5f-tab-apariencia" id="sf5f-panel-apariencia" hidden>
-          <div class="sf-brand__section-head"><h2>Apariencia</h2><p>Ajustá el estilo del menú y la caja con una vista previa.</p></div>
+          <div class="sf-brand__section-head"><h2>Apariencia</h2><p>Elegí la pantalla y su tema. La vista previa se actualiza antes de guardar.</p></div>
           {% include 'sterak_ui/preferencias.html' %}
           <details class="sf-brand__appearance-group" id="sf5f-panel-colores">
-            <summary>Estilo base y colores del negocio</summary>
-          <div class="sf-r16-temas sf6a-controls">
-            <div class="sf6a-group"><label for="sf-tema-sistema">Tema general</label><select name="tema_sistema" id="sf-tema-sistema"><option value="clasico" {% if marca_actual.tema_sistema == 'clasico' %}selected{% endif %}>Oscuro clásico</option>
-<option value="azulado" {% if marca_actual.tema_sistema == 'azulado' %}selected{% endif %}>Oscuro azulado</option>
-<option value="crema" {% if marca_actual.tema_sistema == 'crema' %}selected{% endif %}>Crema</option>
-<option value="blanco" {% if marca_actual.tema_sistema == 'blanco' %}selected{% endif %}>Blanco</option>
-<option value="bosque" {% if marca_actual.tema_sistema == 'bosque' %}selected{% endif %}>Verde bosque</option>
-<option value="vino" {% if marca_actual.tema_sistema == 'vino' %}selected{% endif %}>Borgoña</option>
-<option value="salvia" {% if marca_actual.tema_sistema == 'salvia' %}selected{% endif %}>Salvia claro</option></select><small>Panel, salón, administración y menú público por defecto.</small></div>
-            <div class="sf6a-group"><label for="sf-tema-publico-modo">Menú público y QR</label><select name="tema_publico_modo" id="sf-tema-publico-modo">
-              <option value="general" {% if marca_actual.tema_unificado %}selected{% endif %}>Usar tema general</option>
-              <option value="personalizado" {% if not marca_actual.tema_unificado %}selected{% endif %}>Elegir tema independiente</option>
-            </select><small>Elegí si el menú comparte el tema del negocio.</small></div>
-            <div class="sf6a-group sf175c1-public-theme"><label for="sf-tema-publico">Tema independiente del menú</label><select name="tema_publico" id="sf-tema-publico"><option value="clasico" {% if marca_actual.tema_publico == 'clasico' %}selected{% endif %}>Oscuro clásico</option>
-<option value="azulado" {% if marca_actual.tema_publico == 'azulado' %}selected{% endif %}>Oscuro azulado</option>
-<option value="crema" {% if marca_actual.tema_publico == 'crema' %}selected{% endif %}>Crema</option>
-<option value="blanco" {% if marca_actual.tema_publico == 'blanco' %}selected{% endif %}>Blanco</option>
-<option value="bosque" {% if marca_actual.tema_publico == 'bosque' %}selected{% endif %}>Verde bosque</option>
-<option value="vino" {% if marca_actual.tema_publico == 'vino' %}selected{% endif %}>Borgoña</option>
-<option value="salvia" {% if marca_actual.tema_publico == 'salvia' %}selected{% endif %}>Salvia claro</option></select><small>Solo se aplica si elegís el modo independiente.</small></div>
+            <summary>Colores de marca</summary>
+          <input type="hidden" name="tema_sistema" id="sf-tema-sistema" value="{{ marca_actual.tema_sistema }}">
+          <input type="hidden" name="tema_publico_modo" id="sf-tema-publico-modo" value="{{ marca_actual.tema_unificado|yesno:'general,personalizado' }}">
+          <input type="hidden" name="tema_publico" id="sf-tema-publico" value="{{ marca_actual.tema_publico }}">
+          <div class="sf-brand__colors">
+            <label for="sf-principal"><span>Principal</span><input type="color" id="sf-principal" name="color_principal" value="{{ marca_actual.color_principal }}"></label>
+            <label for="sf-secundario"><span>Secundario</span><input type="color" id="sf-secundario" name="color_secundario" value="{{ marca_actual.color_secundario }}"></label>
+            <label for="sf-acento"><span>Acento</span><input type="color" id="sf-acento" name="color_acento" value="{{ marca_actual.color_acento }}"></label>
           </div>
+          <button type="button" class="sf-brand__restore" data-sf-palette="#FF6600,#FF6600,#FF8533">Restaurar colores predeterminados</button>
+          </details>
+          <details class="sf-brand__appearance-group" data-sui-cartas>
+            <summary>Diseño base de las cartas</summary>
           <fieldset class="sf-r25-design">
-            <legend>Diseño base de la carta</legend>
+            <legend>Estilo compartido</legend>
             <div class="sf6a-group"><label for="sf-r25-diseno">Estilo y estructura</label>
               <select name="menu_diseno" id="sf-r25-diseno">
 <option value="original" {% if marca_actual.menu_diseno == 'original' %}selected{% endif %}>Original</option>
@@ -123,14 +118,8 @@
             <label class="sf6a-check"><input type="checkbox" name="menu_paleta_diseno" {% if marca_actual.menu_paleta_diseno %}checked{% endif %}> Usar colores propios del diseño (desmarcá para conservar la paleta general)</label>
             <label class="sf6a-check"><input type="checkbox" name="menu_animaciones" {% if marca_actual.menu_animaciones %}checked{% endif %}> Animaciones suaves (respeta la preferencia del dispositivo)</label>
           </fieldset>
-          <div class="sf-brand__colors">
-            <label for="sf-principal"><span>Principal</span><input type="color" id="sf-principal" name="color_principal" value="{{ marca_actual.color_principal }}"></label>
-            <label for="sf-secundario"><span>Secundario</span><input type="color" id="sf-secundario" name="color_secundario" value="{{ marca_actual.color_secundario }}"></label>
-            <label for="sf-acento"><span>Acento</span><input type="color" id="sf-acento" name="color_acento" value="{{ marca_actual.color_acento }}"></label>
-          </div>
-          <button type="button" class="sf-brand__restore" data-sf-palette="#FF6600,#FF6600,#FF8533">Restaurar colores predeterminados</button>
           </details>
-          <details class="sf-brand__appearance-group" id="sf5f-panel-tipografia">
+          <details class="sf-brand__appearance-group" id="sf5f-panel-tipografia" data-sui-cartas>
             <summary>Tipografía</summary>
           <div class="sf6a-controls">
             <div class="sf6a-group"><label for="sf6a-font">Tipo de letra</label><select id="sf6a-font" name="menu_fuente">
@@ -152,7 +141,7 @@
           </div>
           <p class="sf6a-hint">La fuente cursiva depende de las letras disponibles en el dispositivo; si no están, se usa una alternativa del sistema.</p>
           </details>
-          <details class="sf-brand__appearance-group" id="sf5f-panel-tarjetas">
+          <details class="sf-brand__appearance-group" id="sf5f-panel-tarjetas" data-sui-cartas>
             <summary>Forma de las tarjetas y botones</summary>
           <fieldset class="sf-r25b4-settings">
             <legend>Forma de los productos</legend>
@@ -200,23 +189,22 @@
       <aside class="sf-brand__preview-column" id="sf5f-preview">
         <section class="sf-brand__preview-section">
           <h2>Vista previa</h2>
-          <p>Así se verá la identidad dentro del sistema.</p>
+          <p class="sf-brand__preview-module" id="sf-preview-modulo" aria-live="polite">Carta Buffet</p>
           <!-- R25B1_MI_NEGOCIO: preview only, never submits orders. -->
           <div class="sf-r25b-view-tabs" id="sf-r25b-view-tabs" hidden role="group" aria-label="Elegí qué querés ver">
             <button type="button" id="sf-r25b-show-menu" aria-pressed="true" aria-controls="sf-r25b-menu">Menú del cliente</button>
-            <button type="button" id="sf-r25b-show-pos" aria-pressed="false" aria-controls="sf-preview">Sistema de caja</button>
+            <button type="button" id="sf-r25b-show-pos" aria-pressed="false" aria-controls="sf-preview">Panel completo</button>
           </div>
           <div class="sf-brand__preview" id="sf-preview" data-sui-preview>
             <div class="sf-brand__previewtop">
               <img id="sf-preview-logo" src="{% url 'marca:logo' %}" alt="Logo del negocio">
               <strong id="sf-preview-nombre">{{ marca_actual.nombre }}</strong>
-              <span>POS</span>
+              <span>Panel</span>
             </div>
-            <div class="sf-brand__preview-nav"><span class="sf-brand__preview-active">Mesas</span><span>Para llevar</span><span>Caja</span></div>
+            <div class="sf-brand__preview-nav"><span class="sf-brand__preview-active">Inicio</span><span>Pedidos</span><span>Herramientas</span></div>
             <div class="sf-brand__previewbody">
-              <div><small>Salón</small><strong>Mesas y pedidos</strong></div>
-              <div class="sf-brand__preview-tiles"><span>01</span><span>02</span><span>03</span><span>04</span></div>
-              <div class="sf-brand__preview-foot"><span>Estado de mesas</span><i></i> Disponible</div>
+              <div><strong>Panel de control</strong></div>
+              <div class="sf-brand__preview-tiles"><span>Salón</span><span>Caja</span><span>Cuentas</span><span>Menú</span></div>
             </div>
           </div>
 
@@ -251,4 +239,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=27e55c60b600" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=f29c038914fe" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=dfebe7e86ad4" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=f29c038914fe" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
