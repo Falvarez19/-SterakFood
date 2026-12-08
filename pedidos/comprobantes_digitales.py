@@ -236,9 +236,6 @@ def crear_pdf(recibo, logo):
                                  ('RIGHTPADDING', (0, 0), (-1, -1), 3)]))
     flow.extend(texto(linea) for linea in recibo.notas)
     pie = [separador(), texto(recibo.total, final)]
-    if recibo.agradecimiento:
-        pie.append(texto(recibo.agradecimiento, central))
-    pie.append(texto('TICKET NO FISCAL · NO VÁLIDO COMO FACTURA', central))
 
     altura = 2 * margen + 12
     for bloque in (*flow, *pie):
