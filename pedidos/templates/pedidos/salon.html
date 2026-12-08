@@ -307,7 +307,7 @@
 
                 <h2>Mesas</h2>
 
-                <p>Presioná Enter para ir a Mesa rápida, escribí el número y Enter para abrir.</p>
+                <p>Presioná Enter para ir a Mesa rápida. Escribí un número o un nombre y presioná Enter para abrir.</p>
 
             </div>
 
@@ -329,15 +329,11 @@
 
                         class="salon-pos__input"
 
-                        min="1"
-
                         maxlength="40"
-
-                        inputmode="numeric"
 
                         autocomplete="off"
 
-                        placeholder="Ej: 7"
+                        placeholder="Ej.: 34 o Freddy"
 
                     >
 
@@ -379,13 +375,8 @@
 <p class="sf-salon-resultado" id="sf-salon-mesas-visibles" role="status" aria-live="polite">Mostrando {{ cantidad_mesas_inicial }} mesas</p>
 <p class="sf-salon-sin-resultados" id="sf-salon-sin-resultados" hidden>No hay mesas con este estado.</p>
 
-<div
-
-            id="grilla-mesas"
-
-            class="salon-pos__grilla-mesas"
-
-        >
+        <div id="sf-salon-grillas">
+          <div id="grilla-mesas" class="salon-pos__grilla-mesas">
 
             {% for mesa in mesas %}
 
@@ -417,7 +408,11 @@
                 </button>
 
             {% endfor %}
-
+          </div>
+          <section id="sf-salon-nombradas" aria-labelledby="sf-salon-nombradas-titulo" hidden>
+            <h3 id="sf-salon-nombradas-titulo">Mesas con nombre</h3>
+            <div id="sf-salon-grilla-nombradas"></div>
+          </section>
         </div>
 
     </section>
@@ -429,7 +424,7 @@
          ===================================================== -->
 
     {{ plano_inicial|json_script:"sf-salon-plano-inicial" }}
-    <script src="{% static 'script/salon_grilla.js' %}?v=0548723d2356" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
+    <script src="{% static 'script/salon_grilla.js' %}?v=807369577599" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
     <div
 
         id="salon-modal-overlay"

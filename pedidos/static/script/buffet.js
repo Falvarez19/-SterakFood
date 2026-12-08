@@ -3298,7 +3298,7 @@ function eliminarOpinion(opinionId, url) {
         modoParcial = false;
         filaTeclado = 0;
         limpiarSeleccion(cuenta);
-        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        actualizarTituloMesa();
         estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
         actualizarSelectorMozo(cuenta);
         mensajeSeleccionar.hidden = true;
@@ -3323,14 +3323,20 @@ function eliminarOpinion(opinionId, url) {
         estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
         actualizarMesas();
     }
+    function actualizarTituloMesa() {
+        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        var tarjeta = root.querySelector('#sf-salon-nombradas [data-mesa="' + mesaActual + '"]');
+        tituloMesa.classList.toggle('sf-salon-titulo-nombre', Boolean(tarjeta));
+    }
+
     function seleccionarMesa(numero) {
         var numeroStr = String(numero || "").trim();
         var numeroInt = parseInt(numeroStr, 10);
-        if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 200) {
+        if (!/^[0-9]+$/.test(numeroStr) || numeroInt < 1 || numeroInt > 200) {
             Swal.fire({
                 icon: "warning",
                 title: "Mesa inv\u00E1lida",
-                text: "Ingres\u00E1 una mesa del 1 al 200.",
+                text: "Ingres\u00E1 el n\u00FAmero o el nombre de una mesa.",
                 confirmButtonColor: "var(--azul-sanmartin)",
                 background: "var(--card-bg)",
                 color: "var(--text-color)"
@@ -3594,12 +3600,17 @@ function eliminarOpinion(opinionId, url) {
             var estadoTicket = ocupada ? estadoVisibleTicket(cuenta) : '';
             boton.classList.toggle('ticket-en-cola', estadoTicket === 'pendiente');
             boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
+            var etiqueta = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero;
+            var encabezado = '<span class="salon-pos__mesa-numero">' + escapar(etiqueta) + '</span>';
+            if (boton.dataset.sfCodigoMesa) {
+                encabezado += '<span class="sf-salon-codigo-mesa">Código ' + escapar(boton.dataset.sfCodigoMesa) + '</span>';
+            }
             if (ocupada) {
-                var htmlOcupada = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
+                var htmlOcupada = encabezado + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
                 if (boton.innerHTML !== htmlOcupada) boton.innerHTML = htmlOcupada;
             }
             else {
-                var htmlLibre = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
+                var htmlLibre = encabezado + '<span class="salon-pos__mesa-libre">Libre</span>';
                 if (boton.innerHTML !== htmlLibre) boton.innerHTML = htmlLibre;
             }
         });
@@ -5150,7 +5161,7 @@ function eliminarOpinion(opinionId, url) {
     }
     if (mesaActual && document.querySelector(".salon-pos__mesa[data-mesa=\"" + mesaActual + "\"]")) {
         normalizarCuenta(mesaActual);
-        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        actualizarTituloMesa();
         estadoMesa.textContent = "MESA " + mesaActual;
         mensajeSeleccionar.hidden = true;
         mensajeSeleccionar.classList.add("is-hidden");
@@ -7887,8 +7898,10 @@ window.addEventListener('message', function(event){
   'use strict';
 
   var salon = document.getElementById('salon-pos');
+  var grillas = document.getElementById('sf-salon-grillas');
   var grilla = document.getElementById('grilla-mesas');
-  if (!salon || !grilla) return;
+  var nombradas = document.getElementById('sf-salon-nombradas');
+  if (!salon || !grillas) return;
 
   var filtros = Array.prototype.slice.call(salon.querySelectorAll('[data-sf-filtro-mesa]'));
   var total = document.getElementById('sf-salon-total-mesas');
@@ -7901,14 +7914,15 @@ window.addEventListener('message', function(event){
 
   function estaOcupada(mesa) {
     // script.js agrega estas clases cuando la cuenta tiene productos.
-    return mesa.classList.contains('is-ocupada') || mesa.classList.contains('mesa-ocupada');
+    return mesa.matches('.is-ocupada, .mesa-ocupada, .sf12-desktop');
   }
 
   function actualizarVista() {
     redibujoPendiente = false;
-    var mesas = grilla.querySelectorAll('button[data-mesa]');
+    var mesas = grillas.querySelectorAll('button[data-mesa]');
     var totalOcupadas = 0;
     var totalVisibles = 0;
+    var totalNombradas = 0;
     var totalConfiguradas = 0;
     Array.prototype.forEach.call(mesas, function (mesa) {
       var ocupada = estaOcupada(mesa);
@@ -7920,8 +7934,13 @@ window.addEventListener('message', function(event){
         (filtroActual === 'libres' && !ocupada));
       // hidden no modifica los eventos ni el contenido de ninguna mesa.
       mesa.hidden = !mostrar;
-      if (mostrar) totalVisibles += 1;
+      if (mostrar) {
+        totalVisibles += 1;
+        if (nombradas.contains(mesa)) totalNombradas += 1;
+      }
     });
+    grilla.hidden = totalVisibles === totalNombradas;
+    nombradas.hidden = totalNombradas === 0;
     if (total) total.textContent = String(totalConfiguradas);
     if (ocupadas) ocupadas.textContent = String(totalOcupadas);
     if (libres) libres.textContent = String(totalConfiguradas - totalOcupadas);
@@ -7951,7 +7970,7 @@ window.addEventListener('message', function(event){
   // No observa el atributo hidden para evitar bucles con nuestro filtrado.
   if (window.MutationObserver) {
     var observador = new MutationObserver(programarVista);
-    observador.observe(grilla, {
+    observador.observe(grillas, {
       subtree: true,
       childList: true,
       attributes: true,
@@ -8094,7 +8113,7 @@ window.addEventListener('message', function(event){
   }, true);
   var observer;
   if (window.MutationObserver) {
-    var grid = document.getElementById('grilla-mesas');
+    var grid = document.getElementById('sf-salon-grillas');
     if (grid) {
       observer = new MutationObserver(function() { marcar(); });
       observer.observe(grid, {childList:true, subtree:true});
@@ -9151,6 +9170,11 @@ window.addEventListener('message', function(event){
     const rangos = obtener('sf-plano-rangos');
     const aplicar = form.querySelector('button');
     const ocultar = obtener('sf-plano-ocultar');
+    const verOcultas = obtener('sf-plano-ver-ocultas');
+    const panelOcultas = obtener('sf-plano-panel-ocultas');
+    const listaOcultas = obtener('sf-plano-lista-ocultas');
+    const restaurar = obtener('sf-plano-restaurar');
+    const restaurarTodas = obtener('sf-plano-restaurar-todas');
     const guardar = obtener('sf-plano-guardar');
     const centrar = obtener('sf-plano-centrar');
     const estado = obtener('sf-plano-estado');
@@ -9162,6 +9186,7 @@ window.addEventListener('message', function(event){
     let version = 0;
     let posiciones = {};
     let seleccion = [];
+    let ocultas = [];
     let activa = 1;
     let editable = false;
     let escritorio = false;
@@ -9182,6 +9207,7 @@ window.addEventListener('message', function(event){
         control.disabled = !habilitada;
       }
       ocultar.disabled = !habilitada || seleccion.length <= 1;
+      habilitarRestauracion();
       mapa.inert = !habilitada;
     }
 
@@ -9222,9 +9248,61 @@ window.addEventListener('message', function(event){
       rangos.value = grupos.join(', ');
     }
 
-    function nombre(numero, mesa) {
-      return mesa.etiqueta.trim() || 'Mesa ' + mesa.numero_visible;
+    function nombre(numero, mesa = {}) {
+      return mesa.etiqueta?.trim() || 'Mesa ' + (mesa.numero_visible || numero);
     }
+
+    function mostrarOcultas(visible) {
+      panelOcultas.hidden = !visible;
+      verOcultas.setAttribute('aria-expanded', String(visible));
+      verOcultas.textContent = visible ? 'Cerrar mesas ocultas' : 'Mostrar mesas ocultas';
+    }
+
+    function habilitarRestauracion() {
+      verOcultas.disabled = !editable || ocultas.length === 0;
+      for (const control of [listaOcultas, restaurar, restaurarTodas]) {
+        control.disabled = verOcultas.disabled;
+      }
+    }
+
+    function actualizarOcultas() {
+      const visibles = new Set(seleccion);
+      ocultas = consecutivas(200).filter(numero => !visibles.has(numero));
+      habilitarRestauracion();
+      if (!ocultas.length) mostrarOcultas(false);
+      if (panelOcultas.hidden) return;
+      const anterior = listaOcultas.value;
+      listaOcultas.replaceChildren(...ocultas.map(numero => {
+        const texto = nombre(numero, posiciones[numero]);
+        return new Option(texto === 'Mesa ' + numero ? texto : 'ID ' + numero + ' · ' + texto, numero);
+      }));
+      if (ocultas.includes(Number(anterior))) listaOcultas.value = anterior;
+    }
+
+    function restaurarOcultas(numeros) {
+      if (!editable || !numeros.length) return;
+      const anterior = new Set(seleccion);
+      seleccion.push(...numeros.filter(numero => !anterior.has(numero)));
+      activa = numeros[0];
+      escribirRangos();
+      pintar();
+      informar(numeros.length === 1 ? 'Mesa ' + activa + ' en la selección. Guardá para mostrarla.'
+        : 'Todas las mesas están en la selección. Guardá para mostrarlas.');
+      if (panelOcultas.hidden) selector.focus();
+    }
+
+    verOcultas.addEventListener('click', () => {
+      mostrarOcultas(panelOcultas.hidden);
+      if (!panelOcultas.hidden) {
+        actualizarOcultas();
+        listaOcultas.focus();
+      }
+    });
+    restaurar.addEventListener('click', () => {
+      const numero = Number(listaOcultas.value);
+      if (ocultas.includes(numero)) restaurarOcultas([numero]);
+    });
+    restaurarTodas.addEventListener('click', () => restaurarOcultas(ocultas));
 
     function pintarMesa(numero) {
       const mesa = posiciones[numero];
@@ -9286,6 +9364,7 @@ window.addEventListener('message', function(event){
       });
       seleccionar(tarjetas.has(activa) ? activa : seleccion[0]);
       ocultar.disabled = !editable || seleccion.length <= 1;
+      actualizarOcultas();
     }
 
     function aplicarSeleccion() {
@@ -9422,7 +9501,7 @@ window.addEventListener('message', function(event){
     });
 
     guardar.addEventListener('click', async () => {
-      if (!editable) return;
+      if (!editable || !numeroVisible.reportValidity()) return;
       try {
         aplicarSeleccion();
         habilitar(false);

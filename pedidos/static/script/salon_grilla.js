@@ -6,6 +6,7 @@
     const grilla = document.getElementById('grilla-mesas');
     if (!root || !grilla) return;
     const botones = Array.from(grilla.querySelectorAll('button.salon-pos__mesa[data-mesa]'));
+    const nombradas = document.getElementById('sf-salon-grilla-nombradas');
     const controles = Array.from(root.querySelectorAll('[data-sf-vista]'));
     let posiciones = {};
     const configuradas = botones.filter(boton => boton.dataset.sfFueraConfiguracion !== '1');
@@ -42,10 +43,17 @@
         b.style.setProperty('--sf-plano-y',(Number(p.y)||0)+'%');
         b.style.setProperty('--sf-ancho-mesa',(Number(p.ancho)||68)+'px');
         b.style.setProperty('--sf-alto-mesa',(Number(p.alto)||60)+'px');
-        const texto=titulo(n,p);
-        b.dataset.sfTituloMesa=texto;
-        b.title=texto+' · ID operativo '+n;
-        if (texto !== 'Mesa ' + n) b.setAttribute('aria-label', 'Abrir ' + texto + ' (mesa ' + n + ')');
+        const texto = titulo(n, p);
+        b.dataset.sfTituloMesa = texto;
+        b.title = texto + ' · Mesa ' + n;
+        if (p.etiqueta?.trim()) {
+          const codigo = p.numero_visible || n;
+          b.dataset.sfCodigoMesa = codigo;
+          b.setAttribute('aria-label', 'Abrir ' + texto + ' (código ' + codigo + ')');
+          nombradas.append(b);
+        } else if (texto !== 'Mesa ' + n) {
+          b.setAttribute('aria-label', 'Abrir ' + texto + ' (mesa ' + n + ')');
+        }
         const numero=b.querySelector('.salon-pos__mesa-numero');
         if(numero && numero.textContent.trim()!==texto) numero.textContent=texto;
       });

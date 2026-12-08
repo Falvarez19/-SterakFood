@@ -11983,7 +11983,42 @@ body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
   #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {grid-column:1/-1!important;}
 }
 /* Los filtros de mesa se basan en [hidden]; nunca volver a mostrar una mesa filtrada. */
-#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa[hidden] { display:none!important; }
+#salon-pos #sf-salon-grillas :is(#grilla-mesas, #sf-salon-nombradas, .salon-pos__mesa)[hidden] {
+  display: none !important;
+}
+
+#salon-pos #sf-salon-nombradas {
+  --sf-nombradas-acento: #a486d2;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borde);
+}
+#salon-pos #sf-salon-nombradas-titulo {
+  margin: 0 0 10px;
+  color: var(--text-color);
+  font-size: 1rem;
+}
+#salon-pos #sf-salon-grilla-nombradas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
+  gap: 8px;
+}
+#salon-pos #sf-salon-grilla-nombradas .salon-pos__mesa {
+  min-height: 62px;
+  border-inline-start: 4px solid var(--sf-nombradas-acento) !important;
+  overflow-wrap: anywhere;
+}
+#salon-pos #sf-salon-grilla-nombradas .salon-pos__mesa:not(.is-ocupada):not(.sf12-desktop) {
+  background: color-mix(in srgb, var(--card-bg) 86%, var(--sf-nombradas-acento)) !important;
+}
+#salon-pos .sf-salon-codigo-mesa {
+  color: var(--texto-mutado);
+  font-size: .75rem;
+}
+#salon-pos #salon-comanda-modal #titulo-mesa.sf-salon-titulo-nombre {
+  border-inline-start: 4px solid #a486d2;
+  padding-inline-start: 10px;
+}
 
 @media(max-width:760px) {
   #salon-pos.salon-pos--inspiracion .salon-pos__barra-discreta {padding:8px!important;gap:6px!important;}
@@ -12003,7 +12038,7 @@ body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
    Solo presentacion; ningun cambio de listener POS, cobros, impresion o sync. */
 /* El modo se elige en Configuracion. El operador no tiene selector de vistas. */
 #salon-pos.salon-pos--inspiracion .sf-vistas-mesa {display:none!important;}
-#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa[data-sf-fuera-configuracion="1"]:not(.mesa-ocupada):not(.is-ocupada) {display:none!important;}
+#salon-pos.salon-pos--inspiracion #grilla-mesas .salon-pos__mesa[data-sf-fuera-configuracion="1"]:not(.mesa-ocupada):not(.is-ocupada):not(.sf12-desktop) {display:none!important;}
 #salon-pos.salon-pos--inspiracion #grilla-mesas.sf-salon-plano .salon-pos__mesa {
   min-width:0!important;max-width:none!important;
   width:var(--sf-ancho-mesa,68px)!important;height:var(--sf-alto-mesa,60px)!important;

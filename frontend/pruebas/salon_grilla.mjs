@@ -44,7 +44,7 @@ try {
   await expect(tarjetas).toHaveCount(90);
   await pagina.locator('#sf-plano-mesa').selectOption('34');
   await pagina.getByLabel('Nombre opcional').fill('Freddy');
-  await pagina.getByLabel('Número visible').fill('234');
+  await pagina.getByLabel('Número o código para abrir').fill('234');
   await expect(freddy).toHaveText('Freddy');
   await freddy.scrollIntoViewIfNeeded();
   const rect30 = await treinta.boundingBox();
@@ -55,24 +55,40 @@ try {
   await pagina.getByRole('button', { name: 'Ocultar mesa seleccionada' }).click();
   await expect(tarjetas).toHaveCount(89);
   await expect(rangos).toHaveValue('30-42, 50-70, 88-99, 110-130, 178-199');
+  const verOcultas = pagina.getByRole('button', { name: 'Mostrar mesas ocultas', exact: true });
+  await verOcultas.click();
+  await pagina.getByLabel('Mesa oculta').selectOption('44');
+  await pagina.getByRole('button', { name: 'Volver a mostrar', exact: true }).click();
+  await expect(rangos).toHaveValue('30-42, 44, 50-70, 88-99, 110-130, 178-199');
   await guardar.click();
   await expect(estado).toContainText('Distribución guardada');
 
   await pagina.reload();
   await expect(tarjetas.first()).toHaveText('Freddy');
-  await expect(tarjetas).toHaveCount(89);
+  await expect(tarjetas).toHaveCount(90);
   await pagina.getByRole('link', { name: 'Ir a Salón' }).click();
-  const salon = pagina.locator('#grilla-mesas');
-  const mesaFreddy = salon.locator('[data-mesa="34"]');
-  await expect(salon.locator('button[data-mesa]:visible')).toHaveCount(89);
-  await expect(salon.locator('button[data-mesa]:visible').first()).toContainText('Freddy');
+  const salon = pagina.locator('#sf-salon-grillas');
+  const numeradas = salon.locator('#grilla-mesas');
+  const nombradas = salon.locator('#sf-salon-nombradas');
+  const mesaFreddy = nombradas.locator('[data-mesa="34"]');
+  await expect(salon.locator('button[data-mesa]:visible')).toHaveCount(90);
+  await expect(numeradas.locator('[data-mesa="34"]')).toHaveCount(0);
+  await expect(nombradas.getByRole('heading', { name: 'Mesas con nombre' })).toBeVisible();
+  await expect(mesaFreddy).toContainText('Freddy');
+  await expect(mesaFreddy).toContainText('Código 234');
+  await expect(mesaFreddy).toHaveCSS('border-inline-start-width', '4px');
   await expect(salon.locator('[data-mesa="43"]')).toBeHidden();
+  await expect(salon.locator('[data-mesa="44"]')).toBeVisible();
+  await pagina.getByRole('button', { name: 'Ocupadas', exact: true }).click();
+  await expect(nombradas).toBeHidden();
+  await pagina.getByRole('button', { name: 'Todas', exact: true }).click();
+  await expect(nombradas).toBeVisible();
   await expect(salon.locator('[data-mesa="110"]')).toBeVisible();
   await expect(salon.locator('[data-mesa="199"]')).toBeVisible();
 
   const rapida = pagina.locator('#input-mesa-rapida');
-  async function abrirMesa(numero, titulo) {
-    await rapida.fill(String(numero));
+  async function abrirMesa(numero, titulo, consulta = numero) {
+    await rapida.fill(String(consulta));
     await rapida.press('Enter');
     await expect(pagina.locator('#swal2-title')).toHaveText('Mesa ' + numero + ' · Mozo');
     const mozo = pagina.locator('#swal-mozo-select');
@@ -81,9 +97,15 @@ try {
     await expect(pagina.locator('#salon-comanda-modal')).toBeVisible();
     await expect(pagina.locator('#titulo-mesa')).toHaveText(titulo);
   }
+  await pagina.getByRole('heading', { name: 'Mesas', exact: true }).click();
   await pagina.keyboard.press('Enter');
   await expect(rapida).toBeFocused();
   await abrirMesa(34, 'Freddy');
+  await expect(pagina.locator('#titulo-mesa')).toHaveClass(/sf-salon-titulo-nombre/);
+  await pagina.locator('#btn-cerrar-comanda').click();
+  await abrirMesa(34, 'Freddy', 'fReDdY');
+  await pagina.locator('#btn-cerrar-comanda').click();
+  await abrirMesa(34, 'Freddy', 234);
 
   await pagina.goto(config.base + config.routes['config-operativa']);
   await expect(tarjetas.first()).toHaveText('Freddy');
@@ -97,7 +119,7 @@ try {
   await guardar.click();
   await expect(estado).toContainText('Distribución guardada');
   await pagina.getByRole('link', { name: 'Ir a Salón' }).click();
-  await expect(salon).toHaveClass(/sf-salon-plano/);
+  await expect(numeradas).toHaveClass(/sf-salon-plano/);
   await expect(mesaFreddy).toBeVisible();
   await expect(salon.locator('[data-mesa="43"]')).toBeHidden();
   await expect.poll(() => mesaFreddy.evaluate(tarjeta => tarjeta.style.getPropertyValue('--sf-plano-x'))).toBe(posicion);
@@ -119,19 +141,29 @@ try {
   const ventana = pagina.frameLocator('#sf-admin-flotante iframe');
   await ventana.getByLabel('Vista del Salón').selectOption('cuadros');
   const cuadrosVentana = ventana.locator('#sf-plano-config-mapa [data-sf-plano-num]');
-  const origenVentana = cuadrosVentana.locator('xpath=self::*[@data-sf-plano-num="34"]');
-  const destinoVentana = cuadrosVentana.locator('xpath=self::*[@data-sf-plano-num="30"]');
+  const origenVentana = ventana.locator('#sf-plano-config-mapa [data-sf-plano-num="31"]');
+  const destinoVentana = ventana.locator('#sf-plano-config-mapa [data-sf-plano-num="30"]');
   await origenVentana.scrollIntoViewIfNeeded();
   const destino = await destinoVentana.boundingBox();
   await arrastrar(origenVentana, {x: destino.x + destino.width / 2, y: destino.y + destino.height / 2});
-  await expect(cuadrosVentana.first()).toHaveAttribute('data-sf-plano-num', '30');
+  await expect(cuadrosVentana.nth(1)).toHaveAttribute('data-sf-plano-num', '31');
   await ventana.getByRole('button', { name: 'Guardar distribución' }).click();
   await expect(ventana.locator('#sf-plano-estado')).toContainText('Distribución guardada');
   await pagina.locator('#sf-admin-flotante').getByRole('button', { name: 'Cerrar', exact: true }).click();
   await pagina.reload();
-  await expect(salon).not.toHaveClass(/sf-salon-plano/);
-  await expect(salon.locator('button[data-mesa]:visible').first()).toHaveAttribute('data-mesa', '30');
-  console.log('OK: rangos, mesas ocupadas, arrastre en configuración abierta desde Salón y acceso a Freddy por el 34.');
+  await expect(numeradas).not.toHaveClass(/sf-salon-plano/);
+  await expect(numeradas.locator('button[data-mesa]:visible').first()).toHaveAttribute('data-mesa', '31');
+  await expect(mesaFreddy).toBeVisible();
+  await pagina.getByRole('link', { name: 'Editar mesas', exact: true }).click();
+  await verOcultas.click();
+  await pagina.getByRole('button', { name: 'Mostrar todas', exact: true }).click();
+  await expect(rangos).toHaveValue('1-200');
+  await expect(tarjetas).toHaveCount(200);
+  await guardar.click();
+  await expect(estado).toContainText('Distribución guardada');
+  await pagina.getByRole('link', { name: 'Ir a Salón' }).click();
+  await expect(salon.locator('button[data-mesa]:visible')).toHaveCount(200);
+  console.log('OK: restaurar ocultas, mesas con nombre al pie y apertura por ID, código o nombre.');
 } finally {
   await browser.close();
 }
