@@ -3224,13 +3224,14 @@ function eliminarOpinion(opinionId, url) {
     }, true);
     function abrirComanda() {
         if (!modalComanda) return;
+        var yaAbierta = modalEstaAbierto();
         modalComanda.classList.add("is-open");
         modalComanda.setAttribute("aria-hidden", "false");
         if (modalOverlay) {
             modalOverlay.classList.add("is-open");
             modalOverlay.setAttribute("aria-hidden", "false");
         }
-        bloquearFondoComanda();
+        if (!yaAbierta) bloquearFondoComanda();
         document.body.style.overflow = "hidden";
         // Al abrir: iniciar en Cantidad; Enter pasa a Código.
         if (inputCant) inputCant.value = '1';
@@ -3444,6 +3445,144 @@ function eliminarOpinion(opinionId, url) {
             cancelandoMesa = false;
         });
     }
+
+    function motivoBloqueoTraspaso(numero, cuenta) {
+        if (bloqueoCobroSinRespuesta(numero) || cuenta?.pagos_digitales?.length)
+            return 'Revisá los cobros registrados o pendientes de esta mesa.';
+        try {
+            if (localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero))
+                return 'Revisá el trámite fiscal de esta mesa antes de traspasar.';
+        } catch (error) {
+            return 'No se pudo comprobar el estado fiscal de la mesa.';
+        }
+        if (estadoVisibleTicket(cuenta) === 'pendiente')
+            return 'Esperá la confirmación del ticket antes de traspasar.';
+        return '';
+    }
+
+    function traspasarMesaActual() {
+        if (!mesaActual || enviando || cancelandoMesa || respaldoBloqueado || !respaldoPreparado) return;
+        var origen = String(mesaActual);
+        var cuenta = cuentaActual();
+        if (!cuenta?.items.length) return;
+        var firma = firmaTicket(cuenta);
+        var disponibles = new Map(botonesMesa.filter(function (boton) {
+            return boton.dataset.mesa !== origen && boton.dataset.sfFueraConfiguracion !== '1' &&
+                !boton.classList.contains('sf12-desktop');
+        }).map(function (boton) { return [boton.dataset.mesa, boton]; }));
+        var opciones = Array.from(disponibles, function ([id, boton]) {
+            var titulo = boton.dataset.sfTituloMesa || 'Mesa ' + id;
+            var codigo = boton.dataset.sfCodigoMesa;
+            var estado = cuentas[id]?.items?.length ? 'Ocupada' : 'Libre';
+            return '<option value="' + escapar(id) + '">' + escapar(titulo + (codigo ? ' · Código ' + codigo : '') + ' · ' + estado) + '</option>';
+        });
+        var productos = cuenta.items.map(function (item, indice) {
+            return '<label class="sf-traspaso__producto"><span>' + escapar(item.nombre) +
+                '<small>' + (item.origen === 'web' ? 'Pedido QR' : escapar(item.cantidad + ' disponibles')) +
+                '</small></span><input type="number" min="0" max="' + escapar(item.cantidad) +
+                '" step="1" value="0" data-traspaso-item="' + indice + '"' +
+                (item.origen === 'web' ? ' disabled' : '') + '></label>';
+        });
+        cancelarFocoInicialCantidad();
+        Swal.fire({
+            titleText: 'Traspasar ' + (window.sfSalonEtiquetaMesa?.(origen) || 'Mesa ' + origen),
+            html: '<div class="sf-traspaso">' +
+                '<label for="sf-traspaso-destino">Mesa de destino</label><select id="sf-traspaso-destino">' +
+                '<option value="">Elegí una mesa</option>' + opciones.join('') + '</select>' +
+                '<label for="sf-traspaso-modo">Qué querés mover</label><select id="sf-traspaso-modo">' +
+                '<option value="entera">Mesa completa</option><option value="productos">Elegir productos</option></select>' +
+                '<div id="sf-traspaso-productos" hidden>' + productos.join('') + '</div></div>',
+            showCancelButton: true, showLoaderOnConfirm: true, focusConfirm: false,
+            confirmButtonText: 'Traspasar', cancelButtonText: 'Volver',
+            allowOutsideClick: function () { return !Swal.isLoading(); },
+            allowEscapeKey: function () { return !Swal.isLoading(); },
+            background: 'var(--card-bg)', color: 'var(--text-color)',
+            willOpen: function (popup) {
+                var modo = popup.querySelector('#sf-traspaso-modo');
+                modo.addEventListener('change', function () {
+                    popup.querySelector('#sf-traspaso-productos').hidden = modo.value !== 'productos';
+                });
+            },
+            didOpen: function (popup) {
+                popup.querySelector('#sf-traspaso-destino').focus();
+            },
+            preConfirm: async function () {
+                var popup = Swal.getPopup();
+                var destino = popup.querySelector('#sf-traspaso-destino').value;
+                var boton = disponibles.get(destino);
+                if (!boton || boton.classList.contains('sf12-desktop'))
+                    return Swal.showValidationMessage('Elegí una mesa disponible para traspasar.');
+                if (enviando || cancelandoMesa || respaldoBloqueado || !respaldoPreparado ||
+                    mesaActual !== origen || firmaTicket(cuentas[origen]) !== firma)
+                    return Swal.showValidationMessage('La cuenta cambió. Volvé a abrir el traspaso para revisar los productos.');
+                var fuente = cuentas[origen];
+                var receptora = cuentas[destino];
+                var motivo = motivoBloqueoTraspaso(origen, fuente) || motivoBloqueoTraspaso(destino, receptora);
+                if (motivo) return Swal.showValidationMessage(motivo);
+                var entera = popup.querySelector('#sf-traspaso-modo').value === 'entera';
+                var cantidades = entera ? fuente.items.map(function (item) { return item.cantidad; }) :
+                    Array.from(popup.querySelectorAll('[data-traspaso-item]'), function (input) {
+                        return input.disabled ? 0 : Number(input.value);
+                    });
+                if (cantidades.some(function (n, i) { return !Number.isInteger(n) || n < 0 || n > fuente.items[i].cantidad; }))
+                    return Swal.showValidationMessage('Revisá las cantidades a mover.');
+                if (!cantidades.some(Boolean)) return Swal.showValidationMessage('Indicá cuántas unidades querés mover.');
+                if (fuente.items.some(function (item, i) { return cantidades[i] && item.origen === 'web'; }))
+                    return Swal.showValidationMessage('Los pedidos QR quedan en su mesa. Podés traspasar los productos cargados desde caja.');
+
+                var movidos = [];
+                var restantes = [];
+                fuente.items.forEach(function (item, i) {
+                    var n = cantidades[i];
+                    if (n) movidos.push({...item, cantidad: n, seleccionado: false, cant_pagar: 1});
+                    if (n < item.cantidad) restantes.push({...item, cantidad: item.cantidad - n, seleccionado: false, cant_pagar: 1});
+                });
+                var ocupada = Boolean(receptora?.items?.length);
+                var itemsDestino = (receptora?.items || []).map(function (item) { return {...item}; });
+                movidos.forEach(function (item) {
+                    var igual = itemsDestino.find(function (otro) {
+                        return otro.origen === item.origen && !otro.detalle_id && otro.producto_id === item.producto_id &&
+                            otro.codigo === item.codigo && otro.nombre === item.nombre && otro.precio === item.precio &&
+                            otro.cantidad + item.cantidad <= 1000;
+                    });
+                    if (igual) igual.cantidad += item.cantidad;
+                    else itemsDestino.push(item);
+                });
+                if (itemsDestino.length > 250)
+                    return Swal.showValidationMessage('La mesa de destino supera el máximo de 250 renglones.');
+                var mozo = ocupada ? receptora : fuente;
+                var nuevoDestino = {items: itemsDestino, mozo_id: mozo.mozo_id, mozo_nombre: mozo.mozo_nombre};
+                var nuevas = {...cuentas, [destino]: nuevoDestino};
+                limpiarSeleccion(nuevoDestino);
+                recalcular(nuevoDestino);
+                if (restantes.length) {
+                    nuevas[origen] = {items: restantes, mozo_id: fuente.mozo_id, mozo_nombre: fuente.mozo_nombre};
+                    recalcular(nuevas[origen]);
+                } else {
+                    delete nuevas[origen];
+                }
+                enviando = true;
+                try {
+                    if (!respaldoUrl) localStorage.setItem(storageKey, JSON.stringify(nuevas));
+                    cuentas = nuevas;
+                    guardar();
+                    await esperarRespaldoAntesDeCobrar();
+                    return destino;
+                } catch (error) {
+                    if (!respaldoBloqueado) Swal.showValidationMessage('No se pudo guardar el traspaso.');
+                    return false;
+                } finally {
+                    enviando = false;
+                }
+            }
+        }).then(function (resultado) {
+            if (!resultado.isConfirmed || respaldoBloqueado) return;
+            mesaActual = resultado.value;
+            finalizarAperturaMesa(normalizarCuenta(mesaActual));
+        });
+    }
+    var btnTraspasar = document.getElementById('btn-traspasar-mesa');
+    btnTraspasar?.addEventListener('click', traspasarMesaActual);
     // Despues de un cobro aceptado por Neon, borrar la vista local SIN POST.
     // El sincronizador 6F.12E cerrara la mesa SQLite con su propia version CAS.
     // Un POST de 'mesa vacia' desde el navegador crearia versiones en carrera.
@@ -3601,7 +3740,10 @@ function eliminarOpinion(opinionId, url) {
             boton.classList.toggle('ticket-en-cola', estadoTicket === 'pendiente');
             boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
             var etiqueta = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero;
-            var encabezado = '<span class="salon-pos__mesa-numero">' + escapar(etiqueta) + '</span>';
+            var nombreNumerado = !boton.dataset.sfCodigoMesa && /^Mesa \d+$/.test(etiqueta);
+            var encabezado = '<span class="salon-pos__mesa-numero">' + (nombreNumerado
+                ? '<span class="salon-pos__mesa-prefijo">Mesa </span>' + escapar(etiqueta.slice(5))
+                : escapar(etiqueta)) + '</span>';
             if (boton.dataset.sfCodigoMesa) {
                 encabezado += '<span class="sf-salon-codigo-mesa">Código ' + escapar(boton.dataset.sfCodigoMesa) + '</span>';
             }
@@ -3836,6 +3978,7 @@ function eliminarOpinion(opinionId, url) {
             return;
         }
         recalcular(cuenta);
+        if (btnTraspasar) btnTraspasar.disabled = !cuenta.items.length;
         if (!cuenta.items.length) {
             listaComanda.innerHTML = "";
             listaVacia.hidden = false;
