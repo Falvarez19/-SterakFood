@@ -2,7 +2,7 @@ import phonenumbers
 from django import forms
 from .comprobantes_digitales import ErrorComprobante, numero_whatsapp
 
-NUMEROS = {'principal': 'Número principal', 'administracion': 'Número de administración',
+NUMEROS = {'principal': 'Destinatario principal', 'administracion': 'Número de administración',
            'caja': 'Número de caja', 'emergencia': 'Número de emergencia'}
 FORMATOS = {'texto': 'Texto de WhatsApp', 'pdf': 'PDF', 'png': 'PNG'}
 
@@ -12,7 +12,11 @@ class WhatsAppForm(forms.Form):
         label='Botón de contacto en la carta',
         choices=(('desactivado', 'Desactivado'), ('whatsapp', 'WhatsApp'), ('llamada', 'Llamada directa')),
         required=False,
-        help_text='Usa el número de cada mostrador. Si no hay uno válido, usa el número general.',
+    )
+    telefono_negocio = forms.CharField(
+        label='Número público del negocio', max_length=32, required=False,
+        widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'off', 'placeholder': '+54 9 11 2345 6789'}),
+        help_text='Se usa en ambas cartas. Para un celular argentino, ingresá +54 9 seguido del código de área y el número.',
     )
     region = forms.CharField(label='País predeterminado (código de dos letras)', max_length=2, initial='AR')
     principal = forms.CharField(label=NUMEROS['principal'], max_length=32, required=False)
@@ -38,7 +42,7 @@ class WhatsAppForm(forms.Form):
         region = valores.get('region')
         if not region:
             return valores
-        for campo in NUMEROS:
+        for campo in (*NUMEROS, 'telefono_negocio'):
             if valores.get(campo):
                 try:
                     valores[campo] = '+' + numero_whatsapp(valores[campo], region)

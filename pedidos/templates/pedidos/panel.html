@@ -55,7 +55,7 @@
                 <button type="button" class="sf-panel-nav__subitem" id="btn-tab-opiniones" onclick="abrirTab('opiniones', this)">Opiniones{% if opiniones_no_leidas %} ({{ opiniones_no_leidas }}){% endif %}</button>
                 <button type="button" class="sf-panel-nav__subitem" id="btn-tab-config" onclick="abrirTab('config', this)">Herramientas</button>
                 <a class="sf-panel-nav__subitem" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
-                {% if not sm_local_mode %}<a class="sf-panel-nav__subitem" href="{% url 'gestion:inicio' %}">SM Gestión</a>{% endif %}
+                {% if not sm_local_mode %}<a class="sf-panel-nav__subitem" href="{% url 'gestion:inicio' %}">SM Gestión móvil</a>{% endif %}
             </div>
         </div>
     </nav>

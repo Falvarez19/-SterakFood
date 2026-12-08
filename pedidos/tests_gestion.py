@@ -44,7 +44,11 @@ class GestionTests(TestCase):
             with Image.open(BytesIO(respuesta.content)) as imagen:
                 medida = int(icono['sizes'].split('x')[0])
                 self.assertEqual(imagen.size, (medida, medida))
-        self.assertContains(self.client.get(reverse('gestion:acceso')), reverse('gestion:manifest'))
+        acceso = self.client.get(reverse('gestion:acceso'))
+        self.assertContains(acceso, reverse('gestion:manifest'))
+        self.assertContains(acceso, 'data-pwa-guia open')
+        self.assertContains(acceso, 'Abrir como app web')
+        self.assertContains(acceso, 'Agregar a la pantalla principal')
 
     def test_pin_y_cuenta_sin_permiso_no_acceden(self):
         sesion = self.client.session

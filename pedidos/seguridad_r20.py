@@ -26,6 +26,7 @@ class LimiteAccesoMiddleware:
         path = request.path_info.rstrip('/')
         rutas = {
             reverse('pedidos:login_dashboard').rstrip('/'): 'pin',
+            reverse('pedidos:ayuda_pin').rstrip('/'): 'ayuda_pin',
             reverse('marca:acceso').rstrip('/'): 'propietario',
             reverse('gestion:acceso').rstrip('/'): 'propietario',
             reverse('admin:login').rstrip('/'): 'admin',
@@ -40,7 +41,7 @@ class LimiteAccesoMiddleware:
         scope = rutas.get(path)
         if not scope:
             return self.get_response(request)
-        limit = {'checkout': 60, 'opinion': 30, 'codigo_equipo': 20}.get(scope, self.LIMIT)
+        limit = {'checkout': 60, 'opinion': 30, 'codigo_equipo': 20, 'ayuda_pin': 4}.get(scope, self.LIMIT)
         # Fixed window, shared by sessions; cookie deletion cannot reset it.
         source = request.META.get('REMOTE_ADDR', '') or 'unknown'
         digest = hashlib.sha256(source.encode('utf-8')).hexdigest()

@@ -60,7 +60,8 @@ def _telefono_mostrador(puesto, ajustes, *, preferir_puesto=False):
     local = getattr(puesto, 'telefono', '')
     principal = os.environ.get('RESTAURANT_WHATSAPP')
     numero_general = ajustes.get('principal')
-    numeros = (local, numero_general, principal) if preferir_puesto else (principal, local, numero_general)
+    numeros = (ajustes.get('telefono_negocio'), local, numero_general, principal) if preferir_puesto else (
+        principal, local, numero_general)
     for numero in numeros:
         if numero:
             try:

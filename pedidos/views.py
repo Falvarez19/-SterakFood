@@ -5,14 +5,11 @@ import uuid
 import unicodedata
 # SISTEMA SM: vistas, carrito, dashboard, impresión y APIs
 from decimal import Decimal, InvalidOperation
-from datetime import datetime
 import json
 import re
-import requests
-import urllib.parse
 import os
 import tarfile
-from django.db import OperationalError, connection, transaction
+from django.db import OperationalError, transaction
 from django.db.models import Count, Q, Sum, F
 from django.conf import settings
 from django.core.management import call_command
@@ -30,11 +27,9 @@ from django.core.cache import cache
 from .forms import ProductoForm
 from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
 from .mostrador import FOODTRUCK
-from django.core.exceptions import PermissionDenied
 from django.contrib.staticfiles import finders
-from .models import CorteHistorialVentas, BorradorFiscal, ConfiguracionFiscal, OperacionCobroSalon
+from .models import BorradorFiscal, ConfiguracionFiscal, OperacionCobroSalon
 from uuid import UUID
-from django.db import IntegrityError
 from .models import RespaldoMesasLocal  # SterakFood 6D.7 - respaldo de mesas local
 from .models import DistribucionSalon  # UI salón y tema público: sin efectos en cobros
 from desktop6e.web_shared_salon_6f12d import (activo as _sf12d_activo, preparar_cobro as _sf12d_preparar, confirmar_cobro as _sf12d_confirmar, ConflictoWeb as _Sf12dConflicto)
@@ -734,6 +729,8 @@ def pago_exitoso_nave(request, pedido_id):
 # ==========================================================================
 
 def login_dashboard(request):
+    from .ayuda_pin import opciones_ayuda_pin
+
     # La entrada desde el icono del escritorio debe seguir al Salon despues del PIN.
     # Solo aceptar una ruta interna fija, sin redirecciones abiertas.
     destino = request.GET.get('next') or request.POST.get('next')
@@ -748,7 +745,7 @@ def login_dashboard(request):
             return redirect('pedidos:salon' if destino_salon else 'pedidos:panel_control')
         else:
             messages.error(request, "PIN incorrecto. Acceso denegado.")
-    return render(request, 'pedidos/login_dashboard.html', {'destino_salon': destino_salon})
+    return render(request, 'pedidos/login_dashboard.html', {'destino_salon': destino_salon, **opciones_ayuda_pin()})
 
 
 def _redirect_tab_cuentas(cuenta_id=None):

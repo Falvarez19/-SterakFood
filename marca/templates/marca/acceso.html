@@ -1,21 +1,25 @@
 {% load static %}
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Acceso de propietario | {{ gestion_nombre|default:restaurant_name }}</title>
-<link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=a4137565edd1">
+<title>{% if gestion_nombre %}Ingresar a {{ gestion_nombre }}{% else %}Acceso de propietario | {{ restaurant_name }}{% endif %}</title>
+<link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=fd141d48a222">
 <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
-<script src="{% static 'sterak-ui/acceso.js' %}?v=87bf96df0ef8" defer></script>
+<script src="{% static 'sterak-ui/acceso.js' %}?v=7ec35b16b413" defer></script>
 {% if gestion_nombre %}{% include 'sterak_ui/pwa_meta.html' %}{% endif %}
-</head><body {% include 'sterak_ui/atributos.html' %} class="sf-access-page{% if sf_modal %} sf-access-embedded{% endif %}">
+</head><body {% include 'sterak_ui/atributos.html' %} class="sf-access-page{% if sf_modal %} sf-access-embedded{% endif %}{% if gestion_nombre %} sf-gestion-acceso{% endif %}">
 <main class="sf-access-window sui-login" data-sf-access-window="owner" aria-labelledby="sf-owner-title">
-<header class="sf-access-titlebar" id="sf-owner-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Acceso de propietario</header>
+<header class="sf-access-titlebar" id="sf-owner-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>{% if gestion_nombre %}Ingresar a {{ gestion_nombre }}{% else %}Acceso de propietario{% endif %}</header>
 <div class="sf-access-body"><div class="sf-access-brand"><img src="{% url 'marca:logo' %}" alt="" width="42" height="52"> <span>{{ restaurant_name }}</span></div>
 {% if form.non_field_errors %}<div class="sf-access-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 <form method="post" data-sui-login action="{% if gestion_nombre %}{% url 'gestion:acceso' %}{% if gestion_seccion %}?seccion={{ gestion_seccion }}{% endif %}{% else %}{% url 'marca:acceso' %}{% if sf_modal %}?sf_modal=1{% endif %}{% endif %}" autocomplete="on">
 {% csrf_token %}<label for="id_username">Usuario</label>{{ form.username }}{{ form.username.errors }}
-<label for="id_password">Contraseña</label>{{ form.password }}{{ form.password.errors }}
-<button class="sui-button" type="button" data-sui-toggle-pin aria-pressed="false" hidden>Mostrar</button>
+<label for="id_password">Contraseña</label>
+<div class="sf-access-password">
+  {{ form.password }}
+  {% include 'sterak_ui/clave_visible.html' with etiqueta='Mostrar contraseña' only %}
+</div>
+{{ form.password.errors }}
 <button class="sui-button sui-button--primary" type="submit">Ingresar</button>
 {% if propietario_central %}<p class="sf-access-note">Usá tu usuario y contraseña de la web. La primera validación requiere internet.</p>{% endif %}
-</form>{% if gestion_nombre %}{% include 'sterak_ui/instalar_pwa.html' %}{% elif not sf_modal %}<p class="sf-access-note"><a href="{% url 'pedidos:panel_control' %}">Volver al panel</a></p>{% endif %}
+</form>{% if gestion_nombre %}{% include 'sterak_ui/instalar_pwa.html' with gestion_mostrar_guia=True %}{% elif not sf_modal %}<p class="sf-access-note"><a href="{% url 'pedidos:panel_control' %}">Volver al panel</a></p>{% endif %}
 </div></main></body></html>

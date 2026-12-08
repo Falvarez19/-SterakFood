@@ -1,10 +1,9 @@
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 # SISTEMA SM: rutas de la aplicación Pedidos
-from django.views.generic import TemplateView
 from django.urls import path
 from marca import pwa
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
-from . import whatsapp_views
+from . import ayuda_pin, whatsapp_views
 from .mostrador import caja_foodtruck, ticket_foodtruck
 from . import foodtruck_web, impresion_foodtruck
 app_name = 'pedidos'
@@ -104,6 +103,7 @@ urlpatterns = [
     path('dashboard/producto/<int:producto_id>/actualizar-puestos/', views.actualizar_producto_puestos, name='actualizar_producto_puestos'),
     path('dashboard/pedido/<int:pedido_id>/estado/<str:nuevo_estado>/', views.cambiar_estado_pedido, name='cambiar_estado_pedido'),
     path('dashboard/login/', views.login_dashboard, name='login_dashboard'),
+    path('dashboard/login/ayuda-pin/', ayuda_pin.solicitar, name='ayuda_pin'),
     path('dashboard/producto/nuevo/', xframe_options_sameorigin(views.agregar_producto), name='agregar_producto'),
     path('dashboard/producto/editar/<int:producto_id>/', xframe_options_sameorigin(views.editar_producto), name='editar_producto'),
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),

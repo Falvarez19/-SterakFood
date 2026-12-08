@@ -30,3 +30,27 @@
 
 /* Carta POS: consulta compacta, sin sustituir la ventana del Salón. */
 #sf-admin-flotante.sf-carta-preview .sf-admin-flotante__panel{width:min(640px,calc(100vw - 24px));height:min(690px,calc(100dvh - 24px))}
+
+/* Acceso al panel móvil. */
+.sf-gestion-acceso{min-height:100dvh;padding:16px}
+.sf-gestion-acceso .sf-access-window{width:min(100%,400px);margin:0;padding:0;border-radius:14px}
+.sf-gestion-acceso .sf-access-body{padding:16px}
+.sf-gestion-acceso .sf-access-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;letter-spacing:0;line-height:1.25}
+.sf-gestion-acceso .sf-access-brand img{flex:none}
+.sf-gestion-acceso .sf-access-body input:not([type=hidden]){font-size:16px;min-height:43px}
+.sf-gestion-acceso .gestion-instalacion{margin-top:16px;font-size:13px}
+.sf-gestion-acceso .gestion-instalacion__guia p{margin:8px 0 0}
+.sf-access-password{position:relative}
+.sf-access-body .sf-access-password input:not([type=hidden]){padding-inline-end:48px;min-height:44px}
+.sf-access-body .sf-access-password .sf-access-toggle{
+  position:absolute;inset:0 0 auto auto;width:44px;height:44px;margin:0;
+  border:0;border-radius:3px;background:transparent;color:var(--sui-muted,#adb8c3)
+}
+.sf-access-toggle:not([hidden]){display:grid;place-items:center}
+.sf-access-body .sf-access-password .sf-access-toggle:hover{background:#ffffff12;color:#fff}
+.sf-access-toggle .sui-icon{display:block;width:18px;height:18px}
+.sf-access-body .sf-access-soporte{
+  display:grid;place-items:center;min-height:44px;width:100%;margin:5px 0 0;padding:0;
+  color:var(--sui-text,#eef1f5);background:transparent;border:0;text-decoration:underline;text-underline-offset:3px
+}
+.sf-access-body .sf-access-soporte:hover{background:#ffffff12}

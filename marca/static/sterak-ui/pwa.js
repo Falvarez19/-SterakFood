@@ -2,9 +2,12 @@
   'use strict';
   const worker = document.currentScript.dataset.worker;
   const instalar = document.querySelector('[data-pwa-instalar]');
+  const guia = instalar?.closest('[data-pwa-guia]');
+  const instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (guia && instalada) guia.hidden = true;
   let propuesta;
   window.addEventListener('beforeinstallprompt', (evento) => {
-    if (!instalar) return;
+    if (!instalar || instalada) return;
     evento.preventDefault();
     propuesta = evento;
     instalar.hidden = false;
@@ -15,6 +18,10 @@
     propuesta = null;
     instalar.hidden = true;
     await actual.prompt();
+  });
+  window.addEventListener('appinstalled', () => {
+    propuesta = null;
+    if (guia) guia.hidden = true;
   });
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register(worker).then((registro) => {

@@ -28,12 +28,12 @@ from .comprobantes_digitales import (
 )
 from .contingencia import AVISO, AVISO_REMOTO, contexto_contingencia, copias_cuentas, copias_mesas
 from .models import (
-    ComprobanteDigitalAccion, CuentaCorriente, MovimientoCuentaCorriente, WhatsAppAjustes,
+    ComprobanteDigitalAccion, CuentaCorriente, WhatsAppAjustes,
 )
 from .whatsapp_forms import WhatsAppForm, NUMEROS
 
 DEFAULTS = {'region': 'AR', 'formato': 'texto', 'escudo': 'principal', 'frecuentes': [],
-            'contacto_carta': 'whatsapp',
+            'contacto_carta': 'whatsapp', 'telefono_negocio': '',
             'bienvenida': '', 'agradecimiento': '¡Gracias por tu visita!'}
 SALT = 'sterak.comprobante.accion'
 

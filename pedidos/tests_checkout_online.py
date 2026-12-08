@@ -110,6 +110,15 @@ class CheckoutOnlineTests(TestCase):
         self.assertRedirects(guardar('whatsapp'), configuracion, fetch_redirect_response=False)
         self.assertContains(self.client.get(carta, {'puesto': foodtruck.slug}), 'https://wa.me/5491123456788?text=')
 
+        opciones['telefono_negocio'] = '+54 9 11 2345 6790'
+        for modo, esperado in (('whatsapp', 'https://wa.me/5491123456790?text='), ('llamada', 'tel:+5491123456790')):
+            self.assertRedirects(guardar(modo), configuracion, fetch_redirect_response=False)
+            for puesto in (self.puesto, foodtruck):
+                self.assertContains(self.client.get(carta, {'puesto': puesto.slug}), esperado)
+        self.assertNotContains(admin.get(reverse('pedidos:whatsapp_destinatarios')), '5491123456790')
+        self.assertRedirects(guardar('desactivado'), configuracion, fetch_redirect_response=False)
+        self.assertNotContains(self.client.get(carta), 'sf-carta-contacto')
+
     def test_efectivo_whatsapp_recarga_y_aceptacion_manual_con_qr(self):
         datos, request = self.comprar(modalidad='mesa')
         pedido = Pedido.objects.get(pk=datos['pedido_id'])

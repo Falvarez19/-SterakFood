@@ -12,7 +12,8 @@
     const visible = pin.type === 'password';
     pin.type = visible ? 'text' : 'password';
     toggle.setAttribute('aria-pressed', String(visible));
-    toggle.textContent = visible ? 'Ocultar' : 'Mostrar';
+    toggle.querySelector('[data-sui-mostrar]').hidden = visible;
+    toggle.querySelector('[data-sui-ocultar]').hidden = !visible;
   });
   const reset = () => {
     clearTimeout(pending);
