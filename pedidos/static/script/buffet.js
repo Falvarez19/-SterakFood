@@ -9176,7 +9176,7 @@ window.addEventListener('message', function(event){
     const restaurar = obtener('sf-plano-restaurar');
     const restaurarTodas = obtener('sf-plano-restaurar-todas');
     const guardar = obtener('sf-plano-guardar');
-    const centrar = obtener('sf-plano-centrar');
+    const reorganizar = obtener('sf-plano-reorganizar');
     const estado = obtener('sf-plano-estado');
     const reintentar = obtener('sf-plano-reintentar');
     const csrf = document.querySelector('#sf-op-csrf [name="csrfmiddlewaretoken"]').value;
@@ -9203,7 +9203,7 @@ window.addEventListener('message', function(event){
 
     function habilitar(habilitada) {
       editable = habilitada;
-      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, rangos, aplicar, guardar, centrar]) {
+      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, rangos, aplicar, guardar, reorganizar]) {
         control.disabled = !habilitada;
       }
       ocultar.disabled = !habilitada || seleccion.length <= 1;
@@ -9491,13 +9491,26 @@ window.addEventListener('message', function(event){
       });
     }
 
-    centrar.addEventListener('click', () => {
-      if (!window.confirm('¿Reacomodar las posiciones?')) return;
-      seleccion.forEach((numero, indice) => {
-        Object.assign(posiciones[numero], ubicacion(indice));
-        pintarMesa(numero);
-      });
-      informar('Posiciones reacomodadas. Guardá para aplicar el cambio.');
+    reorganizar.addEventListener('click', () => {
+      if (!editable || !numeroVisible.reportValidity()) return;
+      try {
+        aplicarSeleccion();
+        seleccion.sort((a, b) => {
+          const mesaA = posiciones[a];
+          const mesaB = posiciones[b];
+          const grupoA = Number(Boolean(mesaA.etiqueta?.trim()));
+          const grupoB = Number(Boolean(mesaB.etiqueta?.trim()));
+          return grupoA - grupoB || mesaA.numero_visible - mesaB.numero_visible || a - b;
+        });
+        if (planoVisual()) {
+          seleccion.forEach((numero, indice) => Object.assign(posiciones[numero], ubicacion(indice)));
+        }
+        pintar();
+        informar('Mesas ordenadas por número o código. Guardá la distribución para aplicar el cambio.');
+      } catch (error) {
+        informar(error.message, true);
+        rangos.focus();
+      }
     });
 
     guardar.addEventListener('click', async () => {

@@ -155,6 +155,30 @@ try {
   await expect(numeradas.locator('button[data-mesa]:visible').first()).toHaveAttribute('data-mesa', '31');
   await expect(mesaFreddy).toBeVisible();
   await pagina.getByRole('link', { name: 'Editar mesas', exact: true }).click();
+  const reorganizar = pagina.getByRole('button', { name: 'Reorganizar mesas', exact: true });
+  await reorganizar.click();
+  await expect(tarjetas.first()).toHaveAttribute('data-sf-plano-num', '30');
+  await expect(tarjetas.nth(1)).toHaveAttribute('data-sf-plano-num', '31');
+  await expect(tarjetas.last()).toHaveText('Freddy');
+  await expect(tarjetas).toHaveCount(90);
+  await expect(estado).toContainText('Mesas ordenadas por número o código');
+
+  await pagina.locator('#sf-plano-mesa').selectOption('30');
+  await pagina.getByLabel('Número o código para abrir').fill('501');
+  const vista = pagina.getByLabel('Vista del Salón');
+  await vista.selectOption('plano');
+  await reorganizar.click();
+  await expect(tarjetas.first()).toHaveAttribute('data-sf-plano-num', '31');
+  await expect(tarjetas.first()).toHaveCSS('--sf-plano-x', '5%');
+  await expect(tarjetas.nth(1)).toHaveCSS('--sf-plano-x', '14%');
+  await vista.selectOption('cuadros');
+  await guardar.click();
+  await expect(estado).toContainText('Distribución guardada');
+  await pagina.reload();
+  await expect(tarjetas.first()).toHaveAttribute('data-sf-plano-num', '31');
+  await expect(treinta).toHaveText('Mesa 501');
+  await expect(tarjetas.last()).toHaveText('Freddy');
+
   await verOcultas.click();
   await pagina.getByRole('button', { name: 'Mostrar todas', exact: true }).click();
   await expect(rangos).toHaveValue('1-200');
@@ -163,7 +187,7 @@ try {
   await expect(estado).toContainText('Distribución guardada');
   await pagina.getByRole('link', { name: 'Ir a Salón' }).click();
   await expect(salon.locator('button[data-mesa]:visible')).toHaveCount(200);
-  console.log('OK: restaurar ocultas, mesas con nombre al pie y apertura por ID, código o nombre.');
+  console.log('OK: restaurar ocultas, reorganizar por código, plano, mesas con nombre y guardado.');
 } finally {
   await browser.close();
 }
