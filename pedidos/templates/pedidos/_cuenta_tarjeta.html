@@ -13,9 +13,9 @@
                                 <div class="cuenta-card__saldo">
                                     <small>Saldo</small>
                                     {% if cuenta.saldo_panel < 0 %}
-                                        <strong class="is-deuda">${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                        <strong class="is-deuda">${{ cuenta.saldo_abs|floatformat:"-2g" }}</strong>
                                     {% elif cuenta.saldo_panel > 0 %}
-                                        <strong class="is-favor">${{ cuenta.saldo_abs|floatformat:0 }}</strong>
+                                        <strong class="is-favor">${{ cuenta.saldo_abs|floatformat:"-2g" }}</strong>
                                     {% else %}
                                         <strong>$0</strong>
                                     {% endif %}
@@ -33,60 +33,70 @@
                                 </button>
                                 {% if cuenta.saldo_panel < 0 %}
                                 <form class="cuenta-saldar-form" method="post" data-cuenta-ajax="1"
-                                      data-confirm="¿Confirmás que recibiste el pago completo de ${{ cuenta.saldo_abs|floatformat:0 }} de {{ cuenta.nombre }}?"
+                                      data-confirm="¿Confirmás que recibiste el pago completo de ${{ cuenta.saldo_abs|floatformat:"-2g" }} de {{ cuenta.nombre }}?"
                                       action="{% url 'pedidos:saldar_cuenta_corriente' cuenta.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" title="Registrar pago total y dejar saldo en cero, conservando el historial">✓ Limpiar deuda · ${{ cuenta.saldo_abs|floatformat:0 }}</button>
+                                    <button type="submit">Registrar pago total · ${{ cuenta.saldo_abs|floatformat:"-2g" }}</button>
                                 </form>
                                 {% endif %}
                             </div>
                             <form class="cuenta-mov-form" data-cuenta-ajax="1" action="{% url 'pedidos:agregar_movimiento_cuenta' cuenta.id %}" method="post">
                             {% csrf_token %}
-                            <select name="tipo">
-                                <option value="consumo">Consumo / suma deuda</option>
-                                <option value="pago">Pago recibido</option>
-                                <option value="favor">Cargar dinero a favor</option>
-                                <option value="ajuste_debe">Ajuste: debe</option>
-                                <option value="ajuste_favor">Ajuste: a favor</option>
-                            </select>
-                            <input type="text" name="monto" placeholder="Monto" required>
-                            <input type="text" name="descripcion" placeholder="Detalle opcional">
-                            <button type="submit">Agregar</button>
+                            <label>
+                                Movimiento
+                                <select name="tipo">
+                                    <option value="consumo">Consumo</option>
+                                    <option value="pago">Pago recibido</option>
+                                    <option value="favor">Dinero a favor</option>
+                                    <option value="ajuste_debe">Ajuste: debe</option>
+                                    <option value="ajuste_favor">Ajuste: a favor</option>
+                                </select>
+                            </label>
+                            <label>Monto <input type="text" name="monto" inputmode="decimal" placeholder="0,00" required></label>
+                            <label class="cuenta-mov-form__detalle">Detalle <input type="text" name="descripcion" placeholder="Opcional"></label>
+                            <button type="submit">Registrar movimiento</button>
                         </form>
 
-                        <div class="cuenta-historial">
-                            <strong>Historial</strong>
+                        <section class="cuenta-historial" aria-label="Movimientos recientes">
+                            <strong>Movimientos recientes</strong>
+                            <ol class="cuenta-historial__lista">
                             {% for movimiento in cuenta.movimientos.all|slice:":6" %}
-                                <div class="cuenta-movimiento {% if movimiento.monto < 0 %}is-deuda{% else %}is-favor{% endif %}">
-                                    <div>
-                                        <span>{{ movimiento.fecha|date:"d/m H:i" }}</span>
-                                        <p>{{ movimiento.descripcion|default:movimiento.get_tipo_display }}</p>
+                                <li class="cuenta-movimiento">
+                                    <div class="cuenta-movimiento__detalle">
+                                        <div class="cuenta-movimiento__meta">
+                                            <b>{{ movimiento.get_tipo_display }}</b>
+                                            <time datetime="{{ movimiento.fecha|date:'c' }}">{{ movimiento.fecha|date:"d/m/Y · H:i" }}</time>
+                                        </div>
+                                        {% if movimiento.descripcion %}<p>{{ movimiento.descripcion }}</p>{% endif %}
                                     </div>
-                                    <div class="cuenta-movimiento__monto">
+                                    <strong class="cuenta-movimiento__monto {% if movimiento.monto < 0 %}is-deuda{% else %}is-favor{% endif %}">
                                         {% if movimiento.monto < 0 %}
-                                            -${{ movimiento.monto|floatformat:0|slice:"1:" }}
+                                            −${{ movimiento.monto|floatformat:"-2g"|slice:"1:" }}
                                         {% else %}
-                                            +${{ movimiento.monto|floatformat:0 }}
+                                            +${{ movimiento.monto|floatformat:"-2g" }}
                                         {% endif %}
+                                    </strong>
+                                    <div class="cuenta-movimiento__acciones">
+                                        {% if movimiento.tipo == 'pago' or movimiento.tipo == 'favor' %}
+                                            <button type="button" class="sui-button" data-sui-whatsapp="pago" data-ref="{{ cuenta.pk }}" data-movimiento="{{ movimiento.pk }}">Comprobante del pago</button>
+                                        {% endif %}
+                                        {% if movimiento.comprobante_pos %}
+                                            <button type="button" class="cuenta-ticket-reimprimir"
+                                                title="Reimprimir comprobante de este consumo"
+                                                aria-label="Reimprimir comprobante de este consumo"
+                                                data-cuenta-imprimir-url="{% url 'pedidos:imprimir_comprobante_cuenta' movimiento.comprobante_pos.id %}">🖨</button>
+                                        {% endif %}
+                                        <form data-cuenta-ajax="1" data-confirm="¿Eliminar este movimiento?" action="{% url 'pedidos:eliminar_movimiento_cuenta' movimiento.id %}" method="post" onsubmit="return confirm('¿Eliminar este movimiento?');">
+                                            {% csrf_token %}
+                                            <button type="submit" aria-label="Eliminar movimiento" title="Eliminar movimiento">×</button>
+                                        </form>
                                     </div>
-                                    {% if movimiento.tipo == 'pago' or movimiento.tipo == 'favor' %}
-                                        <button type="button" class="sui-button" data-sui-whatsapp="pago" data-ref="{{ cuenta.pk }}" data-movimiento="{{ movimiento.pk }}">Comprobante del pago</button>
-                                    {% endif %}
-                                    {% if movimiento.comprobante_pos %}
-                                        <button type="button" class="cuenta-ticket-reimprimir"
-                                            title="Reimprimir comprobante de este consumo"
-                                            aria-label="Reimprimir comprobante de este consumo"
-                                            data-cuenta-imprimir-url="{% url 'pedidos:imprimir_comprobante_cuenta' movimiento.comprobante_pos.id %}">🖨</button>
-                                    {% endif %}
-                                    <form data-cuenta-ajax="1" data-confirm="¿Eliminar este movimiento?" action="{% url 'pedidos:eliminar_movimiento_cuenta' movimiento.id %}" method="post" onsubmit="return confirm('¿Eliminar este movimiento?');">
-                                        {% csrf_token %}
-                                        <button type="submit" title="Eliminar movimiento">×</button>
-                                    </form>
-                                </div>
+                                </li>
                             {% empty %}
-                                <p class="cuenta-historial__vacio">Todavía no hay movimientos.</p>
+                                <li class="cuenta-historial__vacio">Todavía no hay movimientos.</li>
                             {% endfor %}
-                        </div>
+                            </ol>
+                        </section>
 
                             <form class="cuenta-eliminar-form" data-cuenta-ajax="1" data-confirm="¿Eliminar la cuenta completa de {{ cuenta.nombre }}?" action="{% url 'pedidos:eliminar_cuenta_corriente' cuenta.id %}" method="post" onsubmit="return confirm(this.dataset.confirm);">
                                 {% csrf_token %}

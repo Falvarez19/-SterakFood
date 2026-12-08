@@ -76,6 +76,19 @@ try {
     const page=await sesion(c,'cuentas');
     const card=page.locator('#cuenta-'+perfil.account);
     await card.locator('summary').click();
+    const movimiento = card.locator('.cuenta-movimiento').filter({has:page.getByRole('button',{name:'Comprobante del pago'})}).first();
+    for (const width of [320,390,1366]) {
+      await page.setViewportSize({width,height:900});
+      await expect(movimiento.getByRole('button',{name:'Comprobante del pago'})).toBeVisible();
+      const medidas = await movimiento.evaluate(fila=>{
+        const boton = fila.querySelector('[data-sui-whatsapp="pago"]').getBoundingClientRect();
+        const historial = fila.closest('.cuenta-historial');
+        const borde = fila.getBoundingClientRect();
+        return {ancho:document.documentElement.scrollWidth,desborda:historial.scrollWidth>historial.clientWidth,
+          fuera:boton.left<borde.left || boton.right>borde.right};
+      });
+      if (medidas.ancho>width || medidas.desborda || medidas.fuera) throw Error('El historial de Cuentas desborda en '+width+' px.');
+    }
     await card.getByRole('button',{name:'Enviar por WhatsApp'}).click();
     const dialog=page.getByRole('dialog');
     await expect(dialog.locator('[data-sui-wa-texto]')).toContainText('9.500');

@@ -3601,7 +3601,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function moneda(valor) {
             var numero = Number(valor);
-            return '$' + (Number.isFinite(numero) ? numero.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2}) : '0');
+            return '$' + (Number.isFinite(numero) ? numero.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2,useGrouping:'always'}) : '0');
         }
 
         function actualizarDatos(data, form, eraNueva) {
