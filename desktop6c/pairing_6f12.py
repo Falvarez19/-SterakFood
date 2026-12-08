@@ -250,7 +250,7 @@ def vincular(request):
             return redirect('desktop6c:pair')
         except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
             error = str(exc)[:240]
-        except Exception as exc:
+        except Exception:
             # No revelar credenciales, contenido de respuestas ni detalles internos.
             error = 'No se pudo completar la vinculación. Revisá la conexión y el estado del equipo.'
     return render(request, 'desktop6c/vincular_codigo_6f12.html', {'error': error})

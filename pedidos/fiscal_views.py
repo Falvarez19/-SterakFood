@@ -5,7 +5,7 @@ Sin certificado/habilitación el endpoint NO emite; sin autorización no imprime
 """
 import json
 import os
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from django.db import transaction
 from django.http import JsonResponse
@@ -134,7 +134,7 @@ def emitir_manual(request):
         if factura.estado == 'autorizada': return JsonResponse(_serialize(factura))
         return JsonResponse({'status':'error','estado':factura.estado,
             'factura_id':factura.pk,'mensaje':factura.observaciones[:350]},status=409)
-    except (BorradorFiscal.DoesNotExist,ValueError,TypeError,KeyError,json.JSONDecodeError) as exc:
+    except (BorradorFiscal.DoesNotExist,ValueError,TypeError,KeyError,json.JSONDecodeError):
         return JsonResponse({'status':'error','mensaje':'Borrador o solicitud fiscal inválida.'},status=400)
     except ArcaError as exc:
         return JsonResponse({'status':'error','mensaje':str(exc)},status=409)

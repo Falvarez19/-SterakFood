@@ -5,7 +5,6 @@ El cliente real de cobro y las operaciones offline NO se activan en R3.
 """
 from __future__ import annotations
 
-from decimal import Decimal
 
 import requests
 from django.conf import settings

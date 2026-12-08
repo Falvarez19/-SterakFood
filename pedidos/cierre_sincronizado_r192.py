@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 import requests
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import transaction
 from django.db.models import F, Q
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache

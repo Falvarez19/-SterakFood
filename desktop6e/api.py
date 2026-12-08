@@ -10,7 +10,7 @@ from django.views.decorators.http import require_http_methods
 from desktop6c.api import _authenticate, _denied
 from desktop6c.models import WebInstallation
 from .models import Desktop6eInbox
-from .protocol import VERSION, canonical, validar
+from .protocol import VERSION, validar
 
 
 def _respuesta(data, status=200):

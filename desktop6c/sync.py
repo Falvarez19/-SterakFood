@@ -2,9 +2,7 @@
 from __future__ import annotations
 import hashlib
 import io
-import re
 from decimal import Decimal, InvalidOperation
-from urllib.parse import quote
 
 import requests
 from PIL import Image, UnidentifiedImageError

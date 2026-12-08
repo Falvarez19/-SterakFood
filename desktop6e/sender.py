@@ -1,9 +1,6 @@
 """Desktop: envíos idempotentes. Nunca muta negocios en Render."""
-import json
 import requests
-from uuid import UUID
 from django.conf import settings
-from django.db import transaction
 from django.utils import timezone
 from desktop6c.models import DesktopLink
 from desktop6c.security import clean_server_url, decrypt_token

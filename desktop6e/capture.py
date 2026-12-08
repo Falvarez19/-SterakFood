@@ -1,7 +1,6 @@
 """Captura por cambios reales de SQLite: no toca la caja ni emitie facturas."""
 from decimal import Decimal
 from django.conf import settings
-from django.db import transaction
 from .models import Desktop6eOutbox
 from .protocol import TIPOS, sha
 

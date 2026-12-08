@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.utils import timezone as reloj
 
-from .models import CheckoutPedido, Pedido, Producto
+from .models import CheckoutPedido, Pedido
 from .para_llevar import _validar_opciones, OPCIONES
 
 MAX_TOTAL = Decimal('99999999.99')

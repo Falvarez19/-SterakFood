@@ -1,6 +1,5 @@
 """API de SOLO LECTURA: web -> Desktop. Requiere token por instalación."""
 import hashlib
-import json
 import mimetypes
 from django.conf import settings
 from django.core.cache import cache

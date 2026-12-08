@@ -62,10 +62,10 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn('.menu-admin-categorias{position:relative;z-index:0;isolation:isolate', css)
         self.assertIn('height:auto!important;min-height:34px!important;max-height:none!important', css)
         self.assertIn('id="sf-plano-reintentar"', op)
-        self.assertIn('guardar.disabled=!habilitada;', js)
-        self.assertIn('if(!puedeEditar||guardar.disabled)return;', js)
-        self.assertIn("if(d.sincronizacion==='offline'){", js)
-        self.assertIn("reintentar.addEventListener('click',cargarDistribucion);", js)
+        self.assertIn('if (!editable || !numeroVisible.reportValidity()) return;', js)
+        self.assertIn("escritorio = resultado.sincronizacion === 'offline';", js)
+        self.assertIn('reintentar.hidden = false;', js)
+        self.assertIn("reintentar.addEventListener('click', cargar);", js)
 
     def test_indicador_enlace_compacto(self):
         base = (ROOT / 'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
@@ -98,7 +98,7 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn('.sf-brand--5f .sf-brand__preview-column{position:static}', css)
         self.assertIn('.sf-brand--5f .sf-brand__footer{position:static', css)
         self.assertIn('var seleccionada = ocupada && modalEstaAbierto()', js)
-        self.assertIn(':not(.mesa-ocupada):not(.is-ocupada){background:var(--card-bg)', css)
+        self.assertIn(':not(:is(.mesa-ocupada,.is-ocupada)){background:var(--sf-mesa-libre-bg,var(--card-bg))', css)
         self.assertIn('#eab308', css)
         self.assertIn('#10b981', css)
 

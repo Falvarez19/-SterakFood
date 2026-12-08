@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .context_processors import datos_marca, DEFAULTS
 from .models import MarcaNegocio
-from .pwa import icono as icono_pwa, manifest as manifest_pwa, nombre_gestion
+from .pwa import manifest as manifest_pwa, nombre_gestion
 from .sterak_ui import COLORES, apariencia_desde_formulario, campos_formulario
 
 HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
@@ -265,7 +265,6 @@ def cerrar_propietario(request):
 @require_http_methods(['GET', 'POST'])
 def arca_propietario(request):
     """Administracion fiscal. No admite el PIN del cajero como autorizacion."""
-    import os
     from django.contrib import messages as mensajes
     from pedidos.models import ConfiguracionFiscal
 
