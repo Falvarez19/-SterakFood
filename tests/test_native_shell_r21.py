@@ -11,9 +11,10 @@ from desktop6c.native_shell_r21 import commands, profile_dir, ready, stop_childr
 
 
 class NativeShellTests(TestCase):
-    def test_cinco_servicios_y_solo_loopback(self):
+    def test_servicios_y_solo_loopback(self):
         cmds = dict(commands('python.exe'))
-        self.assertEqual(set(cmds), {'servidor','catalogo','impresoras','outbox','mesas'})
+        self.assertEqual(set(cmds), {'servidor','catalogo','impresoras','outbox','mesas','pedidos de mostradores'})
+        self.assertIn('desktop_foodtruck_web_loop', cmds['pedidos de mostradores'])
         self.assertIn('--listen=127.0.0.1:8765', cmds['servidor'])
         self.assertNotIn('runserver', cmds['servidor'])
         self.assertEqual(cmds['mesas'][-1], 'desktop_mesas_sync_loop')

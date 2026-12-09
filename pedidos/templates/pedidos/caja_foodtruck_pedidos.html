@@ -1,0 +1,142 @@
+{% load l10n %}
+{% with estado=conexion_foodtruck %}
+<div class="caja-foodtruck__conexion" aria-label="Estado de sincronización">
+  <span data-estado="{% if estado.enlace_ok %}ok{% elif estado.vinculada %}offline{% else %}pendiente{% endif %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path d="M10 13a4 4 0 0 0 6 1l4-4a4 4 0 0 0-6-6l-2 2m2 5a4 4 0 0 0-6-1l-4 4a4 4 0 0 0 6 6l2-2"/>
+    </svg>
+    {% if foodtruck_offline %}
+      {% if estado.enlace_ok %}Web conectada{% elif estado.enlace_rechazado %}La web rechazó el vínculo{% elif estado.vinculada %}Sin conexión con la web{% else %}Caja sin vincular{% endif %}
+    {% else %}
+      {% if estado.enlace_ok %}Base central conectada{% else %}Base local{% endif %}
+    {% endif %}
+  </span>
+  {% if foodtruck_offline %}
+    <span data-estado="{{ estado.catalogo_ok|yesno:'ok,pendiente' }}"{% if estado.catalogo_fecha %} title="Actualizado {{ estado.catalogo_fecha|date:'d/m H:i' }}"{% endif %}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>
+      </svg>
+      {% if estado.catalogo_ok %}Catálogo al día · {{ estado.productos }} disponibles{% elif estado.catalogo_fecha %}Catálogo guardado · {{ estado.productos }} disponibles{% else %}Catálogo pendiente{% endif %}
+    </span>
+    {% if estado.pendientes %}
+      <span data-estado="{{ estado.envio_demorado|yesno:'offline,pendiente' }}">
+        {{ estado.pendientes }} venta{{ estado.pendientes|pluralize }} por sincronizar
+      </span>
+    {% elif estado.enlace_ok %}
+      <span data-estado="ok">Ventas sin pendientes</span>
+    {% endif %}
+    {% if estado.ultimo_envio %}<span data-estado="ok">Último envío {{ estado.ultimo_envio.acknowledged_at|date:'d/m H:i' }}</span>{% endif %}
+    {% if estado.ventas_revision %}
+      <span data-estado="offline" title="{{ estado.revision_reciente.error }}">{{ estado.ventas_revision }} para revisar · Pedido {{ estado.revision_reciente.payload.numero_local }}</span>
+    {% endif %}
+  {% endif %}
+</div>
+{% endwith %}
+{% if canal != 'ventas' %}
+<dl class="caja-foodtruck__resumen" aria-label="Resumen de pedidos">
+  <div><dt>En curso</dt><dd>{{ resumen.en_curso }}</dd></div>
+  <div><dt>Listos para entregar</dt><dd>{{ resumen.listos }}</dd></div>
+  <div><dt>Online activos</dt><dd>{{ resumen.online }}</dd></div>
+</dl>
+{% endif %}
+<section class="caja-foodtruck__tablero" aria-labelledby="caja-foodtruck-titulo-pedidos"
+         data-ultimo-local="{{ resumen.ultimo_local|default:0|unlocalize }}" data-ultimo-web="{{ ultimo_web|unlocalize }}">
+  <header class="caja-foodtruck__barra">
+    <h2 id="caja-foodtruck-titulo-pedidos">{% if canal == 'ventas' %}Ventas{% else %}Pedidos{% endif %}</h2>
+    <nav class="caja-foodtruck__filtros" aria-label="Canal de pedidos">
+      <a href="?canal=todos" data-canal="todos"{% if canal == 'todos' %} aria-current="true"{% endif %}>Todos</a>
+      <a href="?canal=online" data-canal="online"{% if canal == 'online' %} aria-current="true"{% endif %}>Online</a>
+      <a href="?canal=directa" data-canal="directa"{% if canal == 'directa' %} aria-current="true"{% endif %}>Venta directa</a>
+      <a href="?canal=ventas" data-canal="ventas"{% if canal == 'ventas' %} aria-current="true"{% endif %}>Ventas</a>
+    </nav>
+  </header>
+  {% if canal == 'ventas' %}
+    {% include 'pedidos/caja_foodtruck_ventas.html' %}
+  {% else %}
+  <div class="caja-foodtruck__pedidos">
+  {% for pedido in pedidos_web %}
+    <article class="caja-foodtruck__pedido" data-estado="{{ pedido.estado }}">
+      <header>
+        <h3>Pedido {{ pedido.numero|default:pedido.id }}</h3>
+        <span class="caja-foodtruck__canal">Online{% if pedido.turno_anterior %} · Turno anterior{% endif %}</span>
+      </header>
+      <p class="caja-foodtruck__detalle"><span>{{ pedido.estado_texto }}</span><time>{{ pedido.hora }}</time></p>
+      {% if pedido.cliente %}<p>{{ pedido.cliente }}</p>{% endif %}
+      <ul>
+        {% for item in pedido.items %}
+          <li>{{ item.cantidad }} × {{ item.nombre }}</li>
+        {% endfor %}
+      </ul>
+      <footer>
+        <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
+        {% if not pedido.impreso and pedido.estado != 'pendiente_confirmacion' %}
+          <button type="button" data-pedido-accion="{% url 'pedidos:mostrador_accion_local' slug_caja pedido.id 'imprimir' %}"{% if not web_conectada %} disabled{% endif %}>Imprimir ticket</button>
+        {% endif %}
+        {% if pedido.estado == 'pendiente_confirmacion' %}
+          <button type="button" data-pedido-accion="{% url 'pedidos:mostrador_accion_local' slug_caja pedido.id 'preparacion' %}"{% if not web_conectada %} disabled{% endif %}>Aceptar pedido</button>
+          <button type="button" data-pedido-accion="{% url 'pedidos:mostrador_accion_local' slug_caja pedido.id 'rechazado' %}" data-rechazar="1"{% if not web_conectada %} disabled{% endif %}>Rechazar pedido</button>
+        {% elif pedido.siguiente %}
+          <button type="button" data-pedido-accion="{% url 'pedidos:mostrador_accion_local' slug_caja pedido.id pedido.siguiente %}"{% if not web_conectada %} disabled{% endif %}>
+            {% if pedido.siguiente == 'preparacion' %}Preparar{% elif pedido.siguiente == 'listo' %}Marcar listo{% else %}Entregar{% endif %}
+          </button>
+        {% endif %}
+      </footer>
+    </article>
+  {% endfor %}
+  {% for pedido in pedidos %}
+    <article class="caja-foodtruck__pedido" data-estado="{{ pedido.estado }}">
+      <header>
+        <h3>Pedido {% if foodtruck_offline %}local {% endif %}{% if pedido.numero_mostrador %}{{ pedido.numero_mostrador }}{% else %}#{{ pedido.pk }}{% endif %}</h3>
+        <span class="caja-foodtruck__canal">{% if pedido.para_llevar %}Venta directa{% else %}Online{% endif %}{% if pedido.numero_mostrador and pedido.serie_mostrador != pedido.punto_venta.serie_pedidos %} · Turno anterior{% endif %}</span>
+      </header>
+      <p class="caja-foodtruck__detalle"><span>{% if pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}Esperando pago{% else %}{{ pedido.get_estado_display|capfirst }}{% endif %}</span><time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:"H:i" }}</time></p>
+      <ul>
+        {% for item in pedido.items.all %}
+          <li>{{ item.cantidad }} × {{ item.producto.nombre }}</li>
+        {% endfor %}
+      </ul>
+      <footer>
+        <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
+        {% if pedido.estado == 'pendiente_confirmacion' %}
+          <a class="caja-foodtruck__ticket" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}"
+             onclick="cambiarEstadoAjax(event, this)">Aceptar pedido</a>
+          <a class="caja-foodtruck__ticket" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'rechazado' %}"
+             data-rechazar="1" onclick="cambiarEstadoAjax(event, this, true)">Rechazar pedido</a>
+        {% elif pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
+          {% if verificacion_mp %}{% include 'pedidos/confirmar_pago_mp.html' with origen_pago='foodtruck' %}{% endif %}
+          {% if not foodtruck_offline and not pedido.archivado_ventas and not pedido.mercado_pago_id %}
+            <a class="caja-foodtruck__ticket" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'cancelado' %}"
+               onclick="cambiarEstadoAjax(event, this, true)">Cancelar pedido</a>
+          {% endif %}
+        {% elif pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
+        {% if pedido.estado != 'cancelado' %}
+          <form method="post" action="{% url 'pedidos:imprimir_mostrador' slug_caja pedido.pk %}"{% if not foodtruck_offline %} target="_blank" rel="noopener"{% endif %}>
+            {% csrf_token %}
+            <button class="caja-foodtruck__ticket" type="submit">Imprimir ticket</button>
+          </form>
+          {% if puesto_foodtruck %}<a class="caja-foodtruck__ticket" href="{% url 'pedidos:ticket_foodtruck' pedido.pk %}">Ver ticket</a>{% endif %}
+        {% endif %}
+        {% if not pedido.para_llevar or pedido.estado == 'listo' %}
+          {% if pedido.estado == 'pendiente' %}
+            <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}">Preparar</button>
+          {% elif pedido.estado == 'preparacion' %}
+            <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'listo' %}">Marcar listo</button>
+          {% elif pedido.estado == 'listo' %}
+            <button type="button" data-pedido-accion="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'entregado' %}">Entregar</button>
+          {% endif %}
+        {% endif %}
+        {% endif %}
+      </footer>
+    </article>
+  {% empty %}
+    {% if not pedidos_web %}<div class="caja-foodtruck__vacio">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      <h3>{% if canal == 'online' %}Sin pedidos online{% elif canal == 'directa' %}Sin ventas directas{% else %}Todavía no hay pedidos{% endif %}</h3>
+      {% if canal == 'todos' %}<p>Los nuevos pedidos de este mostrador aparecerán acá.</p>{% endif %}
+    </div>{% endif %}
+  {% endfor %}
+  </div>
+  {% endif %}
+</section>

@@ -71,6 +71,8 @@ class Command(BaseCommand):
             resolve=None
             if o['prefer_local'] or o['prefer_remote']:
                 key=o['prefer_local'] or o['prefer_remote'];k,sep,lid=key.partition(':')
+                    if k in ('plano', 'mozo') and getattr(settings, 'DESKTOP_INSTALL_NAME', ''):
+                        raise CommandError('El plano y el personal se descargan desde la web.')
                 if not sep or k not in D.KINDS or not lid.isdecimal() or not Binding.objects.filter(kind=k,local_id=int(lid),remote_id__isnull=False,pending__isnull=True).exists():raise CommandError('Registro no conciliable o con operación pendiente.')
                 resolve=(key,'push' if o['prefer_local'] else 'pull')
             ok=run_sync_r25(resolve)

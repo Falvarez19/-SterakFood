@@ -1,0 +1,48 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}Contacto y comprobantes digitales · {{ restaurant_name }}{% endblock %}
+{% block content %}
+<section class="sui-shell sui-stack">
+  <header class="sui-header">
+    <h1 class="sui-heading">Contacto y comprobantes digitales</h1>
+    <a class="sui-button" href="{% url 'marca:configurar' %}">Volver a Mi negocio</a>
+  </header>
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  <form method="post" class="sui-stack">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <section class="sui-stack sui-card">
+      <h2 class="sui-heading">Contacto de la carta</h2>
+      <div class="sui-grid">
+        {% include 'pedidos/_campo_whatsapp.html' with campo=form.telefono_negocio only %}
+        {% include 'pedidos/_campo_whatsapp.html' with campo=form.contacto_carta only %}
+      </div>
+      <div><button class="sui-button sui-button--primary" type="submit">Guardar</button></div>
+    </section>
+    <details class="sui-card" {% if form.errors %}open{% endif %}>
+      <summary>Destinatarios y opciones de comprobantes</summary>
+      <p class="sui-muted">Los tickets se envían desde la cuenta de WhatsApp abierta en el dispositivo. Vinculá la cuenta de WhatsApp Business del local a la computadora de caja.</p>
+      <div class="sui-grid">
+        {% for campo in form %}
+          {% if campo.name != 'contacto_carta' and campo.name != 'telefono_negocio' %}
+            {% include 'pedidos/_campo_whatsapp.html' with campo=campo only %}
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div><button class="sui-button sui-button--primary" type="submit">Guardar</button></div>
+    </details>
+  </form>
+  <section class="sui-card">
+    <h2>Actividad reciente</h2>
+    <div class="sui-table-scroll" tabindex="0">
+      <table class="sui-table">
+        <thead><tr><th>Fecha</th><th>Operador</th><th>Origen</th><th>Formato</th><th>Acción</th></tr></thead>
+        <tbody>
+          {% for evento in historial %}
+            <tr><td>{{ evento.creado|date:"d/m H:i" }}</td><td>{{ evento.actor }}</td><td>{{ evento.origen }} {{ evento.referencia }}</td><td>{{ evento.formato|upper }}</td><td>{{ evento.etiqueta_estado }}</td></tr>
+          {% empty %}<tr><td colspan="5">Todavía no hay comprobantes generados.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>
+{% endblock %}

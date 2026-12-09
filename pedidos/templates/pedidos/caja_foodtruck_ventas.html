@@ -1,0 +1,27 @@
+<div class="caja-foodtruck__ventas">
+  <form method="get">
+    <input type="hidden" name="canal" value="ventas">
+    <label for="foodtruck-fecha-ventas">Fecha</label>
+    <input id="foodtruck-fecha-ventas" type="date" name="fecha" value="{{ fecha_ventas }}" required>
+    <button type="submit">Ver ventas</button>
+  </form>
+  <dl class="caja-foodtruck__resumen">
+    <div><dt>Total cobrado</dt><dd>$&nbsp;{{ total_ventas|floatformat:"2g" }}</dd></div>
+    <div><dt>Ventas cobradas</dt><dd>{{ cantidad_ventas }}</dd></div>
+  </dl>
+  {% if ventas %}
+  <div class="caja-foodtruck__ventas-lista">
+    <table aria-label="Ventas cobradas del Foodtruck">
+      <thead><tr><th>Pedido</th><th>Hora</th><th>Origen</th><th>Pago</th><th>Importe</th></tr></thead>
+      <tbody>
+        {% for venta in ventas %}
+          <tr><th scope="row">{{ venta.numero|default:'—' }}</th><td>{{ venta.fecha|date:"H:i" }}</td><td>{{ venta.canal }}</td><td>{{ venta.medio }}</td><td>$&nbsp;{{ venta.total|floatformat:"2g" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if cantidad_ventas > 100 %}<p>Se muestran las últimas 100 ventas de la fecha elegida.</p>{% endif %}
+  {% else %}
+    <p>Sin ventas cobradas para esta fecha.</p>
+  {% endif %}
+</div>

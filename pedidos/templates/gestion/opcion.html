@@ -1,0 +1,10 @@
+<li>
+  <a class="gestion-opcion" href="{% url destino %}{{ consulta|default:'' }}">
+    <span class="gestion-icono">{% include 'sterak_ui/icono.html' %}</span>
+    <span class="gestion-opcion__texto">
+      <strong>{{ nombre }}</strong>
+      {% if detalle %}<small>{{ detalle }}</small>{% endif %}
+    </span>
+    {% include 'sterak_ui/icono.html' with icono='chevron-right' %}
+  </a>
+</li>

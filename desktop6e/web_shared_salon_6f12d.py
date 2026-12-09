@@ -215,6 +215,11 @@ def confirmar_cobro(registro, mesa, solicitados):
         raise ValueError('No se pudo conciliar el cobro compartido')
     cuenta['items'] = lineas
     cuenta['total'] = float(total)
+    if lineas:
+        cuenta['pos_cobro_parcial'] = True
+    else:
+        for campo in ('pos_id', 'pos_cobro_parcial', 'pos_legada'):
+            cuenta.pop(campo, None)
     if not lineas:
         cuenta['mozo_id'] = None
         cuenta['mozo_nombre'] = ''

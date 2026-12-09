@@ -1,11 +1,11 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
-{% block title %}Ensayo Factura C | SterakFood{% endblock %}
+{% block title %}Ensayo Factura C | {{ restaurant_name }}{% endblock %}
 {% block content %}
 <main class="sf-arca sf5h-resultado">
   <header class="sf-arca__header">
     <div>
-      <span class="sf-arca__eyebrow">STERAKFOOD · SOLO PROPIETARIO</span>
+      <span class="sf-arca__eyebrow">{{ restaurant_name }} · SOLO PROPIETARIO</span>
       <h1>Ensayo Factura C · HOMOLOGACIÓN</h1>
       <p>Entorno de pruebas. No representa una factura fiscal válida ni activa el POS.</p>
     </div>

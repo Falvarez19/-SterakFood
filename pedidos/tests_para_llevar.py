@@ -102,11 +102,13 @@ class ParaLlevarTests(TestCase):
         self.assertContains(response,'CELÍACO — pedido completo')
         self.assertContains(response,'CELÍACO — solo este plato')
 
-    def test_venta_separada_en_cierre(self):
+    def test_venta_para_llevar_en_caja_buffet(self):
         self.post(self.url, self.pedido_data(pago='efectivo'))
         cierre = self.client.get(reverse('pedidos:api_resumen_ventas')).json()
         self.assertEqual(cierre['gran_total'],22500.0)
-        self.assertEqual(next(x['nombre'] for x in cierre['mostradores'] if x['cantidad_pedidos'] == 1), 'Para llevar')
+        caja = next(x for x in cierre['mostradores'] if x['nombre'] == 'Caja principal')
+        self.assertEqual(caja['cantidad_pedidos'], 1)
+        self.assertEqual(caja['efectivo'], 22500.0)
 
 class ParaLlevarMenuCompartidoTests(TestCase):
     """Producto, variantes, adicionales, precios e impresión son los del menú público."""

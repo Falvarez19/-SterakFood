@@ -31,13 +31,14 @@ class RefactorContrato(unittest.TestCase):
                        'sf-marca-form', 'dashboard_navegacion.js'):
             self.assertTrue(marker in self.script or marker in self.salon)
         self.assertIn('..</b> imprimir ticket', self.salon)
-        self.assertIn('//</b> cobrar', self.salon)
+        self.assertIn('//</b> anular cuenta', self.salon)
         self.assertIn('* / **', self.salon)
         self.assertIn('F2', self.salon)
 
     def test_cobro_confirmado_no_escribe_mesa_vacia(self):
         self.assertIn('function liberarMesaCobradaSinReescribir()', self.script)
-        self.assertRegex(self.script, r"(?s)if \(root\.getAttribute\('data-sf12e-desktop'\) === '1'\).*?liberarMesaCobradaSinReescribir\(\)")
+        cobrar = self.script.split('function cobrarMesa(modoFiscal)', 1)[1].split('function cobrarMesaFiscal()', 1)[0]
+        self.assertRegex(cobrar, r"(?s)if \(cobroCentralDesktop\) \{.*?liberarMesaCobradaSinReescribir\(\);\s+return;")
         func = self.script.split('function liberarMesaCobradaSinReescribir()', 1)[1].split('function liberarMesaActual()', 1)[0]
         self.assertNotIn('enviarRespaldo()', func)
         self.assertNotIn('programarRespaldo()', func)

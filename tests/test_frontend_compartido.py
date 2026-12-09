@@ -40,19 +40,14 @@ class FrontendCompartido(unittest.TestCase):
         self.assertNotIn(marker, (js / 'sterakfood.js').read_text(encoding='utf-8'))
         self.assertEqual((js / 'modal_impresoras.js').read_text(encoding='utf-8').count(marker), 1)
 
-    def test_cierre_turno_usa_post_compartido(self):
-        panel = (ROOT / 'pedidos/templates/pedidos/panel.html').read_text(encoding='utf-8')
-        js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
-        cierre = js.split('async function confirmarCierreYLimpiar(boton) {', 1)[1].split('// ==========', 1)[0]
-        self.assertIn('onclick="confirmarCierreYLimpiar(this)"', panel)
-        self.assertIn("data-reset-url=\"{% url 'pedidos:reiniciar_historial_ventas' %}\"", panel)
-        self.assertIn('if (!confirmado) return;', cierre)
-        self.assertIn('window.smSolicitarReinicioHistorial(boton.dataset.resetUrl)', cierre)
-        self.assertNotIn('window.location.href', cierre)
-        helper = js.split('window.smSolicitarReinicioHistorial=async function(url){', 1)[1].split('window.smReiniciarHistorialVentas=', 1)[0]
-        self.assertIn("method:'POST'", helper)
-        self.assertIn("'X-CSRFToken':token", helper)
-        self.assertIn("confirmacion:'REINICIAR'", helper)
+    def test_cierre_por_mostrador_usa_post_confirmado(self):
+        caja = (ROOT / 'pedidos/templates/pedidos/cajas_mostradores.html').read_text(encoding='utf-8')
+        cierre = (ROOT / 'pedidos/templates/gestion/limpiar_historial.html').read_text(encoding='utf-8')
+        self.assertIn("url 'gestion:limpiar_historial' caja.slug", caja)
+        self.assertIn('<form method="post"', cierre)
+        self.assertIn('{% csrf_token %}', cierre)
+        self.assertIn('name="operacion" value="{{ operacion }}"', cierre)
+        self.assertIn('name="confirmacion" value="archivar">¿Seguro?', cierre)
 
     def test_editores_y_plano_sin_superposiciones(self):
         css = (ROOT / 'pedidos/static/css/editores.css').read_text(encoding='utf-8')
@@ -62,10 +57,10 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn('.menu-admin-categorias{position:relative;z-index:0;isolation:isolate', css)
         self.assertIn('height:auto!important;min-height:34px!important;max-height:none!important', css)
         self.assertIn('id="sf-plano-reintentar"', op)
-        self.assertIn('guardar.disabled=!habilitada;', js)
-        self.assertIn('if(!puedeEditar||guardar.disabled)return;', js)
-        self.assertIn("if(d.sincronizacion==='offline'){", js)
-        self.assertIn("reintentar.addEventListener('click',cargarDistribucion);", js)
+        self.assertIn('control.disabled = !habilitada;', js)
+        self.assertIn('if (!editable || !numeroVisible.reportValidity()) return;', js)
+        self.assertIn("escritorio = resultado.sincronizacion === 'offline';", js)
+        self.assertIn("reintentar.addEventListener('click', cargar);", js)
 
     def test_indicador_enlace_compacto(self):
         base = (ROOT / 'pedidos/templates/pedidos/base.html').read_text(encoding='utf-8')
@@ -98,7 +93,7 @@ class FrontendCompartido(unittest.TestCase):
         self.assertIn('.sf-brand--5f .sf-brand__preview-column{position:static}', css)
         self.assertIn('.sf-brand--5f .sf-brand__footer{position:static', css)
         self.assertIn('var seleccionada = ocupada && modalEstaAbierto()', js)
-        self.assertIn(':not(.mesa-ocupada):not(.is-ocupada){background:var(--card-bg)', css)
+        self.assertIn(':not(:is(.mesa-ocupada,.is-ocupada)){background:var(--sf-mesa-libre-bg,var(--card-bg))', css)
         self.assertIn('#eab308', css)
         self.assertIn('#10b981', css)
 

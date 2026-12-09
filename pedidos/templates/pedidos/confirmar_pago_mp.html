@@ -1,0 +1,7 @@
+<form method="post" action="{% url 'pedidos:confirmar_pago_mercadopago' pedido.pk %}"
+      {% if verificar_al_volver %}id="confirmar-pago-al-volver"{% endif %}>
+    {% csrf_token %}
+    {% if origen_pago %}<input type="hidden" name="origen" value="{{ origen_pago }}">{% endif %}
+    {% if mostrador_pedidos %}<input type="hidden" name="mostrador" value="{{ mostrador_pedidos }}">{% endif %}
+    <button class="sui-button" type="submit">Verificar pago</button>
+</form>

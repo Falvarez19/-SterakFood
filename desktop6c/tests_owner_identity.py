@@ -19,6 +19,103 @@ SECRET = 'test-owner-password-long'
 TOKEN = 'test_' + 'x' * 40
 
 
+@override_settings(
+    STERAK_DESKTOP_MODE=True,
+    DESKTOP_INSTALL_NAME='Buffet Club San Martín',
+    DESKTOP_FOODTRUCK_WEB_URL='https://buffetclubsm.com.ar/dashboard/foodtruck/',
+    PANEL_PIN='24681357',
+    ALLOWED_HOSTS=['testserver'],
+    SECURE_SSL_REDIRECT=False,
+)
+class VinculacionInstaladorTests(TestCase):
+    def entrar_con_pin(self):
+        return self.client.post(reverse('pedidos:login_dashboard'), {'pin': '24681357'})
+
+    @patch('desktop6c.pairing_6f12.requests.post')
+    def test_vincula_con_pin_y_codigo_sin_conceder_acceso_de_propietario(self, remoto):
+        servidor = 'https://buffetclubsm.com.ar'
+        url = reverse('desktop6c:vincular_codigo')
+        datos = {'server_url': servidor, 'codigo': 'ABCD-EFGH-IJKL-MNOP-QRST'}
+        self.assertRedirects(self.client.post(url, datos), reverse('desktop6c:home'), fetch_redirect_response=False)
+        remoto.assert_not_called()
+        self.entrar_con_pin()
+        self.assertContains(self.client.get(url), f'value="{servidor}" readonly')
+        with (
+            patch('desktop6c.pairing_6f12.clean_server_url', side_effect=lambda valor: valor),
+            patch('desktop6c.sync.run_sync') as sincronizar,
+        ):
+            respuesta = remoto.return_value.__enter__.return_value
+            respuesta.status_code = 201
+            respuesta.content = b'{}'
+            instancia = uuid.uuid4()
+            respuesta.json.side_effect = lambda: {
+                'status': 'ok', 'schema': 1, 'installation_id': str(instancia),
+                'device_uid': str(Desktop6eDevice.objects.get(pk=1).uid), 'token': TOKEN,
+            }
+            self.assertRedirects(self.client.post(url, datos), reverse('desktop6c:home'), fetch_redirect_response=False)
+            sincronizar.assert_not_called()
+        self.assertEqual(DesktopLink.objects.get().web_instance_id, instancia)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(self.client.get(reverse('desktop6c:pair')), 'Vincular tu restaurante')
+        self.assertRedirects(self.client.post(url, datos), reverse('desktop6c:home'), fetch_redirect_response=False)
+        remoto.assert_called_once()
+
+    @patch('desktop6c.pairing_6f12.requests.post')
+    def test_rechaza_otro_dominio_y_conserva_datos_locales(self, remoto):
+        from pedidos.models import Pedido
+
+        self.entrar_con_pin()
+        url = reverse('desktop6c:vincular_codigo')
+        datos = {'server_url': 'https://otro.example', 'codigo': 'ABCD-EFGH-IJKL-MNOP-QRST'}
+        self.assertContains(self.client.post(url, datos), 'Usá la dirección del restaurante')
+        Pedido.objects.create(total=100, tipo_pago='efectivo', estado='entregado')
+        datos['server_url'] = 'https://buffetclubsm.com.ar'
+        self.assertContains(self.client.post(url, datos), 'Hace falta migración asistida')
+        remoto.assert_not_called()
+        self.assertFalse(DesktopLink.objects.exists())
+
+    def test_renueva_el_mismo_equipo_aunque_tenga_ventas_locales(self):
+        from pedidos.models import Pedido
+        from .security import decrypt_token
+
+        servidor = 'https://buffetclubsm.com.ar'
+        instancia = uuid.uuid4()
+        equipo = Desktop6eDevice.objects.create(pk=1)
+        link = DesktopLink.objects.create(server_url=servidor, web_instance_id=instancia,
+                                         token_ciphertext='credencial-anterior-ensayo')
+        venta = Pedido.objects.create(total=100, tipo_pago='efectivo', estado='entregado')
+        self.entrar_con_pin()
+        url = reverse('desktop6c:vincular_codigo', query={'renovar': '1'})
+        self.assertContains(self.client.get(url), 'Renovar vínculo')
+        datos = {'server_url': servidor, 'codigo': 'ABCD-EFGH-IJKL-MNOP-QRST'}
+        with (
+            patch('desktop6c.pairing_6f12.clean_server_url', side_effect=lambda valor: valor),
+            patch('desktop6c.pairing_6f12.requests.post') as remoto,
+        ):
+            respuesta = remoto.return_value.__enter__.return_value
+            respuesta.status_code = 201
+            respuesta.content = b'{}'
+            acuse = {'status': 'ok', 'schema': 1, 'device_uid': str(equipo.uid), 'token': TOKEN}
+            respuesta.json.return_value = {**acuse, 'installation_id': str(uuid.uuid4())}
+            self.assertContains(self.client.post(url, datos), 'El código pertenece a otro restaurante')
+            link.refresh_from_db()
+            self.assertEqual(link.token_ciphertext, 'credencial-anterior-ensayo')
+            respuesta.json.return_value = {**acuse, 'installation_id': str(instancia)}
+            self.assertRedirects(self.client.post(url, datos), reverse('desktop6c:home'), fetch_redirect_response=False)
+        link.refresh_from_db()
+        self.assertEqual(decrypt_token(link.token_ciphertext), TOKEN)
+        self.assertEqual(Pedido.objects.get(pk=venta.pk).total, 100)
+        self.assertEqual(Desktop6eDevice.objects.get(pk=1).uid, equipo.uid)
+
+    @override_settings(DESKTOP_FOODTRUCK_OFFLINE=True)
+    def test_pin_abre_foodtruck_en_el_instalador(self):
+        url = reverse('pedidos:caja_foodtruck')
+        login = reverse('pedidos:login_dashboard', query={'next': url})
+        self.assertRedirects(self.client.get(url), login.replace('%2F', '/'), fetch_redirect_response=False)
+        self.assertRedirects(self.client.post(login, {'pin': '24681357', 'next': url}), url,
+                             fetch_redirect_response=False)
+
+
 @override_settings(STERAK_DESKTOP_MODE=False, ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False)
 class CentralOwnerTests(TestCase):
     def setUp(self):

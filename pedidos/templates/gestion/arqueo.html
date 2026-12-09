@@ -1,0 +1,34 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Control de efectivo{% endblock %}
+{% block contenido %}
+<header class="gestion-titulo">
+  <h1 class="sui-heading">Control de efectivo</h1>
+  <p class="sui-muted">{{ dia|date:'d/m/Y' }} · Todas las ventas del día</p>
+</header>
+{% for ficha in fichas %}
+  <section class="sui-card sui-stack" id="efectivo-{{ ficha.caja.slug }}">
+    <h2>{{ ficha.caja.nombre }}</h2>
+    <dl class="gestion-datos">
+      <div><dt>Vendido en efectivo</dt><dd>$&nbsp;{{ ficha.caja.efectivo|floatformat:'2g' }}</dd></div>
+      {% if ficha.arqueo %}
+        <div><dt>Efectivo esperado al contar</dt><dd>$&nbsp;{{ ficha.arqueo.esperado|floatformat:'2g' }}</dd></div>
+        <div><dt>Diferencia</dt><dd>$&nbsp;{{ ficha.arqueo.diferencia|floatformat:'2g' }}</dd></div>
+        <div><dt>Último conteo</dt><dd>{{ ficha.arqueo.actualizado|date:'H:i' }} · {{ ficha.arqueo.usuario.get_username }}</dd></div>
+      {% endif %}
+    </dl>
+    {% if ficha.arqueo and ficha.arqueo.ventas_efectivo != ficha.caja.efectivo %}
+      <p class="sui-notice">Cambió el total de ventas en efectivo después del conteo.</p>
+    {% endif %}
+    <form method="post" class="sui-stack">
+      {% csrf_token %}
+      <input type="hidden" name="mostrador" value="{{ ficha.caja.slug }}">
+      {% for campo in ficha.form %}
+        <label class="sui-field" for="{{ campo.id_for_label }}">{{ campo.label }}{{ campo }}</label>
+        {{ campo.errors }}
+      {% endfor %}
+      <div><button class="sui-button sui-button--primary" type="submit">Guardar conteo</button></div>
+    </form>
+  </section>
+{% endfor %}
+<a class="sui-button" href="{% url 'gestion:caja' %}">Volver a Caja</a>
+{% endblock %}

@@ -40,7 +40,8 @@ class FotosR174Tests(TestCase):
         with self.assertRaises(UnsupportedPhoto):
             encode_webp(f.getvalue(), 320)
 
-    def test_desktop_cache_y_http(self):
+    @patch('pedidos.fotos_r174._neon', return_value=False)
+    def test_desktop_cache_y_http(self, _):
         with TemporaryDirectory() as tmp, override_settings(
             MEDIA_ROOT=str(Path(tmp) / 'media'),
             STORAGES={'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},

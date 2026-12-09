@@ -1,0 +1,25 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}Horario de pedidos · {{ puesto.nombre }}{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{{ enlace_panel }}">Volver a Mostradores</a>{% endblock %}
+{% block content %}
+<section class="sui-stack">
+  <header><h1>Horario de pedidos · {{ puesto.nombre }}</h1><p>Hora de Buenos Aires. Dejá el día vacío para mantenerlo cerrado. Si el cierre es anterior a la apertura, se toma como la madrugada siguiente.</p></header>
+  <form method="post" class="sui-card sui-stack">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <label>{{ form.usar_horario }} {{ form.usar_horario.label }}</label>
+    {% for dia, desde, hasta in form.dias %}
+      <fieldset>
+        <legend>{{ dia }}</legend>
+        {{ desde.errors }}{{ hasta.errors }}
+        <label for="{{ desde.id_for_label }}">{{ desde.label }}</label> {{ desde }}
+        <label for="{{ hasta.id_for_label }}">{{ hasta.label }}</label> {{ hasta }}
+      </fieldset>
+    {% endfor %}
+    <label class="sui-field">{{ form.apertura_hasta.label }}{{ form.apertura_hasta }}</label>
+    {{ form.apertura_hasta.errors }}
+    <small>La apertura excepcional amplía el horario mientras el mostrador esté abierto en el panel.</small>
+    <div><button class="sui-button sui-button--primary" type="submit">Guardar horario</button></div>
+  </form>
+</section>
+{% endblock %}

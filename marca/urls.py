@@ -1,6 +1,7 @@
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.urls import path
 from . import views
+from .pwa import icono as icono_pwa
 from .arca_diagnostico_4f import diagnosticar_arca
 from .arca_simulador_c_5d import simular_factura_c_5d  # STERAKFOOD_5D_RUTAS
 from .arca_boveda_5b import comprobar_boveda_5b  # STERAKFOOD_5B_RUTAS
@@ -44,4 +45,5 @@ urlpatterns = [
     path('logo.png', views.logo, name='logo'),
     path('logo-claro.png', views.logo_claro, name='logo_claro'),
     path('manifest.webmanifest', views.manifiesto, name='manifiesto'),
+    path('iconos/<int:medida>/<str:tipo>.png', icono_pwa, name='icono_pwa'),
 ]

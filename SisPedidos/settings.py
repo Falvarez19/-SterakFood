@@ -135,7 +135,12 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 GOOGLE_REVIEW_URL = os.environ.get('GOOGLE_REVIEW_URL', '').strip()
 
 # Nombre general para procesos externos como ticketera.py.
-RESTAURANT_NAME = os.environ.get('RESTAURANT_NAME', 'SterakFood').strip() or 'SterakFood'
+RESTAURANT_NAME = os.environ.get('RESTAURANT_NAME', '').strip() or 'SterakFood'
+SM_GESTION_NOMBRE = os.environ.get('SM_GESTION_NOMBRE', '').strip()[:40] or 'Gestión'
+SM_VAPID_PUBLICA = os.environ.get('SM_VAPID_PUBLICA', '').strip()
+SM_VAPID_PRIVADA = os.environ.get('SM_VAPID_PRIVADA', '').strip()
+SM_VAPID_CONTACTO = os.environ.get('SM_VAPID_CONTACTO', '').strip()
+STERAK_MENU_FONDO_SOLO_ENCABEZADO = os.environ.get('STERAK_MENU_FONDO_SOLO_ENCABEZADO', '0') == '1'
 
 # Requerido en cada instalación antes de permitir acceso al panel.
 PANEL_PIN = (os.environ.get('PANEL_PIN') or os.environ.get('DASHBOARD_PIN') or '').strip()

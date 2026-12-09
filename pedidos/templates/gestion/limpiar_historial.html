@@ -1,0 +1,17 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Limpiar historial{% endblock %}
+{% block contenido %}
+<header class="gestion-titulo">
+  <h1 class="sui-heading">¿Limpiar el historial?</h1>
+  <p class="sui-muted">{{ nombre_caja }}</p>
+</header>
+<form method="post" class="sui-card">
+  {% csrf_token %}
+  <input type="hidden" name="operacion" value="{{ operacion }}">
+  <p>Se archivarán las ventas finalizadas {% if todas %}de todas las cajas{% else %}de esta caja{% endif %}. La numeración web vuelve a empezar en 1.</p>
+  <div class="gestion-confirmar">
+    <a class="sui-button" href="{{ destino }}">Cancelar</a>
+    <button class="sui-button gestion-limpiar" type="submit" name="confirmacion" value="archivar">¿Seguro?</button>
+  </div>
+</form>
+{% endblock %}

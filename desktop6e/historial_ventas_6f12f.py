@@ -11,7 +11,7 @@ from decimal import Decimal
 import requests
 from django.conf import settings
 from django.db import connection
-from django.db.models import Sum
+from django.db.models import OuterRef, Subquery, Sum
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -22,7 +22,7 @@ from desktop6c.models import DesktopLink
 from desktop6c.security import clean_server_url, decrypt_token
 from desktop6e.cobros_6f12f import _identidad, RechazoCobro
 from desktop6e.models import Desktop6eDevice
-from pedidos.models import Pedido
+from pedidos.models import FacturaFiscal, Pedido
 
 _LOG = logging.getLogger(__name__)
 _MEDIOS = ('efectivo', 'debito', 'mercadopago', 'cuenta_corriente')
@@ -51,12 +51,15 @@ def _ventas_neon():
     del_dia = base.filter(fecha_creacion__date=hoy)
     caja_hoy = del_dia.exclude(tipo_pago='cuenta_corriente').aggregate(total=Sum('total'))['total'] or Decimal('0.00')
     fiado_hoy = del_dia.filter(tipo_pago='cuenta_corriente').aggregate(total=Sum('total'))['total'] or Decimal('0.00')
+    estado_fiscal = FacturaFiscal.objects.filter(origen_pedido_id=OuterRef('pk')).order_by('-creado', '-pk')
     ventas = []
-    for pedido in base.order_by('-fecha_creacion', '-pk')[:_LIMIT]:
+    for pedido in base.annotate(estado_fiscal=Subquery(estado_fiscal.values('estado')[:1])).order_by('-fecha_creacion', '-pk')[:_LIMIT]:
         when = timezone.localtime(pedido.fecha_creacion)
         ventas.append({
             'id': pedido.pk,
             'fecha': when.strftime('%d/%m/%Y %H:%M'),
+            'fecha_iso': when.date().isoformat(),
+            'estado_fiscal': pedido.estado_fiscal or 'sin_factura',
             'mesa': str(pedido.numero_mesa or ''),
             'mozo': str(pedido.mozo or '')[:100],
             'medio': pedido.tipo_pago,

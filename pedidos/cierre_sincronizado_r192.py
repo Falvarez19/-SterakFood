@@ -6,14 +6,15 @@ from uuid import UUID, uuid4
 
 import requests
 from django.conf import settings
-from django.db import connection, transaction
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import F, Q
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_POST
 
-from pedidos.models import Pedido, CorteHistorialVentas
+from pedidos.models import Pedido, CorteHistorialVentas, PuntoVenta
 from desktop6c.api import _authenticate, _denied
 from desktop6e.cobros_6f12f import _identidad, _disponible_r53, RechazoCobro
 from desktop6e.cobros_online_r52 import _conexion, CobroR52Bloqueado
@@ -27,18 +28,34 @@ def respuesta(data, status=200):
     return r
 
 
-def candidatos():
+def candidatos(mostrador=''):
     # Un para llevar cobrado es venta incluso si aún está en cocina.
-    return (Pedido.objects.filter(archivado_ventas=False)
-            .filter(Q(estado__in=['listo', 'entregado', 'cancelado']) |
-                    Q(tipo_entrega='para_llevar', tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
+    pedidos = (Pedido.objects.filter(archivado_ventas=False)
+            .filter(Q(estado__in=['listo', 'entregado', 'cancelado', 'rechazado']) |
+                    Q(tipo_entrega='para_llevar', checkout_online__isnull=True, tipo_pago__in=['efectivo', 'debito', 'mercadopago']))
             .exclude(tipo_pago__in=['ticket_salon_temporal', 'pendiente_para_llevar']))
+    if not mostrador:
+        return pedidos
+    alcance = Q(punto_venta__slug=mostrador)
+    if mostrador == 'menu':
+        alcance |= Q(punto_venta__isnull=True)
+    return pedidos.filter(alcance)
 
 
 def _archivar(corte, qs):
-    filas = list(qs.select_for_update().order_by('pk').values_list('pk', 'estado', 'total'))
+    # El mismo candado que usa tomar_numero deja los pedidos nuevos del otro lado del corte.
+    puestos = PuntoVenta.objects.all()
+    if corte.mostrador:
+        puestos = puestos.filter(slug=corte.mostrador)
+    mostradores = list(puestos.select_for_update().order_by('pk').values_list('pk', flat=True))
+    if corte.mostrador:
+        corte.fecha = timezone.now()
+    PuntoVenta.objects.filter(pk__in=mostradores).update(
+        ultimo_numero_pedido=0, serie_pedidos=F('serie_pedidos') + 1,
+    )
+    filas = list(qs.select_for_update(of=('self',)).order_by('pk').values_list('pk', 'estado', 'total'))
     total = sum((monto or Decimal('0.00') for _, estado, monto in filas
-                 if estado != 'cancelado'), Decimal('0.00'))
+                 if estado not in ('cancelado', 'rechazado')), Decimal('0.00'))
     if filas:
         Pedido.objects.filter(pk__in=[pk for pk, _, _ in filas]).update(
             archivado_ventas=True, corte_ventas=corte)
@@ -46,15 +63,17 @@ def _archivar(corte, qs):
     corte.total_archivado = total
     corte.confirmado = True
     corte.candidatos_locales = None
-    corte.save(update_fields=['cantidad_pedidos', 'total_archivado', 'confirmado',
+    corte.save(update_fields=['fecha', 'cantidad_pedidos', 'total_archivado', 'confirmado',
                               'candidatos_locales', 'corte_remoto_id', 'cantidad_remota'])
 
 
 def _acuse(corte):
     data = {'status': 'ok', 'operacion_id': str(corte.operacion_id),
-            'mensaje': 'Historial visible reiniciado. Los registros originales se conservan.',
+            'mensaje': 'Historial reiniciado. El próximo pedido de cada mostrador empieza en 1.',
             'corte_id': corte.pk, 'cantidad_archivada': corte.cantidad_pedidos,
             'total_archivado': str(corte.total_archivado)}
+    if corte.mostrador:
+        data['mensaje'] = 'Historial del mostrador archivado. El próximo pedido empieza en 1.'
     if corte.origen == 'r192_desktop':
         data['corte_remoto_id'] = corte.corte_remoto_id
         data['cantidad_archivada_local'] = corte.cantidad_pedidos
@@ -63,15 +82,18 @@ def _acuse(corte):
     return data
 
 
-def archivar_central(operacion, origen):
+def archivar_central(operacion, origen, *, mostrador=''):
     with transaction.atomic():
-        corte, creado = CorteHistorialVentas.objects.get_or_create(
-            operacion_id=operacion, defaults={'origen': origen, 'confirmado': False})
+        corte, _ = CorteHistorialVentas.objects.get_or_create(
+            operacion_id=operacion,
+            defaults={'origen': origen, 'mostrador': mostrador, 'confirmado': False})
         corte = CorteHistorialVentas.objects.select_for_update().get(pk=corte.pk)
-        if corte.origen != origen:
-            raise ValueError('Operación de cierre perteneciente a otro origen.')
+        if corte.origen != origen or corte.mostrador != mostrador:
+            raise ValueError('Operación de cierre perteneciente a otro origen o mostrador.')
         if not corte.confirmado:
-            _archivar(corte, candidatos())
+            _archivar(corte, candidatos(mostrador))
+            from .gestion.push import registrar_aviso
+            registrar_aviso('cierre', corte.pk)
         return _acuse(corte)
 
 
@@ -170,7 +192,8 @@ def cierre_operativo(request):
     except (ValueError, TypeError, UnicodeError):
         return respuesta({'status': 'error', 'mensaje': 'Datos o confirmación de cierre inválidos.'}, 400)
     if (getattr(settings, 'STERAK_DESKTOP_MODE', False) and
-            getattr(settings, 'STERAK_6F12E_PILOTO', False)):
+            getattr(settings, 'STERAK_6F12E_PILOTO', False) and
+            (getattr(settings, 'STERAK_6F12F_R52_DESKTOP', False) or not getattr(settings, 'DESKTOP_INSTALL_NAME', ''))):
         if not getattr(settings, 'STERAK_6F12F_R52_DESKTOP', False):
             return respuesta({'status': 'error', 'mensaje': 'Habilitá cobros online antes del cierre central.'}, 409)
         try:

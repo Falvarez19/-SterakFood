@@ -245,6 +245,12 @@ def _cobrar(data, instalacion, equipo):
         if not _mesa_cobrable_por_dispositivo(
                 cuenta, equipo, admitir_sin_dueno=aceptar_sin_dueno):
             raise RechazoCobro('Mesa de otra PC, cerrada o sin autorizacion de cobro directo.')
+        from pedidos.anulaciones_salon import validar_cuenta_para_cobro
+        try:
+            cuenta_pos_id = UUID(cuenta['pos_id']) if cuenta.get('pos_id') else None
+            validar_cuenta_para_cobro(cuenta_pos_id)
+        except (ValueError, TypeError) as exc:
+            raise RechazoCobro(str(exc)) from exc
         lineas, total = _lineas_mesa(cuenta)
         if total != total_esperado:
             raise RechazoCobro('El total cambió. Comprobá los productos antes de cobrar.')
@@ -277,7 +283,7 @@ def _cobrar(data, instalacion, equipo):
                     raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
         # Si una fila falla, no se crean ni Pedido ni acuse.
         op = OperacionCobroSalon.objects.create(
-            operacion_id=str(op_id), mesa=mesa, tipo_pago=medio, firma=firma)
+            operacion_id=str(op_id), mesa=mesa, tipo_pago=medio, firma=firma, cuenta_pos_id=cuenta_pos_id)
         pedido = Pedido.objects.create(
             estado='listo', total=total, nombre_cliente='POS SALON',
             tipo_entrega='mesa', numero_mesa=mesa,

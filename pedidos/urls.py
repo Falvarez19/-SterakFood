@@ -1,12 +1,42 @@
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 # SISTEMA SM: rutas de la aplicación Pedidos
-from django.views.generic import TemplateView
 from django.urls import path
+from marca import pwa
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
+from . import ayuda_pin, whatsapp_views
+from .mostrador import caja_foodtruck, caja_mostrador, ticket_foodtruck
+from . import foodtruck_web, impresion_foodtruck
+from . import horarios_mostrador
+from . import anulaciones_salon, publicaciones
+
 app_name = 'pedidos'
 from .fotos_r174 import foto_optimizada
 
 urlpatterns = [
+    path('carta/<slug:slug>/imagen/<slug:tipo>/', publicaciones.imagen_mostrador, name='imagen_mostrador'),
+    path('dashboard/mostradores/<slug:slug>/imagenes/', publicaciones.configurar_imagenes, name='configurar_imagenes_mostrador'),
+    path('salon/anular-cuenta/', anulaciones_salon.anular, name='anular_cuenta_salon'),
+    path('salon/api/anulaciones/', anulaciones_salon.detalle, name='anulaciones_salon'),
+    path('desktop/api/v1/anulaciones-salon/', anulaciones_salon.anular_central, name='anular_salon_central'),
+    path('dashboard/contingencia/', whatsapp_views.contingencia, name='contingencia'),
+    path('dashboard/comprobantes/configurar/', whatsapp_views.configurar, name='whatsapp_configurar'),
+    path('dashboard/comprobantes/destinatarios/', whatsapp_views.destinatarios, name='whatsapp_destinatarios'),
+    path('dashboard/comprobantes/preparar/', whatsapp_views.comprobante, name='whatsapp_comprobante'),
+    path('dashboard/foodtruck/', caja_foodtruck, name='caja_foodtruck'),
+    path('dashboard/mostradores/<slug:slug>/', caja_mostrador, name='caja_mostrador'),
+    path('dashboard/mostradores/<slug:slug>/horarios/', horarios_mostrador.configurar, name='horario_mostrador'),
+    path('dashboard/foodtruck/pedidos/<int:pedido_id>/ticket/', ticket_foodtruck, name='ticket_foodtruck'),
+    path('dashboard/foodtruck/pedidos/<int:pedido_id>/imprimir/', impresion_foodtruck.imprimir_foodtruck, name='imprimir_foodtruck'),
+    path('dashboard/mostradores/<slug:slug>/pedidos/<int:pedido_id>/imprimir/', impresion_foodtruck.imprimir_foodtruck, name='imprimir_mostrador'),
+    path('desktop/foodtruck/imprimir/', impresion_foodtruck.imprimir_foodtruck_web_local, name='imprimir_foodtruck_web_local'),
+    path('desktop/api/v1/foodtruck/ticket/', impresion_foodtruck.contenido_ticket_foodtruck, name='contenido_ticket_foodtruck'),
+    path('desktop/api/v1/foodtruck/ticket/<int:pedido_id>/confirmar/', impresion_foodtruck.confirmar_ticket_foodtruck, name='confirmar_ticket_foodtruck'),
+    path('desktop/api/v1/foodtruck/pedidos/', foodtruck_web.lista_web, name='foodtruck_lista_web'),
+    path('desktop/api/v1/foodtruck/pedidos/<int:pedido_id>/<str:accion>/', foodtruck_web.accion_web, name='foodtruck_accion_web'),
+    path('dashboard/foodtruck/web/<int:pedido_id>/<str:accion>/', foodtruck_web.accion_local, name='foodtruck_accion_local'),
+    path('desktop/api/v1/mostradores/<slug:slug>/pedidos/', foodtruck_web.lista_web, name='mostrador_lista_web'),
+    path('desktop/api/v1/mostradores/<slug:slug>/pedidos/<int:pedido_id>/<str:accion>/', foodtruck_web.accion_web, name='mostrador_accion_web'),
+    path('dashboard/mostradores/<slug:slug>/web/<int:pedido_id>/<str:accion>/', foodtruck_web.accion_local, name='mostrador_accion_local'),
     path('catalogo/foto/<int:size>/<path:path>', foto_optimizada, name='foto_optimizada_r174'),
     path('salon/fiscal/historial-5j/', fiscal_integral_5j.historial_5j, name='fiscal_historial_5j'),
     path('salon/fiscal/para-llevar/<int:pedido_id>/facturar-5j/', fiscal_integral_5j.facturar_para_llevar_5j, name='fiscal_facturar_para_llevar_5j'),
@@ -55,6 +85,7 @@ urlpatterns = [
     path('api/pedido/<int:pedido_id>/estado/', views.estado_pedido_api, name='api_estado_pedido'),
     # 🔥 ACÁ ESTÁ LA RUTA QUE TE FALTABA PARA EVITAR EL 404 🔥
     path('seguimiento/<int:pedido_id>/', views.seguimiento_pedido, name='seguimiento_pedido'),
+    path('seguimiento/<int:pedido_id>/confirmar-pago/', views.confirmar_pago_mercadopago, name='confirmar_pago_mercadopago'),
     # ==========================================
     # 4. RUTAS DEL DASHBOARD (PANEL DE CONTROL)
     # ==========================================
@@ -86,6 +117,7 @@ urlpatterns = [
     path('dashboard/producto/<int:producto_id>/actualizar-puestos/', views.actualizar_producto_puestos, name='actualizar_producto_puestos'),
     path('dashboard/pedido/<int:pedido_id>/estado/<str:nuevo_estado>/', views.cambiar_estado_pedido, name='cambiar_estado_pedido'),
     path('dashboard/login/', views.login_dashboard, name='login_dashboard'),
+    path('dashboard/login/ayuda-pin/', ayuda_pin.solicitar, name='ayuda_pin'),
     path('dashboard/producto/nuevo/', xframe_options_sameorigin(views.agregar_producto), name='agregar_producto'),
     path('dashboard/producto/editar/<int:producto_id>/', xframe_options_sameorigin(views.editar_producto), name='editar_producto'),
     path('cambiar-estado-global/', views.cambiar_estado_global, name='cambiar_estado_global'),
@@ -107,13 +139,14 @@ urlpatterns = [
     # 5. API PARA TICKETERA LOCAL (NUEVO)
     # ==========================================
     path('api/pedidos-pendientes/', views.api_pedidos_pendientes, name='api_pedidos_pendientes'),
+    path('api/comanda-online/<int:pedido_id>/', views.api_comanda_online, name='api_comanda_online'),
     path('api/marcar-impreso/<int:pedido_id>/', views.api_marcar_impreso, name='api_marcar_impreso'),
     path('ticket-mesa/<int:pedido_id>/', views.ticket_mesa, name='ticket_mesa'),
     # ==========================================
     # 6. VOLVIENDOLO UNA APP
     # ==========================================
-    path('manifest.json', TemplateView.as_view(template_name='manifest.json', content_type='application/json')),
-    path('sw.js', TemplateView.as_view(template_name='sw.js', content_type='application/javascript')),
+    path('manifest.json', pwa.publico),
+    path('sw.js', pwa.worker),
 
     # SAN MARTIN - CUENTAS CORRIENTES Y COMPROBANTES
     path('dashboard/cuentas/crear/', views.crear_cuenta_corriente, name='crear_cuenta_corriente'),

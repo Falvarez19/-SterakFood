@@ -1,5 +1,4 @@
 """Bounded customer-only replication. Never imports payment or sales records."""
-from django.db import transaction
 from .models import Contacto
 from .service import phone_key, clean
 

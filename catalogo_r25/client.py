@@ -144,6 +144,8 @@ def import_row(kind,rid,current,remote):
 def cycle(remote,resolve=None):
     issues=[]
     for kind in D.KINDS:
+        if kind in ('plano', 'mozo') and getattr(settings, 'DESKTOP_INSTALL_NAME', ''):
+            continue
         # Resolve pending creates before considering remote-only records; never import
         # a remote record whose create acknowledgment may have been lost.
         pending_failed=False

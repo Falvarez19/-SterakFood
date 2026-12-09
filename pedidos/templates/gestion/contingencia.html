@@ -1,0 +1,17 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Contingencia{% endblock %}
+{% block contenido %}
+<h1 class="sui-heading">Modo contingencia</h1>
+{% include 'gestion/estado.html' %}
+<section class="sui-card sui-stack">
+  <h2>Cuentas y consumos recibidos</h2>
+  <a href="{% url 'gestion:mesas' %}">Ver mesas y compartir cuentas</a>
+  <a href="{% url 'gestion:cuentas' %}">Ver cuentas corrientes centrales</a>
+  {% for registro in cuentas_terminal %}
+  <button class="sui-button" type="button" data-sui-whatsapp="copia_cuenta" data-ref="{{ registro.event_id }}">
+    {{ registro.payload.nombre }} · copia del {{ registro.received_at|date:"d/m H:i" }}
+  </button>
+  {% endfor %}
+</section>
+{% endblock %}
+{% block dialogos %}{% include 'pedidos/whatsapp_dialogo.html' %}{% endblock %}

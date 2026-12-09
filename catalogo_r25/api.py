@@ -87,7 +87,7 @@ def catalog(request):
             result={'schema':1,'installation':str(inst),'operation':str(op),'remote_id':new_id,'value':D.read(kind,new_id)}
             Receipt.objects.create(pk=op,device=uid,digest=digest,result=result)
             return reply(result)
-    except (ValueError,KeyError,TypeError,AttributeError,OSError,IntegrityError) as exc:
+    except (ValueError,KeyError,TypeError,AttributeError,OSError,IntegrityError):
         # No raw request, media name, token or database error in the HTTP response.
         return reply({'error':'Datos rechazados o duplicados; requiere revisión'},409)
     except DatabaseError:return reply({'error':'Base ocupada; reintentar'},503)

@@ -1,10 +1,14 @@
 from django.db import models
 
 
+NOMBRE_PREDETERMINADO = 'SterakFood'
+NOMBRE_CORTO_PREDETERMINADO = 'SterakFood'
+
+
 class MarcaNegocio(models.Model):
     """Identidad de UNA instalación / una base de datos (no multi-tenant)."""
-    nombre = models.CharField(max_length=90, default='SterakFood')
-    nombre_corto = models.CharField(max_length=45, default='SterakFood')
+    nombre = models.CharField(max_length=90, default=NOMBRE_PREDETERMINADO)
+    nombre_corto = models.CharField(max_length=45, default=NOMBRE_CORTO_PREDETERMINADO)
     subtitulo = models.CharField(max_length=160, blank=True, default='')
     color_principal = models.CharField(max_length=7, default='#FF6600')
     color_secundario = models.CharField(max_length=7, default='#FF6600')
@@ -22,7 +26,17 @@ class MarcaNegocio(models.Model):
     # R17.5C.1: one general palette by default; optional public override.
     tema_unificado = models.BooleanField(default=True)
     # R25A_MENU_DISENO: estructura independiente de las paletas existentes.
-    menu_diseno = models.CharField(max_length=12, choices=[('original', 'Original'), ('sterak_20', 'Sterak 2.0 — Modern'), ('sterak_25', 'Sterak 2.5 — Creative'), ('sterak_30', 'Sterak 3.0 — Immersive'), ('sterak_40', 'Sterak 4.0 — Elegance')], default='original')
+    menu_diseno = models.CharField(
+        max_length=12,
+        choices=[
+            ('original', 'Original'),
+            ('sterak_20', 'Cuadrícula moderna'),
+            ('sterak_25', 'Creativo'),
+            ('sterak_30', 'Vidrio y luz'),
+            ('sterak_40', 'Carta elegante'),
+        ],
+        default='original',
+    )
     menu_animaciones = models.BooleanField(default=True)
     menu_paleta_diseno = models.BooleanField(default=True)
     # R25B4: geometry preference, separate from layout and palette.
@@ -45,6 +59,7 @@ class MarcaNegocio(models.Model):
     menu_sombra_tarjetas = models.BooleanField(default=True)
     menu_borde_px = models.PositiveSmallIntegerField(default=14)
     menu_boton_estilo = models.CharField(max_length=12, default='normal')
+    apariencia_ui = models.JSONField(default=dict, blank=True)
 
     actualizado = models.DateTimeField(auto_now=True)
 

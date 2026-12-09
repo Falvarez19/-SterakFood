@@ -61,7 +61,7 @@ def corte_semanal(request):
     aviso = ''
     if request.method == 'POST':
         if request.POST.get('confirmacion') != 'ARCHIVAR':
-            return HttpResponseBadRequest('Escribí ARCHIVAR para confirmar.')
+            return HttpResponseBadRequest('Falta confirmar el archivo del historial.')
         try:
             data = signing.loads(request.POST.get('plan',''), salt=SALT, max_age=600)
             hasta = datetime.fromisoformat(data['hasta'])

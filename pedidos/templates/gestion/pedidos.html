@@ -1,0 +1,12 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Pedidos{% endblock %}
+{% block contenido %}
+<h1 class="sui-heading">Pedidos</h1>
+<ul class="sui-card gestion-lista">
+  {% for pedido in pedidos %}<li>
+    <span>Pedido {{ pedido.numero_mostrador|default:pedido.pk }} · {{ pedido.punto_venta.nombre|default:pedido.tipo_entrega }}
+      <small>{{ pedido.get_estado_display }} · {{ pedido.fecha_creacion|date:"d/m H:i" }}</small></span>
+    <strong>$ {{ pedido.total|floatformat:"2g" }}</strong>
+  </li>{% empty %}<li>No hay pedidos en curso.</li>{% endfor %}
+</ul>
+{% endblock %}

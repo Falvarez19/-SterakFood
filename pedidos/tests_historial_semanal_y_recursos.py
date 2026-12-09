@@ -1,5 +1,6 @@
 from datetime import timedelta
 from unittest.mock import patch
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -22,6 +23,8 @@ class CorteSemanalR16(TestCase):
     def test_archivo_no_borrado(self, c):
         c.vendor='postgresql'; self.client.force_login(self.owner)
         r=self.client.get(self.url); self.assertEqual(r.status_code,200); self.assertEqual(r.context['cantidad'],2)
+        self.assertContains(r, '<button class="sui-button sui-button--primary" type="submit" name="confirmacion" value="ARCHIVAR">¿Seguro?</button>', html=True)
+        self.assertNotContains(r, '<input name="confirmacion"')
         self.assertEqual(self.client.post(self.url,{'confirmacion':'ARCHIVAR','plan':r.context['plan']}).status_code,200)
         self.assertEqual(Pedido.objects.count(),5)
         self.assertEqual(set(Pedido.objects.filter(archivado_ventas=True).values_list('pk',flat=True)),{self.venta.pk,self.fiado.pk})
@@ -43,11 +46,16 @@ from django.contrib.staticfiles import finders
 
 class PlantillasR16(SimpleTestCase):
     def test_plantillas_activas(self):
-        names = ('pedidos/inicio.html','pedidos/bienvenida.html','pedidos/base.html','pedidos/panel.html','pedidos/salon.html','pedidos/cuentas_ventana.html','pedidos/impresoras_unificadas.html','pedidos/corte_semanal_r16.html','marca/configurar.html','desktop6c/local_panel.html','desktop6d/panel.html','desktop6d/impresoras.html','desktop6e/local.html')
+        names = ('pedidos/inicio.html','pedidos/bienvenida.html','pedidos/base.html','pedidos/panel.html','pedidos/salon.html','pedidos/cuentas_ventana.html','pedidos/impresoras_unificadas.html','pedidos/corte_semanal_r16.html','marca/configurar.html','desktop6c/local_panel.html','desktop6e/local.html')
+        if apps.is_installed('desktop6d'):
+            names += ('desktop6d/panel.html', 'desktop6d/impresoras.html')
         for name in names:
             with self.subTest(name=name):
                 self.assertIsNotNone(get_template(name))
     def test_estaticos_fuente(self):
-        for name in ('css/sterakfood.css','script/sterakfood.js','desktop6c/desktop.css','desktop6d/operaciones.css'):
+        names = ('css/sterakfood.css', 'script/sterakfood.js', 'desktop6c/desktop.css')
+        if apps.is_installed('desktop6d'):
+            names += ('desktop6d/operaciones.css',)
+        for name in names:
             with self.subTest(name=name):
                 self.assertTrue(finders.find(name))

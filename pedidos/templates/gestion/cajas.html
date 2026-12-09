@@ -1,0 +1,20 @@
+<section class="sui-card" id="gestion-cajas" aria-labelledby="gestion-cajas-titulo">
+  <h2 id="gestion-cajas-titulo">Ventas por mostrador</h2>
+  <ul class="gestion-cajas">
+    {% for caja in cajas.values %}
+    <li data-gestion-caja="{{ caja.slug }}">
+      <div>
+        <strong>{{ caja.nombre }}</strong>
+        <small class="sui-muted">{{ caja.cantidad }} venta{{ caja.cantidad|pluralize }}</small>
+      </div>
+      <strong class="gestion-cajas__total">$&nbsp;{{ caja.total|floatformat:"2g" }}</strong>
+      {% if permite_limpiar %}
+        <div class="gestion-cajas__acciones">
+          <a class="sui-button gestion-limpiar" href="{% url 'gestion:limpiar_historial' caja.slug %}{% if fecha %}?fecha={{ fecha|date:'Y-m-d' }}{% else %}?volver=caja{% endif %}" aria-label="Borrar historial de {{ caja.nombre }}">Borrar historial</a>
+        </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if permite_limpiar %}<a class="sui-button gestion-limpiar" href="{% url 'gestion:limpiar_todas' %}?{% if fecha %}fecha={{ fecha|date:'Y-m-d' }}{% else %}volver=caja{% endif %}">Borrar historial de todas las cajas</a>{% endif %}
+</section>

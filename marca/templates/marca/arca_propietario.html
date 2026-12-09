@@ -1,14 +1,14 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
-{% block title %}Configuración fiscal | SterakFood{% endblock %}
+{% block title %}Configuración fiscal | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'marca:configurar' %}">← Mi negocio</a>{% endblock %}
 {% block content %}
-<!-- STERAKFOOD_5E_TABS_FISCALES -->
-<!-- STERAKFOOD_5H1_PRUEBAS_COMPACTAS -->
+
+
 <main class="sf-arca sf-arca--5e" data-condicion-iva="{{ fiscal.condicion_iva }}">
   <header class="sf-arca__header">
     <div>
-      <span class="sf-arca__eyebrow">STERAKFOOD · SOLO PROPIETARIO</span>
+      <span class="sf-arca__eyebrow">{{ restaurant_name }} · SOLO PROPIETARIO</span>
       <h1>Configuración fiscal (ARCA)</h1>
       <p>Cargá los datos y el certificado, verificá ARCA y activá cuando corresponda.</p>
     </div>
@@ -40,7 +40,6 @@
         <div><dt>Punto de venta de emisión</dt><dd>{% if estado.punto_venta_configurado %}Cargado desde Mi negocio{% else %}No configurado{% endif %}</dd></div>
       </dl>
 
-      <!-- STERAKFOOD_4F_DIAGNOSTICO_INICIO -->
       <section class="sf-arca__diag" aria-labelledby="sf-arca-diagnostico-titulo">
         <h3 id="sf-arca-diagnostico-titulo">Diagnóstico de conexión ARCA</h3>
         <p class="sf-arca__hint">Comprobá el estado del servicio, la autenticación y el punto de venta. No se emiten facturas.</p>
@@ -50,7 +49,7 @@
         </form>
         <div class="sf-arca__diag-pasos">
           <div data-arca-paso="servidores"><strong>Servidores ARCA</strong> <b data-estado="pendiente">Sin comprobar</b><small data-detalle></small></div>
-          <!-- STERAKFOOD_4G_CERTIFICADO_INTEGRADO -->
+
           <div data-arca-paso="certificado"><strong>Certificado digital P12</strong> <b data-estado="pendiente">Sin comprobar</b><small data-detalle></small></div>
           <div data-arca-paso="wsaa"><strong>Autenticación WSAA</strong> <b data-estado="pendiente">Sin comprobar</b><small data-detalle></small></div>
           <div data-arca-paso="wsfe"><strong>Comunicación WSFEv1</strong> <b data-estado="pendiente">Sin comprobar</b><small data-detalle></small></div>
@@ -59,12 +58,12 @@
         <p id="sf-arca-diagnostico-resumen" class="sf-arca__diag-resumen" role="status" aria-live="polite">Todavía no se realizó ninguna comprobación.</p>
         <p class="sf-arca__hint">La prueba de servidores funciona sin certificado; WSAA, WSFEv1 y el punto de venta requieren credenciales autorizadas.</p>
       </section>
-      <!-- STERAKFOOD_4F_DIAGNOSTICO_FIN -->
+
 <p class="sf-arca__warning"><strong>Protección de credenciales.</strong> Los certificados y contraseñas nunca se muestran en pantalla. El alta fiscal 5A permite cargarlos cifrados si el servidor tiene una clave de bóveda persistente y respaldada.</p>
       <p class="sf-arca__hint">La facturación real permanece sujeta a la validación técnica y fiscal del negocio. Guardar estos datos no solicita CAE.</p>
     </aside>
   </div>
-  <!-- STERAKFOOD_5C_COMPATIBILIDAD_FISCAL -->
+
   <section class="sf-arca__section" aria-labelledby="sf-arca-5c-titulo">
     <h2 id="sf-arca-5c-titulo">Compatibilidad fiscal del negocio</h2>
     <p class="sf-arca__hint">Resumen según la condición frente al IVA elegida. No habilita por sí solo ningún comprobante.</p>
@@ -76,7 +75,7 @@
     <p class="sf-arca__hint">{{ compatibilidad_5c.detalle }}</p>
     <p class="sf-arca__warning"><strong>Importante:</strong> La Factura C todavía NO está habilitada para emitir desde el POS. Las facturas reales requieren pruebas de homologación y autorización fiscal.</p>
   </section>
-  <!-- STERAKFOOD_5D_SIMULACION_C -->
+
   <section class="sf-arca__section" aria-labelledby="sf-arca-5d-titulo">
     <h2 id="sf-arca-5d-titulo">Simulación técnica de Factura C</h2>
     <p class="sf-arca__hint">Comprobá el cálculo y la estructura del comprobante C (código 11) para consumidor final. Es una simulación sin certificado, sin CAE y sin envío a ARCA.</p>
@@ -89,7 +88,7 @@
     </form>
     <p class="sf-arca__hint" id="sf-arca-5d-ayuda">Usa un punto de venta y número ficticios. La prueba no valida los requisitos del receptor ni habilita emitir.</p>
     <p class="sf-arca__warning"><strong>Factura C sigue bloqueada para emitir.</strong> Faltan las pruebas de homologación con certificado autorizado, manejo de receptor, recuperación ante fallos, QR e impresión fiscal.</p>
-    <!-- STERAKFOOD_5G_PREFLIGHT_C -->
+
     <div class="sf-arca__entorno" aria-labelledby="sf5g-titulo">
       <h3 id="sf5g-titulo">Factura C · comprobar homologación</h3>
       <p class="sf-arca__hint">Consulta si el certificado de homologación puede consultar el punto de venta y la numeración del comprobante C (tipo 11). Exclusivo para monotributistas, sin emitir ni solicitar CAE.</p>
@@ -99,7 +98,7 @@
       </form>
       <p class="sf-arca__hint">Para ejecutar la prueba autenticada hace falta cargar el certificado de <strong>homologación</strong> en Certificados y tener el CUIT y punto de venta correctos en Datos fiscales. No requiere activar la emisión.</p>
     </div>
-    <!-- STERAKFOOD_5H_EMISION_HOMOLOGACION -->
+
     <div class="sf-arca__entorno sf5h-box" aria-labelledby="sf5h-titulo">
       <h3 id="sf5h-titulo">Factura C · CAE de prueba (homologación)</h3>
       <p class="sf-arca__hint">Solo para un negocio configurado como monotributista y con P12 de homologación autorizado. Una solicitud aprobada consume numeración <strong>de pruebas</strong>; no es válida fiscalmente y no activa el POS.</p>
@@ -123,7 +122,7 @@
       <a class="sf5h-btn" href="{% url 'marca:arca_resultado_5h' %}">Ver último ensayo / recuperar resultado</a>
     </div>
   </section>
-  <!-- STERAKFOOD_5A_PANEL_ARCA_AUTOGESTION -->
+
   <section class="sf-arca__section sf-arca__selfservice" aria-labelledby="sf-arca-5a-titulo">
     <h2 id="sf-arca-5a-titulo">Alta de facturación desde Mi negocio</h2>
     <p class="sf-arca__hint">Cargá el certificado autorizado y comprobá la conexión. Solo el propietario puede hacerlo.</p>
@@ -133,7 +132,7 @@
     {% if fiscal.condicion_iva != 'ri' or not fiscal.cuit %}
       <p class="sf-arca__warning"><strong>Emisión restringida.</strong> El motor 5J admite Factura A/B (responsables inscriptos, ítems gravados al 21%) y C (monotributistas) únicamente para ventas nacionales de bienes en ARS. Producción permanece bloqueada hasta homologación y auditoría.</p>
     {% endif %}
-    <!-- STERAKFOOD_5B_BOVEDA_PROBAR -->
+
     {% if boveda_5a %}
       <div class="sf-arca__entorno">
         <p class="sf-arca__hint"><strong>Bóveda configurada.</strong> Antes de subir certificados, comprobá el cifrado y la tabla segura. Esta prueba no usa datos fiscales ni emite comprobantes.</p>

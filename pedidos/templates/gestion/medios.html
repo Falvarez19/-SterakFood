@@ -1,0 +1,9 @@
+<section class="sui-card sui-stack">
+  <h2>Medios de pago</h2>
+  {% for medio in medios %}
+  <div class="gestion-medio">
+    <div><strong>{{ medio.nombre }}</strong><span>$ {{ medio.total|floatformat:"2g" }}</span></div>
+    <meter value="{{ medio.porcentaje }}" min="0" max="100" aria-label="{{ medio.nombre }} en relación con el medio de mayor importe"></meter>
+  </div>
+  {% empty %}<p class="sui-muted">Todavía no hay ventas registradas en la jornada.</p>{% endfor %}
+</section>

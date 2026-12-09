@@ -20,8 +20,8 @@ def reconcile(max_por_tipo=600):
     tareas=(
         (Pedido.objects.filter(fecha_creacion__gte=desde),capturar_pedido),
         (PedidoParaLlevar.objects.filter(pedido__fecha_creacion__gte=desde),capturar_para_llevar),
-        (CuentaCorriente.objects.filter(fecha_creacion__gte=desde),capturar_cuenta),
-        (MovimientoCuentaCorriente.objects.filter(fecha__gte=desde),capturar_movimiento),
+        (CuentaCorriente.objects.filter(fecha_creacion__gte=desde, sync_importado=False),capturar_cuenta),
+        (MovimientoCuentaCorriente.objects.filter(fecha__gte=desde, sync_importado=False),capturar_movimiento),
         (CorteHistorialVentas.objects.filter(fecha__gte=desde),capturar_corte),
     )
     for qs,func in tareas:

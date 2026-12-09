@@ -4,14 +4,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Impresoras | SterakFood</title>
+  <title>Impresoras | {{ restaurant_name }}</title>
   <link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=78ce7db0cfbf">
   <link rel="stylesheet" href="{% static 'css/impresoras_unificadas.css' %}?v=3ff87cc2163f">
-</head>
-<body>
+<link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361"></head>
+<body {% include 'sterak_ui/atributos.html' %}>
 <main class="sf-wrap sf9-wrap sf175-pro">
   <header class="sf9-header">
-    <div><div class="sf-mark">STERAKFOOD <span>{% if es_local %}DESKTOP{% else %}WEB{% endif %}</span></div>
+    <div><div class="sf-mark">{{ restaurant_name }} <span>{% if es_local %}DESKTOP{% else %}WEB{% endif %}</span></div>
       <h1>Impresoras</h1>
       <p>Configurá las impresoras de tu negocio.</p>
     </div>

@@ -1,0 +1,13 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Cuentas{% endblock %}
+{% block contenido %}
+<h1 class="sui-heading">Cuentas corrientes</h1>
+<form method="get" class="sui-card sui-actions gestion-buscar">
+  <label class="sui-field">Buscar cliente<input type="search" name="q" value="{{ filtro }}" maxlength="80"></label>
+  <button class="sui-button" type="submit">Buscar</button>
+</form>
+<ul class="sui-card gestion-lista">
+  {% for cuenta in cuentas %}<li><a href="{% url 'gestion:cuenta' cuenta.pk %}">{{ cuenta.nombre }}</a><strong>$ {{ cuenta.saldo|floatformat:"2g" }}</strong></li>
+  {% empty %}<li>No se encontraron cuentas.</li>{% endfor %}
+</ul>
+{% endblock %}

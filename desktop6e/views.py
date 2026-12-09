@@ -1,11 +1,12 @@
 """Paneles separados: propietario Desktop / propietario Render."""
 from django.conf import settings
+from uuid import UUID
 from decimal import Decimal, InvalidOperation
 from django.db.models import Count
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from desktop6c.models import DesktopLink
 from .models import Desktop6eOutbox, Desktop6eInbox, Desktop6eSettings
 from .sender import ReceptorNoListo, comprobar_receptor, enviar_pendientes
@@ -20,6 +21,22 @@ def _local():return bool(getattr(settings,'STERAK_DESKTOP_MODE',False))
 
 
 @never_cache
+@require_GET
+def estado_ventas(request):
+    if not _local() or not request.session.get('dashboard_auth'):
+        return HttpResponseForbidden('Abrí una caja Desktop.')
+    eventos = Desktop6eOutbox.objects.filter(tipo='venta.salon')
+    revision = eventos.filter(status='revision')
+    reciente = revision.order_by('-created_at').first()
+    ultimo = eventos.filter(status='confirmado').order_by('-acknowledged_at').values_list('acknowledged_at', flat=True).first()
+    return JsonResponse({
+        'pendientes': eventos.filter(status='pendiente').count(), 'revision': revision.count(),
+        'ultimo': ultimo.isoformat() if ultimo else None,
+        'detalle': reciente.error if reciente else '', 'mesa': reciente.payload.get('mesa') if reciente else '',
+    })
+
+
+@never_cache
 def estado(request):
     if not _local():return HttpResponseForbidden('Solo Desktop.')
     if not _owner(request):return HttpResponseForbidden('Ingresá como propietario local desde Vincular.')
@@ -27,6 +44,7 @@ def estado(request):
     return render(request,'desktop6e/local.html',{
         'ajustes':ajustes,'vinculo':DesktopLink.objects.first(),
         'pendientes':Desktop6eOutbox.objects.filter(status='pendiente').count(),
+        'revision':Desktop6eOutbox.objects.filter(status='revision').count(),
         'confirmados':Desktop6eOutbox.objects.filter(status='confirmado').count(),
         'eventos':Desktop6eOutbox.objects.all().order_by('-created_at')[:25],
         'mensaje':request.session.pop('6e_mensaje',''),
@@ -48,6 +66,10 @@ def accion(request):
         elif act=='enviar':
             info=enviar_pendientes(limite=10,habilitacion_requerida=False)
             mensaje=f"Enviados {info['enviados']} eventos. Pendientes: {info['pendientes']}."
+        elif act == 'reintentar':
+            identificador = UUID(request.POST.get('evento', ''))
+            reactivado = Desktop6eOutbox.objects.filter(pk=identificador, status='revision').update(status='pendiente')
+            mensaje = 'Operación devuelta a la cola de envío.' if reactivado else 'La operación ya no necesita revisión.'
         elif act=='habilitar':
             if request.POST.get('confirmacion','')!='HABILITAR 6E':
                 raise ReceptorNoListo('Escribí HABILITAR 6E para activar el envío automático.')

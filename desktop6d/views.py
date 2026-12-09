@@ -8,7 +8,7 @@ from django.shortcuts import redirect, render, get_object_or_404
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from pedidos.models import (Pedido, CuentaCorriente, MovimientoCuentaCorriente,
-                            ConfiguracionImpresorasPOS, RespaldoMesasLocal)
+                            RespaldoMesasLocal)
 from .models import ImpresionLocal6D, AjustesDesktop6D
 
 

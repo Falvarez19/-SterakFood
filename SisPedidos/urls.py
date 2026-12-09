@@ -10,6 +10,7 @@ from desktop6e import mesas_6f12 as _sf12_mesas
 urlpatterns = [
     path(settings.STERAK_ADMIN_PATH + '/', admin.site.urls),
     path('mi-negocio/', include('marca.urls')),
+    path('gestion/', include('pedidos.gestion.urls')),
     path('', include('pedidos.urls')),
 ]
 

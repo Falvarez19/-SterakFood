@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import logging
+import requests
+from cryptography.fernet import InvalidToken
 from django.conf import settings
 from django.db import connection, transaction
 from django.http import JsonResponse
@@ -25,6 +27,15 @@ def _res(d, code=200):
     return response
 
 
+def mesas_visibles(mesas, cantidad_inicial):
+    """IDs operativos en orden de grilla, con compatibilidad con planos anteriores."""
+    meta = (mesas or {}).get('__config__') or {}
+    if 'visibles' in meta:
+        return meta['visibles']
+    cantidad = max(1, min(200, meta.get('cantidad', cantidad_inicial)))
+    return list(range(1, cantidad + 1))
+
+
 def _validar(data):
     """Verifica únicamente datos de diseño; ningún identificador POS se renumera.
 
@@ -38,12 +49,19 @@ def _validar(data):
     if modo not in ('cuadros', 'plano') or not isinstance(mesas, dict) or len(mesas) > 201:
         raise ValueError('Modo o cantidad de mesas inválidos.')
     meta = mesas.get('__config__')
+    seleccion = None
     if meta is not None:
-        if not isinstance(meta, dict) or set(meta) - {'cantidad', 'tema_menu', 'modo'}:
+        if not isinstance(meta, dict) or set(meta) - {'cantidad', 'tema_menu', 'modo', 'visibles'}:
             raise ValueError('Configuración visual inválida.')
         cantidad = meta.get('cantidad')
         if type(cantidad) is not int or not 1 <= cantidad <= 200:
             raise ValueError('Cantidad de mesas inválida.')
+        if 'visibles' in meta:
+            seleccion = meta['visibles']
+            if (not isinstance(seleccion, list) or len(seleccion) != cantidad
+                    or any(type(n) is not int or not 1 <= n <= 200 for n in seleccion)
+                    or len(set(seleccion)) != cantidad):
+                raise ValueError('Elegí mesas distintas del 1 al 200.')
         tema = meta.get('tema_menu', 'oscuro')
         if tema not in ('oscuro', 'crema'):
             raise ValueError('Tema del menú inválido.')
@@ -53,8 +71,6 @@ def _validar(data):
         cantidad = 200
         tema = 'oscuro'
     limpio = {}
-    visibles = set()
-    etiquetas = set()
     for numero, posicion in mesas.items():
         if numero == '__config__':
             continue
@@ -76,15 +92,6 @@ def _validar(data):
         n_visible = posicion.get('numero_visible', int(numero))
         if type(n_visible) is not int or not 1 <= n_visible <= 99999:
             raise ValueError('Número visible de mesa inválido.')
-        if int(numero) <= cantidad:
-            if n_visible in visibles:
-                raise ValueError('Dos mesas activas tienen el mismo número visible.')
-            visibles.add(n_visible)
-            if etiqueta.strip():
-                clave_etiqueta = etiqueta.strip().casefold()
-                if clave_etiqueta in etiquetas:
-                    raise ValueError('Dos mesas activas tienen el mismo nombre.')
-                etiquetas.add(clave_etiqueta)
         ancho = posicion.get('ancho', 68)
         alto = posicion.get('alto', 60)
         sillas = posicion.get('sillas', 4)
@@ -94,8 +101,23 @@ def _validar(data):
             raise ValueError('Tamaño o sillas de mesa inválidos.')
         limpio[numero] = {'x': x, 'y': y, 'forma': forma, 'ancho': ancho, 'alto': alto,
                           'sillas': sillas, 'etiqueta': etiqueta.strip(), 'numero_visible': n_visible}
+    ids_activos = seleccion if seleccion is not None else [int(k) for k in limpio if int(k) <= cantidad]
+    numeros = set()
+    nombres = set()
+    for numero in ids_activos:
+        posicion = limpio.get(str(numero), {})
+        visible = posicion.get('numero_visible', numero)
+        nombre = posicion.get('etiqueta', '').casefold()
+        if visible in numeros:
+            raise ValueError('Dos mesas activas tienen el mismo número visible.')
+        if nombre and nombre in nombres:
+            raise ValueError('Dos mesas activas tienen el mismo nombre.')
+        numeros.add(visible)
+        nombres.add(nombre)
     if meta is not None:
         limpio['__config__'] = {'cantidad': cantidad, 'tema_menu': tema, 'modo': modo}
+        if seleccion is not None:
+            limpio['__config__']['visibles'] = seleccion
     return modo, limpio
 
 
@@ -127,14 +149,14 @@ def _cachear_remoto(data):
     if type(version) is not int or version < 0:
         raise ValueError('Versión de plano incompatible.')
     with transaction.atomic():
-        DistribucionSalon.objects.update_or_create(pk=1, defaults={
-            'modo': modo, 'mesas': mesas, 'version': version,
-        })
+        row, _ = DistribucionSalon.objects.select_for_update().get_or_create(pk=1)
+        if (row.modo, row.mesas, row.version) != (modo, mesas, version):
+            row.modo, row.mesas, row.version = modo, mesas, version
+            row.save(update_fields=['modo', 'mesas', 'version', 'actualizado'])
     return {'status': 'ok', 'modo': modo, 'mesas': mesas, 'version': version}
 
 
 def _remoto(method, body=None):
-    import requests
     from desktop6c.models import DesktopLink
     from desktop6e.models import Desktop6eDevice
     from desktop6c.security import clean_server_url, decrypt_token
@@ -152,13 +174,36 @@ def _remoto(method, body=None):
     if method == 'POST':
         headers['Content-Type'] = 'application/json'
     with requests.request(method, url, headers=headers, json=body if method == 'POST' else None,
-                          timeout=(6, 35), allow_redirects=False) as r:
+                          timeout=(3, 5) if method == 'GET' else (6, 35), allow_redirects=False) as r:
         if len(r.content) > MAX_BODY or r.status_code not in (200, 409):
             raise ValueError('Render no confirmó el plano (HTTP %s).' % r.status_code)
         dato = r.json()
         if not isinstance(dato, dict):
             raise ValueError('Plano remoto incompatible.')
         return dato, r.status_code
+
+
+def escritorio_con_plano_central():
+    if (not getattr(settings, 'STERAK_DESKTOP_MODE', False)
+            or not getattr(settings, 'DESKTOP_INSTALL_NAME', '')
+            or getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False)):
+        return False
+    from desktop6c.models import DesktopLink
+    return DesktopLink.objects.exists()
+
+
+def plano_del_servidor():
+    """Actualiza la copia visual con el mismo enlace que autentica el equipo."""
+    from desktop6c.locking import sync_lock
+
+    try:
+        with sync_lock(settings.DATA_DIR / 'plano-salon') as adquirido:
+            if adquirido:
+                data, status = _remoto('GET')
+                if status == 200 and data.get('status') == 'ok':
+                    return _cachear_remoto(data)
+    except (InvalidToken, OSError, ValueError, requests.RequestException):
+        return None
 
 
 @never_cache
@@ -168,8 +213,12 @@ def salon_layout_api(request):
     if not request.session.get('dashboard_auth'):
         return _res({'status': 'error', 'mensaje': 'No autorizado.'}, 403)
     desktop = getattr(settings, 'STERAK_DESKTOP_MODE', False)
+    central = escritorio_con_plano_central()
     if request.method == 'GET':
-        # STERAK_R25F4_CATALOGO — local persistent layout, reconciled by catalog sync.
+        if central:
+            data = plano_del_servidor()
+            if data:
+                return _res({**data, 'sincronizacion': 'neon'})
         row, _ = DistribucionSalon.objects.get_or_create(pk=1)
         return _res(_estado(row, sincronizacion='offline' if desktop else 'neon'))
     if len(request.body) > MAX_BODY:
@@ -179,7 +228,19 @@ def salon_layout_api(request):
         _validar(payload)
     except (TypeError, ValueError, UnicodeDecodeError) as exc:
         return _res({'status': 'error', 'mensaje': str(exc)}, 400)
-    # STERAK_R25F4_CATALOGO — local persistent layout, reconciled by catalog sync.
+    if central:
+        from desktop6c.locking import sync_lock
+
+        try:
+            with sync_lock(settings.DATA_DIR / 'plano-salon') as adquirido:
+                if not adquirido:
+                    return _res({'status': 'error', 'mensaje': 'El plano se está actualizando. Intentá de nuevo.'}, 409)
+                resultado, status = _remoto('POST', payload)
+                if status == 200 and resultado.get('status') == 'ok':
+                    resultado = {**_cachear_remoto(resultado), 'sincronizacion': 'neon'}
+                return _res(resultado, status)
+        except (InvalidToken, OSError, ValueError, requests.RequestException):
+            return _res({'status': 'error', 'mensaje': 'Conectate a la web para guardar la distribución.'}, 503)
     resultado = _almacenar(payload)
     return _res(resultado, 409 if resultado['status'] == 'conflicto' else 200)
 

@@ -12,7 +12,7 @@
   {% else %}
     {% if not ready %}<p role="status">El servidor aún no tiene habilitada la bóveda cifrada de pagos. Solicitá su configuración al proveedor del sistema.</p>{% endif %}
     <article class="sf-int-card" id="mercadopago">
-      <header><span class="sf-pay-logo"><img src="{% static 'img/pago_mercadopago.png' %}" alt=""></span><div><h2>Mercado Pago</h2><p>{% if mp %}{% if mp.vencido %}Autorización vencida{% elif mp.verificado %}Identidad de cuenta verificada{% else %}Requiere verificación{% endif %} · Cuenta {{ mp.cuenta }}{% else %}Sin configurar{% endif %}</p></div></header>
+      <header><span class="sf-pay-logo"><img src="{% static 'img/mercado-pago-oficial.svg' %}" alt=""></span><div><h2>Mercado Pago</h2><p>{% if mp %}{% if mp.vencido %}Autorización vencida{% elif mp.verificado %}Identidad de cuenta verificada{% else %}Requiere verificación{% endif %} · Cuenta {{ mp.cuenta }}{% else %}Sin configurar{% endif %}</p></div></header>
       <p>Vinculá tu cuenta comercial o ingresá las credenciales de Checkout Pro. Esta pantalla no activa ni modifica el procesamiento de cobros existente.</p>
       {% if mp.vence %}<p>Vencimiento de autorización: {{ mp.vence|date:'d/m/Y H:i' }}</p>{% endif %}
       {% if oauth %}<form method="post" target="_blank" rel="noopener">{% csrf_token %}<button class="sf-int-primary" name="accion" value="mp_oauth">Vincular cuenta de Mercado Pago (autorización externa)</button></form>{% else %}<p>Vinculación OAuth pendiente de configurar en el servidor.</p>{% endif %}

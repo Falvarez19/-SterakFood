@@ -1,13 +1,16 @@
 from django.urls import path
 from . import views, api
+from .operativa import operativa
 
 app_name = 'desktop6c'
 urlpatterns = [
     path('', views.home, name='home'),
+    path('panel-web/', views.panel_web, name='panel_web'),
     path('web/claves/', views.web_keys, name='web_keys'),
     path('vincular/', views.pair, name='pair'),
     path('sincronizar/', views.sync_now, name='sync_now'),
     path('api/v1/catalogo/', api.catalog, name='catalog'),
+    path('api/v1/configuracion-operativa/', operativa, name='configuracion_operativa'),
     path('api/v1/archivo/<str:kind>/<int:remote_id>/', api.asset, name='image'),
     path('api/v1/archivo/<str:kind>/', api.asset, name='asset'),
 ]
@@ -20,9 +23,12 @@ if getattr(settings, 'STERAK_DESKTOP_MODE', False):
 
 # STERAKFOOD_6E_ROUTES
 from desktop6e import api as _sf6e_api, views as _sf6e_views
+from desktop6e.cuentas_sync import descargar as descargar_cuentas
 urlpatterns += [
     path('api/v1/operaciones/', _sf6e_api.operaciones, name='api6e_operaciones'),
+    path('api/v1/cuentas-corrientes/', descargar_cuentas, name='cuentas_corrientes_sync'),
     path('sync-6e/', _sf6e_views.estado, name='sync6e_status'),
+    path('estado-ventas/', _sf6e_views.estado_ventas, name='estado_ventas'),
     path('sync-6e/accion/', _sf6e_views.accion, name='sync6e_action'),
     path('web/operaciones-6e/', _sf6e_views.recibidos, name='sync6e_inbox'),
 ]

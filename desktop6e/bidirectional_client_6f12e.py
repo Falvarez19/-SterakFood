@@ -17,6 +17,7 @@ from desktop6c.models import DesktopLink, RemoteObjectMap
 from desktop6c.security import clean_server_url, decrypt_token
 from desktop6e.models import Desktop6eDevice, Desktop6f12SyncCheckpoint
 from pedidos.models import RespaldoMesasLocal
+from uuid import UUID
 
 
 class ConflictoSync(RuntimeError):
@@ -80,6 +81,11 @@ def _ocupadas(datos, producto_map=None, inverso=False):
             }
             if cuenta.get('_sf12e_device'):
                 nueva['_sf12e_device'] = str(cuenta['_sf12e_device'])
+            if cuenta.get('pos_id'):
+                nueva['pos_id'] = str(UUID(cuenta['pos_id']))
+            for campo in ('pos_cobro_parcial', 'pos_legada'):
+                if cuenta.get(campo) is True:
+                    nueva[campo] = True
             resultado[str(int(num))] = nueva
     return resultado
 

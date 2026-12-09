@@ -14,7 +14,6 @@ from defusedxml.ElementTree import fromstring as safe_fromstring
 from defusedxml.common import DefusedXmlException
 
 import requests
-from django.conf import settings
 from django.core.cache import cache
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
@@ -251,7 +250,6 @@ def emitir_factura_b(pv,numero,importe, fecha, iva_receptor=5):
     # tras los nodos tradicionales de detalle/IVA.
     _add(detail, f'{{{WSFE_NS}}}CondicionIVAReceptorId', iva_receptor)
     root = _soap_post(url,WSFE_NS+'FECAESolicitar',op)
-    header = _first(root,'FeCabResp')
     detail_resp = _first(root,'FECAEDetResponse')
     if detail_resp is None:
         raise ArcaIncierto('Respuesta de ARCA sin detalle: verificar antes de reintentar.')

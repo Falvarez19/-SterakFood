@@ -2,15 +2,14 @@
 import secrets
 import uuid
 from django.conf import settings
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
 from django.http import HttpResponseForbidden
 from django.db import transaction
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
-from django.utils import timezone
-from marca.views import autorizado
 from .models import DesktopAccessToken, DesktopLink, DesktopSyncEvent
 from .security import clean_server_url, encrypt_token, token_hash
 
@@ -27,9 +26,29 @@ def _desktop_only():
 def home(request):
     if not _desktop_only():
         return redirect('desktop6c:web_keys')
-    if DesktopLink.objects.exists():
+    if getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False):
+        from pedidos.mostrador import ruta_mostrador
+        return redirect(ruta_mostrador(getattr(settings, 'DESKTOP_MOSTRADOR_SLUG', '') or 'foodtruck'))
+    if getattr(settings, 'DESKTOP_INSTALL_NAME', '') or DesktopLink.objects.exists():
         return redirect('pedidos:salon')
     return redirect('desktop6c:pair')
+
+
+@never_cache
+@require_http_methods(['GET'])
+def panel_web(request):
+    if not _desktop_only():
+        return HttpResponseForbidden('Abrí el panel desde Desktop.')
+    if not request.session.get('dashboard_auth'):
+        return redirect('desktop6c:home')
+    link = DesktopLink.objects.first()
+    if not link:
+        return redirect('desktop6c:vincular_codigo')
+    pantalla = 'pedidos:caja_foodtruck' if request.GET.get('vista') == 'foodtruck' else 'pedidos:panel_control'
+    try:
+        return redirect(clean_server_url(link.server_url) + reverse(pantalla))
+    except (OSError, ValueError):
+        return redirect('desktop6c:home')
 
 
 @never_cache
@@ -92,7 +111,7 @@ def pair(request):
                     link = DesktopLink.objects.create(server_url=server, web_instance_id=web_id, token_ciphertext=encrypt_token(key))
                     apply_snapshot(link, snapshot, token=key)
                 return redirect('desktop6c:pair')
-            except Exception as exc:
+            except Exception:
                 error = 'No se pudo vincular. Revisá la URL, la clave y el estado del servidor.'
     return render(request, 'desktop6c/local_panel.html', {
         'link': link, 'error': error,

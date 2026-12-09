@@ -1,0 +1,50 @@
+<div class="sui-stack sui-preferencias" data-sui-preferencias>
+  <input type="hidden" name="ui_ajustes" value="1">
+  <label class="sui-field">Pantalla
+    <select data-sui-preview-module>
+      <option value="buffet">Carta Buffet</option><option value="foodtruck">Carta Foodtruck</option>
+      <option value="admin">Panel completo</option>
+    </select>
+  </label>
+  <div class="sui-grid">
+    {% for campo in sui_campos %}
+      {% if campo.modulo %}
+      <label class="sui-field" data-sui-modulo="{{ campo.modulo }}"{% if campo.modulo != 'buffet' %} hidden{% endif %}>{{ campo.nombre }}
+        <select name="ui_{{ campo.clave }}">
+          <option value="">Predeterminado</option>
+          {% for clave, nombre in campo.opciones.items %}<option value="{{ clave }}"{% if clave == campo.valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <p class="sf-brand__hint" id="sf-sui-panel-ayuda" hidden>Incluye el Dashboard, Salón, Caja Foodtruck y configuración.</p>
+  <details class="sf-brand__appearance-group" data-sui-cartas>
+    <summary>Detalles de las cartas</summary>
+    <p class="sf-brand__hint">Estos ajustes se aplican a las dos cartas.</p>
+    <div class="sui-grid">
+      {% for campo in sui_campos %}
+        {% if not campo.modulo %}
+        <label class="sui-field">{{ campo.nombre }}
+          <select name="ui_{{ campo.clave }}">
+            <option value="">Predeterminado</option>
+            {% for clave, nombre in campo.opciones.items %}<option value="{{ clave }}"{% if clave == campo.valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </details>
+  <details class="sf-brand__appearance-group">
+    <summary>Colores personalizados</summary>
+    <p class="sf-brand__hint">Dejá el campo vacío para usar el color del tema.</p>
+    <div class="sui-grid">
+      {% for clave, nombre, valor in sui_colores %}
+        <label class="sui-field">{{ nombre }}
+          <input name="ui_color_{{ clave }}" type="text" placeholder="#RRGGBB" maxlength="7" pattern="#[0-9a-fA-F]{6}" value="{{ valor }}">
+        </label>
+      {% endfor %}
+    </div>
+    <button class="sf-brand__restore" type="button" data-sui-restore>Restablecer apariencia de todas las pantallas</button>
+  </details>
+</div>

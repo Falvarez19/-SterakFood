@@ -11,6 +11,7 @@ import json
 import re
 import secrets
 from datetime import timedelta
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import requests
@@ -201,19 +202,31 @@ def vincular(request):
     """Vincula una PC nueva con URL y código; sin copiar tokens permanentes."""
     if _web():
         return HttpResponseForbidden('Vinculá la caja desde Desktop.')
-    if not _propietario(request):
+    propietario = _propietario(request)
+    acceso_web = urlsplit(getattr(settings, 'DESKTOP_FOODTRUCK_WEB_URL', ''))
+    servidor_instalado = ''
+    if getattr(settings, 'DESKTOP_INSTALL_NAME', '') and acceso_web.scheme == 'https' and acceso_web.netloc:
+        servidor_instalado = f'{acceso_web.scheme}://{acceso_web.netloc}'
+    if not propietario and not servidor_instalado:
         return redirect('desktop6c:pair')
-    if DesktopLink.objects.exists():
-        return redirect('desktop6c:pair')
+    if not propietario and request.session.get('dashboard_auth') is not True:
+        return redirect('desktop6c:home')
+    volver = 'desktop6c:home' if servidor_instalado else 'desktop6c:pair'
+    link = DesktopLink.objects.first()
+    renovar = bool(link and servidor_instalado and request.GET.get('renovar') == '1')
+    if link and not renovar:
+        return redirect(volver)
     error = ''
     if request.method == 'POST':
         url_raw = str(request.POST.get('server_url') or '').strip()
         codigo = _normalizar_codigo(request.POST.get('codigo'))
         try:
-            if _hay_cuentas_locales():
+            if not renovar and _hay_cuentas_locales():
                 raise ValueError('Esta PC contiene mesas, ventas o cuentas locales. Hace falta migración asistida antes de vincularla.')
             if not CODIGO_RE.fullmatch(codigo):
                 raise ValueError('Ingresá el código temporal completo.')
+            if servidor_instalado and url_raw.rstrip('/') != servidor_instalado:
+                raise ValueError('Usá la dirección del restaurante incluida en este instalador.')
             url = clean_server_url(url_raw)
             from desktop6e.models import Desktop6eDevice
             device, _ = Desktop6eDevice.objects.get_or_create(pk=1)
@@ -235,22 +248,33 @@ def vincular(request):
             token = data['token']
             if not isinstance(token, str) or not TOKEN_RE.fullmatch(token):
                 raise ValueError('Render devolvió una clave incorrecta.')
-            # Guardamos el token cifrado ANTES de descargar el catálogo. Si la red
-            # falla, la vinculación sobrevive y el sincronizador la completa luego.
-            if DesktopLink.objects.exists():
-                raise ValueError('La PC ya está vinculada. No se reemplazó su restaurante.')
-            DesktopLink.objects.create(server_url=url, web_instance_id=instancia,
-                                       token_ciphertext=encrypt_token(token))
-            from desktop6c.sync import run_sync
-            try:
-                run_sync()
-            except Exception:
-                # El sincronizador reintentará después; no volver a canjear el código.
-                pass
-            return redirect('desktop6c:pair')
+            cifrado = encrypt_token(token)
+            if renovar:
+                if link.web_instance_id != instancia:
+                    raise ValueError('El código pertenece a otro restaurante. Se conservó el vínculo anterior.')
+                actualizados = DesktopLink.objects.filter(
+                    pk=link.pk, web_instance_id=instancia, token_ciphertext=link.token_ciphertext,
+                ).update(server_url=url, token_ciphertext=cifrado, last_error='')
+                if not actualizados:
+                    raise ValueError('El vínculo cambió en esta caja. Volvé a intentarlo.')
+            else:
+                if DesktopLink.objects.exists():
+                    raise ValueError('La PC ya está vinculada. No se reemplazó su restaurante.')
+                DesktopLink.objects.create(server_url=url, web_instance_id=instancia,
+                                           token_ciphertext=cifrado)
+            if not servidor_instalado:
+                from desktop6c.sync import run_sync
+                try:
+                    run_sync()
+                except Exception:
+                    # El sincronizador reintentará después; no volver a canjear el código.
+                    pass
+            return redirect(volver)
         except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
             error = str(exc)[:240]
-        except Exception as exc:
+        except Exception:
             # No revelar credenciales, contenido de respuestas ni detalles internos.
             error = 'No se pudo completar la vinculación. Revisá la conexión y el estado del equipo.'
-    return render(request, 'desktop6c/vincular_codigo_6f12.html', {'error': error})
+    return render(request, 'desktop6c/vincular_codigo_6f12.html', {
+        'error': error, 'servidor_instalado': servidor_instalado, 'volver': volver, 'renovar': renovar,
+    })

@@ -1,0 +1,25 @@
+{
+  "name": "sterak-ui",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node compilar.mjs",
+    "check": "node --check compilar.mjs"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource/caveat": "5.3.0",
+    "lucide-static": "1.88.0",
+    "sweetalert2": "11.26.26"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "lighthouse": "13.7.0",
+    "lightningcss-cli": "1.33.0",
+    "playwright": "1.65.2"
+  },
+  "private": true
+}

@@ -1,0 +1,40 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Caja{% endblock %}
+{% block contenido %}
+<header class="gestion-titulo"><h1 class="sui-heading">{% if fecha %}Historial de ventas{% else %}Caja de la jornada{% endif %}</h1></header>
+{% if fecha %}
+<form method="get" class="sui-card gestion-filtro-fecha">
+  <label class="sui-field">Fecha<input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}"></label>
+  <button class="sui-button" type="submit">Consultar</button>
+</form>
+{% endif %}
+<dl class="gestion-control-ventas" aria-label="Ventas y facturación de la fecha">
+  <div class="sui-card">
+    <dt>Total ventas</dt>
+    <dd>
+      $&nbsp;{{ control_ventas.total_ventas|floatformat:"2g" }}
+      <small class="sui-muted">Ventas registradas en la fecha</small>
+    </dd>
+  </div>
+  <div class="sui-card">
+    <dt>Facturado en ARCA</dt>
+    <dd>
+      $&nbsp;{{ control_ventas.facturado_arca|floatformat:"2g" }}
+      <small class="sui-muted">{{ control_ventas.cantidad_facturas_arca }} comprobante{{ control_ventas.cantidad_facturas_arca|pluralize }} de producción</small>
+    </dd>
+  </div>
+</dl>
+<dl class="sui-card gestion-datos">
+  <div><dt>Recaudado del historial activo</dt><dd>$ {{ recaudado|floatformat:"2g" }}</dd></div>
+  <div><dt>Último cierre general</dt><dd>{{ corte.fecha|date:"d/m/Y H:i"|default:"Sin cierre registrado" }}</dd></div>
+</dl>
+{% include 'gestion/cajas.html' with permite_limpiar=True %}
+{% if not fecha %}<a class="sui-button" href="{% url 'gestion:arqueo_diario' %}">Control de efectivo</a>{% endif %}
+{% include 'gestion/medios.html' %}
+<section class="sui-card"><h2>Últimas ventas del historial activo</h2>
+  <ul class="gestion-lista">
+    {% for venta in ventas_recientes %}<li><span>{{ venta.caja }} · #{{ venta.numero }} · {{ venta.fecha|date:"H:i" }}{% if venta.canal %} · {{ venta.canal }}{% endif %}</span><strong>$ {{ venta.total|floatformat:"2g" }}</strong></li>
+    {% empty %}<li>Sin ventas registradas.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -1,8 +1,30 @@
 # STERAKFOOD: formularios de administración de productos
 from django import forms
+from django.conf import settings
 from django.db import transaction
-from .models import Producto
+from .models import Categoria, CategoriaMostrador, Producto, PuntoVenta
+
+
 class ProductoForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.campos_mostrador = []
+        if not self.instance.pk or getattr(settings, 'STERAK_DESKTOP_MODE', False):
+            return
+        asignadas = dict(self.instance.categorias_mostrador.values_list('puesto_id', 'categoria_id'))
+        categorias = Categoria.objects.exclude(nombre='Salon').order_by('nombre', 'pk')
+        for puesto in PuntoVenta.objects.order_by('nombre', 'pk'):
+            nombre = f'categoria_mostrador_{puesto.pk}'
+            self.campos_mostrador.append(nombre)
+            self.fields[nombre] = forms.ModelChoiceField(
+                queryset=categorias, label=puesto.nombre, required=False,
+                empty_label='Heredar categoría general', initial=asignadas.get(puesto.pk),
+            )
+
+    @property
+    def categorias_mostrador(self):
+        return [self[nombre] for nombre in self.campos_mostrador]
+
     def clean_imagen(self):
         imagen = self.cleaned_data.get('imagen')
         if self.files.get('imagen'):
@@ -19,8 +41,22 @@ class ProductoForm(forms.ModelForm):
             raise forms.ValidationError('Precio inválido.')
         return precio
 
+    @transaction.atomic
     def save(self, commit=True):
         producto = super().save(commit=commit)
+        if commit and self.campos_mostrador and self.data.get('editar_categorias_mostrador') == '1':
+            publicados = {puesto.pk for puesto in self.cleaned_data['puntos_venta']}
+            asignadas = {}
+            for nombre in self.campos_mostrador:
+                puesto_id = int(nombre.rsplit('_', 1)[-1])
+                categoria = self.cleaned_data.get(nombre)
+                if puesto_id in publicados and categoria:
+                    asignadas[puesto_id] = categoria
+            CategoriaMostrador.objects.filter(producto=producto).exclude(puesto_id__in=asignadas).delete()
+            for puesto_id, categoria in asignadas.items():
+                CategoriaMostrador.objects.update_or_create(
+                    producto=producto, puesto_id=puesto_id, defaults={'categoria': categoria},
+                )
         if commit and self.files.get('imagen') and producto.imagen:
             from .fotos_r174 import warm_photo
             imagen = producto.imagen

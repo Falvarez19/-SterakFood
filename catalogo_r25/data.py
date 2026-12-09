@@ -3,7 +3,6 @@ from pathlib import PurePosixPath, Path
 from decimal import Decimal, InvalidOperation
 from PIL import Image
 from django.core.files.base import ContentFile
-from django.core.exceptions import ValidationError
 from django.conf import settings
 from marca.models import MarcaNegocio
 from marca.visual_6a import FONT_STACKS

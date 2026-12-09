@@ -1,0 +1,17 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}{{ puesto.nombre_caja }} | {{ restaurant_name }}{% endblock %}
+{% block nav_acciones %}<a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">Volver al panel</a>{% endblock %}
+{% block content %}
+<section class="caja-foodtruck">
+  <header class="caja-foodtruck__cabecera">
+    <div>
+      <h1>{{ puesto.nombre_caja }}</h1>
+      <p>{% if puesto.abierto %}Mostrador abierto{% else %}Mostrador cerrado{% endif %}</p>
+    </div>
+    <button type="button" class="caja-foodtruck__venta" id="pl-abrir"
+            aria-haspopup="dialog" aria-controls="pl-dialog">Nuevo pedido</button>
+  </header>
+  <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
+  {% include 'pedidos/dialogo_para_llevar.html' %}
+</section>
+{% endblock %}

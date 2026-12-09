@@ -1,6 +1,4 @@
 """Preferences for new public orders only; never change existing payments."""
-import os
-from django.db import models
 from .models import PreferenciasPago, AjustesTicketEfectivo
 
 

@@ -1,5 +1,12 @@
 .sf-wifi-trigger,.sf-wifi-boton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;box-sizing:border-box;padding:8px 14px;border:1px solid var(--borde,#58616c);border-radius:9px;background:var(--card-bg,#fff);color:var(--text-color,#222);font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
-.sf-wifi-trigger{margin-top:12px}
+.navbar .sf-wifi-trigger{
+  --wifi-acento:var(--sf-qr-acento,var(--naranja-sterak));
+  color:var(--sf-qr-foreground,var(--text-color));
+  background:color-mix(in srgb,var(--wifi-acento) 17%,var(--sf-qr-surface,var(--card-bg)));
+  border-color:color-mix(in srgb,var(--wifi-acento) 55%,var(--sf-qr-border,var(--borde)));
+}
+.navbar .sf-wifi-trigger{flex:0 0 44px;width:44px;height:44px;padding:0}
+.navbar .sf-wifi-trigger:is(:hover,:focus-visible){border-color:var(--wifi-acento)}
 .sf-wifi-trigger svg{flex-shrink:0}
 .sf-wifi-dialog{box-sizing:border-box;width:min(420px,calc(100% - 28px));max-height:calc(100dvh - 28px);margin:auto;padding:18px;border:1px solid var(--borde,#58616c);border-radius:15px;background:var(--card-bg,#fff);color:var(--text-color,#222);overflow:auto;box-shadow:0 14px 44px #0005}
 .sf-wifi-dialog::backdrop{background:#0009}
@@ -9,10 +16,16 @@
 .sf-wifi-datos p,.sf-wifi-datos small{margin:0;color:inherit;line-height:1.4}
 .sf-wifi-datos label,.sf-wifi-config label{display:grid;gap:5px;font-size:.9rem;font-weight:600;color:inherit}
 .sf-wifi-datos input,.sf-wifi-config input:not([type=checkbox]),.sf-wifi-config select{box-sizing:border-box;width:100%;min-width:0;padding:9px 10px;border:1px solid var(--borde,#58616c);border-radius:7px;background:var(--bg-color,#fff);color:var(--text-color,#222);font:inherit}
-.sf-wifi-clave{display:flex;gap:6px;align-items:center}
-.sf-wifi-clave input{flex:1}
-.sf-wifi-qr{display:block;width:min(216px,100%);height:auto;aspect-ratio:1;object-fit:contain;margin:0 auto;background:white;border:5px solid white;border-radius:8px;box-sizing:border-box}
+.sf-wifi-datos [hidden]{display:none}
+.sf-wifi-campo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px}
 .sf-wifi-estado:empty{display:none}
+.sf-wifi-qr{border-block-start:1px solid var(--borde);padding-top:10px}
+.sf-wifi-qr summary{cursor:pointer;font-weight:650}
+.sf-wifi-qr img{display:block;width:min(216px,100%);height:auto;background:#fff;margin:.6rem auto}
+.sf-wifi-qr a{color:inherit}
+@media (max-width:640px), (hover:none) and (pointer:coarse){
+  .sf-wifi-qr{display:none}
+}
 .sf-wifi-page{max-width:540px;margin:20px auto;padding:18px;border:1px solid var(--borde,#58616c);border-radius:12px;background:var(--card-bg,#fff);color:var(--text-color,#222)}
 .sf-wifi-config{display:grid;gap:14px}
 .sf-wifi-config .sf-wifi-check{display:flex;align-items:center;gap:8px}

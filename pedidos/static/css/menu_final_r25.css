@@ -78,6 +78,7 @@ body[data-sf-scope="publico"]:has(#sf-r25-menu-root[data-r254-motion="0"]) :is(#
 @media(prefers-reduced-motion:reduce){body[data-sf-scope="publico"]:has(#sf-r25-menu-root) :is(#sf-r25-menu-root,#sf-r25-menu-root *,#carrito-sidebar,#modal-entrega,#modal-entrega .modal-content,.sf-qr-pedido-fijo,.sf-qr-pedido-fijo__abrir,#carrito-overlay){animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
 
 /* Cabecera común: imagen Fondo de Mi negocio, con respaldo original. */
+.sf-portada-mostrador{display:block;width:100%;height:auto;max-height:450px;object-fit:contain;margin-block:1rem;}
 body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {
   background: linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))), var(--sf-hero-fondo,url('../img/fondo-buffet.png')) center / cover no-repeat !important;
   color:#fff!important; border-radius:20px!important; overflow:hidden;
@@ -95,3 +96,29 @@ body[data-sf-scope="publico"] #sf-r25-menu-hero .sf-r25-hero-photo {display:none
  body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto>p {font-size:.95rem!important;line-height:1.4!important;}
  body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-logo-side {display:none!important;}
 }
+
+/* Contacto directo desde la carta */
+.sf-carta-contacto {
+  position: fixed;
+  z-index: 111;
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  inset-block-end: calc(max(10px, env(safe-area-inset-bottom)) + 12px);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #fff4;
+  border-radius: 999px;
+  background: #176b41;
+  color: #fff;
+  box-shadow: 0 3px 10px #0005;
+  font-weight: 700;
+  text-decoration: none;
+}
+.sf-carta-contacto:hover { background: #105331; color: #fff; }
+.sf-carta-contacto:focus-visible { outline: 3px solid var(--r254-ink, currentColor); outline-offset: 3px; }
+body:has(.sf-qr-pedido-fijo:not([hidden])) .sf-carta-contacto {
+  inset-block-end: calc(max(10px, env(safe-area-inset-bottom)) + 72px);
+}
+body:has(#carrito-sidebar.abierto, #modal-entrega.activo, dialog[open]) .sf-carta-contacto { display: none; }

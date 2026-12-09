@@ -1,0 +1,25 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}Imágenes de {{ puesto.nombre }}{% endblock %}
+{% block content %}
+<main class="container">
+    <h1>Imágenes de {{ puesto.nombre }}</h1>
+    {% for mensaje in messages %}<p role="status">{{ mensaje }}</p>{% endfor %}
+    <form method="post" enctype="multipart/form-data" class="producto-form">
+        {% csrf_token %}
+        {% for tipo, titulo in tipos %}
+        <fieldset class="producto-form-seccion">
+            <legend>{{ titulo }}</legend>
+            {% if tipo in guardadas %}
+            <img src="{% url 'pedidos:imagen_mostrador' puesto.slug tipo %}" alt="{{ titulo }}" width="220" loading="lazy">
+            <label><input type="checkbox" name="borrar_{{ tipo }}" value="1"> Quitar imagen</label>
+            {% endif %}
+            <label class="producto-form-campo">Subir {{ titulo|lower }}
+                <input type="file" name="{{ tipo }}" accept="image/jpeg,image/png,image/webp{% if tipo == 'portada' %},image/gif{% endif %}">
+            </label>
+        </fieldset>
+        {% endfor %}
+        <button class="sui-button" type="submit">Guardar imágenes</button>
+        <a href="{% url 'marca:configurar' %}">Volver a Mi negocio</a>
+    </form>
+</main>
+{% endblock %}

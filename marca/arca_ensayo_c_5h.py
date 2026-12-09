@@ -23,7 +23,7 @@ from pedidos.models import ConfiguracionFiscal
 from pedidos.arca_wsfe import URLS, _soap_post
 from pedidos.arca_c_emision_5h import (
     WSFE_NS, FacturaCEnsayoError, FacturaCEnsayoRechazada,
-    FacturaCEnsayoIncierta, total_ensayo, armar_solicitud_c,
+    total_ensayo, armar_solicitud_c,
     interpretar_emision_c, armar_consulta_c, leer_consulta_c, qr_url_c,
 )
 from .arca_vault_5a import cargar_runtime, _token_wsaa

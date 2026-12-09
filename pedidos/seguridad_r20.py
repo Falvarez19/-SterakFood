@@ -26,7 +26,9 @@ class LimiteAccesoMiddleware:
         path = request.path_info.rstrip('/')
         rutas = {
             reverse('pedidos:login_dashboard').rstrip('/'): 'pin',
+            reverse('pedidos:ayuda_pin').rstrip('/'): 'ayuda_pin',
             reverse('marca:acceso').rstrip('/'): 'propietario',
+            reverse('gestion:acceso').rstrip('/'): 'propietario',
             reverse('admin:login').rstrip('/'): 'admin',
         }
         rutas.update({
@@ -39,7 +41,7 @@ class LimiteAccesoMiddleware:
         scope = rutas.get(path)
         if not scope:
             return self.get_response(request)
-        limit = {'checkout': 60, 'opinion': 30, 'codigo_equipo': 20}.get(scope, self.LIMIT)
+        limit = {'checkout': 60, 'opinion': 30, 'codigo_equipo': 20, 'ayuda_pin': 4}.get(scope, self.LIMIT)
         # Fixed window, shared by sessions; cookie deletion cannot reset it.
         source = request.META.get('REMOTE_ADDR', '') or 'unknown'
         digest = hashlib.sha256(source.encode('utf-8')).hexdigest()
@@ -77,6 +79,7 @@ class PrivacidadOperativaMiddleware:
                    or (path.startswith('/mi-negocio/') and not path.startswith(
                        ('/mi-negocio/logo', '/mi-negocio/tema.css', '/mi-negocio/menu-',
                         '/mi-negocio/manifest.webmanifest')) and path not in ('/mi-negocio/wifi/', '/mi-negocio/wifi/qr.png')))
-        if private:
+        if private or (path.startswith('/gestion/') and request.resolver_match
+                       and request.resolver_match.url_name not in ('manifest', 'worker')):
             response['Cache-Control'] = 'private, no-store'
         return response

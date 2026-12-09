@@ -1,0 +1,41 @@
+{% extends 'pedidos/base.html' %}
+{% block title %}{{ nombre_caja }} | {{ restaurant_name }}{% endblock %}
+{% block nav_acciones %}
+  {% if foodtruck_offline and conexion_foodtruck.vinculada %}
+    {% if puesto_foodtruck %}<a href="{% url 'desktop6c:panel_web' %}?vista=foodtruck" class="btn-nav-ghost">Foodtruck web</a>{% endif %}
+    <a href="{% url 'desktop6c:panel_web' %}" class="btn-nav-ghost">Panel web</a>
+  {% endif %}
+  <a href="{% url 'pedidos:panel_control' %}" class="btn-nav-ghost">Volver al panel</a>
+{% endblock %}
+{% block content %}
+<section class="caja-foodtruck">
+  <header class="caja-foodtruck__cabecera">
+    <div>
+      <h1>{{ nombre_caja }}</h1>
+      <p class="caja-foodtruck__apertura" data-abierto="{{ puesto.abierto|yesno:'si,no' }}">
+        {% if not puesto %}Caja sin catálogo{% elif foodtruck_offline %}Caja local · Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}{% else %}Mostrador {% if puesto.abierto %}abierto{% else %}cerrado{% endif %}{% endif %}
+      </p>
+    </div>
+    <div class="caja-foodtruck__acciones">
+      {% include 'pedidos/sonido_pedidos.html' with clase='caja-foodtruck__sonido' only %}
+      {% if foodtruck_offline and not conexion_foodtruck.vinculada %}
+        <a class="btn-nav-ghost" href="{% url 'desktop6c:vincular_codigo' %}">Vincular caja</a>
+      {% elif foodtruck_offline %}
+        <a class="btn-nav-ghost" href="{% url 'desktop6c:vincular_codigo' %}?renovar=1">Renovar vínculo</a>
+      {% endif %}
+      <button type="button" class="caja-foodtruck__venta" id="pl-abrir" aria-haspopup="dialog" aria-controls="pl-dialog">
+        <svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Nuevo pedido
+      </button>
+    </div>
+  </header>
+  <p id="caja-foodtruck-aviso" role="status"></p>
+  <p id="caja-foodtruck-estado" role="status"></p>
+  {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
+  <div id="caja-foodtruck-pedidos" data-url="{{ ruta_caja }}" data-canal="{{ canal }}" data-mostrador="{{ slug_caja }}">
+    {% include 'pedidos/caja_foodtruck_pedidos.html' %}
+  </div>
+  <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
+  {% include 'pedidos/dialogo_para_llevar.html' %}
+</section>
+{% endblock %}

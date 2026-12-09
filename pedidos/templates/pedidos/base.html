@@ -8,52 +8,37 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=r25k-cuentas">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=8dd016fd2791">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
     <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
-    <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=0660ac5c6c0f">
+    <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=ec08defcee5a">
     {% endif %}
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
-    <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=r25l3">
+    <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=fd141d48a222">
     {% endif %}
     {% block extra_css %}{% endblock %}
+    {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=dadf5078a082">{% endif %}
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
-    <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=bc5809c3e888">
+    <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=69595e1dffb0">
     {% endif %}
 
-    <link rel="manifest" href="{% url 'marca:manifiesto' %}">
-    <meta name="theme-color" content="#0a0b0d">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="{{ restaurant_name }}">
-    <link rel="apple-touch-icon" href="{% url 'marca:logo' %}">
+    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
+    {% if sf_tema_publico %}{% include 'sterak_ui/pwa_meta.html' %}{% endif %}
 
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js').then(function(registration) {
-                    console.log('App lista para instalarse.');
-                }).catch(function(error) {
-                    console.log('Fallo el Service Worker:', error);
-                });
-            });
-        }
-    </script>
-
-    <script>window.STERAK_CONTACT_WHATSAPP = "{{ restaurant_whatsapp|escapejs }}";</script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}?v=a1173e56fd47">
+    <script src="{% static 'sterak-ui/vendor/sweetalert2.min.js' %}?v=f4bfbd113bc5" defer></script>
 <!-- sf6f11-modal-impresoras -->
-<link rel="stylesheet" href="{% static 'css/checkout_r25g3.css' %}?v=r25k-pagos" data-r25g5="R25G5_INTEGRACIONES" data-r25g4="R25G4_PAGOS">
+<link rel="stylesheet" href="{% static 'css/checkout_r25g3.css' %}?v=81c070c27f04" data-r25g5="R25G5_INTEGRACIONES" data-r25g4="R25G4_PAGOS">
 </head>
 
 <!-- STERAK_R16_APARIENCIA -->
-<body{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
+<body{% if sui_carta %} class="sf-menu-qr-premium"{% endif %} {% include 'sterak_ui/atributos.html' %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
 <div id="sf-qr-tema-meta" data-tema="{{ tema_menu_publico|default:'oscuro' }}" data-pedidos="{{ buffet_habilitado|yesno:'1,0' }}" hidden></div>
+    <a class="sui-skip" href="#sui-main">Ir al contenido</a>
     <nav class="navbar">
         <div class="nav-container">
             <a {% if sm_local_mode and not sf_tema_publico %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}"{% endif %} class="marca">
@@ -63,6 +48,11 @@
             </a>
             
             <div class="nav-acciones">
+                {% if wifi_en_navbar and wifi_clientes %}
+                <a class="sf-wifi-trigger" href="{% url 'marca:wifi_publico' %}" data-wifi-open aria-label="Wi-Fi de invitados" title="Wi-Fi de invitados">
+                    {% include 'sterak_ui/icono.html' with icono='wifi' %}
+                </a>
+                {% endif %}
                 <button id="btn-instalar-nav" class="btn-instalar-app" type="button">
                     Descargar App
                 </button>
@@ -72,7 +62,7 @@
                     <a href="{% url 'pedidos:inicio' %}" class="btn-nav-ghost">Menú</a>
                     
                     {% if buffet_habilitado %}
-                    <button class="btn-nav-cart-icon" onclick="abrirCarrito()">
+                    <button type="button" class="btn-nav-cart-icon" aria-label="Ver pedido" aria-controls="carrito-sidebar" onclick="abrirCarrito()" hidden>
                         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="21" r="1"></circle>
                             <circle cx="20" cy="21" r="1"></circle>
@@ -85,27 +75,37 @@
             </div>
         </div>
     </nav>
+    {% if wifi_en_navbar and wifi_clientes %}
+    <dialog class="sf-wifi-dialog" id="sf-wifi-dialog" aria-labelledby="sf-wifi-titulo">
+        <div class="sf-wifi-cabecera">
+            <h2 id="sf-wifi-titulo">Wi-Fi de invitados</h2>
+            <form method="dialog"><button class="sf-wifi-boton" type="submit" aria-label="Cerrar Wi-Fi">Cerrar</button></form>
+        </div>
+        {% include 'marca/wifi_datos.html' %}
+    </dialog>
+    {% endif %}
 
     {% if request.session.dashboard_auth or request.user.is_superuser %}
     <form id="sf-owner-session-form" method="post" action="{% url 'marca:cerrar_propietario' %}" hidden>{% csrf_token %}</form>
     {% endif %}
-    <main>
+    {% if request.session.dashboard_auth and request.resolver_match.url_name == 'salon' or request.session.dashboard_auth and request.resolver_match.url_name == 'panel_control' or request.resolver_match.url_name == 'contingencia' %}
+    {% include 'pedidos/whatsapp_dialogo.html' %}
+    {% endif %}
+    <main id="sui-main">
         {% block content %}{% endblock %}
     </main>
 
+    {% if buffet_habilitado and sf_tema_publico %}
     <div id="carrito-overlay" class="carrito-overlay" onclick="cerrarCarrito()"></div>
 
-    <div id="carrito-sidebar" class="carrito-sidebar">
+    <div id="carrito-sidebar" class="carrito-sidebar" role="dialog" aria-modal="true" aria-labelledby="sui-cart-titulo" data-sui-fotos="{{ marca.menu_mostrar_fotos|yesno:'1,0' }}" inert>
         <div class="carrito-header">
-            <h3 style="margin: 0;">Tu Pedido 🛒</h3>
-            <button type="button" class="btn-cerrar" onclick="cerrarCarrito()">×</button>
+            <h3 id="sui-cart-titulo">Tu pedido</h3>
+            <button type="button" class="btn-cerrar" aria-label="Cerrar carrito" onclick="cerrarCarrito()">×</button>
         </div>
         
-        <!-- 🔥 NUEVO AVISO DE 30 MINUTOS 🔥 -->
-        <div style="background-color: rgba(223, 178, 62, 0.15); color: #b8860b; padding: 10px 15px; font-size: 0.85rem; text-align: center; border-bottom: 1px solid var(--borde);">
-            ⏳ Tu pedido se guarda por <strong>30 minutos</strong>. Pasado ese tiempo, el carrito se vaciará automáticamente.
-        </div>
-        
+        <p class="sui-muted">El carrito guarda tus productos durante 30 minutos.</p>
+
         <div id="carrito-items" class="carrito-items"></div>
         
         <div class="carrito-footer">
@@ -122,17 +122,19 @@
 
     <!-- R25G3_ENTREGAS -->
     {% include 'pedidos/checkout_r25g3.html' %}
+    {% endif %}
 
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=r26-integral"></script>
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=13f188795ec8"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=r26-rendimiento"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=7098dbd390b8"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
+    {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}
 <!-- sf6f11-modal-impresoras -->
-<script src="{% static 'script/checkout_r25g3.js' %}?v=1"></script>
+<script src="{% static 'script/checkout_r25g3.js' %}?v=93878409f1bd"></script>
 </body>
 </html>

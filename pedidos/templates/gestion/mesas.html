@@ -1,0 +1,16 @@
+{% extends 'gestion/base.html' %}
+{% block titulo %}Mesas{% endblock %}
+{% block contenido %}
+<header><h1 class="sui-heading">Mesas</h1><p class="sui-muted">Consumos de la última copia recibida. Pueden faltar movimientos pendientes de sincronización.</p></header>
+{% for mesa in mesas %}
+<details class="sui-card gestion-detalle">
+  <summary><strong>Mesa {{ mesa.numero }}</strong><span>$ {{ mesa.total|floatformat:"2g" }}</span></summary>
+  <p class="sui-muted">{{ mesa.fuente }} · {{ mesa.fecha|date:"d/m/Y H:i" }}{% if mesa.mozo %} · {{ mesa.mozo }}{% endif %}</p>
+  <ul class="gestion-lista">
+    {% for linea in mesa.lineas %}<li><span>{{ linea.cantidad }} × {{ linea.nombre }} <small>$ {{ linea.precio|floatformat:"2g" }} c/u</small></span><strong>$ {{ linea.subtotal|floatformat:"2g" }}</strong></li>{% endfor %}
+  </ul>
+  <button class="sui-button" type="button" data-sui-whatsapp="copia_mesa" data-ref="{{ mesa.numero }}" data-fuente="{{ mesa.origen }}">Ver o compartir cuenta</button>
+</details>
+{% empty %}<p class="sui-card">No hay mesas con consumos recibidos.</p>{% endfor %}
+{% endblock %}
+{% block dialogos %}{% include 'pedidos/whatsapp_dialogo.html' %}{% endblock %}

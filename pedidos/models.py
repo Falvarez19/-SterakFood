@@ -1,6 +1,8 @@
 from datetime import time
+from uuid import uuid4
 # SISTEMA SM: modelos de datos del buffet
 from django.db import models
+from django.conf import settings
 # ==========================================
 # MODELO: PUNTO DE VENTA (Mostradores físicos)
 # ==========================================
@@ -9,8 +11,34 @@ class PuntoVenta(models.Model):
     slug = models.SlugField(max_length=50, unique=True) # ID amigable para la URL
     telefono = models.CharField(max_length=20, help_text="1169544042") # Teléfono para WhatsApp
     abierto = models.BooleanField(default=True) # Interruptor para pausar ventas
+    ultimo_numero_pedido = models.PositiveBigIntegerField(default=0)
+    serie_pedidos = models.PositiveBigIntegerField(db_default=0)
+    horario_pedidos = models.JSONField(null=True, blank=True, default=None)
+    apertura_hasta = models.DateTimeField(null=True, blank=True)
+    @property
+    def nombre_caja(self):
+        return f'Caja {self.nombre}'
+
     def __str__(self):
         return self.nombre
+
+
+class ImagenMostrador(models.Model):
+    class Tipo(models.TextChoices):
+        TARJETA = 'tarjeta', 'Foto de la tarjeta'
+        CABECERA = 'cabecera', 'Foto de la cabecera'
+        PORTADA = 'portada', 'Portada de la carta'
+
+    puesto = models.ForeignKey(PuntoVenta, on_delete=models.CASCADE, related_name='imagenes_carta')
+    tipo = models.CharField(max_length=8, choices=Tipo.choices)
+    contenido = models.BinaryField(editable=False)
+    mime = models.CharField(max_length=16)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('puesto', 'tipo'), name='imagen_mostrador_unica'),
+        ]
+        indexes = [models.Index(fields=('tipo', 'puesto'), name='imagen_mostrador_tipo_idx')]
 # ==========================================
 # MODELO: CATEGORÍA (Para agrupar en el menú)
 # ==========================================
@@ -61,16 +89,31 @@ class Producto(models.Model):
 # ==========================================
 # MODELO: PEDIDO (El ticket general del cliente)
 # ==========================================
+class CategoriaMostrador(models.Model):
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='categorias_mostrador')
+    puesto = models.ForeignKey(PuntoVenta, on_delete=models.CASCADE)
+    categoria = models.ForeignKey(Categoria, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('producto', 'puesto'), name='categoria_producto_mostrador_unica'),
+        ]
+
+
 class Pedido(models.Model):
     ESTADOS_PEDIDO = [
         ('pendiente', 'Pendiente'),
+        ('pendiente_confirmacion', 'Pendiente de confirmación'),
+        ('rechazado', 'Rechazado'),
+        ('pago_rechazado', 'Pago no aprobado'),
         ('preparacion', 'En Preparación'),
         ('listo', '¡Listo!'),
         ('cancelado', 'Cancelado'),
     ]
     # Metadatos del pedido
     fecha_creacion = models.DateTimeField(auto_now_add=True)
-    estado = models.CharField(max_length=20, choices=ESTADOS_PEDIDO, default='pendiente')
+    ESTADOS_SIN_COCINA = ('pendiente_confirmacion', 'rechazado', 'pago_rechazado', 'cancelado')
+    estado = models.CharField(max_length=24, choices=ESTADOS_PEDIDO, default='pendiente')
     mercado_pago_id = models.CharField(max_length=100, blank=True, null=True)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     # Datos del Cliente
@@ -83,6 +126,8 @@ class Pedido(models.Model):
     mozo = models.CharField(max_length=100, blank=True, default='')
     tipo_pago = models.CharField(max_length=50, default='mercadopago')
     punto_venta = models.ForeignKey(PuntoVenta, on_delete=models.PROTECT, related_name='pedidos', null=True)
+    numero_mostrador = models.PositiveBigIntegerField(null=True, blank=True)
+    serie_mostrador = models.PositiveBigIntegerField(db_default=0)
     # Flag para sistema de impresión local (Tickera)
     impreso_caja = models.BooleanField(default=False)
     # v155: sale retained in DB, but excluded from current POS reports after a manual cut.
@@ -91,9 +136,38 @@ class Pedido(models.Model):
         'CorteHistorialVentas', on_delete=models.PROTECT,
         related_name='pedidos_archivados', null=True, blank=True,
     )
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['punto_venta', 'serie_mostrador', 'numero_mostrador'],
+                name='pedido_numero_por_serie',
+            ),
+        ]
+
     def __str__(self):
         puesto = self.punto_venta.nombre if self.punto_venta else "General"
         return f"Pedido #{self.id} [{puesto}] - {self.get_estado_display()}"
+class CheckoutPedido(models.Model):
+    pedido = models.OneToOneField(Pedido, on_delete=models.CASCADE, related_name='checkout_online')
+    clave = models.CharField(max_length=64, unique=True, editable=False)
+    sesion = models.CharField(max_length=64, editable=False)
+    contacto = models.CharField(max_length=64, blank=True, editable=False)
+    creado = models.DateTimeField(auto_now_add=True)
+    whatsapp = models.CharField(max_length=15, blank=True)
+    preferencia_mp = models.CharField(max_length=100, blank=True)
+    reserva_preferencia_mp = models.DateTimeField(null=True, blank=True)
+    actor_decision = models.CharField(max_length=80, blank=True)
+    fecha_decision = models.DateTimeField(null=True, blank=True)
+    ultima_consulta_mp = models.DateTimeField(null=True, blank=True)
+    impresion = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['sesion', 'creado'], name='checkout_sesion_fecha'),
+            models.Index(fields=['contacto', 'creado'], name='checkout_contacto_fecha'),
+        ]
+
+
 # Pedidos POS para llevar: metadata independiente y clave de idempotencia.
 # El Pedido existente sigue siendo la fuente de productos, importes y estados.
 class PedidoParaLlevar(models.Model):
@@ -199,6 +273,8 @@ class OpinionCliente(models.Model):
 # MODELO: CUENTAS CORRIENTES DE CLIENTES
 # ==========================================
 class CuentaCorriente(models.Model):
+    sync_uid = models.UUIDField(default=uuid4, unique=True, editable=False, null=True)
+    sync_importado = models.BooleanField(default=False, db_default=False, editable=False)
     nombre = models.CharField(max_length=120)
     telefono = models.CharField(max_length=30, blank=True, default='')
     nota = models.TextField(blank=True, default='')
@@ -221,6 +297,8 @@ class CuentaCorriente(models.Model):
 
 
 class MovimientoCuentaCorriente(models.Model):
+    sync_uid = models.UUIDField(default=uuid4, unique=True, editable=False, null=True)
+    sync_importado = models.BooleanField(default=False, db_default=False, editable=False)
     TIPO_CHOICES = [
         ('consumo', 'Consumo'),
         ('pago', 'Pago'),
@@ -247,6 +325,35 @@ class MovimientoCuentaCorriente(models.Model):
 
     def __str__(self):
         return f'{self.cuenta.nombre} - {self.get_tipo_display()} - {self.monto}'
+
+
+class BajaCuentaSincronizada(models.Model):
+    sync_uid = models.UUIDField(unique=True, editable=False)
+    registro = models.CharField(max_length=10, choices=[('cuenta', 'Cuenta'), ('movimiento', 'Movimiento')])
+    fecha = models.DateTimeField(auto_now_add=True)
+
+
+class ArqueoCajaDiario(models.Model):
+    dia = models.DateField()
+    mostrador = models.SlugField(max_length=50)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    fondo = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    retiros = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    ventas_efectivo = models.DecimalField(max_digits=12, decimal_places=2)
+    contado = models.DecimalField(max_digits=12, decimal_places=2)
+    nota = models.CharField(max_length=200, blank=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('dia', 'mostrador'), name='arqueo_unico_por_dia_y_mostrador')]
+
+    @property
+    def esperado(self):
+        return self.fondo + self.ventas_efectivo - self.retiros
+
+    @property
+    def diferencia(self):
+        return self.contado - self.esperado
 
 
 # SterakFood v105 - Comprobantes no fiscales de cuenta corriente y cola de caja
@@ -376,6 +483,7 @@ class CorteHistorialVentas(models.Model):
     cantidad_pedidos = models.PositiveIntegerField(default=0)
     total_archivado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     origen = models.CharField(max_length=40, default='panel')
+    mostrador = models.SlugField(max_length=50, blank=True, default='', db_default='')
     operacion_id = models.UUIDField(null=True, blank=True, unique=True)
     confirmado = models.BooleanField(default=True)
     candidatos_locales = models.JSONField(null=True, blank=True, editable=False)
@@ -389,6 +497,42 @@ class CorteHistorialVentas(models.Model):
 
     def __str__(self):
         return f'Corte #{self.id} · {self.fecha:%d/%m/%Y %H:%M}'
+
+
+class GestionSesion(models.Model):
+    """Identifica una instalación o navegador mediante su sesión de Django."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    clave_sesion = models.CharField(max_length=40, unique=True, editable=False)
+    dispositivo = models.CharField(max_length=80)
+    creado = models.DateTimeField(auto_now_add=True)
+    vence = models.DateTimeField(db_index=True)
+
+
+class GestionSuscripcion(models.Model):
+    sesion = models.ForeignKey(GestionSesion, on_delete=models.CASCADE, related_name='suscripciones')
+    endpoint = models.URLField(max_length=500, unique=True)
+    claves = models.JSONField()
+    eventos = models.JSONField(default=list)
+    creada = models.DateTimeField(auto_now=True)
+
+
+class GestionAviso(models.Model):
+    tipo = models.CharField(max_length=20)
+    referencia = models.PositiveBigIntegerField()
+    creado = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['tipo', 'referencia'], name='gestion_aviso_unico')]
+
+
+class GestionEnvio(models.Model):
+    aviso = models.ForeignKey(GestionAviso, on_delete=models.CASCADE)
+    suscripcion = models.ForeignKey(GestionSuscripcion, on_delete=models.CASCADE)
+    resultado = models.CharField(max_length=20, default='reservado')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['aviso', 'suscripcion'], name='gestion_envio_unico')]
 
 
 # v157 - Configuración de la impresora del local. No se comparte con clientes.
@@ -482,12 +626,30 @@ class FacturaFiscal(models.Model):
         return f"{self.entorno}: {letra}-{self.punto_venta:05d}-{(self.numero or 0):08d} {self.estado}"
 
 
+class AnulacionSalon(models.Model):
+    """Foto de una cuenta anulada antes de recibir dinero."""
+
+    cuenta_id = models.UUIDField(primary_key=True, editable=False)
+    mesa = models.CharField(max_length=10)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    items = models.JSONField()
+    pedidos = models.JSONField(default=list)
+    mozo = models.CharField(max_length=100, blank=True)
+    operador = models.CharField(max_length=150)
+    fecha = models.DateTimeField(db_index=True)
+    turno = models.CharField(max_length=48)
+
+    class Meta:
+        ordering = ['-fecha', 'cuenta_id']
+
+
 class OperacionCobroSalon(models.Model):
     """Registro idempotente de cierres de mesa (incluye cobros no fiados).
 
     No almacena datos privados del cliente ni reemplaza al Pedido contable.
     Evita duplicar la venta si la respuesta de Render se pierde al cobrar.
     """
+    cuenta_pos_id = models.UUIDField(null=True, blank=True, db_index=True)
     operacion_id = models.CharField(max_length=64, primary_key=True)
     mesa = models.CharField(max_length=10)
     tipo_pago = models.CharField(max_length=30)
@@ -512,3 +674,27 @@ class DistribucionSalon(models.Model):
     class Meta:
         verbose_name = 'Distribución visual del salón'
         verbose_name_plural = 'Distribución visual del salón'
+
+
+class WhatsAppAjustes(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    datos = models.JSONField(default=dict, blank=True)
+
+
+class ComprobanteDigitalAccion(models.Model):
+    creado = models.DateTimeField(auto_now_add=True)
+    actor = models.CharField(max_length=150)
+    origen = models.CharField(max_length=20)
+    referencia = models.CharField(max_length=60)
+    formato = models.CharField(max_length=12)
+    estado = models.CharField(max_length=24)
+    destinatario_hash = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ['-creado', '-pk']
+
+    @property
+    def etiqueta_estado(self):
+        return {'archivo_generado': 'Archivo generado', 'enlace_preparado': 'Enlace preparado',
+                'enlace_abierto': 'Enlace abierto', 'selector_completado': 'Acción de compartir completada',
+                'error': 'Error al generar'}.get(self.estado, self.estado)

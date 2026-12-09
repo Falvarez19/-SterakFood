@@ -119,6 +119,15 @@
                         </div>
                         {{ form.puntos_venta.errors }}
                     </fieldset>
+                    {% if form.campos_mostrador %}
+                    <fieldset class="producto-form-campo producto-form-campo--puestos">
+                        <legend>Categorías por mostrador</legend>
+                        <input type="hidden" name="editar_categorias_mostrador" value="1">
+                        {% for campo in form.categorias_mostrador %}
+                            <label class="producto-form-campo">{{ campo.label }} {{ campo }}</label>
+                        {% endfor %}
+                    </fieldset>
+                    {% endif %}
                 </section>
 
                 <details class="producto-form-seccion producto-form-seccion--personalizacion"{% if form.errors or producto %} open{% endif %}>

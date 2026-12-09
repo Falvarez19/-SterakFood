@@ -37,60 +37,6 @@ document.addEventListener("DOMContentLoaded", function() {
 function agregarAlCarrito(productoId) {
     const parametros = new URLSearchParams(window.location.search);
     const puesto = parametros.get('puesto') || '';
-    const ahora = new Date();
-    const hora = ahora.getHours();
-    const diaSemana = ahora.getDay();
-    if (puesto === 'foodtruck') {
-        if (hora < 10 || hora >= 18) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Foodtruck Cerrado 🌙',
-                text: 'El Foodtruck solo toma pedidos de 10:00 a 18:00 hs.',
-                confirmButtonColor: '#dfb23e',
-                background: 'var(--card-bg)',
-                color: 'var(--text-color)'
-            });
-            return;
-        }
-    } else {
-        if (diaSemana === 1 || diaSemana === 2) {
-            if (hora < 8 || hora >= 21) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Buffet Cerrado 🌙',
-                    text: 'Hoy tomamos pedidos de 08:00 a 21:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
-                    confirmButtonColor: '#dfb23e',
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-color)'
-                });
-                return;
-            }
-        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) {
-            if (hora < 8 || hora >= 23) {
-                 Swal.fire({
-                     icon: 'warning',
-                     title: 'Buffet Cerrado 🌙',
-                     text: 'Hoy tomamos pedidos de 08:00 a 23:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
-                     confirmButtonColor: '#dfb23e',
-                     background: 'var(--card-bg)',
-                     color: 'var(--text-color)'
-                 });
-                 return;
-            }
-        } else {
-            if (hora < 8 || hora >= 19) {
-                 Swal.fire({
-                     icon: 'warning',
-                     title: 'Buffet Cerrado 🌙',
-                     text: 'Hoy tomamos pedidos de 08:00 a 19:00 hs. ¡Pero podés ir mirando el menú para tentarte!',
-                     confirmButtonColor: '#dfb23e',
-                     background: 'var(--card-bg)',
-                     color: 'var(--text-color)'
-                 });
-                 return;
-            }
-        }
-    }
     fetch(`/carrito/agregar/${productoId}/?puesto=${encodeURIComponent(puesto||'')}`, {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}})
         .then(respuesta => respuesta.json())
         .then(datos => {
@@ -99,33 +45,87 @@ function agregarAlCarrito(productoId) {
                 if (document.getElementById('carrito-sidebar').classList.contains('abierto')) {
                     cargarDetalleCarrito();
                 }
+            } else {
+                Swal.fire({icon: 'warning', text: datos.mensaje || 'No se pudo agregar el producto.'});
             }
-        });
+        }).catch(() => Swal.fire({icon: 'error', text: 'No se pudo consultar la carta. Reintentá.'}));
 }
+let focoAntesDelCarrito;
 function abrirCarrito() {
-    document.getElementById('carrito-sidebar').classList.add('abierto');
+    const carrito = document.getElementById('carrito-sidebar');
+    if (!carrito || carrito.classList.contains('abierto')) return;
+    focoAntesDelCarrito = document.activeElement;
+    carrito.inert = false;
+    carrito.classList.add('abierto');
+    carrito.querySelector('.btn-cerrar')?.focus({preventScroll: true});
     document.getElementById('carrito-overlay').classList.add('activo');
     cargarDetalleCarrito();
 }
 function cerrarCarrito() {
-    document.getElementById('carrito-sidebar').classList.remove('abierto');
+    const carrito = document.getElementById('carrito-sidebar');
+    if (!carrito || !carrito.classList.contains('abierto')) return;
+    carrito.classList.remove('abierto');
     document.getElementById('carrito-overlay').classList.remove('activo');
+    carrito.inert = true;
+    focoAntesDelCarrito?.focus({preventScroll: true});
+    focoAntesDelCarrito = null;
 }
+document.addEventListener('keydown', (event) => {
+    const carrito = document.querySelector('#carrito-sidebar.abierto');
+    if (!carrito || document.querySelector('#modal-entrega.activo')) return;
+    if (event.key === 'Escape') cerrarCarrito();
+    if (event.key !== 'Tab') return;
+    const controls = [...carrito.querySelectorAll('button:not(:disabled), a[href]')].filter(control => control.offsetWidth);
+    const first = controls[0];
+    const last = controls.at(-1);
+    const outside = !carrito.contains(document.activeElement);
+    if (event.shiftKey ? outside || document.activeElement === first : outside || document.activeElement === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+    }
+});
 function cargarDetalleCarrito() {
-    fetch('/carrito/ver/')
+    const carrito = document.getElementById('carrito-sidebar');
+    if (!carrito) return;
+    fetch(carrito.dataset.suiFotos === '1' ? '/carrito/ver/?fotos=1' : '/carrito/ver/')
         .then(res => res.json())
         .then(datos => {
+            carrito.dataset.revision = datos.revision || '';
+            const moneda = new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2});
             const contenedor = document.getElementById('carrito-items');
             contenedor.innerHTML = '';
             if (datos.items.length === 0) {
                 contenedor.innerHTML = '<p style="text-align:center; color:var(--texto-mutado); margin-top:20px;">Tu carrito está vacío.</p>';
                 document.getElementById('carrito-precio-total').innerText = '0.00';
+                if (datos.seguimiento_url) {
+                    const seguimiento = document.createElement('a');
+                    seguimiento.href = datos.seguimiento_url;
+                    seguimiento.textContent = 'Ver mi último pedido';
+                    contenedor.append(seguimiento);
+                }
             } else {
                 datos.items.forEach(item => {
                     const fila=document.createElement('div');
                     fila.className='item-carrito';
                     const info=document.createElement('div'); info.className='item-info';
-                    const titulo=document.createElement('h4'); titulo.textContent=String(item.nombre||'');
+                    const titulo=document.createElement('h4'); titulo.textContent=String(item.nombre_base || item.nombre || '');
+                    const unitario=document.createElement('small'); unitario.className='sui-muted';
+                    unitario.textContent=moneda.format(item.precio || 0) + ' c/u';
+                    const detalles=document.createElement('small'); detalles.className='sui-muted';
+                    detalles.textContent=(item.opciones || []).join(' · ');
+                    if (item.foto) {
+                        const foto = document.createElement('img');
+                        foto.className = 'sui-cart-foto';
+                        const origen = new URL(item.foto, location.href);
+                        if (origen.origin === location.origin) {
+                            foto.src = origen.href;
+                            foto.alt = '';
+                            foto.loading = 'lazy';
+                            foto.width = 48;
+                            foto.height = 48;
+                            fila.append(foto);
+                        }
+                    }
                     const cantidad=document.createElement('div'); cantidad.className='control-cantidad';
                     const boton=(texto,clase,accion)=>{
                         const b=document.createElement('button'); b.type='button'; b.className=clase;
@@ -135,10 +135,12 @@ function cargarDetalleCarrito() {
                     numero.textContent=String(item.cantidad);
                     cantidad.append(boton('-','btn-cantidad',()=>restarItem(item.llave)),numero,
                                     boton('+','btn-cantidad',()=>sumarItem(item.llave)));
-                    info.append(titulo,cantidad);
+                    info.append(titulo,unitario);
+                    if (detalles.textContent) info.append(detalles);
+                    info.append(cantidad);
                     const acciones=document.createElement('div'); acciones.className='item-acciones';
                     const precio=document.createElement('span'); precio.className='item-precio';
-                    precio.textContent='$'+String(item.subtotal);
+                    precio.textContent=moneda.format(item.subtotal);
                     acciones.append(precio,boton('🗑️ Quitar','btn-eliminar',()=>eliminarItem(item.llave)));
                     fila.append(info,acciones); contenedor.append(fila);
                 });
@@ -206,74 +208,9 @@ function abrirModalEntrega() {
         });
         return;
     }
-    const parametros = new URLSearchParams(window.location.search);
-    const puestoActual = parametros.get('puesto') || '';
-    const ahora = new Date();
-    const hora = ahora.getHours();
-    const diaSemana = ahora.getDay();
-    if (puestoActual === 'foodtruck') {
-        if (hora < 10 || hora >= 18) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Foodtruck Cerrado 🌙',
-                text: 'Solo tomamos pedidos de 10:00 a 18:00 hs.',
-                confirmButtonColor: '#dfb23e',
-                background: 'var(--card-bg)',
-                color: 'var(--text-color)'
-            });
-            return;
-        }
-    } else {
-        if (diaSemana === 1 || diaSemana === 2) {
-            if (hora < 8 || hora >= 21) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Buffet Cerrado 🌙',
-                    text: 'Hoy tomamos pedidos hasta las 21:00 hs.',
-                    confirmButtonColor: '#dfb23e',
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-color)'
-                });
-                return;
-            }
-        } else if (diaSemana === 3 || diaSemana === 4 || diaSemana === 5) {
-            if (hora < 8 || hora >= 23) {
-                 Swal.fire({
-                     icon: 'warning',
-                     title: 'Buffet Cerrado 🌙',
-                     text: 'Hoy tomamos pedidos hasta las 23:00 hs.',
-                     confirmButtonColor: '#dfb23e',
-                     background: 'var(--card-bg)',
-                     color: 'var(--text-color)'
-                 });
-                 return;
-            }
-        } else {
-            if (hora < 8 || hora >= 19) {
-                 Swal.fire({
-                     icon: 'warning',
-                     title: 'Buffet Cerrado 🌙',
-                     text: 'Hoy tomamos pedidos hasta las 19:00 hs.',
-                     confirmButtonColor: '#dfb23e',
-                     background: 'var(--card-bg)',
-                     color: 'var(--text-color)'
-                 });
-                 return;
-            }
-        }
-    }
     cerrarCarrito();
     document.getElementById('modal-entrega').classList.add('activo');
     document.body.style.overflow = 'hidden';
-    const labelMesa = document.getElementById('label-mesa');
-    const radioMostrador = document.querySelector('input[name="tipo_entrega"][value="mostrador"]');
-    const puestosSinMesa = ['kiosco', 'barra', 'parrilla', 'foodtruck'];
-    if (puestosSinMesa.includes(puestoActual)) {
-        if(labelMesa) labelMesa.style.display = 'none';
-        if(radioMostrador) radioMostrador.checked = true;
-    } else {
-        if(labelMesa) labelMesa.style.display = 'block';
-    }
     toggleFormularioMesa();
 }
 function cerrarModalEntrega() {
@@ -283,18 +220,18 @@ function cerrarModalEntrega() {
 function toggleFormularioMesa() {
     const opcionMesa = document.querySelector('input[name="tipo_entrega"]:checked');
     const pagoEfectivo = document.querySelector('input[name="tipo_pago"]:checked');
+    const enMesa = opcionMesa?.value === 'mesa';
+    const aDomicilio = opcionMesa?.value === 'domicilio';
     const formMesa = document.getElementById('form-mesa');
     const formTelefono = document.getElementById('form-telefono');
-    // R25G3_ENTREGAS: phone lives in first step.
-    if (formTelefono) { formTelefono.classList.remove('oculto'); formTelefono.style.display = ''; }
-    if (formMesa) {
-        if (opcionMesa && opcionMesa.value === 'mesa') {
-            formMesa.classList.remove('oculto');
-            formMesa.style.display = 'flex';
-        } else {
-            formMesa.classList.add('oculto');
-            formMesa.style.display = 'none';
-        }
+    const telefono = document.getElementById('telefono_cliente');
+    const direccion = document.getElementById('sf-address');
+    if (formMesa) formMesa.hidden = !enMesa;
+    if (formTelefono) formTelefono.hidden = enMesa;
+    if (direccion) direccion.hidden = !aDomicilio;
+    if (telefono) {
+        telefono.disabled = enMesa;
+        telefono.required = !enMesa;
     }
     const totalTexto = document.getElementById('carrito-precio-total').innerText;
     const totalOriginal = parseFloat(totalTexto) || 0;
@@ -325,9 +262,9 @@ function toggleFormularioMesa() {
         if(avisoDescuento) avisoDescuento.style.display = 'none';
         if(modalTotalOriginal) modalTotalOriginal.style.display = 'none';
     }
-    const envio = opcionMesa?.value === 'domicilio' ? Number(document.getElementById('form-checkout')?.dataset.fee || 0) : 0;
+    const envio = aDomicilio ? Number(document.getElementById('form-checkout')?.dataset.fee || 0) : 0;
     const importeEnvio = document.getElementById('sf-envio-importe');
-    if (importeEnvio) { importeEnvio.hidden = opcionMesa?.value !== 'domicilio'; importeEnvio.textContent = 'Envío: $' + envio.toFixed(2); }
+    if (importeEnvio) { importeEnvio.hidden = !aDomicilio; importeEnvio.textContent = 'Envío: $' + envio.toFixed(2); }
     totalFinal += envio;
     if (modalTotalFinal) {
         modalTotalFinal.innerText = '$' + totalFinal.toFixed(2);
@@ -341,7 +278,6 @@ function validarYEnviar(event) {
     if (event) event.preventDefault();
     let nombreCliente = document.getElementById('nombre_cliente').value.trim();
     const telefonoInput = document.getElementById('telefono_cliente');
-    const telefonoCliente = telefonoInput ? telefonoInput.value.trim() : "";
     const comentarios = document.getElementById('comentarios_pedido') ? document.getElementById('comentarios_pedido').value.trim() : "";
     const tipoEntregaElement = document.querySelector('input[name="tipo_entrega"]:checked');
     const tipoPagoElement = document.querySelector('input[name="tipo_pago"]:checked');
@@ -357,6 +293,7 @@ function validarYEnviar(event) {
     }
     const tipoEntrega = tipoEntregaElement.value;
     const tipoPago = tipoPagoElement.value;
+    const telefonoCliente = tipoEntrega === 'mesa' ? '' : (telefonoInput?.value.trim() || '');
     let numeroMesa = "";
     if (nombreCliente === "") {
         Swal.fire({
@@ -367,11 +304,11 @@ function validarYEnviar(event) {
         });
         return;
     }
-    if (tipoPago === 'efectivo' && telefonoCliente === "") {
+    if (tipoEntrega !== 'mesa' && telefonoCliente === '') {
         Swal.fire({
             icon: 'warning',
             title: 'Teléfono requerido',
-            text: 'Por favor dejanos tu WhatsApp para coordinar el pago.',
+            text: 'Ingresá un teléfono de contacto para tu pedido.',
             confirmButtonColor: '#1e7b45'
         });
         return;
@@ -398,11 +335,20 @@ function validarYEnviar(event) {
     if (comentariosFinales !== "") {
         nombreCliente = `${nombreCliente} (Nota: ${comentariosFinales})`.substring(0, 99);
     }
-    // 🔥 FIX DEL CARTEL TRANSPARENTE: Se actualizó background a var(--card-bg) 🔥
+    const checkoutSubmit = document.getElementById('sf-entrega-submit');
+    const checkoutError = document.getElementById('sf-entrega-error');
+    if (checkoutSubmit?.disabled) return;
+    if (checkoutSubmit) checkoutSubmit.disabled = true;
+    if (checkoutError) checkoutError.hidden = true;
+
+    // Reservar la pestaña durante el gesto del cliente. Si el navegador la bloquea,
+    // el mismo enlace queda disponible en el seguimiento.
+    const whatsapp = tipoPago === 'efectivo' ? window.open('about:blank', '_blank') : null;
+    if (whatsapp) whatsapp.opener = null;
     Swal.fire({
-        title: 'Procesando...',
-        text: '¡Llevando el pedido a toda velocidad!',
-        imageUrl: '/static/img/corriendo.gif',
+        target: '#modal-entrega',
+        title: 'Guardando tu pedido…',
+        imageUrl: '/static/img/wok-seguimiento.gif',
         imageWidth: 120,
         showConfirmButton: false,
         allowOutsideClick: false,
@@ -412,67 +358,47 @@ function validarYEnviar(event) {
     });
     const formData = new FormData();
     formData.append('nombre_cliente', nombreCliente);
-    formData.append('telefono_cliente', telefonoCliente);
+    if (telefonoCliente) formData.append('telefono_cliente', telefonoCliente);
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
     formData.append('tipo_pago', tipoPago);
-    if (tipoEntrega === 'domicilio') { formData.append('direccion',document.getElementById('sf-direccion').value.trim()); formData.append('piso_depto',document.getElementById('sf-piso').value.trim()); }
-    const checkoutSubmit=document.getElementById('sf-entrega-submit');
-    if(checkoutSubmit?.disabled)return;
-    if(checkoutSubmit)checkoutSubmit.disabled=true;
+    formData.append('revision', document.getElementById('carrito-sidebar')?.dataset.revision || '');
+    if (tipoEntrega === 'domicilio') {
+        formData.append('direccion', document.getElementById('sf-direccion').value.trim());
+        formData.append('piso_depto', document.getElementById('sf-piso').value.trim());
+    }
     fetch('/procesar/', {
         method: 'POST',
         body: formData,
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRFToken': csrfToken
+        headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken},
+        signal: AbortSignal.timeout(25000)
+    })
+    .then(async respuesta => {
+        const datos = await respuesta.json();
+        if (!respuesta.ok || datos.status !== 'ok') throw new Error(datos.mensaje || 'Revisá el carrito y volvé a intentar.');
+        if (datos.tipo_pago === 'efectivo' && datos.whatsapp_url && !datos.whatsapp_texto_largo && whatsapp) {
+            whatsapp.location.replace(datos.whatsapp_url);
+        } else {
+            whatsapp?.close();
+        }
+        if (datos.tipo_pago === 'mercadopago' && datos.mp_id && datos.estado === 'pendiente') {
+            window.location.assign('https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=' + encodeURIComponent(datos.mp_id));
+            return;
+        }
+        window.location.assign(datos.seguimiento_url);
+    })
+    .catch(error => {
+        whatsapp?.close();
+        const mensaje = error instanceof TypeError || error.name === 'TimeoutError' || error instanceof SyntaxError
+            ? 'Revisá tu conexión y volvé a confirmar para recuperar el mismo pedido.'
+            : error.message;
+        Swal.close();
+        if (checkoutError) {
+            checkoutError.textContent = 'No pudimos confirmar el pedido. ' + mensaje;
+            checkoutError.hidden = false;
         }
     })
-    .then(res => res.json())
-    .then(datos => {
-        if (datos.status === 'ok') {
-            cerrarModalEntrega();
-            if (tipoPago === 'mercadopago') {
-                if (datos.mp_id) {
-                    window.location.href = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${datos.mp_id}`;
-                } else {
-                    Swal.fire({ icon: 'error', title: 'Error de cobro', text: 'El servidor no generó el link de Mercado Pago.', background: 'var(--card-bg)', color: 'var(--text-color)' });
-                }
-            } else if (tipoPago === 'nave') {
-                if (datos.nave_url) {
-                    window.location.href = datos.nave_url;
-                } else {
-                    Swal.fire({ title: '¡MODO / Nave!', text: 'Estamos terminando de configurar la conexión con Nave.', icon: 'info', confirmButtonColor: '#103b70', background: 'var(--card-bg)', color: 'var(--text-color)' });
-                }
-            } else if (tipoPago === 'efectivo') {
-                let fraseUbicacion = tipoEntrega === 'mesa' ? `ando en la mesa ${numeroMesa}` : (tipoEntrega === 'domicilio' ? 'pedí envío a domicilio' : 'pedí para retirar en el mostrador');
-                let mensajeWa = `Hola soy ${document.getElementById('nombre_cliente').value.trim()}, ${fraseUbicacion}, mi número de pedido es #${datos.pedido_id} y lo quiero confirmar para acercarme a pagarlo o avísame si me cobras cuando el pedido llegue a la mesa.`;
-                let numeroBuffet = (window.STERAK_CONTACT_WHATSAPP || "").replace(/\D/g, "");
-                let linkWa = numeroBuffet ? `https://wa.me/${numeroBuffet}?text=${encodeURIComponent(mensajeWa)}` : null;
-                Swal.fire({
-                    title: '¡Pedido Registrado!',
-                    text: linkWa ? 'Tocá el botón para enviarnos un WhatsApp y confirmar el pedido.' : 'Tu pedido se registró correctamente.',
-                    icon: 'success',
-                    confirmButtonText: linkWa ? 'Enviar WhatsApp 💬' : 'Ver mi pedido',
-                    confirmButtonColor: '#25D366',
-                    allowOutsideClick: false,
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-color)'
-                }).then(() => {
-                    if (linkWa) window.open(linkWa, '_blank');
-                    setTimeout(() => {
-                        window.location.href = `/seguimiento/${datos.pedido_id}/`;
-                    }, 500);
-                });
-            } else {
-                window.location.href = `/seguimiento/${datos.pedido_id}/`;
-            }
-        } else {
-            Swal.fire({ icon: 'error', title: 'Oops...', text: "Error: " + datos.mensaje, background: 'var(--card-bg)', color: 'var(--text-color)' });
-        }
-    }).catch(error => {
-        Swal.fire({ icon: 'error', title: 'Error de red', text: 'No se pudo conectar con el servidor.', background: 'var(--card-bg)', color: 'var(--text-color)' });
-    }).finally(()=>{if(checkoutSubmit)checkoutSubmit.disabled=false;});
+    .finally(() => { if (checkoutSubmit) checkoutSubmit.disabled = false; });
 }
 // ==========================================================================
 
@@ -1335,90 +1261,53 @@ document.addEventListener("DOMContentLoaded", function() {
         abrirTab(tabGuardada, document.getElementById('btn-tab-' + tabGuardada));
     }
 });
-function cambiarEstadoAjax(event, elemento, nuevoEstado, requiereConfirmacion=false) {
+function cambiarEstadoAjax(event, elemento, requiereConfirmacion = false) {
     event.preventDefault();
-    if(requiereConfirmacion) {
+    if (elemento.getAttribute('aria-disabled') === 'true') return;
+    if (requiereConfirmacion) {
         Swal.fire({
-            title: '¿Seguro que querés cancelar?',
-            text: "Esta acción no se puede deshacer.",
+            title: elemento.dataset.rechazar ? '¿Rechazar este pedido?' : '¿Seguro que querés cancelar?',
+            text: elemento.dataset.rechazar ? 'El cliente verá que el pedido fue rechazado.' : 'El pedido se marcará como cancelado.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc3545',
             cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Sí, cancelar pedido',
+            confirmButtonText: elemento.dataset.rechazar ? 'Sí, rechazar pedido' : 'Sí, cancelar pedido',
             background: 'var(--card-bg)',
             color: 'var(--text-color)'
         }).then((result) => {
-            if (result.isConfirmed) { procesarCambioEstado(elemento, nuevoEstado); }
+            if (result.isConfirmed) procesarCambioEstado(elemento);
         });
     } else {
-        procesarCambioEstado(elemento, nuevoEstado);
+        procesarCambioEstado(elemento);
     }
 }
-function procesarCambioEstado(elemento, nuevoEstado) {
-    const url = elemento.getAttribute('href');
+
+async function procesarCambioEstado(elemento) {
+    if (elemento.getAttribute('aria-disabled') === 'true') return;
     const textoOriginal = elemento.innerHTML;
-    elemento.innerHTML = '⏳...';
-    elemento.style.pointerEvents = 'none';
-    fetch(url, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','X-CSRFToken':obtenerCsrfDashboard()}}).then(res=>{if(!res.ok)throw new Error('Operación no autorizada o inválida');return res;})
-    .then(res => res.json())
-    .then(data => {
-        if(data.status === 'ok') {
-            const tr = elemento.closest('tr');
-            tr.style.transition = "0.3s";
-            const etiqueta = tr.querySelector('.badge-estado');
-            const contenedorBotones = tr.querySelector('td:last-child div');
-            if(nuevoEstado === 'cancelado') {
-                tr.style.opacity = '0.5';
-                if(etiqueta) {
-                    etiqueta.innerText = 'Cancelado';
-                    etiqueta.style.background = 'var(--error, #dc3545)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-cancelado";
-                }
-                if(contenedorBotones) contenedorBotones.style.display = 'none';
-            } else if (nuevoEstado === 'listo') {
-                tr.style.borderLeft = '5px solid var(--verde-sanmartin, #28a745)';
-                if(etiqueta) {
-                    etiqueta.innerText = '¡Listo!';
-                    etiqueta.style.background = 'var(--verde-sanmartin, #28a745)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-listo";
-                }
-            } else if (nuevoEstado === 'entregado') {
-                tr.style.opacity = '0.5';
-                tr.style.borderLeft = '5px solid var(--texto-mutado, #6c757d)';
-                if(etiqueta) {
-                    etiqueta.innerText = 'Entregado';
-                    etiqueta.style.background = 'var(--texto-mutado, #6c757d)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-entregado";
-                }
-                if(contenedorBotones) contenedorBotones.style.display = 'none';
-            } else if (nuevoEstado === 'demorado') {
-                if(etiqueta) {
-                    etiqueta.innerText = 'Demorado';
-                    etiqueta.style.background = '#fd7e14';
-                    etiqueta.style.color = 'white';
-                }
-                elemento.innerHTML = textoOriginal;
-                elemento.style.pointerEvents = 'auto';
-            } else {
-                if(etiqueta) {
-                    etiqueta.innerText = 'En Preparación';
-                    etiqueta.style.background = 'var(--azul-sanmartin, #007bff)';
-                    etiqueta.style.color = 'white';
-                    etiqueta.className = "badge-estado badge-preparacion";
-                }
-                elemento.innerHTML = textoOriginal;
-                elemento.style.pointerEvents = 'auto';
-            }
+    elemento.textContent = 'Guardando…';
+    elemento.setAttribute('aria-disabled', 'true');
+    try {
+        const respuesta = await fetch(elemento.href, {
+            method: 'POST',
+            headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': obtenerCsrfDashboard()}
+        }).catch(() => { throw new Error('No se pudo contactar al servidor. Revisá la conexión.'); });
+        const datos = await respuesta.json().catch(() => null);
+        if (!respuesta.ok || datos?.status !== 'ok') {
+            const mensajes = {
+                403: 'La sesión venció. Volvé a ingresar al panel.',
+                404: 'El pedido ya no está disponible. Actualizá el panel.'
+            };
+            throw new Error(mensajes[respuesta.status] || datos?.mensaje || 'El servidor no pudo actualizar el pedido.');
         }
-    }).catch(error => {
+        window.location.reload();
+    } catch (error) {
         elemento.innerHTML = textoOriginal;
-        elemento.style.pointerEvents = 'auto';
-        Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error de conexión.', background: 'var(--card-bg)', color: 'var(--text-color)' });
-    });
+        elemento.removeAttribute('aria-disabled');
+        Swal.fire({icon: 'error', title: 'No se pudo actualizar el pedido', text: error.message,
+            background: 'var(--card-bg)', color: 'var(--text-color)'});
+    }
 }
 function editarPrecioAjax(event, form) {
     event.preventDefault();
@@ -1571,18 +1460,18 @@ function actualizarPuestosAjax(event, form) {
     .catch(error => Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un error al guardar.', background: 'var(--card-bg)', color: 'var(--text-color)' }));
 }
 let deferredPrompt;
-let clicsIOS = parseInt(localStorage.getItem('clicsIOS')) || 0;
+const btnInstalarNav = document.getElementById('btn-instalar-nav');
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    document.getElementById('btn-instalar-nav').style.display = 'block';
+    if (btnInstalarNav) btnInstalarNav.style.display = 'block';
 });
-document.getElementById('btn-instalar-nav').addEventListener('click', async () => {
+btnInstalarNav?.addEventListener('click', async () => {
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     if (deferredPrompt) {
         deferredPrompt.prompt();
         deferredPrompt = null;
-        document.getElementById('btn-instalar-nav').style.display = 'inline-flex';
+        btnInstalarNav.style.display = 'inline-flex';
     } else if (isIOS) {
         // Safari/iOS no ofrece beforeinstallprompt.
         alert("Para instalar la aplicación: tocá Compartir y elegí 'Agregar a pantalla de inicio'.");
@@ -1591,7 +1480,7 @@ document.getElementById('btn-instalar-nav').addEventListener('click', async () =
         alert("Si tu navegador permite instalar esta web, abrí su menú (⋮ o ⋯) y elegí 'Instalar app' o 'Agregar a pantalla de inicio'.");
     }
 });
-window.addEventListener('appinstalled', () => { document.getElementById('btn-instalar-nav').textContent = 'App instalada'; });
+window.addEventListener('appinstalled', () => { if (btnInstalarNav) btnInstalarNav.textContent = 'App instalada'; });
 // ==========================================================================
 // # SELECTOR DE CATEGORÍAS BUSCABLE
 // ========================================================================== 
@@ -2115,41 +2004,38 @@ function abrirCierreCaja() {
         }).catch(error => console.error("Error al obtener cierre:", error));
 }
 function cerrarCierreCaja() { document.getElementById('modalCierre').classList.remove('activo'); }
-async function confirmarCierreYLimpiar(boton) {
+async function confirmarCierreYLimpiar(boton, alTerminar) {
     if (!boton || boton.disabled) return;
     boton.disabled = true;
-    const aviso = 'Se reiniciará el historial visible de ventas finalizadas. Los comprobantes, las cuentas corrientes y los pedidos pendientes se conservan.';
+    const aviso = boton.hasAttribute('data-solo-local')
+        ? 'Se archivarán las ventas finalizadas de esta computadora.'
+        : 'Se archivarán las ventas finalizadas de todas las cajas.';
     try {
         const confirmado = typeof Swal !== 'undefined'
             ? (await Swal.fire({
-                title: '¿Seguro que querés cerrar el turno?',
+                title: 'Borrar historial',
                 text: aviso,
                 icon: 'warning',
                 showCancelButton: true,
+                focusCancel: true,
                 confirmButtonColor: 'var(--error)',
-                confirmButtonText: 'Sí, cerrar turno',
+                confirmButtonText: '¿Seguro?',
                 cancelButtonText: 'Cancelar',
                 background: 'var(--card-bg)',
                 color: 'var(--text-color)'
             })).isConfirmed
-            : window.confirm(aviso + '\n¿Cerrar turno?');
+            : window.confirm('¿Seguro?\n' + aviso);
         if (!confirmado) return;
-        let resultado;
         try {
-            resultado = await window.smSolicitarReinicioHistorial(boton.dataset.resetUrl);
+            await window.smSolicitarReinicioHistorial(boton.dataset.resetUrl);
         } catch (error) {
             const mensaje = error.message || 'No se pudo confirmar el cierre. Revisá el historial antes de reintentar.';
             if (typeof Swal !== 'undefined') await Swal.fire({title: 'No se confirmó el cierre', text: mensaje, icon: 'error'});
             else window.alert(mensaje);
             return;
         }
-        const mensaje = 'Ventas archivadas: ' + resultado.cantidad_archivada + '. Los registros originales se conservan.';
-        try {
-            if (typeof Swal !== 'undefined') await Swal.fire({title: 'Turno cerrado', text: mensaje, icon: 'success'});
-            else window.alert(mensaje);
-        } finally {
-            window.location.reload();
-        }
+        if (alTerminar) alTerminar();
+        else window.location.reload();
     } finally {
         boton.disabled = false;
     }
@@ -2595,6 +2481,26 @@ function eliminarOpinion(opinionId, url) {
     var respaldoUrl = root.getAttribute('data-backup-url') || '';
     var sf12dWeb = root.getAttribute('data-sf12-web-shared') === '1';
     var sf12eDesktop = root.getAttribute('data-sf12e-desktop') === '1';
+    const cobroCentralDesktop = sf12eDesktop && root.dataset.r52CobrosOnline === '1';
+    const estadoVentas = document.getElementById('estado-sincronizacion-ventas');
+    if (estadoVentas) {
+        async function actualizarEstadoVentas() {
+            try {
+                const respuesta = await fetch(estadoVentas.dataset.url, {cache: 'no-store'});
+                if (!respuesta.ok) throw new Error();
+                const datos = await respuesta.json();
+                const partes = [datos.pendientes ? datos.pendientes + ' por enviar' : 'Sin ventas por enviar'];
+                if (datos.revision) partes.push(datos.revision + ' para revisar' + (datos.mesa ? ' · Mesa ' + datos.mesa : ''));
+                if (datos.ultimo) partes.push('Último envío ' + new Date(datos.ultimo).toLocaleString('es-AR'));
+                estadoVentas.textContent = partes.join(' · ');
+                estadoVentas.title = datos.detalle;
+            } catch {
+                estadoVentas.textContent = 'Estado de ventas sin actualizar.';
+            }
+        }
+        actualizarEstadoVentas();
+        setInterval(actualizarEstadoVentas, 15000);
+    }
     var ultimaFirmaGuardada = null; // no enviar guardados si solo se re-renderizo
     var respaldoPreparado = !respaldoUrl;
     var respaldoBloqueado = false;
@@ -2779,6 +2685,7 @@ function eliminarOpinion(opinionId, url) {
         return null;
     }
     function guardar() {
+        Object.values(cuentas).forEach(asegurarPosId);
         // No restaurar datos del navegador mientras SQLite todavia no fue leido.
         // En Desktop, SQLite es la autoridad; un reload nunca reabre una venta.
         if (sf12eDesktop && !respaldoPreparado) return;
@@ -2809,6 +2716,14 @@ function eliminarOpinion(opinionId, url) {
         catch (error) {
             console.warn("No se pudo limpiar la mesa actual:", error);
         }
+    }
+    function asegurarPosId(cuenta) {
+        if (!cuenta || !Array.isArray(cuenta.items) || !cuenta.items.length || cuenta.pos_id) return;
+        var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        var hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        cuenta.pos_id = hex.replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
     }
     function normalizarCuenta(numeroMesa) {
         var clave = String(numeroMesa);
@@ -2854,6 +2769,10 @@ function eliminarOpinion(opinionId, url) {
             };
         });
         recalcular(cuentas[clave]);
+        if (cuentas[clave].items.length && !cuentas[clave].pos_id) {
+            cuentas[clave].pos_legada = true;
+            asegurarPosId(cuentas[clave]);
+        }
         return cuentas[clave];
     }
     // Pedidos del menú público se fusionan por ID: NO se crean ventas POS duplicadas.
@@ -3218,13 +3137,14 @@ function eliminarOpinion(opinionId, url) {
     }, true);
     function abrirComanda() {
         if (!modalComanda) return;
+        var yaAbierta = modalEstaAbierto();
         modalComanda.classList.add("is-open");
         modalComanda.setAttribute("aria-hidden", "false");
         if (modalOverlay) {
             modalOverlay.classList.add("is-open");
             modalOverlay.setAttribute("aria-hidden", "false");
         }
-        bloquearFondoComanda();
+        if (!yaAbierta) bloquearFondoComanda();
         document.body.style.overflow = "hidden";
         // Al abrir: iniciar en Cantidad; Enter pasa a Código.
         if (inputCant) inputCant.value = '1';
@@ -3251,6 +3171,7 @@ function eliminarOpinion(opinionId, url) {
         else if (!event.shiftKey && document.activeElement === ultimo) {event.preventDefault(); primero.focus();}
     }, true);
     function cerrarComanda() {
+        if (cancelandoMesa) return;
         cancelarFocoInicialCantidad();
         cerrarSugerencias();
         modoParcial = false;
@@ -3292,7 +3213,7 @@ function eliminarOpinion(opinionId, url) {
         modoParcial = false;
         filaTeclado = 0;
         limpiarSeleccion(cuenta);
-        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        actualizarTituloMesa();
         estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
         actualizarSelectorMozo(cuenta);
         mensajeSeleccionar.hidden = true;
@@ -3317,14 +3238,21 @@ function eliminarOpinion(opinionId, url) {
         estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
         actualizarMesas();
     }
+    function actualizarTituloMesa() {
+        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        var tarjeta = root.querySelector('#sf-salon-nombradas [data-mesa="' + mesaActual + '"]');
+        tituloMesa.classList.toggle('sf-salon-titulo-nombre', Boolean(tarjeta));
+    }
+
     function seleccionarMesa(numero) {
+        if (cancelandoMesa) return;
         var numeroStr = String(numero || "").trim();
         var numeroInt = parseInt(numeroStr, 10);
-        if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 200) {
+        if (!/^[0-9]+$/.test(numeroStr) || numeroInt < 1 || numeroInt > 200) {
             Swal.fire({
                 icon: "warning",
                 title: "Mesa inv\u00E1lida",
-                text: "Ingres\u00E1 una mesa del 1 al 200.",
+                text: "Ingres\u00E1 el n\u00FAmero o el nombre de una mesa.",
                 confirmButtonColor: "var(--azul-sanmartin)",
                 background: "var(--card-bg)",
                 color: "var(--text-color)"
@@ -3366,72 +3294,192 @@ function eliminarOpinion(opinionId, url) {
             return false;
         }
     }
-    function cancelarMesaActual() {
-        if (cancelandoMesa || !mesaActual || enviando || respaldoBloqueado ||
-            (respaldoUrl && !respaldoPreparado)) return;
+    async function cancelarMesaActual() {
+        if (cancelandoMesa || enviando || !mesaActual) return;
         var numero = String(mesaActual);
         var cuenta = cuentaActual();
-        if (!cuenta) return;
-        if (cuenta.items.some(function (item) { return item.origen === 'web'; })) {
-            // Los pedidos QR existen en la base de Render: borrarlos solo del
-            // navegador haría que aparezcan de nuevo al sincronizar.
-            Swal.fire({icon:'info',title:'Mesa con pedido QR',
-                text:'Primero resolvé los pedidos QR pendientes de esta mesa. No se modificó la cuenta.',
-                confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+        if (!cuenta || !cuenta.items.length) return;
+        var tramiteFiscal = false;
+        try { tramiteFiscal = Boolean(localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero)); }
+        catch (_) { /* el servidor vuelve a verificar la cuenta al confirmar */ }
+        if (bloqueoCobroSinRespuesta(numero) || cuenta.pos_cobro_parcial || cuenta.pagos_digitales?.length || tramiteFiscal) {
+            mostrarError(new Error('La cuenta tiene un cobro o trámite fiscal. Revisá el historial antes de corregirla.'));
             return;
         }
-        if (bloqueoCobroSinRespuesta(numero)) {
-            Swal.fire({icon:'warning',title:'Cobro pendiente de verificar',
-                text:'Verificá el último cobro de esta mesa antes de cancelarla. No se modificó la cuenta.',
-                confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
-            return;
-        }
-        try {
-            if (localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero)) {
-                // Puede existir una factura real asociada a este borrador.
-                Swal.fire({icon:'warning',title:'Mesa con trámite fiscal',
-                    text:'Revisá el borrador o factura de esta mesa antes de cancelarla.',
-                    confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
-                return;
-            }
-        } catch (error) { /* almacenamiento restringido */ }
-        // Guardamos una foto de los consumos para impedir confirmar si otro
-        // evento del POS modificó la cuenta mientras estaba abierto el diálogo.
-        var firmaAntes = JSON.stringify(cuenta.items);
+        var items = obtenerItemsTicket(cuenta, false);
+        var firma = JSON.stringify(items);
         cancelandoMesa = true;
-        Swal.fire({
-            icon: 'warning',
-            title: '¿Estás seguro de cancelar esta mesa?',
-            text: 'Se descartarán los consumos pendientes y la mesa quedará libre, sin cobrar.',
-            showCancelButton: true,
-            confirmButtonText: 'Sí, cancelar',
-            cancelButtonText: 'No',
-            confirmButtonColor: '#a93636',
-            reverseButtons: true,
-            focusCancel: true,
-            background: 'var(--card-bg)', color: 'var(--text-color)'
-        }).then(function (resultado) {
-            if (!resultado.isConfirmed) return;
-            if (numero !== String(mesaActual) || enviando || respaldoBloqueado ||
-                (respaldoUrl && !respaldoPreparado)) return;
+        var inertOriginal = modalComanda.inert;
+        try {
+            modalComanda.inert = true;
+            guardar();
+            await esperarRespaldoAntesDeCobrar();
             var actual = cuentaActual();
-            if (!actual || JSON.stringify(actual.items) !== firmaAntes ||
-                actual.items.some(function (item) { return item.origen === 'web'; }) ||
-                bloqueoCobroSinRespuesta(numero)) {
-                Swal.fire({icon:'info', title:'La cuenta cambió',
-                    text:'Revisá los consumos antes de volver a cancelar.',
-                    confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
-                return;
+            if (numero !== String(mesaActual) || !actual || actual.pos_id !== cuenta.pos_id ||
+                    JSON.stringify(obtenerItemsTicket(actual, false)) !== firma) {
+                throw new Error('La cuenta cambió. Revisá los consumos antes de anular.');
             }
-            // Reutilizar el mismo cierre local que usa el cobro confirmado.
-            // No se llama cobrar_mesa_salon y no se crea ninguna venta.
+            var response = await fetch(root.getAttribute('data-anular-url'), {
+                method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': obtenerCsrf()},
+                body: JSON.stringify({confirmar: true, mesa: numero, cuenta_id: cuenta.pos_id,
+                    version: respaldoVersion, mozo_nombre: cuenta.mozo_nombre, items: items,
+                    pos_legada: cuenta.pos_legada === true})
+            });
+            var datos = await response.json();
+            if (!response.ok || datos.status !== 'ok') {
+                throw new Error(datos.mensaje || 'No se pudo confirmar la anulación.');
+            }
+            if (Number.isSafeInteger(datos.version)) respaldoVersion = datos.version;
+            ultimaFirmaPedidosWebSalon = null;
             liberarMesaActual();
-        }).catch(function (error) {
-            console.error('Cancelación de mesa:', error);
-        }).finally(function () {
+        } catch (error) {
+            mostrarError(error);
+        } finally {
+            modalComanda.inert = inertOriginal;
             cancelandoMesa = false;
+            if (numero === String(mesaActual) && !(window.Swal && Swal.isVisible())) enfocarCantidad();
+        }
+    }
+
+    function motivoBloqueoTraspaso(numero, cuenta) {
+        if (bloqueoCobroSinRespuesta(numero) || cuenta?.pagos_digitales?.length || cuenta?.pos_cobro_parcial)
+            return 'Revisá los cobros registrados o pendientes de esta mesa.';
+        try {
+            if (localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero))
+                return 'Revisá el trámite fiscal de esta mesa antes de traspasar.';
+        } catch (error) {
+            return 'No se pudo comprobar el estado fiscal de la mesa.';
+        }
+        if (estadoVisibleTicket(cuenta) === 'pendiente')
+            return 'Esperá la confirmación del ticket antes de traspasar.';
+        return '';
+    }
+
+    function traspasarMesaActual() {
+        if (!mesaActual || enviando || cancelandoMesa || respaldoBloqueado || !respaldoPreparado) return;
+        var origen = String(mesaActual);
+        var cuenta = cuentaActual();
+        if (!cuenta?.items.length) return;
+        var firma = firmaTicket(cuenta);
+        var disponibles = new Map(botonesMesa.filter(function (boton) {
+            return boton.dataset.mesa !== origen && boton.dataset.sfFueraConfiguracion !== '1' &&
+                !boton.classList.contains('sf12-desktop');
+        }).map(function (boton) { return [boton.dataset.mesa, boton]; }));
+        var opciones = Array.from(disponibles, function ([id, boton]) {
+            var titulo = boton.dataset.sfTituloMesa || 'Mesa ' + id;
+            var codigo = boton.dataset.sfCodigoMesa;
+            var estado = cuentas[id]?.items?.length ? 'Ocupada' : 'Libre';
+            return '<option value="' + escapar(id) + '">' + escapar(titulo + (codigo ? ' · Código ' + codigo : '') + ' · ' + estado) + '</option>';
+        });
+        var productos = cuenta.items.map(function (item, indice) {
+            return '<label class="sf-traspaso__producto"><span>' + escapar(item.nombre) +
+                '<small>' + (item.origen === 'web' ? 'Pedido QR' : escapar(item.cantidad + ' disponibles')) +
+                '</small></span><input type="number" min="0" max="' + escapar(item.cantidad) +
+                '" step="1" value="0" data-traspaso-item="' + indice + '"' +
+                (item.origen === 'web' ? ' disabled' : '') + '></label>';
+        });
+        cancelarFocoInicialCantidad();
+        Swal.fire({
+            titleText: 'Traspasar ' + (window.sfSalonEtiquetaMesa?.(origen) || 'Mesa ' + origen),
+            html: '<div class="sf-traspaso">' +
+                '<label for="sf-traspaso-destino">Mesa de destino</label><select id="sf-traspaso-destino">' +
+                '<option value="">Elegí una mesa</option>' + opciones.join('') + '</select>' +
+                '<label for="sf-traspaso-modo">Qué querés mover</label><select id="sf-traspaso-modo">' +
+                '<option value="entera">Mesa completa</option><option value="productos">Elegir productos</option></select>' +
+                '<div id="sf-traspaso-productos" hidden>' + productos.join('') + '</div></div>',
+            showCancelButton: true, showLoaderOnConfirm: true, focusConfirm: false,
+            confirmButtonText: 'Traspasar', cancelButtonText: 'Volver',
+            allowOutsideClick: function () { return !Swal.isLoading(); },
+            allowEscapeKey: function () { return !Swal.isLoading(); },
+            background: 'var(--card-bg)', color: 'var(--text-color)',
+            willOpen: function (popup) {
+                var modo = popup.querySelector('#sf-traspaso-modo');
+                modo.addEventListener('change', function () {
+                    popup.querySelector('#sf-traspaso-productos').hidden = modo.value !== 'productos';
+                });
+            },
+            didOpen: function (popup) {
+                popup.querySelector('#sf-traspaso-destino').focus();
+            },
+            preConfirm: async function () {
+                var popup = Swal.getPopup();
+                var destino = popup.querySelector('#sf-traspaso-destino').value;
+                var boton = disponibles.get(destino);
+                if (!boton || boton.classList.contains('sf12-desktop'))
+                    return Swal.showValidationMessage('Elegí una mesa disponible para traspasar.');
+                if (enviando || cancelandoMesa || respaldoBloqueado || !respaldoPreparado ||
+                    mesaActual !== origen || firmaTicket(cuentas[origen]) !== firma)
+                    return Swal.showValidationMessage('La cuenta cambió. Volvé a abrir el traspaso para revisar los productos.');
+                var fuente = cuentas[origen];
+                var receptora = cuentas[destino];
+                var motivo = motivoBloqueoTraspaso(origen, fuente) || motivoBloqueoTraspaso(destino, receptora);
+                if (motivo) return Swal.showValidationMessage(motivo);
+                var entera = popup.querySelector('#sf-traspaso-modo').value === 'entera';
+                var cantidades = entera ? fuente.items.map(function (item) { return item.cantidad; }) :
+                    Array.from(popup.querySelectorAll('[data-traspaso-item]'), function (input) {
+                        return input.disabled ? 0 : Number(input.value);
+                    });
+                if (cantidades.some(function (n, i) { return !Number.isInteger(n) || n < 0 || n > fuente.items[i].cantidad; }))
+                    return Swal.showValidationMessage('Revisá las cantidades a mover.');
+                if (!cantidades.some(Boolean)) return Swal.showValidationMessage('Indicá cuántas unidades querés mover.');
+                if (fuente.items.some(function (item, i) { return cantidades[i] && item.origen === 'web'; }))
+                    return Swal.showValidationMessage('Los pedidos QR quedan en su mesa. Podés traspasar los productos cargados desde caja.');
+
+                var movidos = [];
+                var restantes = [];
+                fuente.items.forEach(function (item, i) {
+                    var n = cantidades[i];
+                    if (n) movidos.push({...item, cantidad: n, seleccionado: false, cant_pagar: 1});
+                    if (n < item.cantidad) restantes.push({...item, cantidad: item.cantidad - n, seleccionado: false, cant_pagar: 1});
+                });
+                var ocupada = Boolean(receptora?.items?.length);
+                var itemsDestino = (receptora?.items || []).map(function (item) { return {...item}; });
+                movidos.forEach(function (item) {
+                    var igual = itemsDestino.find(function (otro) {
+                        return otro.origen === item.origen && !otro.detalle_id && otro.producto_id === item.producto_id &&
+                            otro.codigo === item.codigo && otro.nombre === item.nombre && otro.precio === item.precio &&
+                            otro.cantidad + item.cantidad <= 1000;
+                    });
+                    if (igual) igual.cantidad += item.cantidad;
+                    else itemsDestino.push(item);
+                });
+                if (itemsDestino.length > 250)
+                    return Swal.showValidationMessage('La mesa de destino supera el máximo de 250 renglones.');
+                var mozo = ocupada ? receptora : fuente;
+                var cuentaMovida = ocupada ? receptora : restantes.length ? null : fuente;
+                var nuevoDestino = {items: itemsDestino, mozo_id: mozo.mozo_id, mozo_nombre: mozo.mozo_nombre,
+                    pos_id: cuentaMovida?.pos_id, pos_legada: cuentaMovida?.pos_legada};
+                var nuevas = {...cuentas, [destino]: nuevoDestino};
+                limpiarSeleccion(nuevoDestino);
+                recalcular(nuevoDestino);
+                if (restantes.length) {
+                    nuevas[origen] = {...fuente, items: restantes};
+                    recalcular(nuevas[origen]);
+                } else {
+                    delete nuevas[origen];
+                }
+                enviando = true;
+                try {
+                    if (!respaldoUrl) localStorage.setItem(storageKey, JSON.stringify(nuevas));
+                    cuentas = nuevas;
+                    guardar();
+                    await esperarRespaldoAntesDeCobrar();
+                    return destino;
+                } catch (error) {
+                    if (!respaldoBloqueado) Swal.showValidationMessage('No se pudo guardar el traspaso.');
+                    return false;
+                } finally {
+                    enviando = false;
+                }
+            }
+        }).then(function (resultado) {
+            if (!resultado.isConfirmed || respaldoBloqueado) return;
+            mesaActual = resultado.value;
+            finalizarAperturaMesa(normalizarCuenta(mesaActual));
         });
     }
+    var btnTraspasar = document.getElementById('btn-traspasar-mesa');
+    btnTraspasar?.addEventListener('click', traspasarMesaActual);
     // Despues de un cobro aceptado por Neon, borrar la vista local SIN POST.
     // El sincronizador 6F.12E cerrara la mesa SQLite con su propia version CAS.
     // Un POST de 'mesa vacia' desde el navegador crearia versiones en carrera.
@@ -3588,12 +3636,20 @@ function eliminarOpinion(opinionId, url) {
             var estadoTicket = ocupada ? estadoVisibleTicket(cuenta) : '';
             boton.classList.toggle('ticket-en-cola', estadoTicket === 'pendiente');
             boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
+            var etiqueta = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero;
+            var nombreNumerado = !boton.dataset.sfCodigoMesa && /^Mesa \d+$/.test(etiqueta);
+            var encabezado = '<span class="salon-pos__mesa-numero">' + (nombreNumerado
+                ? '<span class="salon-pos__mesa-prefijo">Mesa </span>' + escapar(etiqueta.slice(5))
+                : escapar(etiqueta)) + '</span>';
+            if (boton.dataset.sfCodigoMesa) {
+                encabezado += '<span class="sf-salon-codigo-mesa">Código ' + escapar(boton.dataset.sfCodigoMesa) + '</span>';
+            }
             if (ocupada) {
-                var htmlOcupada = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
+                var htmlOcupada = encabezado + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
                 if (boton.innerHTML !== htmlOcupada) boton.innerHTML = htmlOcupada;
             }
             else {
-                var htmlLibre = "<span class=\"salon-pos__mesa-numero\">" + escapar(window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero) + "</span>" + "<span class=\"salon-pos__mesa-libre\">Libre</span>";
+                var htmlLibre = encabezado + '<span class="salon-pos__mesa-libre">Libre</span>';
                 if (boton.innerHTML !== htmlLibre) boton.innerHTML = htmlLibre;
             }
         });
@@ -3819,6 +3875,7 @@ function eliminarOpinion(opinionId, url) {
             return;
         }
         recalcular(cuenta);
+        if (btnTraspasar) btnTraspasar.disabled = !cuenta.items.length;
         if (!cuenta.items.length) {
             listaComanda.innerHTML = "";
             listaVacia.hidden = false;
@@ -4031,7 +4088,7 @@ function eliminarOpinion(opinionId, url) {
             mercadopago: '\uD83D\uDCF1 Mercado Pago',
             debito: '\uD83D\uDCB3 Débito'
         };
-        if (!modoFiscal && root.getAttribute('data-sf12e-desktop') !== '1') opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
+        if (!modoFiscal && !cobroCentralDesktop) opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
         return Swal.fire({
             title: titulo || 'Registrar cobro',
             html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
@@ -4138,6 +4195,8 @@ function eliminarOpinion(opinionId, url) {
                 mesa: mesaActual,
                 mozo: cuenta.mozo_nombre || "",
                 tipo_pago: tipoPago,
+                cuenta_pos_id: cuenta.pos_id,
+                parcial: modoParcial && resumenSeleccion(cuenta).cantidad < cuenta.items.reduce((total, item) => total + item.cantidad, 0),
                 cuenta_corriente_id: cuentaCorrienteId || null,
                 operacion_id: opPendiente.id,
                 modo_fiscal: Boolean(modoFiscal),
@@ -4207,6 +4266,20 @@ function eliminarOpinion(opinionId, url) {
             }).catch(mostrarError);
         });
     }
+    var btnComprobanteDigital = document.getElementById('sui-whatsapp-mesa');
+    btnComprobanteDigital?.addEventListener('click', function () {
+        var cuenta = cuentaActual();
+        if (!cuenta || enviando) return;
+        var etiqueta = root.querySelector('[data-mesa="' + mesaActual + '"] .salon-pos__mesa-numero')?.textContent;
+        window.sterakComprobanteAbrir?.(this, {
+            origen: 'mesa', ref: String(mesaActual), etiqueta: etiqueta, ticket: true,
+            mesa: {
+                mozo_nombre: cuenta.mozo_nombre,
+                pagos_digitales: cuenta.pagos_digitales,
+                items: cuenta.items.map(({nombre, precio, cantidad}) => ({nombre, precio, cantidad})),
+            },
+        });
+    });
     function imprimirMesa() {
         var cuenta = cuentaActual();
         if (!cuenta || !cuenta.items.length || enviando) return Promise.resolve();
@@ -4279,12 +4352,12 @@ function eliminarOpinion(opinionId, url) {
     }
     // SF_6F12F_R52_ONLINE: parcial aún fuera de alcance en Desktop.
     function cobrarParcial() {
-        if (root.getAttribute('data-sf12e-desktop') === '1') {
+        if (cobroCentralDesktop) {
             return Swal.fire({icon:'info',title:'Pago parcial todavía no habilitado',
                 text:'R5.2 admite únicamente el cobro completo online de una mesa conciliada.',
                 background:'var(--card-bg)',color:'var(--text-color)'});
         }
-        if (enviando) return;
+        if (enviando || cancelandoMesa) return;
         var cuenta = cuentaActual();
         if (!cuenta)
             return;
@@ -4296,6 +4369,10 @@ function eliminarOpinion(opinionId, url) {
             if (!resultado.isConfirmed)
                 return;
             registrarCobroSalon(items, resultado.value, false, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (Number.isFinite(datosCobro.total) && resultado.value !== 'cuenta_corriente') {
+                    cuenta.pagos_digitales = [...(cuenta.pagos_digitales || []),
+                        {monto: datosCobro.total, medio: resultado.value}].slice(-25);
+                }
                 cuenta.items.forEach(function (item) {
                     if (!item.seleccionado)
                         return;
@@ -4308,6 +4385,7 @@ function eliminarOpinion(opinionId, url) {
                     return item.cantidad > 0;
                 });
                 recalcular(cuenta);
+                if (cuenta.items.length) cuenta.pos_cobro_parcial = true;
                 delete cuenta.ultimo_ticket_parcial_firma;
                 delete cuenta.ultimo_ticket_parcial_id;
                 guardar();
@@ -4345,17 +4423,11 @@ function eliminarOpinion(opinionId, url) {
         });
     }
     function cobrarMesa(modoFiscal) {
-        if (enviando) return;
+        if (enviando || cancelandoMesa) return;
         var cuenta = cuentaActual();
         modoFiscal = Boolean(modoFiscal);
         if (!cuenta || !cuenta.items.length)
             return;
-        if (root.getAttribute('data-sf12e-desktop') === '1'
-                && root.getAttribute('data-r52-cobros-online') !== '1') {
-            return Swal.fire({icon:'info',title:'Cobros online en preparación',
-                text:'R5.2 está instalado para pruebas, pero todavía no se activó el cobro de Neon. No se modificó la mesa.',
-                background:'var(--card-bg)',color:'var(--text-color)'});
-        }
         var numeroMesa = mesaActual;
         var items = obtenerItemsTicket(cuenta, false);
         var titulo = modoFiscal ? "Cierre fiscal · Mesa " + numeroMesa : "Cobrar Mesa " + numeroMesa;
@@ -4363,7 +4435,7 @@ function eliminarOpinion(opinionId, url) {
             if (!resultado.isConfirmed)
                 return;
             registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId).then(function (datosCobro) {
-                if (root.getAttribute('data-sf12e-desktop') === '1') {
+                if (cobroCentralDesktop) {
                     Swal.fire({icon:'success',title:'Mesa cobrada en Neon',
                         text:'Venta confirmada en la caja central. No se agrega una segunda venta en SQLite.',
                         timer:1600,showConfirmButton:false,
@@ -4548,13 +4620,15 @@ function eliminarOpinion(opinionId, url) {
             if (event.key !== "Enter") return;
             event.preventDefault();
             event.stopPropagation();
+            if (event.repeat || cancelandoMesa) return;
             var valor = String(inputCant.value || "").trim();
             if (valor === ".." || valor === "/" || valor === "//" ||
                 valor === "*" || valor === "**") {
                 inputCant.value = "1";
                 cerrarSugerencias();
                 if (valor === "..") imprimirMesa();
-                else if (valor === "/" || valor === "//") cobrarMesa(false);
+                else if (valor === "//") cancelarMesaActual();
+                else if (valor === "/") cobrarMesa(false);
                 else cobrarMesaFiscal(); // Solo borrador fiscal, sin CAE.
                 return;
             }
@@ -4712,14 +4786,44 @@ function eliminarOpinion(opinionId, url) {
         detalle.sort(function(a,b){return Number(a.mesa)-Number(b.mesa);});
         return {mesas:abiertas, importe:importe, detalle:detalle};
     }
+    async function verAnuladas(pagina) {
+        try {
+            var res = await fetch(root.getAttribute('data-anuladas-url') + '?pagina=' + pagina, {cache: 'no-store'});
+            var datos = await res.json();
+            if (!res.ok) throw new Error(datos.mensaje || 'No se pudieron consultar las cuentas anuladas.');
+            var contenido = datos.anuladas.map(function(fila) {
+                var fecha = new Date(fila.fecha).toLocaleString('es-AR');
+                var productos = fila.items.map(function(i) {
+                    return escapar(i.cantidad + ' × ' + i.nombre + ' · ' + dinero(Number(i.precio)));
+                }).join('<br>');
+                return '<details><summary>Mesa ' + escapar(fila.mesa) + ' · ' + escapar(fecha) + ' · ' +
+                    escapar(dinero(Number(fila.total))) + '</summary><p>' + productos + '</p>' +
+                    '<small>Turno ' + escapar(fila.turno) + ' · ' + escapar(fila.operador) +
+                    (fila.pedidos.length ? ' · Pedidos ' + escapar(fila.pedidos.join(', ')) : '') + '</small></details>';
+            }).join('') || '<p>No hay cuentas anuladas en este período.</p>';
+            contenido += '<div class="salon-ventas-acciones">' +
+                (pagina > 1 ? '<button type="button" id="sf-anuladas-anterior">Anterior</button>' : '') +
+                (datos.hay_mas ? '<button type="button" id="sf-anuladas-siguiente">Siguiente</button>' : '') + '</div>';
+            Swal.fire({title: 'Anuladas', html: contenido, confirmButtonText: 'Volver a ventas',
+                background:'var(--card-bg)', color:'var(--text-color)', didOpen: function() {
+                    var anterior = document.getElementById('sf-anuladas-anterior');
+                    var siguiente = document.getElementById('sf-anuladas-siguiente');
+                    if (anterior) anterior.onclick = () => verAnuladas(pagina - 1);
+                    if (siguiente) siguiente.onclick = () => verAnuladas(pagina + 1);
+                }}).then(function(resultado) { if (resultado.isConfirmed) verResumenVentas(); });
+        } catch (error) {
+            mostrarError(error);
+        }
+    }
     function verResumenVentas() {
         var local = resumenPendienteMesasLocal();
         var html = '<div class="salon-ventas-resumen">' +
             '<div class="salon-ventas-cifras">' +
-            '<div><small>Total registrado hoy · Render</small><strong id="sm-venta-total">Cargando...</strong></div>' +
-            '<div><small>Ventas de salón · hoy</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
-            '<div><small>Facturado fiscal (CAE)</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
-            '<div><small>Sin conciliar</small><strong id="sm-venta-sinfactura">Por venta</strong></div>' +
+            '<div><small>Venta del día</small><strong id="sm-venta-total">Cargando...</strong><small id="sm-venta-cantidad"></small></div>' +
+            '<div><small>Efectivo</small><strong id="sm-venta-efectivo">$0</strong></div>' +
+            '<div><button type="button" class="salon-pos__atajo" id="sm-ver-anuladas">Anuladas <strong id="sm-venta-anuladas"></strong></button></div>' +
+            '<div><small>Facturado en ARCA</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
+            '<div><small>Ventas de salón · turno vigente</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
             '<div><small>Mesas abiertas · este navegador</small><strong>' + local.mesas + ' · ' + dinero(local.importe) + '</strong></div>' +
             '</div><h4 class="salon-ventas-subtitulo">Mesas por cerrar (esta PC)</h4>' +
             '<div class="salon-ventas-mesas">' + (local.detalle.length ? local.detalle.map(function(it){
@@ -4728,7 +4832,7 @@ function eliminarOpinion(opinionId, url) {
             '<p id="sm-venta-nota" class="salon-ventas-nota">Los datos de las ventas se consultan a Render. Las mesas abiertas se leen de este navegador; todavía no están centralizadas.</p>' +
             '<div class="salon-ventas-acciones">' +
             '<button type="button" id="sm-refrescar-ventas" class="salon-pos__atajo">↻ Actualizar</button>' +
-            '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro" title="Apartar ventas finalizadas del historial visible; NO elimina documentos ni cuentas de deudores">🧹 Reiniciar historial</button></div>' +
+            '<button type="button" id="sm-reiniciar-ventas" class="salon-pos__atajo salon-pos__atajo--peligro">Borrar historial</button></div>' +
             '<small class="salon-ventas-advertencia">Se reinician los totales visibles y se ocultan ventas finalizadas anteriores. Los comprobantes y las cuentas de deudores quedan intactos. Esta opción no borra facturas fiscales.</small></div>';
         Swal.fire({title:'📊 Ventas y mesas',html:html,width:'660px',
             confirmButtonText:'Volver al salón',
@@ -4741,27 +4845,33 @@ function eliminarOpinion(opinionId, url) {
                     .then(function(d){
                         var t=document.getElementById('sm-venta-total');
                         var s=document.getElementById('sm-venta-salon');
-                        var n=document.getElementById('sm-venta-sinfactura');
-                        if(t)t.textContent=dinero(d.total_registrado);
+                        if(t)t.textContent=d.total_ventas == null ? 'Sin datos' : dinero(d.total_ventas);
+                        var cantidad = document.getElementById('sm-venta-cantidad');
+                        if (cantidad) cantidad.textContent = d.cantidad_cobradas + ' cobros';
+                        var efectivo = document.getElementById('sm-venta-efectivo');
+                        if (efectivo) efectivo.textContent = dinero(Number(d.medios_pago.efectivo || 0));
+                        var anuladas = document.getElementById('sm-venta-anuladas');
+                        if (anuladas) anuladas.textContent = d.anuladas.cantidad + ' · ' + dinero(Number(d.anuladas.importe));
                         if(s)s.textContent=dinero(d.total_salon);
                         var f=document.getElementById('sm-venta-fiscal');
-                        if(f)f.textContent=dinero(d.total_facturado_fiscal || 0) + ' (' + (d.cantidad_facturas_fiscales || 0) + ')';
-                        if(n)n.textContent='Pendiente de vincular';
+                        if(f)f.textContent=d.total_ventas == null ? 'Sin datos' :
+                            dinero(d.total_facturado_fiscal) + ' (' + d.cantidad_facturas_fiscales + ')';
                         var note=document.getElementById('sm-venta-nota');
-                        if(note)note.textContent='Solo pedidos finalizados hoy ('+d.fecha+'), sin tickets temporales. No equivalen necesariamente a cobros conciliados. No se almacena CAE: no es posible separar facturado/no facturado con certeza. Mesas abiertas: únicamente este navegador.';
+                        if(note)note.textContent=d.nota_fiscal + ' Mesas abiertas: este navegador.';
                     }).catch(function(err){
                         var note=document.getElementById('sm-venta-nota');
                         if(note)note.textContent='No se pudieron leer las ventas de Render: '+err.message+' · Mesas abiertas: solo este navegador.';
                     });
                 }
+                document.getElementById('sm-ver-anuladas').addEventListener('click', () => verAnuladas(1));
                 var btn=document.getElementById('sm-refrescar-ventas');
                 if(btn)btn.addEventListener('click',cargar);
                 var limpiar=document.getElementById('sm-reiniciar-ventas');
-                if(limpiar)limpiar.addEventListener('click', function(){
-                    window.smReiniciarHistorialVentas(root.getAttribute('data-reset-sales-url'),function(){
-                        verResumenVentas();
-                    },limpiar);
-                });
+                if (limpiar) {
+                    limpiar.dataset.resetUrl = root.dataset.resetSalesUrl;
+                    if (estadoVentas && !cobroCentralDesktop) limpiar.setAttribute('data-solo-local', '');
+                    limpiar.addEventListener('click', () => confirmarCierreYLimpiar(limpiar, verResumenVentas));
+                }
                 cargar();
             }
         });
@@ -4862,6 +4972,9 @@ function eliminarOpinion(opinionId, url) {
                 '<div class="sf12f-r42-controls">' +
                 '<div class="sf12f-r41-filtro"><span>MEDIO DE PAGO</span><div id="sf12f-r41-medios" class="sf12f-r41-chips"></div></div>' +
                 '<div class="sf12f-r41-filtro"><span>MOZO</span><div id="sf12f-r41-mozos" class="sf12f-r41-chips"></div></div>' +
+                '<div class="sui-actions"><label class="sui-field">Fecha<input type="date" id="sui-hist-fecha"></label>' +
+                '<label class="sui-field">Facturación<select id="sui-hist-fiscal"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="pendiente">Pendiente</option><option value="incierto">En revisión</option><option value="rechazada">Rechazada</option><option value="sin_factura">Sin factura registrada</option></select></label>' +
+                '<button type="button" class="sui-button" id="sui-hist-hoy">Operaciones de hoy</button></div>' +
                 '</div><div class="sf12f-r41-barra"><span id="sf12f-r41-resumen">Consultando Neon...</span>' +
                 '<button type="button" id="sf12f-r41-actualizar">↻ Actualizar</button>' +
                 '<a class="sf-r16-corte" target="_blank" rel="noopener noreferrer" href="' + escapar(root.getAttribute('data-weekly-history-url') || '#') + '">Limpiar semana</a></div>' +
@@ -4882,6 +4995,12 @@ function eliminarOpinion(opinionId, url) {
                 var resumen = pane.querySelector('#sf12f-r41-resumen');
                 var estado = pane.querySelector('#sf12f-r41-estado');
                 var actualizar = pane.querySelector('#sf12f-r41-actualizar');
+                var fecha = pane.querySelector('#sui-hist-fecha');
+                var fiscal = pane.querySelector('#sui-hist-fiscal');
+                var hoy = pane.querySelector('#sui-hist-hoy');
+                var fechaHoy = '';
+                var estadosFiscales = {autorizada:'Autorizada',pendiente:'Pendiente',incierto:'En revisión',
+                    rechazada:'Rechazada',sin_factura:'Sin factura registrada'};
                 function boton(tipo, id, titulo, activo) {
                     return '<button type="button" data-sf12f-filtro="' + tipo + '" data-sf12f-valor="' +
                         escapar(id) + '" aria-pressed="' + (activo ? 'true' : 'false') + '"' +
@@ -4906,7 +5025,9 @@ function eliminarOpinion(opinionId, url) {
                     var posicion = resultado.scrollTop;
                     var visibles = ventas.filter(function(venta){
                         return (medioActivo === 'todos' || venta.medio === medioActivo) &&
-                            (mozoActivo === 'todos' || String(venta.mozo || '').trim() === mozoActivo);
+                            (mozoActivo === 'todos' || String(venta.mozo || '').trim() === mozoActivo) &&
+                            (!fecha.value || (venta.fecha_iso || String(venta.fecha || '').slice(0,10).split('/').reverse().join('-')) === fecha.value) &&
+                            (!fiscal.value || venta.estado_fiscal === fiscal.value);
                     });
                     var cobrado = 0, fiado = 0;
                     visibles.forEach(function(venta){
@@ -4921,7 +5042,7 @@ function eliminarOpinion(opinionId, url) {
                         resultado.textContent = 'No hay cobros que coincidan con los filtros seleccionados.';
                         return;
                     }
-                    resultado.innerHTML = '<table><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Medio</th><th>Importe</th><th></th></tr></thead><tbody>' +
+                    resultado.innerHTML = '<table><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Medio</th><th>Facturación</th><th>Importe</th><th></th></tr></thead><tbody>' +
                         visibles.map(function(venta){
                             var id = Number(venta.id);
                             if (!Number.isSafeInteger(id) || id < 1) return '';
@@ -4929,7 +5050,8 @@ function eliminarOpinion(opinionId, url) {
                                 ' aria-label="Ver ticket de la mesa ' + escapar(venta.mesa || '') + '">' +
                                 '<td>' + escapar(venta.fecha || '') + '</td><td><b>' + escapar(venta.mesa || '') + '</b></td>' +
                                 '<td>' + escapar(venta.mozo || 'Sin asignar') + '</td><td><span class="sf12f-r42-medio">' +
-                                escapar(medioNombre(venta.medio)) + '</span></td><td class="sf12f-r42-importe">' +
+                                escapar(medioNombre(venta.medio)) + '</span></td><td>' +
+                                escapar(estadosFiscales[venta.estado_fiscal] || 'Sin datos centrales') + '</td><td class="sf12f-r42-importe">' +
                                 dinero(venta.total) + '</td><td class="sf12f-r42-indicador">Ver ›</td></tr>';
                         }).join('') + '</tbody></table>';
                     resultado.scrollTop = posicion;
@@ -4943,6 +5065,9 @@ function eliminarOpinion(opinionId, url) {
                     if (tipo === 'mozo') mozoActivo = valor;
                     dibujarFiltros(); dibujarVentas();
                 }
+                fecha.addEventListener('change', dibujarVentas);
+                fiscal.addEventListener('change', dibujarVentas);
+                hoy.addEventListener('click', function(){fecha.value = fechaHoy; dibujarVentas();});
                 filtrosMedio.addEventListener('click', filtrar);
                 filtrosMozo.addEventListener('click', filtrar);
                 resultado.addEventListener('click', function(evento){
@@ -4968,6 +5093,9 @@ function eliminarOpinion(opinionId, url) {
                     }).then(function(data){
                         if (consulta !== solicitud || !document.body.contains(pane)) return;
                         ventas = data.ventas.filter(function(v){return v && typeof v === 'object';});
+                        fechaHoy = data.fecha_hoy || '';
+                        hoy.disabled = !fechaHoy;
+                        fiscal.disabled = !ventas.some(function(v){return Boolean(v.estado_fiscal);});
                         dibujarFiltros(); dibujarVentas();
                         estado.textContent = 'Hacé clic en una venta para ver sus productos · Solo lectura';
                     }).catch(function(error){
@@ -5108,7 +5236,7 @@ function eliminarOpinion(opinionId, url) {
     }
     if (mesaActual && document.querySelector(".salon-pos__mesa[data-mesa=\"" + mesaActual + "\"]")) {
         normalizarCuenta(mesaActual);
-        tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
+        actualizarTituloMesa();
         estadoMesa.textContent = "MESA " + mesaActual;
         mensajeSeleccionar.hidden = true;
         mensajeSeleccionar.classList.add("is-hidden");
@@ -5260,6 +5388,255 @@ function eliminarOpinion(opinionId, url) {
 })();
 
 // ==========================================================================
+/* Aviso sonoro compartido por Pedidos y Caja Foodtruck. */
+function configurarSonidoPedidos(sonido, aviso, claveSonido) {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  let audio;
+  let quiereSonido = false;
+
+  function sonidoActivo() {
+    return quiereSonido && audio?.state === 'running';
+  }
+
+  function tocarAviso() {
+    if (!sonidoActivo()) return;
+    [660, 880].forEach((frecuencia, indice) => {
+      const inicio = audio.currentTime + indice * .17;
+      const tono = audio.createOscillator();
+      const volumen = audio.createGain();
+      tono.type = 'sine';
+      tono.frequency.value = frecuencia;
+      volumen.gain.setValueAtTime(.001, inicio);
+      volumen.gain.exponentialRampToValueAtTime(.20, inicio + .02);
+      volumen.gain.exponentialRampToValueAtTime(.001, inicio + .22);
+      tono.connect(volumen).connect(audio.destination);
+      tono.start(inicio);
+      tono.stop(inicio + .23);
+    });
+  }
+
+  function dibujarSonido() {
+    const activo = Boolean(sonidoActivo());
+    sonido.setAttribute('aria-pressed', String(activo));
+    sonido.querySelector('span').textContent = activo ? 'Sonido activado' : 'Activar sonido';
+  }
+
+  async function habilitarSonido() {
+    audio ??= new Audio();
+    audio.onstatechange = dibujarSonido;
+    await audio.resume();
+    dibujarSonido();
+  }
+
+  if (Audio && sonido) {
+    sonido.hidden = false;
+    try { quiereSonido = localStorage.getItem(claveSonido) === '1'; } catch { /* Preferencia de esta sesion. */ }
+    if (quiereSonido) {
+      const reanudarConInteraccion = event => {
+        if (!quiereSonido || sonidoActivo() || sonido.contains(event.target)) return;
+        habilitarSonido().catch(() => {});
+      };
+      document.addEventListener('pointerdown', reanudarConInteraccion);
+      document.addEventListener('keydown', reanudarConInteraccion);
+    }
+    sonido.addEventListener('click', async () => {
+      quiereSonido = !sonidoActivo();
+      try { localStorage.setItem(claveSonido, quiereSonido ? '1' : '0'); } catch { /* Preferencia de esta sesion. */ }
+      if (!quiereSonido) {
+        dibujarSonido();
+        return;
+      }
+      try {
+        await habilitarSonido();
+        if (sonidoActivo()) tocarAviso();
+      } catch {
+        aviso.textContent = 'El navegador no pudo habilitar el sonido.';
+      }
+    });
+  }
+
+  return {activo: sonidoActivo, reproducir: tocarAviso};
+}
+
+/* Pedidos web: actualizacion del tablero y aviso local de pedidos nuevos. */
+(() => {
+  const tablero = document.getElementById('tab-pedidos');
+  if (!tablero) return;
+  const sonido = tablero.querySelector('[data-sonido-pedidos]');
+  const aviso = tablero.querySelector('#sf-pedidos-aviso');
+  const lista = tablero.querySelector('#lista-pedidos');
+  const resumen = tablero.querySelector('#sf-pedidos-resumen');
+  const alerta = configurarSonidoPedidos(sonido, aviso, 'sm.pedidos.sonido');
+  let ultimoPedido = Number(tablero.dataset.ultimoPedido);
+  let consultando = false;
+  let errorActualizacion = false;
+
+  function normalizarFila(fila) {
+    const copia = fila.cloneNode(true);
+    copia.querySelectorAll('details[open]').forEach(detalle => detalle.open = false);
+    copia.querySelector('input[name="csrfmiddlewaretoken"]')?.remove();
+    return copia;
+  }
+
+  function actualizarLista(nuevaLista) {
+    if (lista.querySelector('[aria-disabled="true"]') ||
+        document.querySelector('.swal2-container')) return;
+    const anteriores = new Map([...lista.children].map(fila => [fila.id, fila]));
+    let posicion = lista.firstElementChild;
+    for (const nueva of nuevaLista.children) {
+      const anterior = anteriores.get(nueva.id);
+      if (anterior) anteriores.delete(nueva.id);
+      const igual = anterior && (anterior.contains(document.activeElement) ||
+        normalizarFila(anterior).isEqualNode(normalizarFila(nueva)));
+      const fila = igual ? anterior : document.importNode(nueva, true);
+      if (!igual && anterior?.querySelector('details[open]')) fila.querySelector('details').open = true;
+      if (fila !== posicion) lista.insertBefore(fila, posicion);
+      if (!igual && anterior) {
+        if (anterior === posicion) posicion = anterior.nextElementSibling;
+        anterior.remove();
+      }
+      if (fila === posicion) posicion = posicion.nextElementSibling;
+    }
+    anteriores.forEach(fila => fila.remove());
+  }
+
+  async function actualizarPedidos() {
+    if (consultando || !tablero.getClientRects().length || (document.hidden && !alerta.activo())) return;
+    consultando = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('fragmento', 'pedidos');
+      const respuesta = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(8000)});
+      if (!respuesta.ok || respuesta.redirected) throw new Error('No se pudieron actualizar los pedidos.');
+      const pagina = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+      const tableroNuevo = pagina.getElementById(tablero.id);
+      if (!tableroNuevo) throw new Error('No se pudieron actualizar los pedidos.');
+      actualizarLista(tableroNuevo.querySelector('#lista-pedidos'));
+      resumen.innerHTML = tableroNuevo.querySelector('#sf-pedidos-resumen').innerHTML;
+      if (errorActualizacion) aviso.textContent = '';
+      errorActualizacion = false;
+      const ultimo = Number(tableroNuevo.dataset.ultimoPedido);
+      if (ultimo > ultimoPedido) {
+        ultimoPedido = ultimo;
+        aviso.textContent = 'Entró un pedido nuevo.';
+        alerta.reproducir();
+      }
+    } catch (error) {
+      errorActualizacion = true;
+      aviso.textContent = error.message === 'No se pudieron actualizar los pedidos.'
+        ? error.message : 'Sin conexión para actualizar los pedidos.';
+    } finally {
+      consultando = false;
+    }
+  }
+
+  document.getElementById('btn-tab-pedidos')?.addEventListener('click', actualizarPedidos);
+  document.addEventListener('visibilitychange', actualizarPedidos);
+  window.setInterval(actualizarPedidos, 10000);
+})();
+
+/* Foodtruck: filtros, actualización del tablero y estados de pedidos. */
+(() => {
+  const pedidos = document.getElementById('caja-foodtruck-pedidos');
+  const estado = document.getElementById('caja-foodtruck-estado');
+  const csrf = document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]');
+  if (!pedidos || !estado || !csrf) return;
+  const aviso = document.getElementById('caja-foodtruck-aviso');
+  const alerta = configurarSonidoPedidos(
+    document.querySelector('.caja-foodtruck [data-sonido-pedidos]'), aviso, 'sm.mostrador.sonido.' + pedidos.dataset.mostrador
+  );
+  const tablero = pedidos.querySelector('.caja-foodtruck__tablero');
+  let ultimoLocal = Number(tablero.dataset.ultimoLocal) || 0;
+  let ultimoWeb = Number(tablero.dataset.ultimoWeb) || 0;
+  let ocupado = false;
+
+  async function actualizar(canal = pedidos.dataset.canal, conservarFoco = false) {
+    const url = new URL(pedidos.dataset.url, window.location.origin);
+    url.searchParams.set('pedidos', '1');
+    url.searchParams.set('canal', canal);
+    if (canal === 'ventas' && pedidos.dataset.canal === 'ventas') {
+      const fecha = new URLSearchParams(window.location.search).get('fecha');
+      if (fecha) url.searchParams.set('fecha', fecha);
+    }
+    const response = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(8000)});
+    if (!response.ok || response.redirected) throw new Error('No se pudo actualizar la lista de pedidos.');
+    const fragmento = document.createElement('template');
+    fragmento.innerHTML = await response.text();
+    const tableroNuevo = fragmento.content.querySelector('.caja-foodtruck__tablero');
+    if (!tableroNuevo) throw new Error('No se pudo actualizar la lista de pedidos.');
+    const local = Number(tableroNuevo.dataset.ultimoLocal) || 0;
+    const web = Number(tableroNuevo.dataset.ultimoWeb) || 0;
+    if (local > ultimoLocal || web > ultimoWeb) {
+      ultimoLocal = Math.max(local, ultimoLocal);
+      ultimoWeb = Math.max(web, ultimoWeb);
+      aviso.textContent = 'Entró un pedido nuevo al mostrador.';
+      alerta.reproducir();
+    }
+
+    const focoEnPedidos = pedidos.contains(document.activeElement);
+    const enlaceEnFoco = focoEnPedidos && document.activeElement.matches('a[data-canal]');
+    if (conservarFoco && focoEnPedidos && !enlaceEnFoco) return;
+    pedidos.replaceChildren(fragmento.content);
+    pedidos.dataset.canal = canal;
+    if (enlaceEnFoco) pedidos.querySelector('a[aria-current="true"]')?.focus({preventScroll: true});
+    estado.textContent = '';
+  }
+
+  pedidos.addEventListener('click', async event => {
+    const filtro = event.target.closest('a[data-canal]');
+    if (filtro && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      if (ocupado || filtro.dataset.canal === pedidos.dataset.canal) return;
+      ocupado = true;
+      const canal = filtro.dataset.canal;
+      try {
+        await actualizar(canal);
+        window.history.replaceState(null, '', filtro.href);
+        pedidos.querySelector('a[aria-current="true"]')?.focus();
+      } catch (error) {
+        estado.textContent = error.message;
+      } finally {
+        ocupado = false;
+      }
+      return;
+    }
+    const boton = event.target.closest('[data-pedido-accion]');
+    if (!boton || ocupado) return;
+    if (boton.dataset.rechazar && !window.confirm('¿Rechazar este pedido?')) return;
+    ocupado = boton.disabled = true;
+    estado.textContent = '';
+    try {
+      const response = await fetch(boton.dataset.pedidoAccion, {
+        method: 'POST',
+        headers: {'X-CSRFToken': csrf.value, 'X-Requested-With': 'XMLHttpRequest'}
+      });
+      const data = await response.json();
+      if (!response.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se pudo cambiar el estado.');
+      await actualizar();
+      if (data.mensaje) estado.textContent = data.mensaje;
+    } catch (error) {
+      estado.textContent = error.message;
+    } finally {
+      ocupado = boton.disabled = false;
+    }
+  });
+
+  async function refrescarPedidos() {
+    if (ocupado || (document.hidden && !alerta.activo())) return;
+    ocupado = true;
+    try {
+      await actualizar(pedidos.dataset.canal, true);
+    } catch (error) {
+      estado.textContent = error.message;
+    } finally {
+      ocupado = false;
+    }
+  }
+  window.addEventListener('foodtruck-pedido-guardado', refrescarPedidos);
+  document.addEventListener('visibilitychange', refrescarPedidos);
+  window.setInterval(refrescarPedidos, 12000);
+})();
+
 // # MODAL DE BIENVENIDA DEL MENÚ PÚBLICO
 // ==========================================================================
 
@@ -6360,7 +6737,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function moneda(valor) {
             var numero = Number(valor);
-            return '$' + (Number.isFinite(numero) ? numero.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2}) : '0');
+            return '$' + (Number.isFinite(numero) ? numero.toLocaleString('es-AR', {minimumFractionDigits:0,maximumFractionDigits:2,useGrouping:'always'}) : '0');
         }
 
         function actualizarDatos(data, form, eraNueva) {
@@ -6902,40 +7279,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if(localStorage.getItem(clave)===operacion)localStorage.removeItem(clave);
         return d;
     };
-    window.smReiniciarHistorialVentas=function(url,alTerminar,boton){
-        if(!url||!boton)return;
-        if(boton.dataset.cargando==='1')return;
-        if(boton.dataset.confirmar!=='1'){
-            boton.dataset.confirmar='1';
-            boton.dataset.etiquetaOriginal=boton.textContent;
-            boton.textContent='¿Confirmar reinicio? Volvé a pulsar';
-            boton.title='Segundo clic: reinicia el historial visible; no elimina deudores ni ventas originales';
-            setTimeout(function(){
-                if(boton.isConnected&&boton.dataset.confirmar==='1'){
-                    boton.dataset.confirmar='0';boton.textContent=boton.dataset.etiquetaOriginal;
-                }
-            },8000);
-            return;
-        }
-        boton.dataset.confirmar='0';boton.dataset.cargando='1';boton.disabled=true;
-        boton.textContent='Reiniciando...';
-        window.smSolicitarReinicioHistorial(url)
-          .then(function(d){
-              boton.dataset.cargando='0';
-              boton.textContent='✓ Historial reiniciado ('+d.cantidad_archivada+')';
-              if(typeof alTerminar==='function')alTerminar();
-              else window.location.reload();
-          }).catch(function(e){
-              boton.dataset.cargando='0';boton.disabled=false;
-              boton.textContent='Error: '+(e.message||'No se pudo reiniciar');
-              setTimeout(function(){if(boton.isConnected){boton.textContent=boton.dataset.etiquetaOriginal||'Reiniciar historial';}},5000);
-          });
-    };
     document.addEventListener('DOMContentLoaded',function(){
         var b=document.getElementById('sm-reiniciar-ventas-panel');
-        if(b)b.addEventListener('click',function(){
-            window.smReiniciarHistorialVentas(b.getAttribute('data-reset-url'),null,b);
-        });
+        if (b) b.addEventListener('click', () => confirmarCierreYLimpiar(b));
     });
 })();
 
@@ -6949,6 +7295,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var msg=document.getElementById('sm-impresoras-mensaje');
         var estado=document.getElementById('sm-impresoras-estado');
         var vincular=document.getElementById('sm-impresoras-vincular');
+        if (!form || !msg || !estado || !vincular) return;
         var btnAbrir=document.getElementById('sm-impresoras-abrir');
         var dialogo=document.getElementById('sm-impresoras-dialogo');
         var focoAnterior=null;
@@ -7039,7 +7386,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · fiscal_comercial_5j.js · seccion de script.js
+   BUFFET · fiscal_comercial_5j.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (function(){'use strict';
@@ -7065,7 +7412,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · para_llevar_pos.js · seccion de script.js
+   BUFFET · para_llevar_pos.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood · "Para llevar" desde el MISMO catálogo y las opciones del menú público. */
@@ -7074,6 +7421,7 @@ window.addEventListener('message', function(event){
   const panel = document.getElementById('pl-dialog');
   const abrir = document.getElementById('pl-abrir');
   if (!panel || !abrir) return;
+  const foodtruck = panel.dataset.foodtruck === 'true';
   const $ = (id) => document.getElementById(id);
   const catalogo = $('pl-catalogo'), carrito = $('pl-carrito'), historial = $('pl-pedidos');
   const submit = $('pl-enviar'), aviso = $('pl-aviso'), totalElemento = $('pl-total');
@@ -7101,9 +7449,9 @@ window.addEventListener('message', function(event){
     ['punto', 'Punto de cocción'], ['relleno', 'Relleno'],
     ['salsa', 'Salsa'], ['hielo', 'Hielo'], ['adicional', 'Adicionales']
   ];
-  let productos = [], elegido = null, busy = false, focoAnterior = null;
+  let productos = [], elegido = null, busy = false, focoAnterior = null, catalogoAbierto = true;
   const cart = new Map();
-  let solicitud = nuevaSolicitud();
+  let solicitud = null;
   const money = (v) => new Intl.NumberFormat('es-AR', {style: 'currency', currency: 'ARS'}).format(v || 0);
   // STERAKFOOD_PASO_3A_BUSQUEDA_RAPIDA_V1
   // Ignorar acentos ayuda a encontrar CAFE aunque el producto sea CAFÉ.
@@ -7125,7 +7473,8 @@ window.addEventListener('message', function(event){
   }
   function notify(txt, error=false) {
     aviso.textContent = txt;
-    aviso.className = 'pl-aviso ' + (error ? 'is-error' : 'is-success');
+    aviso.classList.toggle('is-error', error);
+    aviso.classList.toggle('is-success', !error);
   }
   function costoExtra(opcion) {
     let total = 0;
@@ -7169,7 +7518,11 @@ window.addEventListener('message', function(event){
       + ' · ' + productos.length + ' productos en el menú' + (lista.length > 200 ? ' · mostrando los primeros 200' : '');
     if (limpiarBusqueda) limpiarBusqueda.hidden = !buscador.value;
     if (!lista.length) {
-      catalogo.append(el('p', q ? 'No encontramos ese producto. Probá otro nombre.' : 'No hay productos en esta categoría.', 'pl-empty'));
+      let mensaje = q ? 'No encontramos ese producto. Probá otro nombre.' : 'No hay productos en esta categoría.';
+      if (!catalogoAbierto) mensaje = 'El mostrador está cerrado. Revisá su estado en la web.';
+      else if (foodtruck && !productos.length) mensaje = 'Todavía no hay productos disponibles en el catálogo del Foodtruck.';
+      catalogo.append(el('p', mensaje, 'pl-empty'));
+      if (foodtruck && !productos.length) habilitarRecargaCatalogo();
       return;
     }
     for (const p of lista.slice(0,200)) {
@@ -7294,9 +7647,19 @@ window.addEventListener('message', function(event){
   }
   async function api(url,payload) {
     const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(payload)});
-    const data=await response.json();
-    if (!response.ok || data.status!=='ok') throw new Error(data.mensaje||'No se pudo completar la operación.');
+    const data=await response.json().catch(()=>null);
+    if (response.redirected || response.status === 403) throw new Error('Revisá el acceso a la caja antes de volver a guardar.');
+    if (!response.ok || data?.status!=='ok') throw new Error(data?.mensaje||'No se pudo completar la operación.');
     return data;
+  }
+  function habilitarRecargaCatalogo() {
+    const recargar = el('button', 'Volver a cargar catálogo', 'pl-categoria');
+    recargar.type = 'button';
+    recargar.addEventListener('click', () => {
+      recargar.disabled = true;
+      loadHistory();
+    });
+    catalogo.append(recargar);
   }
   async function loadHistory() {
     try {
@@ -7304,25 +7667,44 @@ window.addEventListener('message', function(event){
       const data=await response.json();
       if (!response.ok || data.status!=='ok') throw new Error(data.mensaje||'No se pudo consultar pedidos.');
       productos=Array.isArray(data.catalogo)?data.catalogo:[];
+      catalogoAbierto = data.catalogo_abierto !== false;
       renderCategorias();renderCatalogo();
       historial.replaceChildren();
       if (!Array.isArray(data.pedidos) || !data.pedidos.length) {historial.append(el('p','Todavía no hay pedidos.'));return;}
       data.pedidos.forEach(p=>{
         const card=el('article',undefined,'pl-pedido');
-        card.append(el('h4',`#${p.id} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
+        card.dataset.estado = p.estado;
+        const etiqueta = p.numero_mostrador ? `Pedido ${p.numero_mostrador}` : `#${p.id}`;
+        card.append(el('h4',`${etiqueta} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
         if (p.aviso_celiaco) card.append(el('strong','⚠️ Contiene plato con aviso de celiaquía','pl-celiaco-chip'));
-        card.append(el('strong',p.modalidad==='domicilio'?'Envío a domicilio':'Retira en el local'));
-        if(p.direccion) card.append(el('small',p.direccion+(p.piso_depto?' · '+p.piso_depto:'')));
-        if(p.telefono) card.append(el('small','Tel.: '+p.telefono));
+        if (!foodtruck) {
+          card.append(el('strong',p.modalidad==='domicilio'?'Envío a domicilio':'Retira en el local'));
+          if(p.direccion) card.append(el('small',p.direccion+(p.piso_depto?' · '+p.piso_depto:'')));
+          if(p.telefono) card.append(el('small','Tel.: '+p.telefono));
+        }
         if (p.notas) card.append(el('small',`Indicaciones: ${p.notas}`));
         card.append(el('div',money(Number(p.total))+(p.cobrado?` · ${p.pago}`:' · PENDIENTE'),'pl-pedido-total'));
         const actions=el('div',undefined,'pl-pedido-actions');
+        if (foodtruck && panel.dataset.ticketTemplate && p.estado !== 'cancelado') {
+          const form=el('form');
+          form.method='post';
+          form.action=panel.dataset.ticketTemplate.replace('999999',p.id);
+          form.target='_blank';
+          const token=el('input');
+          token.type='hidden';
+          token.name='csrfmiddlewaretoken';
+          token.value=csrf();
+          const ticket=el('button','Imprimir ticket','pl-pedido-ticket');
+          ticket.type='submit';
+          form.append(token,ticket);
+          actions.append(form);
+        }
         if (!p.cobrado && p.estado!=='cancelado') {
           const select=el('select');
           [['efectivo','Efectivo'],['debito','Débito'],['mercadopago','Mercado Pago']].forEach(([value,name])=>{const opt=el('option',name);opt.value=value;select.append(opt);});
           const btn=el('button','Registrar cobro');btn.type='button';
           btn.onclick=async()=>{if(!confirm(`¿Registrar el cobro del pedido #${p.id} por ${select.options[select.selectedIndex].text}?`))return;
-            btn.disabled=true;try{await api(panel.dataset.chargeTemplate.replace('999999',p.id),{pago:select.value});notify('Cobro registrado sin facturación automática.');await loadHistory();}
+            btn.disabled=true;try{await api(panel.dataset.chargeTemplate.replace('999999',p.id),{pago:select.value});notify('Cobro registrado.');await loadHistory();}
             catch(e){notify(e.message,true);btn.disabled=false;}};
           actions.append(select,btn);
         }
@@ -7355,7 +7737,13 @@ window.addEventListener('message', function(event){
         }
         card.append(actions);historial.append(card);
       });
-    } catch(e) {historial.replaceChildren(el('p',e.message));if(!catalogo.querySelector('.pl-producto'))catalogo.replaceChildren(el('p','No pudimos cargar el menú: '+e.message));console.error('Para llevar:',e);}
+    } catch(e) {
+      historial.replaceChildren(el('p',e.message));
+      if (!catalogo.querySelector('.pl-producto')) {
+        catalogo.replaceChildren(el('p', 'No pudimos cargar el menú: ' + e.message));
+        if (foodtruck) habilitarRecargaCatalogo();
+      }
+    }
   }
   function open(){focoAnterior=document.activeElement;panel.hidden=false;panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';categoriaActual='Todas';$('pl-buscar').value='';cambiarVista('nuevo');catalogo.replaceChildren(el('p','Cargando menú…'));renderCart();loadHistory();}
   $('pl-tab-nuevo').addEventListener('click',()=>cambiarVista('nuevo'));
@@ -7409,19 +7797,25 @@ window.addEventListener('message', function(event){
   });
   submit.addEventListener('click',async()=>{
     if(busy||!cart.size)return;
-    if(!panel.querySelector('input[name="pl-modalidad"]:checked'))return notify('Elegí si retira o recibe a domicilio.',true);
-    busy=true;submit.disabled=true;notify('Guardando pedido y preparando comanda…');
-    const modalidad=panel.querySelector('input[name="pl-modalidad"]:checked')?.value || 'retiro';
-    const data={solicitud_id:solicitud,cliente:$('pl-cliente').value,telefono:$('pl-telefono').value,
+    if(!foodtruck&&!panel.querySelector('input[name="pl-modalidad"]:checked'))return notify('Elegí si retira o recibe a domicilio.',true);
+    busy=true;submit.disabled=true;notify(foodtruck?'Guardando pedido…':'Guardando pedido y preparando comanda…');
+    const modalidad=foodtruck ? 'retiro' : panel.querySelector('input[name="pl-modalidad"]:checked')?.value || 'retiro';
+    const data={cliente:$('pl-cliente').value,telefono:$('pl-telefono')?.value || '',
       modalidad,direccion:$('pl-direccion')?.value || '',piso_depto:$('pl-piso')?.value || '',recordar_cliente:!!$('pl-recordar')?.checked,
       notas:$('pl-notas').value,pago:$('pl-pago').value,
       items:[...cart.values()].map(i=>({producto_id:i.producto.id,cantidad:i.cantidad,
         opciones:i.opciones,aviso_celiaco:tieneAlertaCeliaco(i)}))};
     try {
+      solicitud ||= nuevaSolicitud();
+      data.solicitud_id = solicitud;
       const result=await api(panel.dataset.createUrl,data);
-      notify(`Pedido #${result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':'Enviado a la cola de cocina.'}`);
-      cart.clear();$('pl-cliente').value='';$('pl-telefono').value='';window.sfR25ResetPosDelivery?.();$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
-      solicitud=nuevaSolicitud();renderCart();await loadHistory();cambiarVista('historial');
+      solicitud = null;
+      const mensaje = foodtruck ? 'Podés imprimir el ticket desde el historial.' : 'Enviado a la cola de cocina.';
+      notify(`Pedido ${result.numero_mostrador ?? '#' + result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':mensaje}`);
+      cart.clear();$('pl-cliente').value='';if ($('pl-telefono')) $('pl-telefono').value='';if (!foodtruck) window.sfR25ResetPosDelivery?.();$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
+      renderCart();cambiarVista('historial');
+      if (foodtruck) window.dispatchEvent(new Event('foodtruck-pedido-guardado'));
+      await loadHistory();
     } catch(e){notify(e.message+' Podés reintentar sin duplicar el pedido.',true);}
     finally{busy=false;renderCart();}
   });
@@ -7431,7 +7825,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · salon_cuentas_modal.js · seccion de script.js
+   BUFFET · salon_cuentas_modal.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood · Cuentas corrientes dentro de Salón POS, sin iframe ni pestaña externa. */
@@ -7536,7 +7930,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · salon_profesional.js · seccion de script.js
+   BUFFET · salon_profesional.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood | Paso 2A — Filtros y estado del Salón.
@@ -7548,8 +7942,10 @@ window.addEventListener('message', function(event){
   'use strict';
 
   var salon = document.getElementById('salon-pos');
+  var grillas = document.getElementById('sf-salon-grillas');
   var grilla = document.getElementById('grilla-mesas');
-  if (!salon || !grilla) return;
+  var nombradas = document.getElementById('sf-salon-nombradas');
+  if (!salon || !grillas) return;
 
   var filtros = Array.prototype.slice.call(salon.querySelectorAll('[data-sf-filtro-mesa]'));
   var total = document.getElementById('sf-salon-total-mesas');
@@ -7562,14 +7958,15 @@ window.addEventListener('message', function(event){
 
   function estaOcupada(mesa) {
     // script.js agrega estas clases cuando la cuenta tiene productos.
-    return mesa.classList.contains('is-ocupada') || mesa.classList.contains('mesa-ocupada');
+    return mesa.matches('.is-ocupada, .mesa-ocupada, .sf12-desktop');
   }
 
   function actualizarVista() {
     redibujoPendiente = false;
-    var mesas = grilla.querySelectorAll('button[data-mesa]');
+    var mesas = grillas.querySelectorAll('button[data-mesa]');
     var totalOcupadas = 0;
     var totalVisibles = 0;
+    var totalNombradas = 0;
     var totalConfiguradas = 0;
     Array.prototype.forEach.call(mesas, function (mesa) {
       var ocupada = estaOcupada(mesa);
@@ -7581,8 +7978,13 @@ window.addEventListener('message', function(event){
         (filtroActual === 'libres' && !ocupada));
       // hidden no modifica los eventos ni el contenido de ninguna mesa.
       mesa.hidden = !mostrar;
-      if (mostrar) totalVisibles += 1;
+      if (mostrar) {
+        totalVisibles += 1;
+        if (nombradas.contains(mesa)) totalNombradas += 1;
+      }
     });
+    grilla.hidden = totalVisibles === totalNombradas;
+    nombradas.hidden = totalNombradas === 0;
     if (total) total.textContent = String(totalConfiguradas);
     if (ocupadas) ocupadas.textContent = String(totalOcupadas);
     if (libres) libres.textContent = String(totalConfiguradas - totalOcupadas);
@@ -7612,7 +8014,7 @@ window.addEventListener('message', function(event){
   // No observa el atributo hidden para evitar bucles con nuestro filtrado.
   if (window.MutationObserver) {
     var observador = new MutationObserver(programarVista);
-    observador.observe(grilla, {
+    observador.observe(grillas, {
       subtree: true,
       childList: true,
       attributes: true,
@@ -7625,7 +8027,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · mesas_remotas_6f12.js · seccion de script.js
+   BUFFET · mesas_remotas_6f12.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F.12A - mostrar mesas espejo de Desktop en Web SIN copiarlas
@@ -7755,7 +8157,7 @@ window.addEventListener('message', function(event){
   }, true);
   var observer;
   if (window.MutationObserver) {
-    var grid = document.getElementById('grilla-mesas');
+    var grid = document.getElementById('sf-salon-grillas');
     if (grid) {
       observer = new MutationObserver(function() { marcar(); });
       observer.observe(grid, {childList:true, subtree:true});
@@ -7767,7 +8169,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · dashboard_navegacion.js · seccion de script.js
+   BUFFET · dashboard_navegacion.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /*
@@ -7822,7 +8224,7 @@ window.addEventListener('message', function(event){
 
         var actual = document.getElementById('btn-tab-' + nombre);
         toggle.classList.toggle('is-section-active', Boolean(actual && menu.contains(actual)));
-        cerrarMenu(false);
+        cerrarMenu(menu.contains(document.activeElement));
         try { window.localStorage.setItem(STORAGE_KEY, nombre); }
         catch (error) { /* Navegar debe seguir funcionando con almacenamiento bloqueado. */ }
         return true;
@@ -7831,6 +8233,10 @@ window.addEventListener('message', function(event){
     toggle.addEventListener('click', function () {
         if (menu.hidden) abrirMenu();
         else cerrarMenu(false);
+    });
+
+    menu.addEventListener('click', function (event) {
+        if (event.target.closest('a[href]')) cerrarMenu(false);
     });
 
     document.addEventListener('click', function (event) {
@@ -7855,7 +8261,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · herramientas_6f4.js · seccion de script.js
+   BUFFET · herramientas_6f4.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F.8 — Configuración directa, sin pestañas ni botones repetidos.
@@ -7981,7 +8387,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · impresoras_6f3.js · seccion de script.js
+   BUFFET · impresoras_6f3.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F3. Detecta colas de Windows SOLO en el equipo que abre el navegador.
@@ -8042,7 +8448,7 @@ window.addEventListener('message', function(event){
           detectadas(form, Array.isArray(info.impresoras) ? info.impresoras : []);
           if (aviso) aviso.textContent = (info.impresoras || []).length + ' impresoras instaladas encontradas. ' + (info.advertencia || '');
         } catch (err) {
-          if (aviso) aviso.textContent = 'No se pudo conectar con SterakFood Desktop en esta PC. Abrilo o ingresá el nombre / IP manualmente.';
+          if (aviso) aviso.textContent = 'No se pudo conectar con Desktop en esta PC. Abrilo o ingresá el nombre / IP manualmente.';
         } finally { btn.disabled = false; }
       });
     });
@@ -8053,7 +8459,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · impresoras_6f6.js · seccion de script.js
+   BUFFET · impresoras_6f6.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 6F.6 — Vista de impresión compacta, sin alterar el guardado ni la API.
@@ -8209,7 +8615,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · configuracion_operativa_4a.js · seccion de script.js
+   BUFFET · configuracion_operativa_4a.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* Ajustes operativos por restaurante: mesas, mozos e impresoras.
@@ -8230,20 +8636,6 @@ window.addEventListener('message', function(event){
     if (!res.ok || info.status !== 'ok') throw new Error(info.mensaje || 'No se pudo completar la operación.');
     return info;
   };
-
-  document.getElementById('op-mesas-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const btn = form.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      const numero = Number(form.elements.numero_mesas_visibles.value);
-      if (!Number.isInteger(numero) || numero < 1 || numero > 200) throw new Error('Elegí entre 1 y 200 mesas.');
-      await leer(await fetch(raiz.dataset.mesasUrl, {method: 'POST', credentials: 'same-origin', headers: {...cabeceras, 'Content-Type': 'application/json'}, body: JSON.stringify({numero_mesas_visibles: numero})}));
-      mensaje('op-mesas-estado', 'Guardado. Volvé a Salón para ver la nueva grilla.', false);
-    } catch(e) { mensaje('op-mesas-estado', e.message, true); }
-    finally {btn.disabled = false;}
-  });
 
   const lista = document.getElementById('op-mozos-lista');
   const actualizarTotal = () => {
@@ -8320,7 +8712,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · fiscal_historial_5j.js · seccion de script.js
+   BUFFET · fiscal_historial_5j.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (function(){'use strict';
@@ -8341,7 +8733,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · impresoras_unificadas.js · seccion de script.js
+   BUFFET · impresoras_unificadas.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* R15: este modulo pertenece a la pagina independiente de impresoras.
@@ -8349,7 +8741,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · marca_rapida.js · seccion de script.js
+   BUFFET · marca_rapida.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (() => {
@@ -8396,7 +8788,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · marca_panel_5f.js · seccion de script.js
+   BUFFET · marca_panel_5f.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 5F: pestañas de Mi negocio sin alterar los campos o el POST. */
@@ -8460,7 +8852,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · marca_visual_6a.js · seccion de script.js
+   BUFFET · marca_visual_6a.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* Vista previa en tiempo real: no guarda datos sin pulsar Guardar. */
@@ -8507,7 +8899,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · arca_diagnostico_4f.js · seccion de script.js
+   BUFFET · arca_diagnostico_4f.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 4F — Diagnóstico fiscal únicamente de lectura. */
@@ -8555,7 +8947,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · arca_panel_5e.js · seccion de script.js
+   BUFFET · arca_panel_5e.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 5E - Presentacion compacta del panel ARCA.
@@ -8696,7 +9088,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · arca_pruebas_compactas_5h1.js · seccion de script.js
+   BUFFET · arca_pruebas_compactas_5h1.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* SterakFood 5H.1: solo presentacion. No cambia action, method, tokens CSRF ni comportamiento fiscal. */
@@ -8786,7 +9178,7 @@ window.addEventListener('message', function(event){
 
 
 /* =====================================================
-   STERAKFOOD · menu_visual_6a.js · seccion de script.js
+   BUFFET · menu_visual_6a.js · seccion de script.js
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 /* Solo menú público: foto o GIF de portada elegido desde Mi negocio. */
@@ -8804,298 +9196,437 @@ window.addEventListener('message', function(event){
  if(logoImg && logo)logoImg.src=logo;
 })();
 
-/* STERAK_MAPA_PERSONALIZABLE_20261201 - UI no financiera */
+/* Editor de mesas y distribución de Salón. */
 (function () {
   'use strict';
   function iniciar() {
-    const root = document.getElementById('salon-pos');
-    const grilla = document.getElementById('grilla-mesas');
-    if (!root || !grilla || !root.dataset.layoutUrl) return;
-    const botones = Array.from(grilla.querySelectorAll('button.salon-pos__mesa[data-mesa]'));
-    const controles = Array.from(root.querySelectorAll('[data-sf-vista]'));
+    const obtener = id => document.getElementById(id);
+    const seccion = obtener('editor-salon');
+    if (!seccion) return;
+
+    const mapa = obtener('sf-plano-config-mapa');
+    const modo = obtener('sf-plano-modo');
+    const selector = obtener('sf-plano-mesa');
+    const forma = obtener('sf-plano-forma');
+    const alias = obtener('sf-plano-alias');
+    const numeroVisible = obtener('sf-plano-numero-visible');
+    const ancho = obtener('sf-plano-ancho');
+    const alto = obtener('sf-plano-alto');
+    const sillas = obtener('sf-plano-sillas');
+    const tema = obtener('sf-menu-tema');
+    const form = obtener('sf-plano-visibles');
+    const rangos = obtener('sf-plano-rangos');
+    const aplicar = form.querySelector('button');
+    const ocultar = obtener('sf-plano-ocultar');
+    const verOcultas = obtener('sf-plano-ver-ocultas');
+    const panelOcultas = obtener('sf-plano-panel-ocultas');
+    const listaOcultas = obtener('sf-plano-lista-ocultas');
+    const restaurar = obtener('sf-plano-restaurar');
+    const restaurarTodas = obtener('sf-plano-restaurar-todas');
+    const guardar = obtener('sf-plano-guardar');
+    const reorganizar = obtener('sf-plano-reorganizar');
+    const estado = obtener('sf-plano-estado');
+    const reintentar = obtener('sf-plano-reintentar');
+    const csrf = document.querySelector('#sf-op-csrf [name="csrfmiddlewaretoken"]').value;
+    const tarjetas = new Map();
+    const opciones = new Map();
+
+    let version = 0;
     let posiciones = {};
-    const inicial = Math.max(1, Math.min(200, Number(root.dataset.sfMesasInicial || botones.length) || 100));
-    function defaultPos(n) {
-      const i=n-1, cols=10, filas=Math.max(2,Math.ceil(inicial/10));
-      return {x:Math.round(5+(i%cols)*9.4),y:Math.min(90,Math.round(5+Math.floor(i/cols)*85/(filas-1))),forma:'redonda'};
-    }
-    function titulo(n, p) {
-      const alias = typeof p.etiqueta==='string' ? p.etiqueta.trim() : '';
-      const visible = Number.isInteger(p.numero_visible) ? p.numero_visible : n;
-      return alias || ('Mesa '+visible);
-    }
-    function modo(v) {
-      const tipo = v==='plano' ? 'plano' : 'cuadros';
-      grilla.classList.toggle('sf-salon-plano',tipo==='plano');
-      root.dataset.sfVistaActual=tipo;
-      controles.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sfVista===tipo)));
-    }
-    function aplicar(datos) {
-      posiciones=datos&&typeof datos==='object'?datos:{};
-      const meta=posiciones.__config__||{};
-      const cantidad=Math.max(1,Math.min(200,Number(meta.cantidad)||inicial));
-      // Altura del plano escala con cantidad, nunca con el numero visible personalizado.
-      grilla.style.setProperty('--sf-altura-plano',Math.max(560,Math.ceil(cantidad/10)*80+100)+'px');
-      botones.forEach(b=>{
-        const n=Number(b.dataset.mesa), p=posiciones[String(n)]||defaultPos(n);
-        b.dataset.sfFueraConfiguracion=n>cantidad?'1':'0';
-        b.dataset.sfForma=p.forma==='rectangular'?'rectangular':'redonda';
-        b.dataset.sfSillas=String(p.sillas===0?0:(Number(p.sillas)||4));
-        b.style.setProperty('--sf-plano-x',(Number(p.x)||0)+'%');
-        b.style.setProperty('--sf-plano-y',(Number(p.y)||0)+'%');
-        b.style.setProperty('--sf-ancho-mesa',(Number(p.ancho)||68)+'px');
-        b.style.setProperty('--sf-alto-mesa',(Number(p.alto)||60)+'px');
-        const texto=titulo(n,p);
-        b.dataset.sfTituloMesa=texto;
-        b.title=texto+' · ID operativo '+n;
-        const numero=b.querySelector('.salon-pos__mesa-numero');
-        if(numero && numero.textContent.trim()!==texto) numero.textContent=texto;
-      });
-      modo(meta.modo || root.dataset.sfVistaActual || 'cuadros');
-      document.dispatchEvent(new Event('sf:salon-layout-actualizado'));
-    }
-    // Los cambios visuales de nombre no son IDs de cobro ni de comando: data-mesa permanece estable.
-    window.sfSalonEtiquetaMesa=function(n){
-      const key=String(n), p=posiciones[key]||{};
-      return titulo(Number(n),p);
-    };
-    const rapida=document.getElementById('input-mesa-rapida');
-    if(rapida)rapida.addEventListener('keydown',e=>{
-      if(e.key!=='Enter'||!rapida.value.trim())return;
-      const dato=rapida.value.trim().toLocaleLowerCase('es');
-      const match=botones.find(b=>{
-        const id=Number(b.dataset.mesa),p=posiciones[String(id)]||{};
-        return String(p.numero_visible||id)===dato ||
-          (p.etiqueta&&p.etiqueta.trim().toLocaleLowerCase('es')===dato);
-      });
-      if(match)rapida.value=match.dataset.mesa;
-      // El listener original del POS abre la mesa. Este listener no lo reemplaza.
-    },true);
-    aplicar({__config__:{cantidad:inicial,modo:'cuadros'}});
-    fetch(root.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'})
-      .then(r=>r.ok?r.json():Promise.reject(Error('Plano no disponible')))
-      .then(d=>{
-        if(d.status==='ok'&&d.mesas&&typeof d.mesas==='object') {
-          const datos=Object.assign({},d.mesas);
-          // Compatibilidad con el formato anterior al editor personalizable.
-          if(!datos.__config__) datos.__config__={cantidad:inicial};
-          datos.__config__.modo=d.modo;
-          aplicar(datos);
-        }
-      }).catch(()=>{/* El modo local existente sigue utilizable sin Neon. */});
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
-  else iniciar();
-})();
+    let seleccion = [];
+    let ocultas = [];
+    let activa = 1;
+    let editable = false;
+    let escritorio = false;
+    let gesto = null;
 
-/* STERAK_EDITOR_PERSONALIZABLE_20261201 - solo configuracion */
-(function () {
-  'use strict';
-  function iniciar() {
-    const seccion=document.getElementById('editor-salon');
-    const mapa=document.getElementById('sf-plano-config-mapa');
-    if(!seccion||!mapa)return;
-    const modo=document.getElementById('sf-plano-modo');
-    const numeroSelect=document.getElementById('sf-plano-mesa');
-    const forma=document.getElementById('sf-plano-forma');
-    const alias=document.getElementById('sf-plano-alias');
-    const numeroVisible=document.getElementById('sf-plano-numero-visible');
-    const ancho=document.getElementById('sf-plano-ancho');
-    const alto=document.getElementById('sf-plano-alto');
-    const sillas=document.getElementById('sf-plano-sillas');
-    const tema=document.getElementById('sf-menu-tema');
-    const visibleInput=document.getElementById('op-cantidad-mesas');
-    const estado=document.getElementById('sf-plano-estado');
-    const guardar=document.getElementById('sf-plano-guardar');
-    const centrar=document.getElementById('sf-plano-centrar');
-    const agregar=document.getElementById('sf-plano-agregar');
-    const reintentar=document.getElementById('sf-plano-reintentar');
-    let version=0, posiciones={}, meta={}, activo='1', puedeEditar=false, leyendo=false;
-    function habilitarEdicion(habilitada) {
-      puedeEditar=habilitada;
-      guardar.disabled=!habilitada;
-      [modo,numeroSelect,forma,alias,numeroVisible,ancho,alto,sillas,agregar,centrar].forEach(el=>{if(el)el.disabled=!habilitada;});
-      mapa.inert=!habilitada;
+    const limitar = (n, min, max) => Math.max(min, Math.min(max, n));
+    const planoVisual = () => modo.value === 'plano';
+    const consecutivas = cantidad => Array.from({length: cantidad}, (_, i) => i + 1);
+
+    function informar(texto, error = false) {
+      estado.textContent = texto;
+      estado.dataset.error = error ? '1' : '0';
     }
-    let gesto=null, suprimirClick=false;
-    const limitar=(n,a,b)=>Math.max(a,Math.min(b,n));
-    const cantidad=()=>limitar(Number(visibleInput?.value)||100,1,200);
-    const informar=(s,error=false)=>{estado.textContent=s;estado.dataset.error=error?'1':'0';};
-    const defaults=n=>({x:Math.round(5+((n-1)%10)*9.4),y:Math.round(5+Math.floor((n-1)/10)*85/Math.max(1,Math.ceil(cantidad()/10)-1)),forma:'redonda',ancho:68,alto:60,sillas:4,etiqueta:'',numero_visible:n});
-    const pos=n=>{
-      const k=String(n);if(!posiciones[k])posiciones[k]=defaults(n);
-      return posiciones[k];
-    };
-    function editarFormulario() {
-      const p=pos(Number(activo));
-      numeroSelect.value=activo;
-      forma.value=p.forma;
-      alias.value=p.etiqueta||'';
-      numeroVisible.value=p.numero_visible||Number(activo);
-      ancho.value=p.ancho||68;alto.value=p.alto||60;
-      sillas.value=p.sillas===0?0:(p.sillas||4);
-      mapa.querySelectorAll('[data-sf-plano-num]').forEach(b=>b.classList.toggle('is-selected',b.dataset.sfPlanoNum===activo));
+
+    function habilitar(habilitada) {
+      editable = habilitada;
+      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, rangos, aplicar, guardar, reorganizar]) {
+        control.disabled = !habilitada;
+      }
+      ocultar.disabled = !habilitada || seleccion.length <= 1;
+      habilitarRestauracion();
+      mapa.inert = !habilitada;
     }
-    function nombre(n,p) { return (p.etiqueta||'').trim() || ('Mesa '+(p.numero_visible||n)); }
-    function vistaEditor() {
-      mapa.dataset.sfModoEditor=modo.value==='plano'?'plano':'cuadros';
-      seccion.querySelectorAll('[data-sf-solo-plano]').forEach(el=>el.hidden=modo.value!=='plano');
+
+    function ubicacion(indice) {
+      const filas = Math.max(2, Math.ceil(seleccion.length / 10));
+      return {
+        x: Math.round(5 + (indice % 10) * 9.4),
+        y: Math.round(5 + Math.floor(indice / 10) * 85 / (filas - 1)),
+      };
     }
-    modo.addEventListener('change',()=>{vistaEditor();informar('Vista seleccionada. Guardá para aplicarla al Salón.');});
-    function pintarMesa(n) {
-      const b=mapa.querySelector('[data-sf-plano-num="'+n+'"]');
-      if(!b)return;
-      const p=pos(n);
-      b.dataset.sfForma=p.forma;
-      b.dataset.sfSillas=String(p.sillas===0?0:(p.sillas||4));
-      b.style.setProperty('--sf-plano-x',p.x+'%');b.style.setProperty('--sf-plano-y',p.y+'%');
-      b.style.setProperty('--sf-ancho-mesa',(p.ancho||68)+'px');
-      b.style.setProperty('--sf-alto-mesa',(p.alto||60)+'px');
-      b.textContent=nombre(n,p);
-      b.title='Mesa operativa '+n+' · '+nombre(n,p);
-      b.setAttribute('aria-label','Editar '+nombre(n,p)+' (ID '+n+')');
-      const opt=Array.from(numeroSelect.options).find(o=>o.value===String(n));
-      if(opt)opt.textContent='ID '+n+' · '+nombre(n,p);
+
+    function leerRangos() {
+      const numeros = new Set();
+      for (const rango of rangos.value.split(/[,;]/)) {
+        const coincidencia = rango.trim().match(/^([0-9]{1,3})(?:\s*[-–—]\s*([0-9]{1,3}))?$/);
+        if (!coincidencia) throw Error('Usá números o rangos separados por comas. Ejemplo: 30-43, 50, 88-99.');
+        const desde = Number(coincidencia[1]);
+        const hasta = Number(coincidencia[2] || desde);
+        if (desde < 1 || hasta > 200 || desde > hasta) throw Error('Ingresá rangos ascendentes entre 1 y 200.');
+        for (let numero = desde; numero <= hasta; numero++) numeros.add(numero);
+      }
+      return numeros;
     }
+
+    function escribirRangos() {
+      const numeros = seleccion.slice().sort((a, b) => a - b);
+      const grupos = [];
+      let desde = numeros[0];
+      let hasta = desde;
+      for (const numero of numeros.slice(1)) {
+        if (numero !== hasta + 1) {
+          grupos.push(desde === hasta ? String(desde) : desde + '-' + hasta);
+          desde = numero;
+        }
+        hasta = numero;
+      }
+      grupos.push(desde === hasta ? String(desde) : desde + '-' + hasta);
+      rangos.value = grupos.join(', ');
+    }
+
+    function nombre(numero, mesa = {}) {
+      return mesa.etiqueta?.trim() || 'Mesa ' + (mesa.numero_visible || numero);
+    }
+
+    function mostrarOcultas(visible) {
+      panelOcultas.hidden = !visible;
+      verOcultas.setAttribute('aria-expanded', String(visible));
+      verOcultas.textContent = visible ? 'Cerrar mesas ocultas' : 'Mostrar mesas ocultas';
+    }
+
+    function habilitarRestauracion() {
+      verOcultas.disabled = !editable || ocultas.length === 0;
+      for (const control of [listaOcultas, restaurar, restaurarTodas]) {
+        control.disabled = verOcultas.disabled;
+      }
+    }
+
+    function actualizarOcultas() {
+      const visibles = new Set(seleccion);
+      ocultas = consecutivas(200).filter(numero => !visibles.has(numero));
+      habilitarRestauracion();
+      if (!ocultas.length) mostrarOcultas(false);
+      if (panelOcultas.hidden) return;
+      const anterior = listaOcultas.value;
+      listaOcultas.replaceChildren(...ocultas.map(numero => {
+        const texto = nombre(numero, posiciones[numero]);
+        return new Option(texto === 'Mesa ' + numero ? texto : 'ID ' + numero + ' · ' + texto, numero);
+      }));
+      if (ocultas.includes(Number(anterior))) listaOcultas.value = anterior;
+    }
+
+    function restaurarOcultas(numeros) {
+      if (!editable || !numeros.length) return;
+      const anterior = new Set(seleccion);
+      seleccion.push(...numeros.filter(numero => !anterior.has(numero)));
+      activa = numeros[0];
+      escribirRangos();
+      pintar();
+      informar(numeros.length === 1 ? 'Mesa ' + activa + ' en la selección. Guardá para mostrarla.'
+        : 'Todas las mesas están en la selección. Guardá para mostrarlas.');
+      if (panelOcultas.hidden) selector.focus();
+    }
+
+    verOcultas.addEventListener('click', () => {
+      mostrarOcultas(panelOcultas.hidden);
+      if (!panelOcultas.hidden) {
+        actualizarOcultas();
+        listaOcultas.focus();
+      }
+    });
+    restaurar.addEventListener('click', () => {
+      const numero = Number(listaOcultas.value);
+      if (ocultas.includes(numero)) restaurarOcultas([numero]);
+    });
+    restaurarTodas.addEventListener('click', () => restaurarOcultas(ocultas));
+
+    function pintarMesa(numero) {
+      const mesa = posiciones[numero];
+      const tarjeta = tarjetas.get(numero);
+      const titulo = nombre(numero, mesa);
+      tarjeta.dataset.sfForma = mesa.forma;
+      tarjeta.dataset.sfSillas = String(mesa.sillas);
+      tarjeta.style.setProperty('--sf-plano-x', mesa.x + '%');
+      tarjeta.style.setProperty('--sf-plano-y', mesa.y + '%');
+      tarjeta.style.setProperty('--sf-ancho-mesa', mesa.ancho + 'px');
+      tarjeta.style.setProperty('--sf-alto-mesa', mesa.alto + 'px');
+      tarjeta.textContent = titulo;
+      tarjeta.title = 'Mesa operativa ' + numero + ' · ' + titulo;
+      tarjeta.setAttribute('aria-label', 'Editar ' + titulo + ' (ID ' + numero + ')');
+      opciones.get(numero).textContent = 'ID ' + numero + ' · ' + titulo;
+    }
+
+    function seleccionar(numero) {
+      activa = numero;
+      const mesa = posiciones[numero];
+      selector.value = String(numero);
+      forma.value = mesa.forma;
+      alias.value = mesa.etiqueta;
+      numeroVisible.value = mesa.numero_visible;
+      ancho.value = mesa.ancho;
+      alto.value = mesa.alto;
+      sillas.value = mesa.sillas;
+      tarjetas.forEach((tarjeta, n) => tarjeta.classList.toggle('is-selected', n === numero));
+    }
+
+    function actualizarVista() {
+      mapa.dataset.sfModoEditor = modo.value;
+      seccion.querySelectorAll('[data-sf-solo-plano]').forEach(el => { el.hidden = !planoVisual(); });
+    }
+
     function pintar() {
-      const n=cantidad();
-      vistaEditor();
-      mapa.style.setProperty('--sf-layout-altura',Math.max(300,Math.ceil(n/10)*100+90)+'px');
-      numeroSelect.replaceChildren();mapa.replaceChildren();
-      for(let i=1;i<=n;i++){
-        const p=pos(i), opt=document.createElement('option');
-        opt.value=String(i);opt.textContent='ID '+i+' · '+nombre(i,p);numeroSelect.appendChild(opt);
-        const b=document.createElement('button');b.type='button';b.className='sf-plano-config__mesa';
-        b.dataset.sfPlanoNum=String(i);b.setAttribute('aria-label','Editar mesa ID '+i);mapa.appendChild(b);
-        pintarMesa(i);
-      }
-      if(Number(activo)>n)activo=String(n);
-      editarFormulario();
+      tarjetas.clear();
+      opciones.clear();
+      selector.replaceChildren();
+      mapa.replaceChildren();
+      mapa.style.setProperty('--sf-layout-altura', Math.max(360, Math.ceil(seleccion.length / 10) * 100 + 90) + 'px');
+      seleccion.forEach((numero, indice) => {
+        posiciones[numero] = {
+          ...ubicacion(indice), forma: 'redonda', ancho: 68, alto: 60,
+          sillas: 4, etiqueta: '', numero_visible: numero, ...posiciones[numero],
+        };
+        const opcion = document.createElement('option');
+        opcion.value = String(numero);
+        opciones.set(numero, opcion);
+        selector.append(opcion);
+
+        const tarjeta = document.createElement('button');
+        tarjeta.type = 'button';
+        tarjeta.className = 'sf-plano-config__mesa';
+        tarjeta.dataset.sfPlanoNum = String(numero);
+        tarjetas.set(numero, tarjeta);
+        mapa.append(tarjeta);
+        pintarMesa(numero);
+      });
+      seleccionar(tarjetas.has(activa) ? activa : seleccion[0]);
+      ocultar.disabled = !editable || seleccion.length <= 1;
+      actualizarOcultas();
     }
-    function seleccionar(n) {activo=String(n);editarFormulario();}
-    function cambiarForma(n) {const p=pos(n);p.forma=p.forma==='redonda'?'rectangular':'redonda';pintarMesa(n);editarFormulario();}
-    mapa.addEventListener('pointerdown',e=>{
-      const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
-      seleccionar(Number(b.dataset.sfPlanoNum));
-      if(modo.value!=='plano')return;
-      gesto={b,id:e.pointerId,x:e.clientX,y:e.clientY,movio:false};
-      b.setPointerCapture(e.pointerId);
-    });
-    mapa.addEventListener('pointermove',e=>{
-      if(!gesto||e.pointerId!==gesto.id)return;
-      const g=gesto;
-      if(!g.movio&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<6)return;
-      g.movio=true;const rect=mapa.getBoundingClientRect(),p=pos(Number(activo));
-      p.x=limitar(Math.round((e.clientX-rect.left)/rect.width*100),0,90);
-      p.y=limitar(Math.round((e.clientY-rect.top)/rect.height*100),0,90);
-      pintarMesa(Number(activo));
-    });
-    mapa.addEventListener('pointerup',e=>{
-      if(!gesto||e.pointerId!==gesto.id)return;
-      suprimirClick=gesto.movio;gesto=null;
-    });
-    mapa.addEventListener('pointercancel',()=>{gesto=null;suprimirClick=false;});
-    mapa.addEventListener('click',e=>{
-      const b=e.target.closest('[data-sf-plano-num]');if(!b)return;
-      if(suprimirClick){suprimirClick=false;return;}
-      const n=Number(b.dataset.sfPlanoNum);
-      seleccionar(n);
-    });
-    numeroSelect.addEventListener('change',()=>seleccionar(Number(numeroSelect.value)));
-    forma.addEventListener('change',()=>{pos(Number(activo)).forma=forma.value;pintarMesa(Number(activo));});
-    alias.addEventListener('input',()=>{pos(Number(activo)).etiqueta=alias.value.slice(0,40);pintarMesa(Number(activo));});
-    numeroVisible.addEventListener('input',()=>{
-      const v=Number(numeroVisible.value);if(!Number.isInteger(v)||v<1||v>99999)return;
-      pos(Number(activo)).numero_visible=v;pintarMesa(Number(activo));
-    });
-    ancho.addEventListener('input',()=>{pos(Number(activo)).ancho=limitar(Number(ancho.value),48,180);pintarMesa(Number(activo));});
-    alto.addEventListener('input',()=>{pos(Number(activo)).alto=limitar(Number(alto.value),45,120);pintarMesa(Number(activo));});
-    sillas.addEventListener('change',()=>{pos(Number(activo)).sillas=Number(sillas.value);pintarMesa(Number(activo));});
-    visibleInput?.addEventListener('change',pintar);
-    agregar.addEventListener('click',()=>{
-      const n=cantidad();if(n>=200)return informar('Máximo 200 mesas.',true);
-      visibleInput.value=String(n+1);activo=String(n+1);pintar();
-      informar('Mesa agregada al editor. Guardá la distribución para publicarla.',false);
-    });
-    centrar.addEventListener('click',()=>{
-      if(!window.confirm('¿Reacomodar las posiciones? Los cambios no se aplicarán hasta guardar.'))return;
-      const n=cantidad();for(let i=1;i<=n;i++){
-        const antes=pos(i),p=defaults(i);
-        posiciones[String(i)]={...antes,x:p.x,y:p.y};
-      }
-      pintar();informar('Posiciones iniciales. Guardá para publicar.',false);
-    });
-    guardar.addEventListener('click',async()=>{
-      if(!puedeEditar||guardar.disabled)return;
-      guardar.disabled=true;
-      informar('Guardando distribución…');
-      try {
-        const n=cantidad(), usados=new Set(), nombres=new Set();
-        for(let i=1;i<=n;i++){
-          const p=pos(i), visible=Number(p.numero_visible||i);
-          if(!Number.isInteger(visible)||visible<1||visible>99999)throw Error('Número visible inválido en ID '+i);
-          if(usados.has(visible))throw Error('Número visible repetido: '+visible);
-          usados.add(visible);
-          const name=String(p.etiqueta||'').trim().toLocaleLowerCase('es');
-          if(name&&nombres.has(name))throw Error('Nombre de mesa repetido: '+name);
-          if(name)nombres.add(name);
-        }
-        const datos={...posiciones,__config__:{cantidad:n,tema_menu:tema.value,modo:modo.value}};
-        // La propiedad modo se conserva fuera de __config__ por compatibilidad con Django.
-        const csrf=document.querySelector('#sf-op-csrf input[name="csrfmiddlewaretoken"]')?.value||'';
-        const r=await fetch(seccion.dataset.layoutUrl,{method:'POST',credentials:'same-origin',
-          headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
-          body:JSON.stringify({version,modo:modo.value,mesas:datos})});
-        const d=await r.json().catch(()=>({}));
-        if(!r.ok||d.status!=='ok')throw Error(d.mensaje||'No se pudo guardar el salón.');
-        version=d.version;posiciones=d.mesas||datos;
-        pintar();
-        informar('Distribución guardada. Volvé al Salón o recargalo para ver la nueva vista y los nombres.',false);
-        // Mantener el ajuste clásico local sin depender de recargar.
-        const opForm=document.getElementById('op-mesas-form');
-        if(opForm)opForm.requestSubmit();
-      }catch(err){informar(err.message||'Error al guardar.',true);}finally{guardar.disabled=false;}
-    });
-    async function cargarDistribucion() {
-      if(leyendo)return;
-      leyendo=true;
-      habilitarEdicion(false);
-      reintentar.hidden=true;
-      informar('Comprobando conexión y distribución…');
-      try {
-        const r=await fetch(seccion.dataset.layoutUrl,{credentials:'same-origin',cache:'no-store'});
-        if(!r.ok)throw Error('No se pudo leer la distribución (HTTP '+r.status+').');
-        const d=await r.json();
-        if(d.status!=='ok'||!d.mesas||typeof d.mesas!=='object')throw Error('Plano incompatible.');
-        posiciones=d.mesas;version=d.version;
-        meta=posiciones.__config__||{};
-        if(Number.isInteger(meta.cantidad))visibleInput.value=String(meta.cantidad);
-        modo.value=d.modo==='plano'?'plano':'cuadros';
-        tema.value=meta.tema_menu==='crema'?'crema':'oscuro';
-        pintar();
-        if(d.sincronizacion==='offline'){
-          informar('Solo lectura: Render no confirmó la conexión con Neon. No se puede guardar la distribución. Reintentá la conexión.',true);
-          reintentar.hidden=false;
-        } else {
-          habilitarEdicion(true);
-          informar('Distribución cargada. Elegí una mesa para editarla.');
-        }
-      }catch(err){
-        informar((err.message||'No se pudo comprobar la conexión.')+' Guardado deshabilitado.',true);
-        reintentar.hidden=false;
-      }finally{leyendo=false;}
+
+    function aplicarSeleccion() {
+      const numeros = leerRangos();
+      seleccion = seleccion.filter(numero => numeros.delete(numero));
+      seleccion.push(...numeros);
+      escribirRangos();
+      pintar();
     }
-    habilitarEdicion(false);
-    pintar();
-    reintentar.addEventListener('click',cargarDistribucion);
-    cargarDistribucion();
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!editable) return;
+      try {
+        aplicarSeleccion();
+        informar(seleccion.length + ' mesas visibles. Guardá la distribución para aplicarla al Salón.');
+      } catch (error) {
+        informar(error.message, true);
+        rangos.focus();
+      }
+    });
+
+    ocultar.addEventListener('click', () => {
+      const numero = activa;
+      seleccion = seleccion.filter(n => n !== numero);
+      escribirRangos();
+      pintar();
+      informar('Mesa ' + numero + ' quitada de la selección. Guardá para aplicar el cambio.');
+      if (ocultar.disabled) selector.focus();
+    });
+
+    function reordenar(origen, destino) {
+      const indice = seleccion.indexOf(destino);
+      if (origen === destino || indice === -1) return;
+      seleccion.splice(seleccion.indexOf(origen), 1);
+      seleccion.splice(indice, 0, origen);
+      pintar();
+      tarjetas.get(origen).focus({preventScroll: true});
+      informar('Mesa ' + origen + ' movida. Guardá para aplicar el cambio.');
+    }
+
+    function moverEnPlano(numero, x, y) {
+      posiciones[numero].x = limitar(Math.round(x), 0, 90);
+      posiciones[numero].y = limitar(Math.round(y), 0, 90);
+      pintarMesa(numero);
+    }
+
+    mapa.addEventListener('pointerdown', event => {
+      const tarjeta = event.target.closest('[data-sf-plano-num]');
+      if (!editable || !tarjeta || event.button !== 0 || !event.isPrimary) return;
+      const numero = Number(tarjeta.dataset.sfPlanoNum);
+      seleccionar(numero);
+      const {x, y} = posiciones[numero];
+      gesto = {tarjeta, numero, puntero: event.pointerId, inicioX: event.clientX,
+        inicioY: event.clientY, x, y, movido: false, destino: null};
+      tarjeta.setPointerCapture(event.pointerId);
+    });
+
+    mapa.addEventListener('pointermove', event => {
+      if (gesto?.puntero !== event.pointerId) return;
+      const dx = event.clientX - gesto.inicioX;
+      const dy = event.clientY - gesto.inicioY;
+      if (!gesto.movido && Math.hypot(dx, dy) < 6) return;
+      gesto.movido = true;
+      if (planoVisual()) {
+        moverEnPlano(gesto.numero, gesto.x + 100 * dx / mapa.clientWidth, gesto.y + 100 * dy / mapa.clientHeight);
+      } else {
+        const destino = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-sf-plano-num]');
+        gesto.destino?.classList.remove('is-destino');
+        gesto.destino = destino && destino !== gesto.tarjeta && mapa.contains(destino) ? destino : null;
+        gesto.destino?.classList.add('is-destino');
+      }
+    });
+
+    function terminarGesto(event) {
+      if (gesto?.puntero !== event.pointerId) return;
+      const {numero, movido, destino, x, y} = gesto;
+      gesto = null;
+      destino?.classList.remove('is-destino');
+      if (!movido) return;
+      if (event.type === 'pointerup') {
+        if (destino) reordenar(numero, Number(destino.dataset.sfPlanoNum));
+        else if (planoVisual()) informar('Mesa ' + numero + ' movida. Guardá para aplicar el cambio.');
+      } else if (planoVisual()) {
+        moverEnPlano(numero, x, y);
+      }
+    }
+    mapa.addEventListener('pointerup', terminarGesto);
+    mapa.addEventListener('pointercancel', terminarGesto);
+    mapa.addEventListener('lostpointercapture', terminarGesto);
+
+    mapa.addEventListener('click', event => {
+      const tarjeta = event.target.closest('[data-sf-plano-num]');
+      if (editable && tarjeta) seleccionar(Number(tarjeta.dataset.sfPlanoNum));
+    });
+
+    mapa.addEventListener('keydown', event => {
+      const numero = Number(event.target.dataset.sfPlanoNum);
+      const paso = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+      if (!editable || !tarjetas.has(numero) || !paso) return;
+      event.preventDefault();
+      seleccionar(numero);
+      const [dx, dy] = paso;
+      if (planoVisual()) {
+        const {x, y} = posiciones[numero];
+        moverEnPlano(numero, x + 2 * dx, y + 2 * dy);
+        informar('Mesa ' + numero + ' movida. Guardá para aplicar el cambio.');
+      } else {
+        const columnas = getComputedStyle(mapa).gridTemplateColumns.split(' ').length;
+        reordenar(numero, seleccion[seleccion.indexOf(numero) + dx + columnas * dy]);
+      }
+    });
+
+    selector.addEventListener('change', () => seleccionar(Number(selector.value)));
+    modo.addEventListener('change', actualizarVista);
+    for (const [control, campo, transformar] of [
+      [forma, 'forma', String], [alias, 'etiqueta', String], [numeroVisible, 'numero_visible', Number],
+      [ancho, 'ancho', Number], [alto, 'alto', Number], [sillas, 'sillas', Number],
+    ]) {
+      control.addEventListener('input', () => {
+        if (!control.checkValidity() || (control !== alias && !control.value)) return;
+        posiciones[activa][campo] = transformar(control.value);
+        pintarMesa(activa);
+      });
+    }
+
+    reorganizar.addEventListener('click', () => {
+      if (!editable || !numeroVisible.reportValidity()) return;
+      try {
+        aplicarSeleccion();
+        seleccion.sort((a, b) => {
+          const mesaA = posiciones[a];
+          const mesaB = posiciones[b];
+          const grupoA = Number(Boolean(mesaA.etiqueta?.trim()));
+          const grupoB = Number(Boolean(mesaB.etiqueta?.trim()));
+          return grupoA - grupoB || mesaA.numero_visible - mesaB.numero_visible || a - b;
+        });
+        if (planoVisual()) {
+          seleccion.forEach((numero, indice) => Object.assign(posiciones[numero], ubicacion(indice)));
+        }
+        pintar();
+        informar('Mesas ordenadas por número o código. Guardá la distribución para aplicar el cambio.');
+      } catch (error) {
+        informar(error.message, true);
+        rangos.focus();
+      }
+    });
+
+    guardar.addEventListener('click', async () => {
+      if (!editable || !numeroVisible.reportValidity()) return;
+      try {
+        aplicarSeleccion();
+        habilitar(false);
+        informar('Guardando distribución…');
+        const datos = {
+          ...posiciones,
+          __config__: {cantidad: seleccion.length, visibles: seleccion, tema_menu: tema.value, modo: modo.value},
+        };
+        const respuesta = await fetch(seccion.dataset.layoutUrl, {
+          method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+          body: JSON.stringify({version, modo: modo.value, mesas: datos}),
+        });
+        const resultado = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok || resultado.status !== 'ok') throw Error(resultado.mensaje || 'No se pudo guardar el Salón.');
+        version = resultado.version;
+        posiciones = resultado.mesas;
+        pintar();
+        informar(escritorio && resultado.sincronizacion !== 'neon'
+          ? 'Distribución guardada en esta PC.' : 'Distribución guardada. Volvé al Salón para verla.');
+      } catch (error) {
+        informar(error.message, true);
+      } finally {
+        habilitar(true);
+      }
+    });
+
+    async function cargar() {
+      habilitar(false);
+      reintentar.hidden = true;
+      informar('Cargando distribución…');
+      try {
+        const respuesta = await fetch(seccion.dataset.layoutUrl, {credentials: 'same-origin', cache: 'no-store'});
+        if (!respuesta.ok) throw Error('No se pudo leer la distribución.');
+        const resultado = await respuesta.json();
+        if (resultado.status !== 'ok' || !resultado.mesas) throw Error('Distribución incompatible.');
+        posiciones = resultado.mesas;
+        version = resultado.version;
+        escritorio = resultado.sincronizacion === 'offline';
+        const meta = posiciones.__config__ || {};
+        seleccion = Array.isArray(meta.visibles) ? meta.visibles.slice()
+          : consecutivas(limitar(Number(meta.cantidad || form.dataset.cantidadInicial) || 100, 1, 200));
+        modo.value = resultado.modo === 'plano' ? 'plano' : 'cuadros';
+        tema.value = meta.tema_menu === 'crema' ? 'crema' : 'oscuro';
+        escribirRangos();
+        actualizarVista();
+        pintar();
+        habilitar(true);
+        informar('');
+      } catch (error) {
+        informar(error.message, true);
+        reintentar.hidden = false;
+      }
+    }
+
+    reintentar.addEventListener('click', cargar);
+    cargar();
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();
 })();
 
 
-/* STERAKFOOD · estado de enlace real, GET sin cobros/POST. */
+/* BUFFET · estado de enlace real, GET sin cobros/POST. */
 (function () {
   'use strict';
   function iniciar() {
@@ -9129,7 +9660,7 @@ window.addEventListener('message', function(event){
   else iniciar();
 })();
 
-/* STERAKFOOD · activar/desactivar cobros online de esta PC sin CMD. */
+/* BUFFET · activar/desactivar cobros online de esta PC sin CMD. */
 (function () {
   'use strict';
   function iniciar() {
@@ -9176,7 +9707,9 @@ window.addEventListener('message', function(event){
    document.body.classList.add('sf-menu-qr-premium');
    // R16: el menú respeta el tema elegido por el propietario.
    const secciones=Array.from(principal.querySelectorAll('.seccion-categoria'));
-   const nav=document.createElement('nav');nav.className='sf-qr-categorias';nav.setAttribute('aria-label','Categorías del menú');
+   const nav=principal.querySelector('.sf-qr-categorias');
+   const buscar=principal.querySelector('.sf-qr-buscador input');
+   if(!nav||!buscar)return;
    secciones.forEach((s,i)=>{
      if(!s.id)s.id='sf-qr-cat-'+i;
      const titulo=s.querySelector('.seccion-titulo,h2');
@@ -9192,10 +9725,6 @@ window.addEventListener('message', function(event){
      if(!nav.children.length)b.classList.add('is-active');
      nav.appendChild(b);
    });
-   const caja=document.createElement('div');caja.className='sf-qr-buscador';
-   const buscar=document.createElement('input');buscar.type='search';buscar.placeholder='Buscar platos, ingredientes...';
-   buscar.setAttribute('aria-label','Buscar productos');
-   caja.appendChild(buscar);
    buscar.addEventListener('input',()=>{
      const texto=buscar.value.trim().toLocaleLowerCase('es');
      principal.querySelectorAll('.tarjeta-producto').forEach(t=>{
@@ -9206,14 +9735,26 @@ window.addEventListener('message', function(event){
        }
      });
    });
-   principal.prepend(caja);principal.prepend(nav);
+   if ('IntersectionObserver' in window) {
+     const observer = new IntersectionObserver((entries) => {
+       const visible = entries.filter(entry => entry.isIntersecting).sort((a,b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+       if (!visible) return;
+       const at = secciones.indexOf(visible.target);
+       [...nav.children].forEach((button,index) => {
+         button.classList.toggle('is-active', index === at);
+         if (index === at) button.setAttribute('aria-current', 'true');
+         else button.removeAttribute('aria-current');
+       });
+     }, {rootMargin:'-110px 0px -42% 0px'});
+     secciones.forEach(section => observer.observe(section));
+   }
    if(meta.dataset.pedidos==='1'){
-     const pie=document.createElement('div');pie.className='sf-qr-pedido-fijo';
+     const pie=document.createElement('div');pie.className='sf-qr-pedido-fijo';pie.hidden=true;
      const btn=document.createElement('button');btn.type='button';btn.className='sf-qr-pedido-fijo__abrir';
      btn.textContent='Ver pedido';btn.addEventListener('click',()=>{if(typeof window.abrirCarrito==='function')window.abrirCarrito();});
      pie.appendChild(btn);document.body.appendChild(pie);
      const badge=document.getElementById('badge-contador');
-     if(badge){const actualizar=()=>{btn.textContent='Ver pedido ('+(badge.textContent.trim()||'0')+')';};
+     if(badge){const actualizar=()=>{const cantidad=Number(badge.textContent.trim());pie.hidden=!cantidad;badge.closest('button').hidden=!cantidad;};
        actualizar();new MutationObserver(actualizar).observe(badge,{childList:true,characterData:true,subtree:true});}
    }
  }
@@ -9270,7 +9811,7 @@ window.addEventListener('message', function(event){
   }
 
   function ownerError() {
-    window.alert('No se pudo verificar el acceso de propietario. Revisá la conexión con SterakFood y volvé a intentar.');
+    window.alert('No se pudo verificar el acceso de propietario. Revisá la conexión con la web y volvé a intentar.');
   }
   const labels = {
     configuracion: { title: 'Configuración operativa', subtitle: 'Mesas, personal y preferencias' },
@@ -9291,7 +9832,7 @@ window.addEventListener('message', function(event){
       '<div class="sf-admin-flotante__velo" data-sf-admin-cerrar></div>' +
       '<div class="sf-admin-flotante__panel" role="document">' +
       '<header class="sf-admin-flotante__cabecera">' +
-      '<div><span class="sf-admin-flotante__mini">STERAKFOOD · AJUSTES</span><h2 id="sf-admin-flotante-titulo"></h2>' +
+      '<div><span class="sf-admin-flotante__mini">BUFFET · AJUSTES</span><h2 id="sf-admin-flotante-titulo"></h2>' +
       '<p id="sf-admin-flotante-subtitulo"></p></div>' +
       '<div class="sf-admin-flotante__botones">' +
       '<a class="sf-admin-flotante__completa" href="#" title="Abrir esta sección en pantalla completa">Pantalla completa</a>' +
@@ -9427,7 +9968,9 @@ window.addEventListener('message', function(event){
     create();
     function show() {
       currentKind = kind;
-      opener = anchor;
+      opener = anchor.closest('#sf-panel-nav-menu')
+        ? document.getElementById('sf-panel-nav-toggle') || anchor
+        : anchor;
       oldOverflow = document.body.style.overflow;
       overlay.querySelector('#sf-admin-flotante-titulo').textContent = labels[kind].title;
       overlay.querySelector('#sf-admin-flotante-subtitulo').textContent = labels[kind].subtitle;
@@ -9512,9 +10055,6 @@ window.addEventListener('message', function(event){
   }
   const menu=document.querySelector('.menu-principal-moderno');if(!menu)return;
   const meta=document.getElementById('sf-qr-tema-meta');
-  const nav=menu.querySelector('.sf-qr-categorias'),search=menu.querySelector('.sf-qr-buscador');
-  if(nav&&search){const tools=document.createElement('div');tools.className='sf-r17-menu-tools';menu.prepend(tools);tools.append(nav,search);}
-  const first=menu.querySelector('.categoria-acordeon .categoria-toggle');if(first&&!first.classList.contains('is-open'))first.click();
   const header=document.querySelector('.navbar');if(header&&window.ResizeObserver){const size=()=>document.body.style.setProperty('--sf-r17-nav-height',Math.ceil(header.getBoundingClientRect().height)+'px');new ResizeObserver(size).observe(header);size();}
   if(meta?.dataset.pedidos!=='1')return;
   menu.querySelectorAll('.tarjeta-producto').forEach(card=>{

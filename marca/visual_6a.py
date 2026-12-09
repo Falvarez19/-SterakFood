@@ -243,7 +243,7 @@ def menu_tema_css(request):
         # Solo se carga este CSS en inicio.html: no modifica el POS ni el panel.
         styles.append(
             'body[data-sf-scope="publico"][data-sf-theme][data-theme] { '
-            f'background-image:linear-gradient(rgba(0,0,0,{opacity:.2f}),rgba(0,0,0,{opacity:.2f})),url("{fondo_url}") !important; '
+            f'background-image:linear-gradient(rgba(0,0,0,{opacity:.2f}),rgba(0,0,0,{opacity:.2f})),var(--sf-menu-fondo,url("{fondo_url}")) !important; '
             f'background-color:{row.menu_color_fondo if HEX6.fullmatch(row.menu_color_fondo) else "#121212"} !important; '
             'background-position:center top !important; background-repeat:no-repeat !important; '
             'background-size:cover !important; background-attachment:fixed !important; }'

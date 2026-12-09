@@ -1,0 +1,41 @@
+{% load static %}
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block titulo %}Inicio{% endblock %} · {{ gestion_nombre }}</title>
+  {% include 'sterak_ui/pwa_meta.html' %}
+  <link rel="icon" type="image/png" href="{% url 'marca:icono_pwa' 192 'any' %}">
+  <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
+  {% if marca.colores_personalizados %}<link rel="stylesheet" href="{% url 'marca:tema_css' %}">{% endif %}
+  <link rel="stylesheet" href="{% static 'sterak-ui/gestion.css' %}?v=5d9bd0fa6aa8">
+  <script src="{% static 'sterak-ui/gestion.js' %}?v=944d0b32e237" defer></script>
+</head>
+<body {% include 'sterak_ui/atributos.html' %}>
+  <a class="sui-skip" href="#gestion-contenido">Ir al contenido</a>
+  <header class="gestion-cabecera">
+    <div class="gestion-cabecera__interior">
+      <a href="{% url 'gestion:inicio' %}">
+        <img src="{% if sf_tema_base == 'light' %}{% url 'marca:logo_claro' %}{% else %}{% url 'marca:logo' %}{% endif %}" width="28" height="36" alt="">
+        {{ gestion_nombre }}
+      </a>
+      <span class="gestion-cabecera__usuario">{{ request.user.get_username }}</span>
+    </div>
+  </header>
+  <main id="gestion-contenido" class="sui-stack gestion-contenido">
+    <p class="sui-notice" data-gestion-offline hidden>Se perdió la conexión. Verificá los datos al volver a conectarte.</p>
+    <button class="sui-button" type="button" data-pwa-actualizar hidden>Actualizar y recargar</button>
+    {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
+    {% block contenido %}{% endblock %}
+  </main>
+  <nav class="gestion-barra" aria-label="Navegación de gestión">
+    <a href="{% url 'gestion:inicio' %}"{% if tab == 'inicio' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='layout-grid' %}Inicio</a>
+    <a href="{% url 'gestion:mesas' %}"{% if tab == 'mesas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='table-2' %}Mesas</a>
+    <a href="{% url 'gestion:caja' %}"{% if tab == 'caja' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='wallet' %}Caja</a>
+    <a href="{% url 'gestion:cuentas' %}"{% if tab == 'cuentas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='receipt' %}Cuentas</a>
+    <a href="{% url 'gestion:mas' %}"{% if tab == 'mas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='ellipsis' %}Más</a>
+  </nav>
+  {% block dialogos %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,30 @@
+{% if cajas_mostradores %}
+  <section class="sf-cajas-mostrador" aria-labelledby="sf-cajas-titulo">
+    <h3 id="sf-cajas-titulo">Cajas por mostrador</h3>
+    <ul class="sf-cajas-mostrador__lista">
+      {% for caja in cajas_mostradores %}
+        <li class="sf-cajas-mostrador__cuadro" data-caja="{{ caja.slug }}">
+          <div class="sf-cajas-mostrador__datos">
+            <strong>{{ caja.nombre }}</strong>
+            <small>{{ caja.cantidad }} venta{{ caja.cantidad|pluralize }} hoy</small>
+            <span class="sf-cajas-mostrador__total">$&nbsp;{{ caja.total|floatformat:"2g" }}</span>
+          </div>
+          <div class="sf-cajas-mostrador__acciones">
+            {% if caja.slug == 'menu' and salon_habilitado %}
+              <a href="{% url 'pedidos:salon' %}" target="_top">Abrir Salón</a>
+            {% elif caja.slug == 'foodtruck' %}
+              <a href="{% url 'pedidos:caja_foodtruck' %}" target="_top">Abrir caja</a>
+            {% elif caja.puesto %}
+              <a href="{% url 'pedidos:caja_mostrador' caja.slug %}" target="_top">Abrir caja</a>
+            {% endif %}
+            <a href="{% url 'pedidos:panel_control' %}?tab=pedidos{% if caja.puesto %}&amp;mostrador={{ caja.slug|urlencode }}{% endif %}" target="_top">Ver pedidos</a>
+            {% if not sm_local_mode and request.user.is_active and request.user.is_superuser %}
+              {% if caja.puesto %}<a href="{% url 'pedidos:configurar_imagenes_mostrador' caja.slug %}" target="_top">Imágenes de la carta</a>{% endif %}
+              <a href="{% url 'gestion:limpiar_historial' caja.slug %}?volver={{ volver_cajas }}" target="_top" aria-label="Borrar historial de {{ caja.nombre }}">Borrar historial</a>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}

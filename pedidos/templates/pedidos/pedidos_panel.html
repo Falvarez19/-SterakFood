@@ -1,0 +1,154 @@
+{% load l10n %}
+<section id="tab-pedidos" class="tab-content sf-pedidos" aria-labelledby="sf-pedidos-titulo"
+         data-ultimo-pedido="{{ ultimo_pedido_activo|unlocalize }}">
+    <header class="sf-pedidos__cabecera">
+        <h2 class="sui-heading" id="sf-pedidos-titulo">Pedidos web y mostradores</h2>
+        <div class="sf-pedidos__herramientas">
+            {% include 'pedidos/sonido_pedidos.html' with clase='sf-pedidos__sonido' only %}
+            <button type="button" id="sm-reiniciar-ventas-panel" class="sui-button sf-pedidos__reiniciar"
+                    data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"{% if sm_local_mode %} data-solo-local{% endif %}>
+                Borrar historial
+            </button>
+        </div>
+    </header>
+    {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
+    <p class="sf-pedidos__aviso" id="sf-pedidos-aviso" role="status"></p>
+    <dl class="sf-pedidos__resumen" id="sf-pedidos-resumen" aria-label="Resumen de pedidos">
+        <div data-estado="pendiente"><dt>Nuevos</dt><dd>{{ resumen_mostrador.nuevos }}</dd></div>
+        <div data-estado="por-pagar"><dt>Esperando pago</dt><dd>{{ resumen_mostrador.por_pagar }}</dd></div>
+        <div data-estado="preparacion"><dt>En preparación</dt><dd>{{ resumen_mostrador.preparacion }}</dd></div>
+        <div data-estado="listo"><dt>Listos para entregar</dt><dd>{{ resumen_mostrador.listos }}</dd></div>
+    </dl>
+    {% url 'pedidos:panel_control' as ruta_panel %}
+    <div class="sf-pedidos__barra">
+        <nav class="sf-pedidos__filtros" aria-label="Filtrar pedidos por mostrador">
+            <a class="sui-button" id="btn-filtro-todos" href="{{ ruta_panel }}?tab=pedidos{% if pedidos_cerrados %}&amp;cerrados=1{% endif %}"
+               {% if not mostrador_pedidos %}aria-current="true"{% endif %}>Todos</a>
+            {% for puesto in puestos %}
+                <a class="sui-button" href="{{ ruta_panel }}?tab=pedidos&amp;mostrador={{ puesto.slug|urlencode }}{% if pedidos_cerrados %}&amp;cerrados=1{% endif %}"
+                   {% if mostrador_pedidos == puesto.slug %}aria-current="true"{% endif %}>{{ puesto.nombre }}</a>
+            {% endfor %}
+        </nav>
+        <nav class="sf-pedidos__filtros" aria-label="Ver pedidos activos o cerrados">
+            <a class="sui-button" href="{{ ruta_panel }}?tab=pedidos{% if mostrador_pedidos %}&amp;mostrador={{ mostrador_pedidos|urlencode }}{% endif %}"
+               {% if not pedidos_cerrados %}aria-current="true"{% endif %}>Activos</a>
+            <a class="sui-button" href="{{ ruta_panel }}?tab=pedidos&amp;cerrados=1{% if mostrador_pedidos %}&amp;mostrador={{ mostrador_pedidos|urlencode }}{% endif %}"
+               {% if pedidos_cerrados %}aria-current="true"{% endif %}>Cerrados</a>
+        </nav>
+    </div>
+    <ul class="sf-pedidos__lista" id="lista-pedidos" role="list">
+        {% for pedido in pedidos %}
+            <li class="fila-pedido sf-pedido" id="pedido-{{ pedido.pk }}" data-estado="{{ pedido.estado }}"
+                data-puesto="{{ pedido.punto_venta.slug|default:'general' }}" data-mesa="{{ pedido.numero_mesa|default:'' }}"
+                {% if pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}data-espera-pago="true"{% endif %}
+                data-total="{{ pedido.total }}" data-pago="{{ pedido.tipo_pago|default:'' }}">
+                <div class="sf-pedido__orden">
+                    <div class="sf-pedido__encabezado">
+                        <strong class="sf-pedido__numero">Pedido {% if pedido.numero_mostrador %}{{ pedido.numero_mostrador }}{% else %}#{{ pedido.pk }}{% endif %}</strong>
+                        <span class="badge-estado sf-pedido__estado">
+                            {% if pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}Esperando pago{% elif pedido.estado == 'entregado' %}Entregado{% else %}{{ pedido.get_estado_display|capfirst }}{% endif %}
+                        </span>
+                    </div>
+                    <div class="sf-pedido__metadatos">
+                        <span>{{ pedido.punto_venta.nombre|default:'Buffet / Menú' }}</span>
+                        <time datetime="{{ pedido.fecha_creacion|date:'c' }}">{{ pedido.fecha_creacion|date:'d/m H:i' }}</time>
+                        {% if pedido.numero_mostrador and pedido.serie_mostrador != pedido.punto_venta.serie_pedidos %}<span>Turno anterior</span>{% endif %}
+                        {% if pedido.archivado_ventas %}<span>Venta archivada</span>{% endif %}
+                    </div>
+                    {% if pedido.nombre_cliente %}<p class="sf-pedido__cliente">{{ pedido.nombre_cliente }}</p>{% endif %}
+                </div>
+                {% with items=pedido.items.all entrega=pedido.entrega_r25 %}
+                <details class="sf-pedido__detalle">
+                    <summary id="pedido-detalle-{{ pedido.pk }}">
+                        {{ items|length }} ítem{{ items|length|pluralize:",s" }}
+                        {% include 'sterak_ui/icono.html' with icono='chevron-down' %}
+                    </summary>
+                    <div class="sf-pedido__contenido">
+                        <ul>
+                            {% for item in items %}
+                                <li>
+                                    <strong>{{ item.cantidad }} × {{ item.producto.nombre|default:'Producto' }}</strong>
+                                    {% if item.variante_elegida or item.guarnicion_elegida or item.adicional_elegido or item.punto_coccion_elegido %}
+                                        <small>{{ item.variante_elegida }} {{ item.guarnicion_elegida }} {{ item.punto_coccion_elegido }} {{ item.adicional_elegido }}</small>
+                                    {% endif %}
+                                </li>
+                            {% empty %}
+                                <li>Sin ítems registrados.</li>
+                            {% endfor %}
+                        </ul>
+                        <dl>
+                            <dt>Entrega</dt>
+                            <dd>
+                                {% if entrega %}{{ entrega.get_modalidad_display }}{% else %}{{ pedido.tipo_entrega|capfirst }}{% endif %}
+                                {% if pedido.numero_mesa %}(Mesa {{ pedido.numero_mesa }}){% endif %}
+                            </dd>
+                            {% if entrega.direccion %}<dt>Dirección</dt><dd>{{ entrega.direccion }}{% if entrega.piso_depto %} · {{ entrega.piso_depto }}{% endif %}</dd>{% endif %}
+                            {% if pedido.mozo %}<dt>Mozo</dt><dd>{{ pedido.mozo }}</dd>{% endif %}
+                            {% if pedido.telefono_cliente %}<dt>Teléfono</dt><dd>{{ pedido.telefono_cliente }}</dd>{% endif %}
+                        </dl>
+                    </div>
+                </details>
+                {% endwith %}
+                <div class="sf-pedido__importe">
+                    <strong>$&nbsp;{{ pedido.total|floatformat:"2g" }}</strong>
+                    <small>{% if pedido.tipo_pago == 'pendiente_para_llevar' %}Sin cobrar{% elif pedido.tipo_pago == 'mercadopago' %}Mercado Pago{% else %}{{ pedido.tipo_pago|capfirst }}{% endif %}</small>
+                </div>
+                <div class="sf-pedido__acciones">
+                    {% if pedido.estado == 'pendiente_confirmacion' %}
+                        <a class="sui-button sf-pedido__principal" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'preparacion' %}"
+                           onclick="cambiarEstadoAjax(event, this)">Aceptar pedido</a>
+                        <a class="sui-button sf-pedido__cancelar" href="{% url 'pedidos:cambiar_estado_pedido' pedido.pk 'rechazado' %}"
+                           data-rechazar="1" onclick="cambiarEstadoAjax(event, this, true)">Rechazar pedido</a>
+                    {% elif pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}
+                        {% if verificacion_mp %}{% include 'pedidos/confirmar_pago_mp.html' with origen_pago='pedidos' %}{% endif %}
+                    {% elif pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
+                    {% if not pedido.archivado_ventas %}
+                        {% if pedido.estado == 'pendiente' %}
+                            <a id="pedido-preparar-{{ pedido.pk }}" class="sui-button"
+                               href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'preparacion' %}"
+                               onclick="cambiarEstadoAjax(event, this)">Preparar</a>
+                        {% endif %}
+                        {% if pedido.estado == 'pendiente' or pedido.estado == 'preparacion' %}
+                            <a id="pedido-listo-{{ pedido.pk }}" class="sui-button sf-pedido__principal"
+                               href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'listo' %}"
+                               onclick="cambiarEstadoAjax(event, this)">Marcar listo</a>
+                        {% endif %}
+                    {% endif %}
+                    {% if pedido.estado == 'listo' %}
+                        <a id="pedido-entrega-{{ pedido.pk }}" class="sui-button sf-pedido__principal"
+                           href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'entregado' %}"
+                           onclick="cambiarEstadoAjax(event, this)">
+                            {% include 'sterak_ui/icono.html' with icono='check' %} Marcar entregado
+                        </a>
+                    {% endif %}
+                    {% if pedido.estado != 'cancelado' %}
+                        {% if pedido.punto_venta.slug == 'foodtruck' %}
+                            <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}" target="_blank" rel="noopener">
+                                {% csrf_token %}
+                                <button id="pedido-ticket-{{ pedido.pk }}" class="sui-button" type="submit">
+                                    {% include 'sterak_ui/icono.html' with icono='printer' %} Imprimir ticket
+                                </button>
+                            </form>
+                        {% else %}
+                            <button id="pedido-ticket-{{ pedido.pk }}" class="sui-button" type="button"
+                                    onclick="imprimirCuentaDirecto('{% url 'pedidos:ticket_mesa' pedido.id %}')">
+                                {% include 'sterak_ui/icono.html' with icono='printer' %} Imprimir cuenta
+                            </button>
+                        {% endif %}
+                    {% endif %}
+                    {% endif %}
+                    {% if not pedido.archivado_ventas and pedido.estado != 'cancelado' and pedido.estado != 'entregado' and not pedido.mercado_pago_id and pedido.estado != 'pendiente_confirmacion' and pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
+                        <a id="pedido-cancelar-{{ pedido.pk }}" class="sui-button sf-pedido__cancelar"
+                           href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}"
+                           onclick="cambiarEstadoAjax(event, this, true)">Cancelar pedido</a>
+                    {% endif %}
+                </div>
+            </li>
+        {% empty %}
+            <li class="sf-pedidos__vacio">
+                {% include 'sterak_ui/icono.html' with icono='shopping-bag' %}
+                <strong>{% if pedidos_cerrados %}No hay pedidos cerrados.{% elif mostrador_pedidos %}No hay pedidos activos en este mostrador.{% else %}No hay pedidos activos.{% endif %}</strong>
+            </li>
+        {% endfor %}
+    </ul>
+</section>

@@ -1,0 +1,47 @@
+{% extends 'gestion/base.html' %}
+{% block contenido %}
+<header class="gestion-titulo">
+  <h1 class="sui-heading">Estado del negocio</h1>
+  <p class="sui-muted">{% now "l j/m/Y" %}</p>
+</header>
+<div class="gestion-indicadores">
+  <a class="gestion-indicador gestion-indicador--principal" href="{% url 'gestion:caja' %}">
+    <span class="gestion-icono">{% include 'sterak_ui/icono.html' with icono='wallet' %}</span>
+    <span>Recaudado hoy<strong>$&nbsp;{{ recaudado|floatformat:"2g" }}</strong></span>
+    {% include 'sterak_ui/icono.html' with icono='chevron-right' %}
+  </a>
+  <a class="gestion-indicador" href="{% url 'gestion:mesas' %}">
+    <span class="gestion-icono">{% include 'sterak_ui/icono.html' with icono='table-2' %}</span>
+    <span>Mesas abiertas<strong>{% if mesas_conocidas %}{{ abiertas }}{% else %}Sin datos{% endif %}</strong></span>
+    {% include 'sterak_ui/icono.html' with icono='chevron-right' %}
+  </a>
+  <a class="gestion-indicador" href="{% url 'gestion:pedidos' %}">
+    <span class="gestion-icono">{% include 'sterak_ui/icono.html' with icono='shopping-bag' %}</span>
+    <span>Pedidos en curso<strong>{{ pendientes }}</strong></span>
+    {% include 'sterak_ui/icono.html' with icono='chevron-right' %}
+  </a>
+  <a class="gestion-indicador gestion-indicador--saldos" href="{% url 'gestion:cuentas' %}">
+    <span class="gestion-icono">{% include 'sterak_ui/icono.html' with icono='receipt' %}</span>
+    <span>Saldos pendientes<strong>$&nbsp;{{ deudas.total|floatformat:"2g" }}</strong></span>
+    {% include 'sterak_ui/icono.html' with icono='chevron-right' %}
+  </a>
+</div>
+{% include 'gestion/cajas.html' %}
+<dl class="sui-card gestion-datos">
+  <div><dt>Ventas registradas</dt><dd>{{ cantidad_ventas }}</dd></div>
+  <div><dt>Mesas disponibles según la última copia</dt><dd>{{ libres|default_if_none:"Sin datos" }}</dd></div>
+  <div><dt>Consumos pendientes de mesas compartidas</dt><dd>{% if mesas_conocidas %}$&nbsp;{{ consumos|floatformat:"2g" }}{% else %}Sin datos{% endif %}</dd></div>
+  <div><dt>Cuentas con deuda</dt><dd>{{ deudas.cantidad }}</dd></div>
+</dl>
+{% include 'gestion/medios.html' %}
+{% include 'gestion/estado.html' %}
+{% if ventas_recientes %}
+<section class="sui-card sui-stack">
+  <h2>Actividad reciente</h2>
+  <ul class="gestion-lista">
+    {% for venta in ventas_recientes|slice:":3" %}<li><span>{{ venta.caja }} · #{{ venta.numero }} · {{ venta.fecha|date:"H:i" }}</span><strong>$ {{ venta.total|floatformat:"2g" }}</strong></li>{% endfor %}
+  </ul>
+  <a class="sui-button gestion-historial" href="{% url 'gestion:historial' %}">Ver historial {% include 'sterak_ui/icono.html' with icono='chevron-right' %}</a>
+</section>
+{% endif %}
+{% endblock %}

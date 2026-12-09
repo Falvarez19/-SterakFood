@@ -15,15 +15,24 @@ class Command(BaseCommand):
         config = settings.DATA_DIR / 'config.json'
         if not config.exists():
             pin = str(secrets.randbelow(90000000) + 10000000)
+            valores = {'panel_pin': pin}
+            if (settings.PROJECT_ROOT / 'DESKTOP_MESAS_COMPARTIDAS').is_file():
+                valores['mesas_bidireccionales_piloto'] = True
             with config.open('x', encoding='utf-8') as handle:
-                json.dump({'panel_pin': pin}, handle)
+                json.dump(valores, handle)
             try:
                 config.chmod(0o600)
             except OSError:
                 pass
             self.stdout.write(self.style.WARNING('PIN inicial del POS (guardalo): ' + pin))
+        if (settings.PROJECT_ROOT / 'DESKTOP_ENVIO_AUTOMATICO').is_file():
+            from desktop6e.models import Desktop6eSettings
+            Desktop6eSettings.objects.update_or_create(pk=1, defaults={'enviar_automaticamente': True})
+        elif getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False):
+            from desktop6e.models import Desktop6eSettings
+            Desktop6eSettings.objects.get_or_create(pk=1, defaults={'enviar_automaticamente': True})
         User = get_user_model()
-        if not User.objects.filter(is_superuser=True).exists():
+        if not getattr(settings, 'DESKTOP_INSTALL_NAME', '') and not User.objects.filter(is_superuser=True).exists():
             password = secrets.token_urlsafe(18)
             User.objects.create_superuser(username='propietario', email='', password=password)
             self.stdout.write(self.style.WARNING('Usuario de vinculación: propietario'))

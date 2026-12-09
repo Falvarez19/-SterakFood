@@ -215,7 +215,8 @@ def _descubrir_trabajos():
     for p in pids:
         ImpresionLocal6D.objects.get_or_create(tipo='pedido', referencia_id=p.pk,destino='caja')
     llevados = (Pedido.objects.filter(impreso_caja=False,tipo_entrega='para_llevar')
-                .exclude(estado='cancelado').order_by('pk')[:MAX_BATCH])
+                .exclude(estado__in=Pedido.ESTADOS_SIN_COCINA)
+                .exclude(estado='pendiente', tipo_pago='mercadopago').order_by('pk')[:MAX_BATCH])
     for p in llevados:
         # R17.5B: never create a whole-order legacy job for an atomically routed order.
         jobs = ImpresionLocal6D.objects.filter(tipo='pedido', referencia_id=p.pk)

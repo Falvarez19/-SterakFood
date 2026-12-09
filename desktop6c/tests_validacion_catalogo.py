@@ -86,3 +86,54 @@ class CatalogoTransferenciaTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'image/webp')
         variante.assert_called_once_with('productos_img/prueba.jpg', 800)
+
+
+@override_settings(STERAK_DESKTOP_MODE=True, DESKTOP_INSTALL_NAME='Buffet Club San Martín')
+class CatalogoInstaladorTests(TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from uuid import uuid4
+        from .models import DesktopLink
+        from .security import encrypt_token
+
+        directorio = TemporaryDirectory()
+        self.addCleanup(directorio.cleanup)
+        configuracion = self.settings(DATA_DIR=Path(directorio.name))
+        configuracion.enable()
+        self.addCleanup(configuracion.disable)
+        self.link = DesktopLink.objects.create(server_url='https://buffetclubsm.com.ar',
+                                               web_instance_id=uuid4(),
+                                               token_ciphertext=encrypt_token('t' * 40))
+
+    @patch('desktop6c.sync.fetch_snapshot')
+    def test_descarga_y_actualiza_catalogo_de_ambas_cajas_con_el_vinculo(self, descargar):
+        from pedidos.models import Producto
+        from .sync import run_sync
+
+        snapshot = CatalogValidationTests.sample(self)
+        snapshot['installation_id'] = str(self.link.web_instance_id)
+        snapshot['puestos'][0].update(nombre='Buffet', slug='menu')
+        snapshot['puestos'].append({'id': 2, 'nombre': 'Foodtruck', 'slug': 'foodtruck',
+                                    'abierto': True, 'telefono': ''})
+        snapshot['productos'][0]['puestos'] = [1, 2]
+        descargar.return_value = snapshot
+        self.assertTrue(run_sync())
+        self.assertEqual(set(Producto.objects.get().puntos_venta.values_list('slug', flat=True)),
+                         {'menu', 'foodtruck'})
+        snapshot['productos'][0]['precio'] = '2400.00'
+        self.assertTrue(run_sync())
+        self.assertEqual(Producto.objects.get().precio, 2400)
+
+    @patch('desktop6c.sync.fetch_snapshot')
+    def test_respeta_catalogo_pausado_o_con_productos_locales_sin_mapeo(self, descargar):
+        from catalogo_r25.models import Control
+        from pedidos.models import Categoria, Producto
+        from .sync import run_sync
+
+        Control.objects.create(pk=1, enabled=False, installation=self.link.web_instance_id)
+        self.assertFalse(run_sync())
+        Control.objects.all().delete()
+        Producto.objects.create(nombre='Solo local', categoria=Categoria.objects.create(nombre='Ensayo'), precio=50)
+        self.assertFalse(run_sync())
+        descargar.assert_not_called()
