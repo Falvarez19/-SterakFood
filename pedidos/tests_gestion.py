@@ -197,7 +197,7 @@ class GestionTests(TestCase):
                      'medio': 'efectivo', 'total': '400', 'solicitud_id': str(uuid4())},
         )
         historial = reverse('gestion:historial', query={'fecha': timezone.localdate().isoformat()})
-        self.assertContains(self.client.get(historial), 'Borrar historial de Caja principal')
+        self.assertContains(self.client.get(historial), 'Borrar historial de Caja Buffet')
         url = reverse('gestion:limpiar_historial', args=['menu'], query={'fecha': timezone.localdate().isoformat()})
         confirmacion = self.client.get(url)
         self.assertContains(confirmacion, '¿Limpiar el historial?')
