@@ -51,11 +51,13 @@ class FrontendCompartido(unittest.TestCase):
 
     def test_editores_y_plano_sin_superposiciones(self):
         css = (ROOT / 'pedidos/static/css/editores.css').read_text(encoding='utf-8')
+        css_base = (ROOT / 'pedidos/static/css/sterakfood.css').read_text(encoding='utf-8')
         js = (ROOT / 'pedidos/static/script/sterakfood.js').read_text(encoding='utf-8')
         op = (ROOT / 'pedidos/templates/pedidos/configuracion_operativa.html').read_text(encoding='utf-8')
         self.assertIn('.menu-admin-toolbar{z-index:100!important;isolation:isolate', css)
         self.assertIn('.menu-admin-categorias{position:relative;z-index:0;isolation:isolate', css)
-        self.assertIn('height:auto!important;min-height:34px!important;max-height:none!important', css)
+        self.assertNotIn('categoria-picker__trigger', css_base)
+        self.assertRegex(css, r'\.categoria-picker__item\s*\{[^}]*min-height:\s*44px;[^}]*white-space:\s*normal;')
         self.assertIn('id="sf-plano-reintentar"', op)
         self.assertIn('control.disabled = !habilitada;', js)
         self.assertIn('if (!editable || !numeroVisible.reportValidity()) return;', js)
