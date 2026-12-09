@@ -6,7 +6,7 @@ from decimal import Decimal
 from uuid import UUID
 
 VERSION = 1
-TIPOS = {'venta.salon', 'pedido.para_llevar', 'cobro.para_llevar',
+TIPOS = {'venta.salon', 'anulacion.salon', 'pedido.para_llevar', 'cobro.para_llevar',
          'cuenta.estado', 'cuenta.movimiento', 'caja.corte'}
 _ORIGEN = re.compile(r'^[a-z0-9][a-z0-9:_\-.]{0,109}$')
 

@@ -64,6 +64,19 @@ def operaciones(request):
             return _respuesta({'error':'La operación ya existe con otro UUID. Revisar manualmente.'},409)
         try:
             with transaction.atomic():
+                if p['tipo'] == 'anulacion.salon':
+                    from pedidos.anulaciones_salon import guardar_evento, _bloquear_pos
+                    from .cobros_6f12f import RechazoCobro, _identidad_registrada
+                    try:
+                        _, equipo = _identidad_registrada(request, credencial)
+                        if str(equipo) != str(device_id) or p['origen'] != 'cuenta:' + p['payload']['cuenta_id']:
+                            raise ValueError('La anulación corresponde a otra caja o cuenta.')
+                        _bloquear_pos()
+                        guardar_evento(p['payload'])
+                    except RechazoCobro as exc:
+                        return _respuesta({'error': str(exc)}, exc.status)
+                    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                        return _respuesta({'error': str(exc)[:180]}, 409)
                 Desktop6eInbox.objects.create(
                     event_id=event_id,device_id=device_id,
                     installation_id=web.instance_id,tipo=p['tipo'],

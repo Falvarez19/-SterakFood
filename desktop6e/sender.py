@@ -67,7 +67,9 @@ def enviar_pendientes(limite=15, habilitacion_requerida=True):
         validar(paquete)
         try:
             with requests.post(server+'/desktop/api/v1/operaciones/',json=paquete,
-                               headers={'Authorization':'Bearer '+token,'Accept':'application/json'},
+                               headers={'Authorization':'Bearer '+token,'Accept':'application/json',
+                                        'X-Sterak-Device':str(device.uid),
+                                        'X-Sterak-Installation':str(link.web_instance_id)},
                                timeout=(5,20),allow_redirects=False) as resp:
                 body=_json_response(resp)
                 if resp.status_code not in (200,201):

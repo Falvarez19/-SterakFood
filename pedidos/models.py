@@ -483,12 +483,30 @@ class FacturaFiscal(models.Model):
         return f"{self.entorno}: {letra}-{self.punto_venta:05d}-{(self.numero or 0):08d} {self.estado}"
 
 
+class AnulacionSalon(models.Model):
+    """Foto de una cuenta anulada antes de recibir dinero."""
+
+    cuenta_id = models.UUIDField(primary_key=True, editable=False)
+    mesa = models.CharField(max_length=10)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    items = models.JSONField()
+    pedidos = models.JSONField(default=list)
+    mozo = models.CharField(max_length=100, blank=True)
+    operador = models.CharField(max_length=150)
+    fecha = models.DateTimeField(db_index=True)
+    turno = models.CharField(max_length=48)
+
+    class Meta:
+        ordering = ['-fecha', 'cuenta_id']
+
+
 class OperacionCobroSalon(models.Model):
     """Registro idempotente de cierres de mesa (incluye cobros no fiados).
 
     No almacena datos privados del cliente ni reemplaza al Pedido contable.
     Evita duplicar la venta si la respuesta de Render se pierde al cobrar.
     """
+    cuenta_pos_id = models.UUIDField(null=True, blank=True, db_index=True)
     operacion_id = models.CharField(max_length=64, primary_key=True)
     mesa = models.CharField(max_length=10)
     tipo_pago = models.CharField(max_length=30)

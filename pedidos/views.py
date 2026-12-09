@@ -2110,6 +2110,8 @@ def cobrar_mesa_salon(request):
         mesa = str(data.get('mesa','')).strip()
         medio = str(data.get('tipo_pago','')).lower().strip()
         mozo = str(data.get('mozo','')).strip()[:100]
+        cuenta_pos_id = uuid.UUID(str(data['cuenta_pos_id'])) if data.get('cuenta_pos_id') else None
+        parcial = data.get('parcial') is True
         fiscal = bool(data.get('modo_fiscal'))
         if fiscal:
             # No aceptamos falsas facturas fiscales en el cobro normal.
@@ -2169,16 +2171,19 @@ def cobrar_mesa_salon(request):
                 if not cuenta_credito:
                     raise ValueError('La cuenta corriente no existe o está desactivada.')
             operacion_cobro = None
+            if cuenta_pos_id and not operacion_id:
+                raise ValueError('Falta el identificador del cobro.')
             if operacion_id:
                 # El hash impide reutilizar un mismo identificador con otra mesa
                 # u otros productos, incluso después de una reconexión.
                 firma_payload = hashlib.sha256(json.dumps({
                     'mesa': mesa, 'tipo_pago': medio, 'mozo': mozo,
                     'cuenta_corriente_id': cuenta_credito_id, 'items': items,
+                    **({'cuenta_pos_id': str(cuenta_pos_id), 'parcial': parcial} if cuenta_pos_id else {}),
                 }, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
                 operacion_cobro, creada = OperacionCobroSalon.objects.get_or_create(
                     operacion_id=operacion_id, defaults={
-                        'mesa': mesa, 'tipo_pago': medio, 'firma': firma_payload,
+                        'mesa': mesa, 'tipo_pago': medio, 'firma': firma_payload, 'cuenta_pos_id': cuenta_pos_id,
                     })
                 if not creada:
                     if operacion_cobro.firma != firma_payload:
@@ -2192,6 +2197,11 @@ def cobrar_mesa_salon(request):
             cobrado_compartido = None
             if _sf12d_activo():
                 estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items)
+                pos_id = estado_compartido.datos[mesa].get('pos_id')
+                if pos_id and str(cuenta_pos_id) != pos_id:
+                    raise ValueError('La cuenta de la mesa cambi?. Actualiz? antes de cobrar.')
+            from .anulaciones_salon import validar_cuenta_para_cobro
+            validar_cuenta_para_cobro(cuenta_pos_id)
             filas_pos = []
             snapshot_items = []
             web_solicitados = {}
@@ -2394,6 +2404,7 @@ def cobrar_mesa_salon(request):
                 'total': float(total_cobrado),
                 'tipo_pago': medio,
                 'modo_fiscal': fiscal,
+                'parcial': parcial,
                 'mensaje': 'Consumo cargado en cuenta corriente.' if es_cuenta_corriente else 'Cobro registrado y mesa actualizada.',
             }
             if version_cobro_compartido is not None:
@@ -2637,8 +2648,10 @@ def salon_resumen_ventas_api(request):
     salon = (pedidos.filter(tipo_entrega='mesa')
              .aggregate(importe=Sum('total'))['importe'] or Decimal('0.00'))
     from .models import FacturaFiscal
-    # Se muestra por separado: todavía NO se puede conciliar automáticamente
-    # factura contra cada cobro, porque las mesas actuales se guardan en navegador.
+    from .anulaciones_salon import resumen as resumen_anulaciones
+    cobradas = pedidos.filter(tipo_pago__in=('efectivo', 'debito', 'mercadopago'))
+    medios = {fila['tipo_pago']: float(fila['importe']) for fila in
+              cobradas.values('tipo_pago').annotate(importe=Sum('total'))}
     autorizadas = FacturaFiscal.objects.filter(creado__date=hoy, estado='autorizada')
     importe_fiscal = autorizadas.aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')
     return JsonResponse({
@@ -2646,6 +2659,9 @@ def salon_resumen_ventas_api(request):
         'fecha': hoy.isoformat(),
         'total_registrado': float(total),
         'total_salon': float(salon),
+        'cantidad_cobradas': cobradas.count(),
+        'medios_pago': medios,
+        'anuladas': resumen_anulaciones(),
         'total_para_llevar': float(pedidos.filter(tipo_entrega='para_llevar').aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')),
         'total_facturado_fiscal': float(importe_fiscal),
         'cantidad_facturas_fiscales': autorizadas.count(),

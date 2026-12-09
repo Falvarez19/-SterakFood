@@ -41,6 +41,8 @@
 
     data-charge-url="{% url 'pedidos:cobrar_mesa_salon' %}"
     data-charge-status-url="{% url 'pedidos:estado_cobro_salon' %}"
+    data-anular-url="{% url 'pedidos:anular_cuenta_salon' %}"
+    data-anuladas-url="{% url 'pedidos:anulaciones_salon' %}"
     data-sales-url="{% url 'pedidos:salon_resumen_ventas_api' %}"
     data-shared-history-url="{% url 'pedidos:historial_ventas_6f12f' %}"
     data-weekly-history-url="{% url 'pedidos:corte_semanal_r16' %}"
@@ -449,7 +451,7 @@
             <button type="button" data-sf-vista="plano" aria-pressed="false">◉ Plano visual</button>
             <a href="{% url 'pedidos:configuracion_operativa' %}#editor-salon" title="Editar posiciones, formas y cantidad de mesas">⚙ Editar plano</a>
         </div>
-        <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Cobrar · <kbd>**</kbd> Emitir en Facturación manual · <kbd>F2</kbd> Dividir</p>
+        <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Anular cuenta · <kbd>*</kbd> Emitir en Facturación manual · <kbd>F2</kbd> Dividir</p>
         <!-- STERAKFOOD_PASO2A_FILTROS_V2: filtros VISUALES, nunca modifican cuentas. -->
 <div class="sf-salon-mesas-tools" aria-label="Estado y filtros de mesas">
   <div class="sf-salon-mesas-stats" aria-label="Resumen del salón">
@@ -751,10 +753,10 @@
             </div>
 
             <p id="salon-ayuda-rapida" class="sf-cuenta-indicacion">Ingresá la cantidad y pasá al código con <kbd>Enter</kbd>. El Salón registra consumos; las comandas de cocina se manejan en papel.</p>
-<details class="sf-cuenta-atajos"><summary>Ver atajos de teclado (imprimir, cobrar, dividir)</summary>
+<details class="sf-cuenta-atajos"><summary>Ver atajos de teclado (imprimir, anular, facturar y dividir)</summary>
 <div class="salon-pos__atajos-v115" id="salon-ayuda-teclado" aria-label="Atajos en el campo Cantidad"><small>Escribilos en <strong>CANTIDAD</strong> y presioná Enter: </small>
                 <span><b>..</b> imprimir ticket</span>
-                <span><b>//</b> cobrar</span>
+                <span><b>//</b> anular cuenta</span>
                 <span><b>* / **</b> emitir la venta seleccionada en Facturación manual</span>
                 <span><b>F2</b> dividir cuenta</span>
             </div>
@@ -882,8 +884,8 @@
                                 <!-- PASO 2D: cancelar una cuenta NO es cobrar ni solamente cerrar el modal. -->
                 <button type="button" id="btn-cancelar-mesa"
                         class="salon-pos__btn salon-pos__btn--cancelar"
-                        title="Descartar consumos pendientes y liberar la mesa">
-                    Cancelar mesa
+                        title="Guardar la anulación y liberar la mesa">
+                    Anular cuenta
                 </button>
 
 <button

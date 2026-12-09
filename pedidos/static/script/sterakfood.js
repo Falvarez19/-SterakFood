@@ -2779,6 +2779,7 @@ function eliminarOpinion(opinionId, url) {
         return null;
     }
     function guardar() {
+        Object.values(cuentas).forEach(asegurarPosId);
         // No restaurar datos del navegador mientras SQLite todavia no fue leido.
         // En Desktop, SQLite es la autoridad; un reload nunca reabre una venta.
         if (sf12eDesktop && !respaldoPreparado) return;
@@ -2809,6 +2810,14 @@ function eliminarOpinion(opinionId, url) {
         catch (error) {
             console.warn("No se pudo limpiar la mesa actual:", error);
         }
+    }
+    function asegurarPosId(cuenta) {
+        if (!cuenta || !Array.isArray(cuenta.items) || !cuenta.items.length || cuenta.pos_id) return;
+        var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        var hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        cuenta.pos_id = hex.replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
     }
     function normalizarCuenta(numeroMesa) {
         var clave = String(numeroMesa);
@@ -2854,6 +2863,10 @@ function eliminarOpinion(opinionId, url) {
             };
         });
         recalcular(cuentas[clave]);
+        if (cuentas[clave].items.length && !cuentas[clave].pos_id) {
+            cuentas[clave].pos_legada = true;
+            asegurarPosId(cuentas[clave]);
+        }
         return cuentas[clave];
     }
     // Pedidos del menú público se fusionan por ID: NO se crean ventas POS duplicadas.
@@ -3251,6 +3264,7 @@ function eliminarOpinion(opinionId, url) {
         else if (!event.shiftKey && document.activeElement === ultimo) {event.preventDefault(); primero.focus();}
     }, true);
     function cerrarComanda() {
+        if (cancelandoMesa) return;
         cancelarFocoInicialCantidad();
         cerrarSugerencias();
         modoParcial = false;
@@ -3318,6 +3332,7 @@ function eliminarOpinion(opinionId, url) {
         actualizarMesas();
     }
     function seleccionarMesa(numero) {
+        if (cancelandoMesa) return;
         var numeroStr = String(numero || "").trim();
         var numeroInt = parseInt(numeroStr, 10);
         if (!numeroStr || isNaN(numeroInt) || numeroInt < 1 || numeroInt > 200) {
@@ -3367,74 +3382,57 @@ function eliminarOpinion(opinionId, url) {
         }
     }
     function cancelarMesaActual() {
-        if (cancelandoMesa || !mesaActual || enviando || respaldoBloqueado ||
-            (respaldoUrl && !respaldoPreparado)) return;
+        if (cancelandoMesa || enviando || !mesaActual) return;
         var numero = String(mesaActual);
         var cuenta = cuentaActual();
-        if (!cuenta) return;
-        if (cuenta.items.some(function (item) { return item.origen === 'web'; })) {
-            // Los pedidos QR existen en la base de Render: borrarlos solo del
-            // navegador haría que aparezcan de nuevo al sincronizar.
-            Swal.fire({icon:'info',title:'Mesa con pedido QR',
-                text:'Primero resolvé los pedidos QR pendientes de esta mesa. No se modificó la cuenta.',
-                confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
+        if (!cuenta || !cuenta.items.length) return;
+        var tramiteFiscal = false;
+        try { tramiteFiscal = Boolean(localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero)); }
+        catch (_) { /* el servidor vuelve a verificar la cuenta al confirmar */ }
+        if (bloqueoCobroSinRespuesta(numero) || cuenta.pos_cobro_parcial || tramiteFiscal) {
+            mostrarError(new Error('La cuenta tiene un cobro o trámite fiscal. Revisá el historial antes de corregirla.'));
             return;
         }
-        if (bloqueoCobroSinRespuesta(numero)) {
-            Swal.fire({icon:'warning',title:'Cobro pendiente de verificar',
-                text:'Verificá el último cobro de esta mesa antes de cancelarla. No se modificó la cuenta.',
-                confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
-            return;
-        }
-        try {
-            if (localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero)) {
-                // Puede existir una factura real asociada a este borrador.
-                Swal.fire({icon:'warning',title:'Mesa con trámite fiscal',
-                    text:'Revisá el borrador o factura de esta mesa antes de cancelarla.',
-                    confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
-                return;
-            }
-        } catch (error) { /* almacenamiento restringido */ }
-        // Guardamos una foto de los consumos para impedir confirmar si otro
-        // evento del POS modificó la cuenta mientras estaba abierto el diálogo.
-        var firmaAntes = JSON.stringify(cuenta.items);
+        var items = obtenerItemsTicket(cuenta, false);
+        var firma = JSON.stringify(items);
         cancelandoMesa = true;
+        var inertOriginal = modalComanda.inert;
+        var cerrarConfirmacion;
+        var confirmacionCerrada = new Promise(resolve => { cerrarConfirmacion = resolve; });
         Swal.fire({
-            icon: 'warning',
-            title: '¿Estás seguro de cancelar esta mesa?',
-            text: 'Se descartarán los consumos pendientes y la mesa quedará libre, sin cobrar.',
-            showCancelButton: true,
-            confirmButtonText: 'Sí, cancelar',
-            cancelButtonText: 'No',
-            confirmButtonColor: '#a93636',
-            reverseButtons: true,
-            focusCancel: true,
-            background: 'var(--card-bg)', color: 'var(--text-color)'
-        }).then(function (resultado) {
+            icon: 'warning', title: '¿Anular esta cuenta?', showCancelButton: true,
+            confirmButtonText: 'Sí, anular', cancelButtonText: 'No', focusCancel: true,
+            returnFocus: false, didClose: cerrarConfirmacion,
+            reverseButtons: true, background: 'var(--card-bg)', color: 'var(--text-color)'
+        }).then(async function(resultado) {
+            await confirmacionCerrada;
             if (!resultado.isConfirmed) return;
-            if (numero !== String(mesaActual) || enviando || respaldoBloqueado ||
-                (respaldoUrl && !respaldoPreparado)) return;
             var actual = cuentaActual();
-            if (!actual || JSON.stringify(actual.items) !== firmaAntes ||
-                actual.items.some(function (item) { return item.origen === 'web'; }) ||
-                bloqueoCobroSinRespuesta(numero)) {
-                Swal.fire({icon:'info', title:'La cuenta cambió',
-                    text:'Revisá los consumos antes de volver a cancelar.',
-                    confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
-                return;
+            if (numero !== String(mesaActual) || !actual || enviando ||
+                    actual.pos_id !== cuenta.pos_id || JSON.stringify(obtenerItemsTicket(actual, false)) !== firma) {
+                throw new Error('La cuenta cambió. Revisá los consumos antes de anular.');
             }
-            // Reutilizar el mismo cierre local que usa el cobro confirmado.
-            // No se llama cobrar_mesa_salon y no se crea ninguna venta.
+            modalComanda.inert = true;
+            guardar();
+            await esperarRespaldoAntesDeCobrar();
+            var response = await fetch(root.getAttribute('data-anular-url'), {
+                method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': obtenerCsrf()},
+                body: JSON.stringify({confirmar: true, mesa: numero, cuenta_id: cuenta.pos_id,
+                    version: respaldoVersion, mozo_nombre: cuenta.mozo_nombre, items: items,
+                    pos_legada: cuenta.pos_legada === true})
+            });
+            var datos = await response.json();
+            if (!response.ok || datos.status !== 'ok') {
+                throw new Error(datos.mensaje || 'No se pudo confirmar la anulación.');
+            }
+            if (Number.isSafeInteger(datos.version)) respaldoVersion = datos.version;
             liberarMesaActual();
-        }).catch(function (error) {
-            console.error('Cancelación de mesa:', error);
-        }).finally(function () {
+        }).catch(mostrarError).finally(function() {
+            modalComanda.inert = inertOriginal;
             cancelandoMesa = false;
+            if (numero === String(mesaActual) && !(window.Swal && Swal.isVisible())) enfocarCantidad();
         });
     }
-    // Despues de un cobro aceptado por Neon, borrar la vista local SIN POST.
-    // El sincronizador 6F.12E cerrara la mesa SQLite con su propia version CAS.
-    // Un POST de 'mesa vacia' desde el navegador crearia versiones en carrera.
     function liberarMesaCobradaSinReescribir() {
         cancelarFocoInicialCantidad();
         var numeroCerrado = String(mesaActual || '');
@@ -4138,6 +4136,8 @@ function eliminarOpinion(opinionId, url) {
                 mesa: mesaActual,
                 mozo: cuenta.mozo_nombre || "",
                 tipo_pago: tipoPago,
+                cuenta_pos_id: cuenta.pos_id,
+                parcial: modoParcial && resumenSeleccion(cuenta).cantidad < cuenta.items.reduce((total, item) => total + item.cantidad, 0),
                 cuenta_corriente_id: cuentaCorrienteId || null,
                 operacion_id: opPendiente.id,
                 modo_fiscal: false,
@@ -4284,7 +4284,7 @@ function eliminarOpinion(opinionId, url) {
                 text:'R5.2 admite únicamente el cobro completo online de una mesa conciliada.',
                 background:'var(--card-bg)',color:'var(--text-color)'});
         }
-        if (enviando) return;
+        if (enviando || cancelandoMesa) return;
         var cuenta = cuentaActual();
         if (!cuenta)
             return;
@@ -4308,6 +4308,7 @@ function eliminarOpinion(opinionId, url) {
                     return item.cantidad > 0;
                 });
                 recalcular(cuenta);
+                if (cuenta.items.length) cuenta.pos_cobro_parcial = true;
                 delete cuenta.ultimo_ticket_parcial_firma;
                 delete cuenta.ultimo_ticket_parcial_id;
                 guardar();
@@ -4345,7 +4346,7 @@ function eliminarOpinion(opinionId, url) {
         });
     }
     function cobrarMesa() {
-        if (enviando) return;
+        if (enviando || cancelandoMesa) return;
         var cuenta = cuentaActual();
         if (!cuenta || !cuenta.items.length)
             return;
@@ -4467,13 +4468,15 @@ function eliminarOpinion(opinionId, url) {
             if (event.key !== "Enter") return;
             event.preventDefault();
             event.stopPropagation();
+            if (event.repeat || cancelandoMesa) return;
             var valor = String(inputCant.value || "").trim();
             if (valor === ".." || valor === "/" || valor === "//" ||
                 valor === "*" || valor === "**") {
                 inputCant.value = "1";
                 cerrarSugerencias();
                 if (valor === "..") imprimirMesa();
-                else if (valor === "/" || valor === "//") cobrarMesa();
+                else if (valor === "//") cancelarMesaActual();
+                else if (valor === "/") cobrarMesa();
                 return;
             }
             // Para cantidades válidas: Enter pasa al campo Código.
@@ -4488,6 +4491,7 @@ function eliminarOpinion(opinionId, url) {
         // Si se pegó un atajo y luego se abandona el campo, no debe convertirse
         // silenciosamente en una cantidad al agregar un producto.
         inputCant.addEventListener("blur", function () {
+            if (event.repeat || cancelandoMesa) return;
             var valor = String(inputCant.value || "").trim();
             var numero = Number(valor);
             if (!/^\d+$/.test(valor) || !Number.isSafeInteger(numero) || numero < 1) {
@@ -4630,11 +4634,42 @@ function eliminarOpinion(opinionId, url) {
         detalle.sort(function(a,b){return Number(a.mesa)-Number(b.mesa);});
         return {mesas:abiertas, importe:importe, detalle:detalle};
     }
+    async function verAnuladas(pagina) {
+        try {
+            var res = await fetch(root.getAttribute('data-anuladas-url') + '?pagina=' + pagina, {cache: 'no-store'});
+            var datos = await res.json();
+            if (!res.ok) throw new Error(datos.mensaje || 'No se pudieron consultar las cuentas anuladas.');
+            var contenido = datos.anuladas.map(function(fila) {
+                var fecha = new Date(fila.fecha).toLocaleString('es-AR');
+                var productos = fila.items.map(function(i) {
+                    return escapar(i.cantidad + ' × ' + i.nombre + ' · ' + dinero(Number(i.precio)));
+                }).join('<br>');
+                return '<details><summary>Mesa ' + escapar(fila.mesa) + ' · ' + escapar(fecha) + ' · ' +
+                    escapar(dinero(Number(fila.total))) + '</summary><p>' + productos + '</p>' +
+                    '<small>Turno ' + escapar(fila.turno) + ' · ' + escapar(fila.operador) +
+                    (fila.pedidos.length ? ' · Pedidos ' + escapar(fila.pedidos.join(', ')) : '') + '</small></details>';
+            }).join('') || '<p>No hay cuentas anuladas en este período.</p>';
+            contenido += '<div class="salon-ventas-acciones">' +
+                (pagina > 1 ? '<button type="button" id="sf-anuladas-anterior">Anterior</button>' : '') +
+                (datos.hay_mas ? '<button type="button" id="sf-anuladas-siguiente">Siguiente</button>' : '') + '</div>';
+            Swal.fire({title: 'Anuladas', html: contenido, confirmButtonText: 'Volver a ventas',
+                background:'var(--card-bg)', color:'var(--text-color)', didOpen: function() {
+                    var anterior = document.getElementById('sf-anuladas-anterior');
+                    var siguiente = document.getElementById('sf-anuladas-siguiente');
+                    if (anterior) anterior.onclick = () => verAnuladas(pagina - 1);
+                    if (siguiente) siguiente.onclick = () => verAnuladas(pagina + 1);
+                }}).then(function(resultado) { if (resultado.isConfirmed) verResumenVentas(); });
+        } catch (error) {
+            mostrarError(error);
+        }
+    }
     function verResumenVentas() {
         var local = resumenPendienteMesasLocal();
         var html = '<div class="salon-ventas-resumen">' +
             '<div class="salon-ventas-cifras">' +
-            '<div><small>Total registrado hoy · Render</small><strong id="sm-venta-total">Cargando...</strong></div>' +
+            '<div><small>Venta del día</small><strong id="sm-venta-total">Cargando...</strong><small id="sm-venta-cantidad"></small></div>' +
+            '<div><small>Efectivo</small><strong id="sm-venta-efectivo">$0</strong></div>' +
+            '<div><button type="button" class="salon-pos__atajo" id="sm-ver-anuladas">Anuladas <strong id="sm-venta-anuladas"></strong></button></div>' +
             '<div><small>Ventas de salón · hoy</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
             '<div><small>Facturado fiscal (CAE)</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
             '<div><small>Sin conciliar</small><strong id="sm-venta-sinfactura">Por venta</strong></div>' +
@@ -4661,17 +4696,24 @@ function eliminarOpinion(opinionId, url) {
                         var s=document.getElementById('sm-venta-salon');
                         var n=document.getElementById('sm-venta-sinfactura');
                         if(t)t.textContent=dinero(d.total_registrado);
+                        var cantidad = document.getElementById('sm-venta-cantidad');
+                        if (cantidad) cantidad.textContent = d.cantidad_cobradas + ' cobros';
+                        var efectivo = document.getElementById('sm-venta-efectivo');
+                        if (efectivo) efectivo.textContent = dinero(Number(d.medios_pago.efectivo || 0));
+                        var anuladas = document.getElementById('sm-venta-anuladas');
+                        if (anuladas) anuladas.textContent = d.anuladas.cantidad + ' · ' + dinero(Number(d.anuladas.importe));
                         if(s)s.textContent=dinero(d.total_salon);
                         var f=document.getElementById('sm-venta-fiscal');
                         if(f)f.textContent=dinero(d.total_facturado_fiscal || 0) + ' (' + (d.cantidad_facturas_fiscales || 0) + ')';
                         if(n)n.textContent='Pendiente de vincular';
                         var note=document.getElementById('sm-venta-nota');
-                        if(note)note.textContent='Solo pedidos finalizados hoy ('+d.fecha+'), sin tickets temporales. No equivalen necesariamente a cobros conciliados. No se almacena CAE: no es posible separar facturado/no facturado con certeza. Mesas abiertas: únicamente este navegador.';
+                        if(note)note.textContent='Jornada ' + d.fecha + ' · Ventas registradas y cuentas anuladas del período.';
                     }).catch(function(err){
                         var note=document.getElementById('sm-venta-nota');
                         if(note)note.textContent='No se pudieron leer las ventas de Render: '+err.message+' · Mesas abiertas: solo este navegador.';
                     });
                 }
+                document.getElementById('sm-ver-anuladas').addEventListener('click', () => verAnuladas(1));
                 var btn=document.getElementById('sm-refrescar-ventas');
                 if(btn)btn.addEventListener('click',cargar);
                 var limpiar=document.getElementById('sm-reiniciar-ventas');
