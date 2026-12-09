@@ -2,8 +2,14 @@
 import json
 import os
 from pathlib import Path
+from socketserver import ThreadingMixIn
 import sys
-from wsgiref.simple_server import make_server
+from wsgiref.simple_server import WSGIServer, make_server
+
+
+class ServidorEnsayo(ThreadingMixIn, WSGIServer):
+    daemon_threads = True
+    request_queue_size = 64
 
 profile = Path(sys.argv[1]).resolve()
 profile.mkdir(parents=True, exist_ok=True)
@@ -134,7 +140,7 @@ if comprimido:
     app = WhiteNoise(get_wsgi_application(), root=str(settings.STATIC_ROOT), prefix='static/')
 else:
     app = StaticFilesHandler(get_wsgi_application())
-with make_server("127.0.0.1", 0, app) as server:
+with make_server("127.0.0.1", 0, app, server_class=ServidorEnsayo) as server:
     (profile / "conexion.json").write_text(json.dumps({
         "base": f"http://127.0.0.1:{server.server_port}", "session": sesion, "routes": urls,
         "sesiones_gestion": sesiones_gestion,

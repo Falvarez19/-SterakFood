@@ -148,6 +148,53 @@ try {
     await expect(dialog.getByRole('link',{name:'Abrir WhatsApp'})).toHaveAttribute('href','https://wa.me/5491123456789');
     await c.close();
   });
+  if (modo === 'web') {
+    await caso('Más opciones en el panel móvil, por encima del buscador y con cierre por teclado', async () => {
+      const c = await contexto({ viewport: { width: 390, height: 900 } });
+      try {
+        const page = await sesion(c, 'dashboard');
+        await page.locator('#btn-tab-menu').click();
+        const buscador = page.locator('#buscador-menu-admin');
+        const disparador = page.locator('#sf-panel-nav-toggle');
+        const menu = page.locator('#sf-panel-nav-menu');
+        const opciones = menu.locator('button, a');
+        for (const width of [320, 390, 720]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(buscador).toBeVisible();
+          const antes = await buscador.boundingBox();
+          await disparador.click();
+          await expect(menu).toBeVisible();
+          await expect(opciones.first()).toHaveCSS('min-height', '44px');
+          const cuadro = await menu.boundingBox();
+          expect(cuadro.width).toBeLessThanOrEqual(208);
+          expect(cuadro.x).toBeGreaterThanOrEqual(0);
+          expect(cuadro.x + cuadro.width).toBeLessThanOrEqual(width);
+          expect((await buscador.boundingBox()).y).toBe(antes.y);
+          expect(await opciones.evaluateAll(items => items.every(item => {
+            const rect = item.getBoundingClientRect();
+            return rect.height >= 44 && item.contains(document.elementFromPoint(
+              rect.left + rect.width / 2, rect.top + rect.height / 2
+            ));
+          }))).toBe(true);
+          await page.keyboard.press('Escape');
+          await expect(menu).toBeHidden();
+          await expect(disparador, 'Escape devuelve el foco a Más opciones').toBeFocused();
+          await disparador.click();
+          await disparador.click();
+          await expect(menu).toBeHidden();
+          await disparador.click();
+          await page.getByRole('heading', { level: 1 }).click();
+          await expect(menu).toBeHidden();
+        }
+        await disparador.click();
+        await menu.getByRole('button', { name: 'Herramientas' }).press('Enter');
+        await expect(menu).toBeHidden();
+        await expect(disparador, 'La selección con teclado devuelve el foco a Más opciones').toBeFocused();
+      } finally {
+        await c.close();
+      }
+    });
+  }
   if (modo === 'web' && motor === 'chromium') {
     await caso('Historial filtra por fecha y estado fiscal sin escribir ventas', async () => {
       const c = await contexto({viewport:{width:1440,height:900}});

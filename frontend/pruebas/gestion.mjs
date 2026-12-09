@@ -62,7 +62,7 @@ try {
     await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible();
     const opciones = await page.locator('.gestion-opciones a').evaluateAll((enlaces) =>
       enlaces.map((enlace) => enlace.getBoundingClientRect().height));
-    expect(opciones).toHaveLength(6);
+    expect(opciones).toHaveLength(10);
     expect(opciones.every((alto) => alto >= 44)).toBe(true);
     const accesibilidadMas = await new AxeBuilder({ page }).analyze();
     expect(accesibilidadMas.violations.map((violacion) => violacion.id)).toEqual([]);

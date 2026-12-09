@@ -2,7 +2,7 @@
 
 ## Base y migraciones
 
-La integración parte de SterakFood R26, commit `313d643`. El código de SisteMaSM se adaptó a este destino conservando los módulos R26 de acceso, carga y bundle público. La migración de Pedidos continúa desde `0033_corte_sincronizado` hasta `0042_categoriamostrador_imagenmostrador`. Marca agrega `0012_apariencia_ui` y `0013_alter_marcanegocio_menu_diseno`. Desktop también aplica su migración `desktop6d/0004_impresion_foodtruck_web`.
+La integración parte de SterakFood R26, commit `313d643`. El código de SisteMaSM se adaptó a este destino conservando los módulos R26 de acceso, carga y bundle público. La migración de Pedidos continúa desde `0033_corte_sincronizado` hasta `0042_categoriamostrador_imagenmostrador`. Marca agrega `0012_apariencia_ui` y `0013_alter_marcanegocio_menu_diseno`. Desktop aplica este mismo recorrido sobre SQLite y reutiliza el esquema de impresión de `desktop6d` que ya trae R26.
 
 Para una copia de web en PostgreSQL, cargá el `DATABASE_URL` directo de ensayo y una clave de sesión propia. Conservá `ARCA_FISCAL_ENABLED=0` y las credenciales de medios de pago de prueba. Revisá el plan con `python manage.py migrate --plan`, ejecutá `python manage.py migrate --noinput` y repetí con `migrate --check`. Durante una actualización en una PC, el instalador conserva la ruta y el identificador del perfil para abrir su SQLite anterior.
 
