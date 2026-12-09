@@ -41,7 +41,7 @@ class PublicacionesMostradorTests(TestCase):
             self.assertContains(respuesta, 'Chocolatada')
             self.assertEqual(respuesta.context['productos'][0].pk, self.producto.pk)
         self.assertEqual(Producto.objects.count(), 1)
-        payload[f'categoria_mostrador_{self.truck.pk}'] = ''
+        payload.pop(f'categoria_mostrador_{self.truck.pk}')
         self.assertEqual(self.client.post(url, payload).status_code, 302)
         self.assertFalse(CategoriaMostrador.objects.exists())
         self.assertEqual(self.producto.puntos_venta.count(), 2)
