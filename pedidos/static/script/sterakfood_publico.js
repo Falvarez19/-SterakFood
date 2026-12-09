@@ -1509,6 +1509,7 @@ function inicializarSelectorCategoria(select) {
 
     select.dataset.categoriaPickerInicializado = '1';
     select.classList.add('categoria-select-native');
+    select.tabIndex = -1;
 
     const picker = document.createElement('div');
     picker.className = 'categoria-picker';
@@ -1516,16 +1517,23 @@ function inicializarSelectorCategoria(select) {
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'categoria-picker__trigger';
-    trigger.innerHTML = '<span>Elegí una categoría</span><b>⌄</b>';
+    trigger.innerHTML = '<span>Elegí una categoría</span><b aria-hidden="true">⌄</b>';
+    trigger.firstChild.id = select.id + '-valor';
+    const etiqueta = select.getAttribute('aria-labelledby');
+    if (etiqueta) trigger.setAttribute('aria-labelledby', etiqueta + ' ' + trigger.firstChild.id);
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', select.id + '-lista');
 
     const panel = document.createElement('div');
     panel.className = 'categoria-picker__panel';
+    panel.id = select.id + '-lista';
     panel.hidden = true;
 
     const search = document.createElement('input');
     search.type = 'search';
     search.className = 'categoria-picker__search';
     search.placeholder = 'Buscar categoría...';
+    search.setAttribute('aria-label', 'Buscar categoría');
     search.autocomplete = 'off';
 
     const list = document.createElement('div');
@@ -1546,8 +1554,8 @@ function inicializarSelectorCategoria(select) {
         item.addEventListener('click', function() {
             select.value = item.dataset.value;
             select.dispatchEvent(new Event('change', {bubbles: true}));
-            panel.hidden = true;
-            picker.classList.remove('is-open');
+            cerrarSelectoresCategoria();
+            trigger.focus();
         });
 
         items.push(item);
@@ -1567,25 +1575,33 @@ function inicializarSelectorCategoria(select) {
 
         const abrir = panel.hidden;
 
-        document.querySelectorAll('.categoria-picker.is-open').forEach(otro => {
-            if (otro !== picker) {
-                otro.classList.remove('is-open');
-                const otroPanel = otro.querySelector('.categoria-picker__panel');
-                if (otroPanel) otroPanel.hidden = true;
-            }
-        });
-
+        cerrarSelectoresCategoria();
         panel.hidden = !abrir;
         picker.classList.toggle('is-open', abrir);
+        trigger.setAttribute('aria-expanded', String(abrir));
 
         if (abrir) {
             search.value = '';
             items.forEach(item => item.hidden = false);
-            window.setTimeout(() => search.focus(), 30);
+            search.focus();
         }
     });
 
     picker.addEventListener('click', event => event.stopPropagation());
+    picker.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || panel.hidden) return;
+        event.preventDefault();
+        event.stopPropagation();
+        cerrarSelectoresCategoria();
+        trigger.focus();
+    });
+    picker.addEventListener('focusout', event => {
+        if (!picker.contains(event.relatedTarget)) cerrarSelectoresCategoria();
+    });
+    select.addEventListener('invalid', event => {
+        event.preventDefault();
+        if (panel.hidden) trigger.click();
+    });
 
     panel.appendChild(search);
     panel.appendChild(list);
@@ -1613,6 +1629,7 @@ function cerrarSelectoresCategoria() {
         picker.classList.remove('is-open');
         const panel = picker.querySelector('.categoria-picker__panel');
         if (panel) panel.hidden = true;
+        picker.querySelector('.categoria-picker__trigger')?.setAttribute('aria-expanded', 'false');
     });
 }
 
@@ -1698,6 +1715,25 @@ function actualizarPreviewEditorProducto(url) {
     preview.appendChild(imagen);
 }
 
+function actualizarTotalesCategorias(form) {
+    form.querySelectorAll('.producto-categorias-mostrador details').forEach(grupo => {
+        const total = grupo.querySelectorAll('input:checked').length;
+        grupo.querySelector('[data-categorias-total]').textContent = total ? total + ' seleccionadas' : '';
+    });
+}
+
+function cargarCategoriasMostrador(form, datos) {
+    const seleccionadas = new Set((datos || '').split(','));
+    form.querySelectorAll('.producto-categorias-mostrador details').forEach(grupo => {
+        grupo.open = false;
+        grupo.querySelectorAll('input[type="checkbox"]').forEach(input => {
+            const puesto = input.name.split('_').at(-1);
+            input.checked = seleccionadas.has(puesto + ':' + input.value);
+        });
+    });
+    actualizarTotalesCategorias(form);
+}
+
 function abrirEditorProducto(boton) {
     const modal = document.getElementById('modal-editor-producto');
     const form = document.getElementById('form-editor-producto');
@@ -1736,6 +1772,7 @@ function abrirEditorProducto(boton) {
         input.checked = puntosSeleccionados.includes(String(input.value));
     });
 
+    cargarCategoriasMostrador(form, boton.dataset.categoriasMostrador);
     const inputImagen = document.getElementById('editor-imagen');
     if (inputImagen) inputImagen.value = '';
     actualizarPreviewEditorProducto(boton.dataset.imagen || '');
@@ -1745,18 +1782,15 @@ function abrirEditorProducto(boton) {
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('menu-editor-abierto');
 
-    window.setTimeout(() => {
-        const nombre = document.getElementById('editor-nombre');
-        if (nombre) {
-            nombre.focus();
-            nombre.select();
-        }
-    }, 60);
+    const nombre = document.getElementById('editor-nombre');
+    nombre.focus();
+    nombre.select();
 }
 
 function cerrarEditorProducto() {
     const modal = document.getElementById('modal-editor-producto');
     if (!modal) return;
+    cerrarSelectoresCategoria();
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('menu-editor-abierto');
@@ -1800,6 +1834,8 @@ function abrirNuevoProducto() {
     const boton = document.querySelector('[data-url-nuevo]');
     if (!form || !modal || !boton) return;
     form.reset();
+    cargarCategoriasMostrador(form);
+    sincronizarSelectorCategoria(document.getElementById('editor-categoria'));
     form.action = boton.dataset.urlNuevo;
     form.dataset.modo = 'nuevo';
     document.getElementById('editor-producto-titulo').textContent = 'Agregar producto';
@@ -1814,7 +1850,7 @@ function abrirNuevoProducto() {
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden','false');
     document.body.classList.add('menu-editor-abierto');
-    window.setTimeout(() => document.getElementById('editor-nombre')?.focus(), 60);
+    document.getElementById('editor-nombre')?.focus();
 }
 
 function guardarEditorProducto(event) {
@@ -1868,6 +1904,8 @@ function guardarEditorProducto(event) {
         }
         if (form.dataset.modo === 'nuevo' && continuar) {
             form.reset();
+            cargarCategoriasMostrador(form);
+            sincronizarSelectorCategoria(document.getElementById('editor-categoria'));
             document.getElementById('editor-imagen').value = '';
             actualizarPreviewEditorProducto('');
             actualizarAvisoCategoriaSalon();
@@ -1921,6 +1959,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    document.querySelectorAll('.producto-categorias-mostrador').forEach(grupo => {
+        grupo.addEventListener('change', () => actualizarTotalesCategorias(grupo.closest('form')));
+    });
     const formEditor = document.getElementById('form-editor-producto');
     if (formEditor) {
         formEditor.addEventListener('submit', guardarEditorProducto);
@@ -1930,6 +1971,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (event.key === 'Escape') {
             const modal = document.getElementById('modal-editor-producto');
             if (modal && modal.classList.contains('is-open')) {
+                event.preventDefault();
                 cerrarEditorProducto();
             }
         }
@@ -6613,9 +6655,9 @@ window.addEventListener('message', function(event){
           'main:not(.sf-access-window){width:100%!important;max-width:none!important;padding:8px 12px!important;min-width:0!important;}' +
           '.sf-op,.sf-mi-negocio,.sf9-wrap{max-width:none!important;margin:0!important;}' +
           '@media(max-width:750px){main{padding:4px!important;}}';
-        if (!doc.getElementById(css.id)) doc.head.appendChild(css);
+        if (!doc.getElementById(css.id) && !doc.getElementById('sf-menu-admin-ventana')) doc.head.appendChild(css);
         iframe.contentWindow.addEventListener('keydown', function (ev) {
-          if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+          if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); close(); }
         });
       } catch (_) { /* La pantalla completa siempre está disponible como alternativa. */ }
     });

@@ -87,6 +87,7 @@ class ProductoForm(forms.ModelForm):
         ]
         widgets = {
             'puntos_venta': forms.CheckboxSelectMultiple(),
+            'categoria': forms.Select(attrs={'aria-labelledby': 'producto-categoria-label', 'data-categoria-select': ''}),
             'nombre': forms.TextInput(
                 attrs={
                     'class': 'form-control',

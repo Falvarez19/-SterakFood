@@ -843,7 +843,7 @@ def panel_menu_ventana(request):
     catalogo = request.GET.get('catalogo', 'todos')
     if catalogo not in ('todos', 'publico', 'salon'):
         catalogo = 'todos'
-    productos = Producto.objects.select_related('categoria').prefetch_related('puntos_venta')
+    productos = Producto.objects.select_related('categoria').prefetch_related('puntos_venta', 'categorias_mostrador')
     if catalogo == 'salon':
         productos = productos.filter(categoria__nombre='Salon')
     elif catalogo == 'publico':
@@ -851,7 +851,8 @@ def panel_menu_ventana(request):
     return render(request, 'pedidos/menu_admin_ventana.html', {
         'productos': productos.order_by('categoria__nombre', 'orden', 'nombre'),
         'puestos': PuntoVenta.objects.all(),
-        'categorias': Categoria.objects.all(),
+        'categorias': Categoria.objects.order_by('nombre', 'pk'),
+        'form_categorias_menu': ProductoForm(auto_id='menu-editor-%s'),
         'catalogo': catalogo,
         'opciones_catalogo': [('todos','Todos'), ('publico','Menú público'), ('salon','Solo Salón')],
         'modo_precios': request.GET.get('modo') == 'precios',
@@ -907,7 +908,7 @@ def panel_control(request):
     Categoria.objects.get_or_create(nombre='Salon')
     config = obtener_configuracion()
     productos = (
-        Producto.objects.select_related('categoria').prefetch_related('puntos_venta')
+        Producto.objects.select_related('categoria').prefetch_related('puntos_venta', 'categorias_mostrador')
         .order_by('categoria__nombre', 'orden', 'nombre')
     )
     filtro_categoria = request.GET.get('categoria')
@@ -937,7 +938,8 @@ def panel_control(request):
         **tablero,
         'cajas_mostradores': ventas_hoy['cajas'].values(),
         'productos': productos,
-        'categorias': Categoria.objects.all(),
+        'categorias': Categoria.objects.order_by('nombre', 'pk'),
+        'form_categorias_menu': ProductoForm(auto_id='menu-editor-%s'),
         'filtro_categoria': filtro_categoria,
         'filtro_puesto': filtro_puesto,
         'buffet_habilitado': config.buffet_habilitado,

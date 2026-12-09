@@ -1,0 +1,18 @@
+{% if campos %}
+<fieldset class="producto-categorias-mostrador">
+    <legend>Categorías por mostrador</legend>
+    <p>Marcá una o más categorías por mostrador. Sin casillas marcadas se usa la categoría general.</p>
+    <input type="hidden" name="editar_categorias_mostrador" value="1">
+    {% for campo in campos %}
+        <details{% if campo.errors %} open{% endif %}>
+            <summary>{{ campo.label }} <small data-categorias-total>{% if campo.value %}{{ campo.value|length }} seleccionadas{% endif %}</small></summary>
+            <div class="producto-categorias-mostrador__opciones">
+                {% for opcion in campo %}
+                    <label>{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label>
+                {% endfor %}
+            </div>
+            {{ campo.errors }}
+        </details>
+    {% endfor %}
+</fieldset>
+{% endif %}

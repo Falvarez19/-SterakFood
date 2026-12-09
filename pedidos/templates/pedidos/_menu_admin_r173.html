@@ -117,6 +117,7 @@
                                         data-disponible="{% if producto.disponible %}1{% else %}0{% endif %}"
                                         data-promo="{% if producto.en_promocion %}1{% else %}0{% endif %}"
                                         data-puestos="{% for p in producto.puntos_venta.all %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                                        data-categorias-mostrador="{% for fila in producto.categorias_mostrador.all %}{{ fila.puesto_id }}:{{ fila.categoria_id }}{% if not forloop.last %},{% endif %}{% endfor %}"
                                         data-variantes="{{ producto.variantes|default:''|escape }}"
                                         data-guarniciones="{{ producto.guarniciones|default:''|escape }}"
                                         data-coccion="{{ producto.puntos_coccion|default:''|escape }}"
@@ -186,14 +187,14 @@
                                     <span>Precio</span>
                                     <input type="number" id="editor-precio" name="precio" step="0.01" min="0" required>
                                 </label>
-                                <label class="menu-editor-campo">
-                                    <span>Categoría</span>
-                                    <select id="editor-categoria" name="categoria" data-categoria-select required>
+                                <div class="menu-editor-campo">
+                                    <span id="menu-editor-categoria-label">Categoría</span>
+                                    <select id="editor-categoria" name="categoria" aria-labelledby="menu-editor-categoria-label" data-categoria-select required>
                                         {% for categoria in categorias %}
                                             <option value="{{ categoria.id }}">{{ categoria.nombre }}</option>
                                         {% endfor %}
                                     </select>
-                                </label>
+                                </div>
                             </div>
                             <div id="editor-aviso-salon" class="menu-editor-aviso-salon" hidden>
                                 🧾 Esta categoría es interna: el producto aparece en Salón POS pero no en el menú público.
@@ -231,6 +232,7 @@
                                 {% endfor %}
                             </div>
                         </div>
+                        {% include 'pedidos/_categorias_producto.html' with campos=form_categorias_menu.categorias_mostrador only %}
                     </div>
 
                     <div class="menu-editor-columna">

@@ -66,11 +66,11 @@
                             {{ form.precio }}
                         </label>
 
-                        <label class="producto-form-campo producto-form-campo--categoria">
-                            <span>Categoría</span>
+                        <div class="producto-form-campo producto-form-campo--categoria">
+                            <span id="producto-categoria-label">Categoría</span>
                             {{ form.categoria }}
                             <small>Podés escribir para buscar. “Salon” deja el producto solo para el POS.</small>
-                        </label>
+                        </div>
                     </div>
 
                     <label class="producto-form-campo">
@@ -119,24 +119,7 @@
                         </div>
                         {{ form.puntos_venta.errors }}
                     </fieldset>
-                    {% if form.campos_mostrador %}
-                    <fieldset class="producto-form-campo producto-form-campo--puestos">
-                        <legend>Categorías por mostrador</legend>
-                        <p class="producto-form-ayuda">Marcá una o más categorías en cada mostrador. Si no marcás ninguna, se usa la categoría general.</p>
-                        <input type="hidden" name="editar_categorias_mostrador" value="1">
-                        {% for campo in form.categorias_mostrador %}
-                            <details{% if campo.errors %} open{% endif %}>
-                                <summary>{{ campo.label }}{% if campo.value %} · {{ campo.value|length }} seleccionadas{% endif %}</summary>
-                                <div class="producto-form-puestos sf-puestos-checks">
-                                    {% for opcion in campo %}
-                                        <label class="sf-puesto-check sf-categoria-check">{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label>
-                                    {% endfor %}
-                                </div>
-                                {{ campo.errors }}
-                            </details>
-                        {% endfor %}
-                    </fieldset>
-                    {% endif %}
+                    {% include 'pedidos/_categorias_producto.html' with campos=form.categorias_mostrador only %}
                 </section>
 
                 <details class="producto-form-seccion producto-form-seccion--personalizacion"{% if form.errors or producto %} open{% endif %}>
