@@ -1,0 +1,32 @@
+<dialog id="facturacion-manual" class="sf-facturacion"
+        aria-labelledby="sf-facturacion-titulo"
+        data-ruta="{% url 'pedidos:facturacion_manual' 'accion' 'clave' %}">
+  <div class="sf-facturacion__cabecera">
+    <h2 id="sf-facturacion-titulo">Facturación manual</h2>
+    <form method="dialog"><button type="submit" aria-label="Cerrar facturación">Cerrar ×</button></form>
+  </div>
+  <nav class="sf-facturacion__filtros" aria-label="Vista de facturación">
+    <button type="button" data-fiscal-vista="pendientes" aria-pressed="true">Pendientes · Débito y QR</button>
+    <button type="button" data-fiscal-vista="historial" aria-pressed="false">Historial de ventas</button>
+  </nav>
+  <p data-fiscal-estado role="status" aria-live="polite"></p>
+  <div class="sf-facturacion__lista">
+    <table aria-label="Ventas cobradas">
+      <thead><tr><th scope="col">Hora</th><th scope="col">Mesa o pedido</th><th scope="col">Pago</th><th scope="col">Importe</th></tr></thead>
+      <tbody data-fiscal-ventas></tbody>
+    </table>
+  </div>
+  <div class="sf-facturacion__paginas">
+    <button type="button" data-fiscal-anterior hidden>Anterior</button>
+    <button type="button" data-fiscal-siguiente hidden>Siguiente</button>
+  </div>
+  <section class="sf-facturacion__detalle" aria-label="Detalle de la venta" data-fiscal-detalle hidden>
+    <h3 data-fiscal-resumen></h3>
+    <ul data-fiscal-items></ul>
+    <p data-fiscal-comprobante></p>
+    <div class="sf-facturacion__acciones">
+      <button type="button" class="salon-pos__atajo" data-fiscal-emitir>Emitir factura <kbd>*</kbd></button>
+      <a class="salon-pos__atajo" data-fiscal-reimprimir hidden>Reimprimir</a>
+    </div>
+  </section>
+</dialog>

@@ -4025,13 +4025,13 @@ function eliminarOpinion(opinionId, url) {
         });
     }
 
-    function elegirMedioPago(total, titulo, modoFiscal) {
+    function elegirMedioPago(total, titulo) {
         var opciones = {
             efectivo: '\uD83D\uDCB5 Efectivo',
             mercadopago: '\uD83D\uDCF1 Mercado Pago',
             debito: '\uD83D\uDCB3 Débito'
         };
-        if (!modoFiscal && root.getAttribute('data-sf12e-desktop') !== '1') opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
+        if (root.getAttribute('data-sf12e-desktop') !== '1') opciones.cuenta_corriente = '\uD83D\uDCD2 Cuenta corriente (fiado)';
         return Swal.fire({
             title: titulo || 'Registrar cobro',
             html: '<div style="margin-bottom:10px;color:var(--texto-mutado);">Total del consumo</div>' +
@@ -4051,7 +4051,7 @@ function eliminarOpinion(opinionId, url) {
         });
     }
 
-    function registrarCobroSalon(items, tipoPago, modoFiscal, cuentaCorrienteId) {
+    function registrarCobroSalon(items, tipoPago, cuentaCorrienteId) {
         var cuenta = cuentaActual();
         if (!cuenta || !items.length) {
             return Promise.reject(new Error("No hay productos para cobrar."));
@@ -4140,7 +4140,7 @@ function eliminarOpinion(opinionId, url) {
                 tipo_pago: tipoPago,
                 cuenta_corriente_id: cuentaCorrienteId || null,
                 operacion_id: opPendiente.id,
-                modo_fiscal: Boolean(modoFiscal),
+                modo_fiscal: false,
                 items: items,
                 web_shared_version: sf12dWeb ? respaldoVersion : null
             })
@@ -4292,10 +4292,10 @@ function eliminarOpinion(opinionId, url) {
         var items = obtenerItemsTicket(cuenta, true);
         if (!items.length || resumen.cantidad <= 0)
             return;
-        elegirMedioPago(resumen.total, "Cobro parcial \u00B7 Mesa " + mesaActual, false).then(function (resultado) {
+        elegirMedioPago(resumen.total, "Cobro parcial \u00B7 Mesa " + mesaActual).then(function (resultado) {
             if (!resultado.isConfirmed)
                 return;
-            registrarCobroSalon(items, resultado.value, false, resultado.cuentaCorrienteId).then(function (datosCobro) {
+            registrarCobroSalon(items, resultado.value, resultado.cuentaCorrienteId).then(function (datosCobro) {
                 cuenta.items.forEach(function (item) {
                     if (!item.seleccionado)
                         return;
@@ -4344,10 +4344,9 @@ function eliminarOpinion(opinionId, url) {
             }).catch(mostrarError);
         });
     }
-    function cobrarMesa(modoFiscal) {
+    function cobrarMesa() {
         if (enviando) return;
         var cuenta = cuentaActual();
-        modoFiscal = Boolean(modoFiscal);
         if (!cuenta || !cuenta.items.length)
             return;
         if (root.getAttribute('data-sf12e-desktop') === '1'
@@ -4358,11 +4357,10 @@ function eliminarOpinion(opinionId, url) {
         }
         var numeroMesa = mesaActual;
         var items = obtenerItemsTicket(cuenta, false);
-        var titulo = modoFiscal ? "Cierre fiscal · Mesa " + numeroMesa : "Cobrar Mesa " + numeroMesa;
-        elegirMedioPago(cuenta.total, titulo, modoFiscal).then(function (resultado) {
+        elegirMedioPago(cuenta.total, "Cobrar Mesa " + numeroMesa).then(function (resultado) {
             if (!resultado.isConfirmed)
                 return;
-            registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId).then(function (datosCobro) {
+            registrarCobroSalon(items, resultado.value, resultado.cuentaCorrienteId).then(function (datosCobro) {
                 if (root.getAttribute('data-sf12e-desktop') === '1') {
                     Swal.fire({icon:'success',title:'Mesa cobrada en Neon',
                         text:'Venta confirmada en la caja central. No se agrega una segunda venta en SQLite.',
@@ -4378,8 +4376,8 @@ function eliminarOpinion(opinionId, url) {
                 }
                 Swal.fire({
                     icon: "success",
-                    title: modoFiscal ? "Cierre fiscal registrado" : (resultado.value === 'cuenta_corriente' ? 'Mesa enviada a cuenta corriente' : 'Mesa cobrada'),
-                    text: modoFiscal ? "La venta quedó marcada para facturación fiscal." : (resultado.value === 'cuenta_corriente' ? 'El importe pasó a la cuenta del cliente; no ingresó dinero a caja.' : 'La venta quedó registrada en el cierre de caja.'),
+                    title: "Mesa cobrada",
+                    text: "La venta quedó registrada en el cierre de caja.",
                     timer: 1400,
                     showConfirmButton: false,
                     background: "var(--card-bg)",
@@ -4390,85 +4388,6 @@ function eliminarOpinion(opinionId, url) {
         });
     }
 
-    // Emisión MANUAL por *, independiente del medio de cobro.
-    // Con ARCA deshabilitado conserva el borrador de diagnóstico.
-    function cobrarMesaFiscal() {
-        var cuenta = cuentaActual();
-        if (!cuenta || !cuenta.items.length || enviando) return;
-        var items = obtenerItemsTicket(cuenta, false);
-        var firma = JSON.stringify({mesa: mesaActual, items: items});
-        var habilitado = root.getAttribute('data-fiscal-emission-enabled') === '1';
-        Swal.fire({
-            icon: habilitado ? 'warning' : 'info',
-            title: habilitado ? 'Facturación manual A/B/C · Homologación' : 'Preparación fiscal · Sin CAE',
-            html: habilitado
-                ? '<p><b>Solo se permiten CAE de HOMOLOGACIÓN; no son facturas válidas.</b></p>' +
-                  '<p>Confirmá la mesa. Si el emisor es RI, solo se admiten productos íntegramente gravados al 21%.</p>' +
-                  '<p>La mesa NO se cobrará ni cerrará automáticamente. Se enviará a imprimir solo si ARCA autoriza.</p>'
-                : '<p>Se guardará un borrador de la mesa. No se factura ni se imprime.</p>',
-            showCancelButton: true,
-            confirmButtonText: habilitado ? 'Sí, facturar con *' : 'Guardar borrador',
-            cancelButtonText: 'Cancelar',
-            background: 'var(--card-bg)', color: 'var(--text-color)'
-        }).then(function (resultado) {
-            if (!resultado.isConfirmed) return;
-            var clave = 'sanmartin_borrador_fiscal_mesa_' + mesaActual;
-            var op = null;
-            try {
-                var previo = JSON.parse(localStorage.getItem(clave) || 'null');
-                if (previo && previo.firma === firma) op = previo.id;
-            } catch (e) { /* almacenamiento deshabilitado */ }
-            if (!op) {
-                if (window.crypto && window.crypto.randomUUID) op = window.crypto.randomUUID();
-                else op = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-                    var n = Math.floor(Math.random() * 16);
-                    return (c === 'x' ? n : (n & 3 | 8)).toString(16);
-                });
-                try { localStorage.setItem(clave, JSON.stringify({firma: firma, id: op})); }
-                catch (e) { /* almacenamiento deshabilitado */ }
-            }
-            var url = root.getAttribute('data-fiscal-draft-url');
-            if (!url) { mostrarError(new Error('Falta la URL de borradores fiscales.')); return; }
-            enviando = true;
-            render();
-            fetch(url, {
-                method: 'POST',
-                headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
-                body: JSON.stringify({operacion_id:op, mesa:mesaActual,
-                    mozo:cuenta.mozo_nombre || '', items:items})
-            }).then(function(resp) {
-                return resp.json().then(function(data) {
-                    if (!resp.ok || data.status !== 'ok') throw new Error(data.mensaje || 'No se guardó el borrador.');
-                    return data;
-                });
-            }).then(function(data) {
-                if (!habilitado) return Swal.fire({icon:'info',title:'Borrador #' + data.borrador_id,
-                    text:'NO es factura: no tiene CAE. La mesa permanece abierta.',
-                    confirmButtonText:'Entendido', background:'var(--card-bg)',color:'var(--text-color)'});
-                var emitirUrl = root.getAttribute('data-fiscal-emit-url');
-                if (!emitirUrl) throw new Error('Falta la URL de emisión fiscal.');
-                if (!window.SterakFiscal5J) throw new Error('Falta el selector de receptor fiscal.');
-                return window.SterakFiscal5J.pedirReceptor().then(function(receptor) {
-                    if (!receptor) return;
-                    return fetch(emitirUrl, {method:'POST',
-                        headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
-                        body:JSON.stringify(Object.assign({borrador_id:data.borrador_id,
-                            confirmacion:'FACTURAR_CON_ASTERISCO'}, receptor))
-                    });
-                }).then(function(r){
-                    if (!r) return {status:'cancelado'};
-                    return r.json().then(function(d){
-                    if(!r.ok || d.status!=='ok') throw new Error(d.mensaje || 'ARCA no autorizó la factura. Consultá historial fiscal.');
-                    return d;
-                });}).then(function(d){
-                    if (d.status==='cancelado') return;
-                    return Swal.fire({icon:'success', title:'Factura '+d.tipo+' · '+d.numero,
-                        text:'CAE de HOMOLOGACIÓN: '+d.cae+' · No tiene valor fiscal. La ticketera la imprimirá si está conectada. La mesa sigue abierta.',
-                        confirmButtonText:'Entendido',background:'var(--card-bg)',color:'var(--text-color)'});
-                });
-            }).catch(mostrarError).finally(function() {enviando = false; render();});
-        });
-    }
     botonesMesa.forEach(function (boton) {
         boton.addEventListener("click", function () {
             seleccionarMesa(boton.getAttribute("data-mesa"));
@@ -4554,8 +4473,7 @@ function eliminarOpinion(opinionId, url) {
                 inputCant.value = "1";
                 cerrarSugerencias();
                 if (valor === "..") imprimirMesa();
-                else if (valor === "/" || valor === "//") cobrarMesa(false);
-                else cobrarMesaFiscal(); // Solo borrador fiscal, sin CAE.
+                else if (valor === "/" || valor === "//") cobrarMesa();
                 return;
             }
             // Para cantidades válidas: Enter pasa al campo Código.
@@ -4850,6 +4768,17 @@ function eliminarOpinion(opinionId, url) {
                         '<p class="sf12f-r42-noitems">Detalle de productos no disponible para esta operación.</p>') +
                     '<div class="sf12f-r42-total"><span>TOTAL DEL TICKET</span><strong>' + dinero(ticket.total) + '</strong></div>' +
                     (ticket.nota_nombre ? '<p class="sf12f-r42-note">' + escapar(ticket.nota_nombre) + '</p>' : '');
+                if (['efectivo', 'debito', 'mercadopago'].includes(ticket.medio)) {
+                    var fiscalBtn = document.createElement('button');
+                    fiscalBtn.type = 'button';
+                    fiscalBtn.className = 'salon-pos__atajo';
+                    fiscalBtn.textContent = 'Facturación manual';
+                    fiscalBtn.addEventListener('click', function () {
+                        Swal.close();
+                        window.SterakFacturacionManual.abrir('historial', 'p-' + idNumero);
+                    });
+                    panel.querySelector('.sf12f-r42-footer').append(fiscalBtn);
+                }
             }).catch(function(err) {
                 if (actual !== ticketSolicitud || ticketPanel !== panel) return;
                 panel.querySelector('.sf12f-r42-ticketbody').textContent = 'No se pudo obtener el ticket: ' + err.message;
@@ -4995,7 +4924,7 @@ function eliminarOpinion(opinionId, url) {
                 cobrarParcial();
             }
             else {
-                cobrarMesa(false);
+                cobrarMesa();
             }
         });
     }
@@ -5031,7 +4960,7 @@ function eliminarOpinion(opinionId, url) {
                 cobrarParcial();
             }
             else {
-                cobrarMesa(false);
+                cobrarMesa();
             }
             return;
         }
@@ -5260,6 +5189,221 @@ function eliminarOpinion(opinionId, url) {
 })();
 
 // ==========================================================================
+/* Facturación manual de ventas cobradas en Salón y Para llevar. */
+(() => {
+    const modal = document.getElementById('facturacion-manual');
+    if (!modal) return;
+
+    const buscar = (selector) => modal.querySelector(selector);
+    const lista = buscar('[data-fiscal-ventas]');
+    const estado = buscar('[data-fiscal-estado]');
+    const detalle = buscar('[data-fiscal-detalle]');
+    const emitir = buscar('[data-fiscal-emitir]');
+    const reimprimir = buscar('[data-fiscal-reimprimir]');
+    const anterior = buscar('[data-fiscal-anterior]');
+    const siguiente = buscar('[data-fiscal-siguiente]');
+    const dinero = new Intl.NumberFormat('es-AR', {style: 'currency', currency: 'ARS'});
+    let vista = 'pendientes';
+    let pagina = 1;
+    let venta = null;
+    let ocupado = false;
+    let consultaLista = 0;
+    let consultaDetalle = 0;
+
+    function ruta(accion, clave = 'pos') {
+        return modal.dataset.ruta.replace('/accion/clave/', '/' + accion + '/' + encodeURIComponent(clave) + '/');
+    }
+
+    async function api(url, datos) {
+        const csrf = document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]');
+        const opciones = datos === undefined ? {cache: 'no-store'} : {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf.value},
+            body: JSON.stringify(datos),
+        };
+        const respuesta = await fetch(url, opciones);
+        const resultado = await respuesta.json();
+        if (!respuesta.ok || resultado.status !== 'ok') {
+            throw new Error(resultado.mensaje || 'No se pudo completar la operación fiscal.');
+        }
+        return resultado;
+    }
+
+    function mostrarVenta(fila) {
+        venta = fila;
+        detalle.hidden = !fila;
+        for (const boton of lista.querySelectorAll('button')) {
+            boton.setAttribute('aria-pressed', String(boton.dataset.venta === fila?.clave));
+        }
+        if (!fila) return;
+
+        buscar('[data-fiscal-resumen]').textContent = [fila.etiqueta, fila.medio, dinero.format(fila.total)].join(' · ');
+        buscar('[data-fiscal-items]').replaceChildren(...fila.items.map((item) => {
+            const linea = document.createElement('li');
+            linea.textContent = item.cantidad + ' × ' + item.nombre + ' · ' + dinero.format(item.subtotal);
+            return linea;
+        }));
+        const factura = fila.factura;
+        const autorizada = factura?.estado === 'autorizada';
+        buscar('[data-fiscal-comprobante]').textContent = autorizada
+            ? 'Factura ' + factura.tipo + ' ' + factura.numero + ' · CAE ' + factura.cae
+                + (factura.entorno === 'homologacion' ? ' · Homologación' : '')
+            : factura?.mensaje || '';
+        reimprimir.hidden = !autorizada;
+        if (autorizada) reimprimir.href = ruta('comprobante', factura.id);
+        else reimprimir.removeAttribute('href');
+        emitir.hidden = autorizada;
+        emitir.disabled = ocupado;
+        if (factura?.estado === 'pendiente') emitir.textContent = 'Reintentar solicitud';
+        else if (factura && !autorizada) emitir.textContent = 'Consultar ARCA';
+        else {
+            const tecla = document.createElement('kbd');
+            tecla.textContent = '*';
+            emitir.replaceChildren('Emitir factura ', tecla);
+        }
+    }
+
+    async function seleccionar(clave, conservarAviso = false) {
+        const turno = ++consultaDetalle;
+        mostrarVenta(null);
+        if (!conservarAviso) estado.textContent = 'Cargando el detalle…';
+        try {
+            const datos = await api(ruta('detalle', clave));
+            if (!modal.open || turno !== consultaDetalle) return;
+            mostrarVenta(datos.venta);
+            if (!conservarAviso) estado.textContent = '';
+        } catch (e) {
+            if (turno === consultaDetalle) estado.textContent = e.message;
+        }
+    }
+
+    async function cargarLista(conservarAviso = false) {
+        const turno = ++consultaLista;
+        if (!conservarAviso) estado.textContent = 'Cargando ventas…';
+        try {
+            const params = new URLSearchParams({vista, pagina: String(pagina)});
+            const datos = await api(ruta('listar') + '?' + params);
+            if (!modal.open || turno !== consultaLista) return;
+            lista.replaceChildren(...datos.ventas.map((fila) => {
+                const row = document.createElement('tr');
+                const hora = row.insertCell();
+                hora.textContent = fila.fecha;
+                const boton = document.createElement('button');
+                boton.type = 'button';
+                boton.dataset.venta = fila.clave;
+                boton.textContent = fila.etiqueta;
+                boton.setAttribute('aria-label', [fila.etiqueta, fila.fecha, fila.medio, dinero.format(fila.total)].join(' · '));
+                boton.setAttribute('aria-pressed', String(venta?.clave === fila.clave));
+                boton.addEventListener('click', () => seleccionar(fila.clave));
+                row.insertCell().append(boton);
+                row.insertCell().textContent = fila.medio;
+                row.insertCell().textContent = dinero.format(fila.total);
+                return row;
+            }));
+            anterior.hidden = pagina === 1;
+            siguiente.hidden = !datos.hay_mas;
+            if (!conservarAviso) estado.textContent = datos.ventas.length ? '' : (
+                vista === 'pendientes' ? 'No hay ventas de débito o QR pendientes de facturar.' : 'No hay ventas para mostrar.'
+            );
+        } catch (e) {
+            if (turno === consultaLista) {
+                lista.replaceChildren();
+                estado.textContent = e.message;
+            }
+        }
+    }
+
+    async function confirmar() {
+        if (ocupado || !venta || venta.factura?.estado === 'autorizada') return;
+        ocupado = true;
+        const seleccionada = venta;
+        mostrarVenta(seleccionada);
+        let solicito = false;
+        try {
+            let resultado;
+            const factura = seleccionada.factura;
+            if (factura && factura.estado !== 'pendiente') {
+                solicito = true;
+                estado.textContent = 'Consultando la solicitud original…';
+                resultado = await api(ruta('recuperar', factura.id), {});
+            } else {
+                const receptor = factura ? {} : await window.SterakFiscal5J.pedirReceptor(modal);
+                if (!receptor) return;
+                solicito = true;
+                estado.textContent = 'Solicitando el comprobante…';
+                resultado = await api(ruta('emitir', seleccionada.clave), {
+                    ...receptor, confirmacion: 'FACTURAR_CON_ASTERISCO', reintento: Boolean(factura)
+                });
+            }
+            estado.textContent = resultado.estado === 'autorizada' ? 'Comprobante autorizado.' : resultado.mensaje;
+        } catch (e) {
+            estado.textContent = e.message;
+        } finally {
+            if (solicito && modal.open) {
+                await seleccionar(seleccionada.clave, true);
+                await cargarLista(true);
+            }
+            ocupado = false;
+            if (venta) mostrarVenta(venta);
+        }
+    }
+
+    function cambiarVista(nueva, nuevaPagina = 1) {
+        if (ocupado) return;
+        vista = nueva;
+        pagina = nuevaPagina;
+        ++consultaDetalle;
+        mostrarVenta(null);
+        lista.replaceChildren();
+        anterior.hidden = siguiente.hidden = true;
+        for (const boton of modal.querySelectorAll('[data-fiscal-vista]')) {
+            boton.setAttribute('aria-pressed', String(boton.dataset.fiscalVista === vista));
+        }
+        return cargarLista();
+    }
+
+    async function abrir(nueva = 'pendientes', clave = '') {
+        if (modal.open) return;
+        modal.showModal();
+        await cambiarVista(nueva);
+        if (modal.open && clave) await seleccionar(clave);
+    }
+
+    document.querySelectorAll('[data-abrir-facturacion]').forEach((boton) => {
+        boton.addEventListener('click', (evento) => {
+            evento.preventDefault();
+            abrir(boton.dataset.fiscalVistaInicial);
+        });
+    });
+    modal.querySelectorAll('[data-fiscal-vista]').forEach((boton) => {
+        boton.addEventListener('click', () => cambiarVista(boton.dataset.fiscalVista));
+    });
+    anterior.addEventListener('click', () => cambiarVista(vista, pagina - 1));
+    siguiente.addEventListener('click', () => cambiarVista(vista, pagina + 1));
+    emitir.addEventListener('click', confirmar);
+    modal.addEventListener('keydown', (evento) => {
+        if (evento.key !== '*' || evento.repeat || evento.isComposing || evento.ctrlKey || evento.metaKey || evento.altKey) return;
+        if (evento.target.closest?.('input, textarea, select, [contenteditable]')) return;
+        evento.preventDefault();
+        evento.stopPropagation();
+        confirmar();
+    });
+    modal.addEventListener('submit', (evento) => {
+        if (ocupado) evento.preventDefault();
+    });
+    modal.addEventListener('cancel', (evento) => {
+        if (ocupado) evento.preventDefault();
+    });
+    modal.addEventListener('close', () => {
+        ++consultaLista;
+        ++consultaDetalle;
+        mostrarVenta(null);
+        estado.textContent = '';
+        lista.replaceChildren();
+    });
+    window.SterakFacturacionManual = {abrir};
+})();
+
 // # MODAL DE BIENVENIDA DEL MENÚ PÚBLICO
 // ==========================================================================
 
@@ -7043,7 +7187,7 @@ window.addEventListener('message', function(event){
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (function(){'use strict';
-  async function pedirReceptor(){
+  async function pedirReceptor(destino){
     if(!window.Swal){alert('Falta el componente de confirmación fiscal.');return null;}
     const html='<div class="sf5j-form" style="text-align:left;display:grid;gap:10px">'
       +'<label>Receptor<select id="sf5j-cond" class="swal2-input" style="margin:4px 0;width:100%"><option value="consumidor_final">Consumidor Final</option><option value="responsable_inscripto">Responsable inscripto</option><option value="monotributo">Monotributista</option></select></label>'
@@ -7051,7 +7195,7 @@ window.addEventListener('message', function(event){
       +'<label>Nombre / razón social<input id="sf5j-nombre" class="swal2-input" style="margin:4px 0;width:100%" autocomplete="off" maxlength="150"></label>'
       +'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="sf5j-iva"> Confirmo que todos los ítems gravados llevan IVA 21 % (si emisor RI)</label>'
       +'</div>';
-    const result=await Swal.fire({title:'Datos del comprobante',html,showCancelButton:true,
+    const result=await Swal.fire({target: destino || document.body,title:'Datos del comprobante',html,showCancelButton:true,
       confirmButtonText:'Continuar con ARCA',cancelButtonText:'Cancelar',
       background:'var(--card-bg)',color:'var(--text-color)',
       preConfirm:()=>({condicion_receptor:document.getElementById('sf5j-cond').value,
@@ -7331,21 +7475,12 @@ window.addEventListener('message', function(event){
           btn.onclick=async()=>{btn.disabled=true;try{await api(panel.dataset.statusTemplate.replace('999999',p.id),{estado:'listo'});await loadHistory();}catch(e){notify(e.message,true);btn.disabled=false;}};
           actions.append(btn);
         }
-        if (p.cobrado && p.estado !== 'cancelado' && panel.dataset.fiscalTemplate) {
-          const fiscalBtn=el('button','Facturar * (ARCA)');fiscalBtn.type='button';
-          fiscalBtn.onclick=async()=>{
-            if (!window.SterakFiscal5J) return notify('Falta el módulo fiscal 5J.',true);
-            const receptor=await window.SterakFiscal5J.pedirReceptor();
-            if(!receptor) return;
-            if(!confirm(`¿Confirmás solicitar un CAE de HOMOLOGACIÓN para el pedido #${p.id}?`)) return;
-            fiscalBtn.disabled=true;
-            try {
-              const respuesta=await api(panel.dataset.fiscalTemplate.replace('999999',p.id),
-                {...receptor,confirmacion:'FACTURAR_CON_ASTERISCO'});
-              notify(`Factura ${respuesta.tipo} de HOMOLOGACIÓN autorizada. CAE ${respuesta.cae}.`);
-              await loadHistory();
-            }catch(e){notify(e.message+' Revisá el historial fiscal antes de reintentar.',true);fiscalBtn.disabled=false;}
-          };
+        if (p.cobrado && p.estado !== 'cancelado' && window.SterakFacturacionManual) {
+          const fiscalBtn = el('button', 'Facturación manual');
+          fiscalBtn.type = 'button';
+          fiscalBtn.onclick = () => window.SterakFacturacionManual.abrir(
+            'historial', p.solicitud_id ? 'r-' + p.solicitud_id : ''
+          );
           actions.append(fiscalBtn);
         }
         if(p.estado==='listo'&&p.cobrado&&p.impreso){

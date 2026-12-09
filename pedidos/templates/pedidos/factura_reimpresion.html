@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Factura {{ factura.numero }}</title>
+  <style>
+    body { color: #181818; background: #fff; max-width: 76mm; margin: 1rem auto; padding: 0 2mm; font: 13px/1.4 system-ui,sans-serif; }
+    h1 { font-size: 1.3em; } p { margin: .35em 0; }
+    table { width: 100%; border-collapse: collapse; margin-block: .5em; }
+    td, th { padding: .2em; text-align: left; border-bottom: 1px solid #ccc; }
+    td:last-child, th:last-child { text-align: right; }
+    .ensayo { font-weight: bold; }
+    .qr { width: 36mm; height: auto; }
+    @media print { @page { margin: 4mm; } body { margin: 0; } .pantalla { display: none; } }
+  </style>
+</head>
+<body>
+  <h1>Factura {% if factura.tipo_comprobante == 1 %}A{% elif factura.tipo_comprobante == 6 %}B{% else %}C{% endif %} · {{ factura.numero }}</h1>
+  {% if factura.entorno == 'homologacion' %}<p class="ensayo">HOMOLOGACIÓN · Comprobante de prueba</p>{% endif %}
+  <p>{{ factura.razon_social }} · CUIT {{ factura.cuit }}</p>
+  <p>{{ factura.domicilio }} · {{ factura.condicion_iva_emisor }}</p>
+  <p>Fecha {{ factura.fecha }} · {{ factura.mesa }}</p>
+  {% if factura.nombre_receptor or factura.doc_receptor != '0' %}
+    <p>Receptor {{ factura.nombre_receptor }} · {{ factura.doc_receptor }}</p>
+  {% endif %}
+  <table>
+    <thead><tr><th>Producto</th><th>Unid.</th><th>Importe</th></tr></thead>
+    <tbody>{% for item in factura.items %}
+      <tr><td>{{ item.nombre }}</td><td>{{ item.cantidad }}</td><td>$ {{ item.subtotal }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% if factura.tipo_comprobante == 1 %}<p>Neto $ {{ factura.neto_21 }} · IVA $ {{ factura.iva_21 }}</p>{% endif %}
+  <p><strong>Total $ {{ factura.total }}</strong></p>
+  <p>CAE {{ factura.cae }} · Vence {{ factura.vencimiento_cae }}</p>
+  {% if factura.url_qr %}<p><a href="{{ factura.url_qr }}"><img class="qr" src="data:image/png;base64,{{ qr }}" alt="QR del comprobante autorizado"></a></p>{% endif %}
+  <button class="pantalla" type="button" onclick="window.print()">Imprimir</button>
+  <a class="pantalla" href="{% url 'pedidos:salon' %}">Volver al Salón</a>
+</body>
+</html>

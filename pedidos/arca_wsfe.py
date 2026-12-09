@@ -199,7 +199,7 @@ def ultimo_autorizado(pv, tipo=6):
     return int(n)
 
 
-def consultar(pv,tipo,numero):
+def consultar(pv,tipo,numero, *, exigir_respuesta=False):
     env = _environment()
     _, url = URLS[env]
     token, sign, cuit = _get_token(env)
@@ -211,9 +211,17 @@ def consultar(pv,tipo,numero):
     root = _soap_post(url,WSFE_NS+'FECompConsultar',op)
     result = _first(root,'ResultGet')
     if result is None:
+        if exigir_respuesta:
+            errores = _first(root, 'Errors')
+            codigos = {_value(e, 'Code') for e in errores} if errores is not None else set()
+            if codigos != {'602'}:
+                raise ArcaIncierto('ARCA no confirmó si el comprobante existe. Consultá de nuevo.')
         return None
     cae = _value(result,'CodAutorizacion')
-    if not cae: return None
+    if not cae:
+        if exigir_respuesta:
+            raise ArcaIncierto('ARCA devolvió un comprobante sin código de autorización.')
+        return None
     return {'cae':cae,'vencimiento':_value(result,'FchVto'),'total':_value(result,'ImpTotal'),
             'fecha':_value(result,'CbteFch'),'numero':int(numero),
             'doc_tipo':_value(result,'DocTipo'),'doc_nro':_value(result,'DocNro')}

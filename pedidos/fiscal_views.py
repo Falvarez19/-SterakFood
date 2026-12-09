@@ -192,8 +192,11 @@ def _authorized_printer(request):
 def tickets_fiscales_pendientes(request):
     if not _authorized_printer(request): return JsonResponse({'status':'error'},status=403)
     qs=FacturaFiscal.objects.select_related('borrador').filter(estado='autorizada',impresion_confirmada=False).order_by('creado')[:30]
-    return JsonResponse({'status':'ok','tickets':[
-        {'id':f.id,'entorno':f.entorno,'cuit':f.cuit_emisor,
+    return JsonResponse({'status': 'ok', 'tickets': [datos_ticket_fiscal(f) for f in qs]})
+
+
+def datos_ticket_fiscal(f):
+    return {'id':f.id,'entorno':f.entorno,'cuit':f.cuit_emisor,
          'razon_social':_dato_ticket_5a('razon_social', os.environ.get('ARCA_RAZON_SOCIAL', settings.RESTAURANT_NAME)),
          'domicilio':_dato_ticket_5a('domicilio', os.environ.get('ARCA_DOMICILIO','')),
          'condicion_iva_emisor':_dato_ticket_5a('condicion_iva_emisor', os.environ.get('ARCA_CONDICION_IVA','')),
@@ -207,7 +210,6 @@ def tickets_fiscales_pendientes(request):
          'numero':f'{f.punto_venta:05d}-{f.numero:08d}',
          'fecha':f.fecha_comprobante,'cae':f.cae,
          'vencimiento_cae':f.vencimiento_cae,'url_qr':f.url_qr}
-        for f in qs]})
 
 
 @csrf_exempt

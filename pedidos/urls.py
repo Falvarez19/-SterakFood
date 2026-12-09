@@ -3,6 +3,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import TemplateView
 from django.urls import path
 from . import views, impresoras_views, fiscal_views, para_llevar, configuracion_operativa, fiscal_integral_5j, salon_layout
+from . import facturacion_manual
 app_name = 'pedidos'
 from .fotos_r174 import foto_optimizada
 
@@ -12,6 +13,8 @@ urlpatterns = [
     path('salon/fiscal/para-llevar/<int:pedido_id>/facturar-5j/', fiscal_integral_5j.facturar_para_llevar_5j, name='fiscal_facturar_para_llevar_5j'),
     path('salon/fiscal/emitir-manual/', fiscal_integral_5j.emitir_manual_5j, name='fiscal_emitir_manual'),
     path('salon/fiscal/consultar/<int:factura_id>/', fiscal_integral_5j.recuperar_5j, name='fiscal_consultar_incierta'),
+    path('salon/facturacion-manual/<slug:accion>/<slug:clave>/', facturacion_manual.pos, name='facturacion_manual'),
+    path('desktop/api/v1/facturacion-manual/<slug:accion>/<slug:clave>/', facturacion_manual.central, name='facturacion_manual_central'),
     path('api/tickets-fiscales-pendientes/', fiscal_views.tickets_fiscales_pendientes, name='tickets_fiscales_pendientes'),
     path('api/tickets-fiscales-confirmar/<int:factura_id>/', fiscal_views.confirmar_impresion, name='tickets_fiscales_confirmar'),
     # Panel de impresoras: guarda destinos, no imprime desde Render.

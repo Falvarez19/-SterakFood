@@ -9,22 +9,21 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import re
 import uuid
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
-from datetime import datetime
 from xml.etree import ElementTree as ET
 
+from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import BorradorFiscal, ConfiguracionFiscal, FacturaFiscal, Pedido, DetallePedido
+from .models import BorradorFiscal, ConfiguracionFiscal, FacturaFiscal
+from .ventas_facturables import buscar
 from .arca_wsfe import (ArcaError, ArcaIncierto, WSFE_NS, URLS,
                         _soap_post, _first, _value, _add, _get_token, ultimo_autorizado,
                         consultar)
@@ -129,7 +128,7 @@ def interpretar(root,numero):
     estado=_value(detalle,'Resultado')
     cae=_value(detalle,'CAE'); vence=_value(detalle,'CAEFchVto')
     if estado=='R': raise ArcaError('ARCA rechazó el comprobante. Verificar observaciones y numeración.')
-    if (estado!='A' or not re.fullmatch(r'\d{10,20}',cae)
+    if (estado!='A' or not re.fullmatch(r'[0-9]{14}',cae)
         or not re.fullmatch(r'\d{8}',vence)):
         raise ArcaIncierto('ARCA no confirmó un CAE válido. Revisar antes de reintentar.')
     for field in ('CbteDesde','CbteHasta'):
@@ -174,41 +173,15 @@ def _runtime_validado():
     return runtime,fiscal
 
 
-def _validar_borrador(b):
-    if b.mesa.startswith('PL'):
-        pedido_id=int(b.mesa[2:])
-        pedido=(Pedido.objects.filter(pk=pedido_id,tipo_entrega='para_llevar')
-                .exclude(tipo_pago='pendiente_para_llevar').exclude(estado='cancelado').first())
-        if pedido is None: raise ArcaError('El pedido Para llevar no está cobrado o fue cancelado.')
-        lineas=list(DetallePedido.objects.filter(pedido=pedido))
-        monto=sum((x.precio_unitario*x.cantidad for x in lineas),Decimal('0.00'))
-        if monto!=b.total_estimado or monto!=pedido.total:
-            raise ArcaError('El total del pedido cambió. Necesita revisión.')
-        return monto
-    from .fiscal_views import _validar_borrador
-    return _validar_borrador(b)
-
-
-def _nuevo_borrador_para_llevar(pedido_id):
-    with transaction.atomic():
-        p=(Pedido.objects.select_for_update().filter(pk=pedido_id,tipo_entrega='para_llevar',
-                          para_llevar__isnull=False).first())
-        if p is None or p.estado=='cancelado' or p.tipo_pago not in ('efectivo','debito','mercadopago'):
-            raise ArcaError('Solo se puede facturar un pedido Para llevar cobrado y válido.')
-        lineas=list(DetallePedido.objects.filter(pedido=p).select_related('producto'))
-        if not lineas: raise ArcaError('El pedido está vacío.')
-        total=sum((i.precio_unitario*i.cantidad for i in lineas),Decimal('0.00'))
-        if total!=p.total: raise ArcaError('El pedido cambió de importe; revisalo antes de facturar.')
-        items=[{'producto_id':str(i.producto_id or ''),'nombre':i.producto.nombre if i.producto else 'Producto',
-                'precio':str(i.precio_unitario),'cantidad':i.cantidad,'subtotal':str(i.precio_unitario*i.cantidad),
-                'detalle_id':str(i.id),'pedido_id':str(p.pk)} for i in lineas]
-        opid=uuid.uuid5(uuid.NAMESPACE_URL,f'sterakfood-fiscal:para-llevar:{p.pk}')
-        b, created=BorradorFiscal.objects.get_or_create(operacion_id=opid,
-            defaults={'mesa':'PL'+str(p.pk),'mozo':'Para llevar',
-                      'items':items,'total_estimado':total})
-        if b.total_estimado!=total or b.items!=items:
-            raise ArcaError('Ya existe un borrador diferente para este pedido. Revisar manualmente.')
-        return b
+def _borrador_de_venta(venta, items):
+    clave = uuid.uuid5(uuid.NAMESPACE_URL, 'sterakfood-fiscal:venta:' + venta.identidad)
+    b, _ = BorradorFiscal.objects.get_or_create(operacion_id=clave, defaults={
+        'mesa': venta.etiqueta.removeprefix('Mesa ')[:10],
+        'mozo': venta.pedido.mozo if venta.pedido else '', 'items': items, 'total_estimado': venta.total,
+    })
+    if b.total_estimado != venta.total or b.items != items:
+        raise ArcaError('Los renglones del cobro cambiaron. Revisá la venta antes de emitir.')
+    return b
 
 
 def _respuesta(f):
@@ -223,88 +196,91 @@ def _respuesta(f):
 @require_POST
 def emitir_manual_5j(request):
     if not _autorizado(request): return JsonResponse({'status':'error','mensaje':'Sesión POS requerida.'},status=403)
-    try:
-        if len(request.body)>40_000: raise ArcaError('Solicitud demasiado grande.')
-        data=json.loads(request.body.decode('utf-8'))
-        if not isinstance(data,dict) or data.get('confirmacion')!='FACTURAR_CON_ASTERISCO':
-            raise ArcaError('Se requiere confirmación manual del operador.')
-        bid=_entero(data.get('borrador_id'))
-        if bid<=0: raise ArcaError('Elegí un borrador fiscal.')
-        return _procesar(bid,data)
-    except (ValueError,TypeError,UnicodeError,json.JSONDecodeError,ArcaError,ConfiguracionSeguraError) as e:
-        return JsonResponse({'status':'error','mensaje':str(e)[:300]},status=409)
+    return JsonResponse({'status': 'error', 'mensaje': 'Elegí la venta cobrada desde Facturación manual.'}, status=409)
 
 
 @never_cache
 @require_POST
 def facturar_para_llevar_5j(request,pedido_id):
     if not _autorizado(request): return JsonResponse({'status':'error','mensaje':'Sesión POS requerida.'},status=403)
-    try:
-        if len(request.body)>40_000: raise ArcaError('Solicitud demasiado grande.')
-        data=json.loads(request.body.decode('utf-8'))
-        if not isinstance(data,dict) or data.get('confirmacion')!='FACTURAR_CON_ASTERISCO':
-            raise ArcaError('La Factura C/A/B requiere confirmación manual.')
-        b=_nuevo_borrador_para_llevar(pedido_id)
-        return _procesar(b.pk,data)
-    except (ValueError,TypeError,UnicodeError,json.JSONDecodeError,ArcaError,ConfiguracionSeguraError) as e:
-        return JsonResponse({'status':'error','mensaje':str(e)[:300]},status=409)
+    return JsonResponse({'status': 'error', 'mensaje': 'Elegí el pedido cobrado desde Facturación manual.'}, status=409)
 
 
-def _procesar(bid,data):
+def emitir_venta(clave, data):
+    if not isinstance(data, dict) or data.get('confirmacion') != 'FACTURAR_CON_ASTERISCO':
+        raise ArcaError('Se requiere confirmación manual del operador.')
     runtime,fiscal=_runtime_validado()
     with transaction.atomic():
         # SERIALIZACIÓN en PostgreSQL: controla números incluso entre cajas.
         ConfiguracionFiscal.objects.select_for_update().get(pk=fiscal.pk)
-        b=BorradorFiscal.objects.select_for_update().get(pk=bid)
-        anterior=FacturaFiscal.objects.filter(borrador=b).first()
+        venta = buscar(clave)
+        anterior = venta.factura()
         if anterior:
             if anterior.cuit_emisor!=runtime.cuit or anterior.entorno!=runtime.entorno:
                 raise ArcaError('Este borrador pertenece a otro emisor. Revisión manual.')
-            if anterior.estado=='autorizada': return JsonResponse(_respuesta(anterior))
-            return JsonResponse({'status':'aviso','estado':anterior.estado,'id':anterior.pk,
-                'mensaje':'Operación ya intentada. Consultá antes de reintentar.'},status=409)
-        total=_dinero(_validar_borrador(b))
-        receptor=_receptor(data,fiscal.condicion_iva,total)
-        if fiscal.condicion_iva=='ri' and data.get('iva_21_confirmado') is not True:
-            raise ArcaError('Confirmá que toda esta venta está gravada al 21 % de IVA.')
-        tipo=receptor['tipo']
-        if FacturaFiscal.objects.filter(entorno=runtime.entorno,cuit_emisor=runtime.cuit,
-            punto_venta=runtime.punto_venta,tipo_comprobante=tipo,
-            estado__in=['incierto','pendiente']).exists():
-            raise ArcaError('Hay un comprobante sin resolver de este tipo. Consultalo antes de continuar.')
-        if tipo==11:
-            from marca.models import ArcaEnsayoFacturaC
-            if ArcaEnsayoFacturaC.objects.filter(entorno=runtime.entorno, cuit_emisor=runtime.cuit,
-                punto_venta=runtime.punto_venta).exclude(estado='autorizada').exists():
-                raise ArcaError('Ensayo C anterior sin resolver. Consultalo desde Mi negocio antes de emitir.')
-        # ARCA de solo lectura: en una transacción protegida para reservar N.
-        proximo=ultimo_autorizado(runtime.punto_venta,tipo)+1
-        if proximo>99999999: raise ArcaError('Se agotó la numeración fiscal.')
-        montos=calcular(total,tipo)
-        p_id=int(b.mesa[2:]) if b.mesa.startswith('PL') else None
-        f=FacturaFiscal.objects.create(
-           borrador=b,estado='incierto',entorno=runtime.entorno,cuit_emisor=runtime.cuit,
-           punto_venta=runtime.punto_venta,tipo_comprobante=tipo,numero=proximo,
-           fecha_comprobante=timezone.localdate().strftime('%Y%m%d'),total=total,
-           neto_21=montos['neto'] if tipo!=11 else Decimal('0'),iva_21=montos['iva'],
-           receptor_tipo_documento=receptor['doc_tipo'],
-           receptor_numero_documento=receptor['doc_nro'],
-           receptor_condicion_iva=receptor['iva_receptor'],
-           receptor_nombre=receptor['nombre'],
-           origen='para_llevar' if p_id else 'salon',origen_pedido_id=p_id,
-           observaciones='Solicitud reservada. Si se pierde la conexión, consultar ARCA antes de reintentar.')
+            if anterior.estado == 'autorizada':
+                return JsonResponse(_respuesta(anterior))
+            if anterior.estado != 'pendiente' or data.get('reintento') is not True:
+                return JsonResponse({'status':'aviso','estado':anterior.estado,'id':anterior.pk,
+                    'mensaje':'Operación ya intentada. Consultá antes de reintentar.'}, status=409)
+        else:
+            anterior = _reservar_venta(venta, data, runtime, fiscal)
+    if anterior.estado == 'pendiente':
+        return _reintentar(anterior.pk, runtime)
+    return _enviar_reserva(anterior, runtime)
+
+
+def _reservar_venta(venta, data, runtime, fiscal):
+    total = _dinero(venta.total)
+    items = venta.detalle()
+    receptor=_receptor(data,fiscal.condicion_iva,total)
+    if fiscal.condicion_iva=='ri' and data.get('iva_21_confirmado') is not True:
+        raise ArcaError('Confirmá que toda esta venta está gravada al 21 % de IVA.')
+    tipo=receptor['tipo']
+    if FacturaFiscal.objects.filter(entorno=runtime.entorno,cuit_emisor=runtime.cuit,
+        punto_venta=runtime.punto_venta,tipo_comprobante=tipo,
+        estado__in=['incierto','pendiente']).exists():
+        raise ArcaError('Hay un comprobante sin resolver de este tipo. Consultalo antes de continuar.')
+    if tipo==11:
+        from marca.models import ArcaEnsayoFacturaC
+        if ArcaEnsayoFacturaC.objects.filter(entorno=runtime.entorno, cuit_emisor=runtime.cuit,
+            punto_venta=runtime.punto_venta).exclude(estado='autorizada').exists():
+            raise ArcaError('Ensayo C anterior sin resolver. Consultalo desde Mi negocio antes de emitir.')
+    # ARCA de solo lectura: en una transacción protegida para reservar N.
+    proximo=ultimo_autorizado(runtime.punto_venta,tipo)+1
+    if proximo>99999999: raise ArcaError('Se agotó la numeración fiscal.')
+    montos=calcular(total,tipo)
+    b = _borrador_de_venta(venta, items)
+    return FacturaFiscal.objects.create(
+       borrador=b,estado='incierto',entorno=runtime.entorno,cuit_emisor=runtime.cuit,
+       punto_venta=runtime.punto_venta,tipo_comprobante=tipo,numero=proximo,
+       fecha_comprobante=timezone.localdate().strftime('%Y%m%d'),total=total,
+       neto_21=montos['neto'] if tipo!=11 else Decimal('0'),iva_21=montos['iva'],
+       receptor_tipo_documento=receptor['doc_tipo'],
+       receptor_numero_documento=receptor['doc_nro'],
+       receptor_condicion_iva=receptor['iva_receptor'],
+       receptor_nombre=receptor['nombre'],
+       origen=venta.origen,origen_pedido=venta.pedido,identidad_venta=venta.identidad,
+       observaciones='Solicitud reservada. Si se pierde la conexión, consultar ARCA antes de reintentar.')
+
+
+def _enviar_reserva(f, runtime):
+    receptor = {
+        'doc_tipo': f.receptor_tipo_documento, 'doc_nro': f.receptor_numero_documento,
+        'iva_receptor': f.receptor_condicion_iva,
+    }
     try:
         token,sign,cuit=_get_token(runtime.entorno)
+        if str(cuit) != f.cuit_emisor:
+            raise ArcaError('La credencial activa cambió durante la emisión.')
         solicitud=armar_solicitud(token,sign,cuit,f.punto_venta,f.tipo_comprobante,
             f.numero,f.fecha_comprobante,f.total,receptor)
         response=_soap_post(URLS[runtime.entorno][1],WSFE_NS+'FECAESolicitar',solicitud)
         cae, vence=interpretar(response,f.numero)
         with transaction.atomic():
             obj=FacturaFiscal.objects.select_for_update().get(pk=f.pk)
-            if obj.estado!='incierto': raise ArcaError('El estado de factura cambió durante la emisión.')
-            obj.cae=cae;obj.vencimiento_cae=vence;obj.estado='autorizada'
-            obj.url_qr=url_qr(obj);obj.observaciones='';obj.save()
-            f=obj
+            if obj.estado != 'autorizada':
+                _guardar_cae(obj, cae, vence)
     except (ArcaError, ArcaIncierto) as exc:
         # Incluso con rechazo explícito no reutilizar la numeración automáticamente.
         FacturaFiscal.objects.filter(pk=f.pk,estado='incierto').update(observaciones=str(exc)[:300])
@@ -319,32 +295,82 @@ def _procesar(bid,data):
 @require_POST
 def recuperar_5j(request,factura_id):
     if not _autorizado(request): return JsonResponse({'status':'error','mensaje':'Sesión POS requerida.'},status=403)
+    if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        from .facturacion_manual import llevar_a_central
+        return llevar_a_central(request, 'recuperar', str(factura_id))
+    return recuperar_factura(factura_id)
+
+
+def _guardar_cae(factura, cae, vence):
+    factura.cae = cae
+    factura.vencimiento_cae = vence
+    factura.estado = 'autorizada'
+    factura.url_qr = url_qr(factura)
+    factura.observaciones = ''
+    factura.save()
+
+
+def _consulta_reserva(factura, runtime):
+    if (factura.entorno, factura.cuit_emisor, factura.punto_venta) != (
+            runtime.entorno, runtime.cuit, runtime.punto_venta):
+        raise ArcaError('El comprobante fue creado con otra configuración fiscal.')
+    if not factura.numero:
+        raise ArcaError('No hay número para consultar. Revisión manual.')
+    encontrado = consultar(factura.punto_venta, factura.tipo_comprobante, factura.numero, exigir_respuesta=True)
+    if encontrado is None:
+        return False
+    cae, vence = encontrado.get('cae', ''), encontrado.get('vencimiento', '')
+    if not re.fullmatch(r'[0-9]{14}', cae) or not re.fullmatch(r'[0-9]{8}', vence):
+        raise ArcaError('ARCA no confirmó un CAE y vencimiento válidos para esta solicitud.')
+    if encontrado['fecha'] != factura.fecha_comprobante or _dinero(encontrado['total']) != factura.total:
+        raise ArcaError('Los datos del comprobante encontrado no coinciden. Revisá la operación.')
+    if (encontrado.get('doc_tipo') != str(factura.receptor_tipo_documento)
+            or encontrado.get('doc_nro') != factura.receptor_numero_documento):
+        raise ArcaError('El receptor consultado no coincide. Revisá la operación.')
+    _guardar_cae(factura, cae, vence)
+    return True
+
+
+def _verificar_numero_disponible(factura):
+    if ultimo_autorizado(factura.punto_venta, factura.tipo_comprobante) != factura.numero - 1:
+        raise ArcaError('ARCA no confirmó que el número original esté disponible. Revisá la operación.')
+
+
+def _reintentar(factura_id, runtime):
+    with transaction.atomic():
+        factura = FacturaFiscal.objects.select_for_update().get(pk=factura_id)
+        if factura.estado == 'autorizada':
+            return JsonResponse(_respuesta(factura))
+        if factura.estado != 'pendiente' or not factura.identidad_venta:
+            raise ArcaError('Consultá en ARCA antes de volver a emitir.')
+        if _consulta_reserva(factura, runtime):
+            return JsonResponse(_respuesta(factura))
+        _verificar_numero_disponible(factura)
+        # La petición repite el número y los datos fiscales reservados.
+        factura.estado = 'incierto'
+        factura.observaciones = 'Reintento manual en curso. Consultá su estado antes de volver a emitir.'
+        factura.save(update_fields=['estado', 'observaciones', 'actualizado'])
+    return _enviar_reserva(factura, runtime)
+
+
+def recuperar_factura(factura_id):
     try:
-        runtime,_=_runtime_validado()
+        runtime, _ = _runtime_validado()
         with transaction.atomic():
-            f=FacturaFiscal.objects.select_for_update().get(pk=factura_id)
-            if f.entorno!=runtime.entorno or f.cuit_emisor!=runtime.cuit or f.punto_venta!=runtime.punto_venta:
-                raise ArcaError('El comprobante fue creado con otra configuración fiscal.')
-            if f.estado=='autorizada': return JsonResponse(_respuesta(f))
-            if not f.numero: raise ArcaError('No hay número para consultar. Revisión manual.')
-        encontrado=consultar(f.punto_venta,f.tipo_comprobante,f.numero)
-        if not encontrado:
-            return JsonResponse({'status':'aviso','mensaje':'ARCA no devolvió comprobante. No reenviar automáticamente.'},status=409)
-        if encontrado['fecha']!=f.fecha_comprobante or _dinero(encontrado['total'])!=f.total:
-            raise ArcaError('Los datos del comprobante encontrado no coinciden. Revisión manual obligatoria.')
-        if (encontrado.get('doc_tipo') and int(encontrado['doc_tipo'])!=f.receptor_tipo_documento
-            or encontrado.get('doc_nro') and encontrado['doc_nro']!=f.receptor_numero_documento):
-            raise ArcaError('El receptor consultado no coincide. Revisión manual obligatoria.')
-        with transaction.atomic():
-            f=FacturaFiscal.objects.select_for_update().get(pk=f.pk)
-            if f.estado!='autorizada':
-                f.cae=encontrado['cae'];f.vencimiento_cae=encontrado['vencimiento'];
-                f.estado='autorizada';f.observaciones='';f.url_qr=url_qr(f);f.save()
-        return JsonResponse(_respuesta(f))
+            factura = FacturaFiscal.objects.select_for_update().get(pk=factura_id)
+            if factura.estado == 'autorizada' or _consulta_reserva(factura, runtime):
+                return JsonResponse(_respuesta(factura))
+            if not factura.identidad_venta:
+                raise ArcaError('ARCA no encontró este comprobante anterior. Revisá la operación.')
+            _verificar_numero_disponible(factura)
+            factura.estado = 'pendiente'
+            factura.observaciones = 'ARCA confirmó que el número aún está disponible. Podés reintentar la solicitud.'
+            factura.save(update_fields=['estado', 'observaciones', 'actualizado'])
+            return JsonResponse({**_respuesta(factura), 'status': 'ok'})
     except FacturaFiscal.DoesNotExist:
-        return JsonResponse({'status':'error','mensaje':'No encontrado.'},status=404)
-    except (ArcaError, ConfiguracionSeguraError, ValueError) as e:
-        return JsonResponse({'status':'error','mensaje':str(e)[:250]},status=409)
+        return JsonResponse({'status':'error','mensaje':'No encontrado.'}, status=404)
+    except (ArcaError, ConfiguracionSeguraError, ValueError) as exc:
+        return JsonResponse({'status':'error','mensaje':str(exc)[:250]}, status=409)
 
 
 @never_cache

@@ -132,6 +132,7 @@ def _leer_json(request):
 def _serialize(p):
     return {
         'id': p.id,
+        'solicitud_id': str(p.para_llevar.solicitud_id),
         'cliente': p.nombre_cliente or 'Cliente sin nombre',
         'telefono': p.telefono_cliente or '',
         'modalidad': getattr(getattr(p, 'entrega_r25', None), 'modalidad', 'retiro'),

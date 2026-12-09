@@ -13,7 +13,7 @@
   <td>{% if f.tipo_comprobante == 1 %}A{% elif f.tipo_comprobante == 6 %}B{% elif f.tipo_comprobante == 11 %}C{% else %}{{ f.tipo_comprobante }}{% endif %}</td>
   <td>{{ f.punto_venta|stringformat:'05d' }}-{{ f.numero|default:'—' }}</td>
   <td>${{ f.total }}</td><td>{{ f.estado }}</td><td>
-  {% if f.cae %}CAE: {{ f.cae }}{% elif f.numero %}
+  {% if f.cae %}CAE: {{ f.cae }} <a href="{% url 'pedidos:facturacion_manual' 'comprobante' f.pk %}">Reimprimir</a>{% elif f.numero %}
   <form class="sf5j-recuperar" method="post" action="{% url 'pedidos:fiscal_consultar_incierta' f.pk %}">
     {% csrf_token %}<button type="submit">Consultar ARCA (sin emitir)</button>
   </form>

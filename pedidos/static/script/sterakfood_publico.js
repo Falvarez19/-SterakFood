@@ -4278,7 +4278,7 @@ window.addEventListener('message', function(event){
    Mantenido en su propio IIFE; sin alterar handlers.
    ===================================================== */
 (function(){'use strict';
-  async function pedirReceptor(){
+  async function pedirReceptor(destino){
     if(!window.Swal){alert('Falta el componente de confirmación fiscal.');return null;}
     const html='<div class="sf5j-form" style="text-align:left;display:grid;gap:10px">'
       +'<label>Receptor<select id="sf5j-cond" class="swal2-input" style="margin:4px 0;width:100%"><option value="consumidor_final">Consumidor Final</option><option value="responsable_inscripto">Responsable inscripto</option><option value="monotributo">Monotributista</option></select></label>'
@@ -4286,7 +4286,7 @@ window.addEventListener('message', function(event){
       +'<label>Nombre / razón social<input id="sf5j-nombre" class="swal2-input" style="margin:4px 0;width:100%" autocomplete="off" maxlength="150"></label>'
       +'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="sf5j-iva"> Confirmo que todos los ítems gravados llevan IVA 21 % (si emisor RI)</label>'
       +'</div>';
-    const result=await Swal.fire({title:'Datos del comprobante',html,showCancelButton:true,
+    const result=await Swal.fire({target: destino || document.body,title:'Datos del comprobante',html,showCancelButton:true,
       confirmButtonText:'Continuar con ARCA',cancelButtonText:'Cancelar',
       background:'var(--card-bg)',color:'var(--text-color)',
       preConfirm:()=>({condicion_receptor:document.getElementById('sf5j-cond').value,
@@ -4566,21 +4566,12 @@ window.addEventListener('message', function(event){
           btn.onclick=async()=>{btn.disabled=true;try{await api(panel.dataset.statusTemplate.replace('999999',p.id),{estado:'listo'});await loadHistory();}catch(e){notify(e.message,true);btn.disabled=false;}};
           actions.append(btn);
         }
-        if (p.cobrado && p.estado !== 'cancelado' && panel.dataset.fiscalTemplate) {
-          const fiscalBtn=el('button','Facturar * (ARCA)');fiscalBtn.type='button';
-          fiscalBtn.onclick=async()=>{
-            if (!window.SterakFiscal5J) return notify('Falta el módulo fiscal 5J.',true);
-            const receptor=await window.SterakFiscal5J.pedirReceptor();
-            if(!receptor) return;
-            if(!confirm(`¿Confirmás solicitar un CAE de HOMOLOGACIÓN para el pedido #${p.id}?`)) return;
-            fiscalBtn.disabled=true;
-            try {
-              const respuesta=await api(panel.dataset.fiscalTemplate.replace('999999',p.id),
-                {...receptor,confirmacion:'FACTURAR_CON_ASTERISCO'});
-              notify(`Factura ${respuesta.tipo} de HOMOLOGACIÓN autorizada. CAE ${respuesta.cae}.`);
-              await loadHistory();
-            }catch(e){notify(e.message+' Revisá el historial fiscal antes de reintentar.',true);fiscalBtn.disabled=false;}
-          };
+        if (p.cobrado && p.estado !== 'cancelado' && window.SterakFacturacionManual) {
+          const fiscalBtn = el('button', 'Facturación manual');
+          fiscalBtn.type = 'button';
+          fiscalBtn.onclick = () => window.SterakFacturacionManual.abrir(
+            'historial', p.solicitud_id ? 'r-' + p.solicitud_id : ''
+          );
           actions.append(fiscalBtn);
         }
         if(p.estado==='listo'&&p.cobrado&&p.impreso){

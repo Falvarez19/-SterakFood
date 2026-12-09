@@ -47,9 +47,6 @@
     {# SF_6F12F_R42_TICKET #}
     data-shared-history-ticket-url="{% url 'pedidos:historial_ticket_r42' 0 %}"
     data-reset-sales-url="{% url 'pedidos:reiniciar_historial_ventas' %}"
-    data-fiscal-draft-url="{% url 'pedidos:fiscal_guardar_borrador' %}"
-    data-fiscal-emit-url="{% url 'pedidos:fiscal_emitir_manual' %}"
-    data-fiscal-emission-enabled="{{ fiscal_emision_activa|yesno:'1,0' }}"
     data-web-pedidos-url="{% url 'pedidos:salon_pedidos_web_api' %}"
     {% if sf12e_desktop %}data-sf12e-desktop="1"{% endif %}
     {# SF_6F12F_R52_ONLINE: el navegador muestra si el puente está preparado #}
@@ -75,7 +72,7 @@
 
             <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             {% if sf12e_desktop %}<p style="color:#ff9b43;font-weight:700">MESAS COMPARTIDAS · Cobros segun autorizacion de esta caja</p>{% endif %}
-            <a class="sf5j-link" href="{% url 'pedidos:fiscal_historial_5j' %}" style="font-size:.85rem;color:inherit;text-decoration:underline">Ver historial fiscal / CAE</a>
+            <a class="sf5j-link" href="{% url 'pedidos:fiscal_historial_5j' %}"{% if sm_local_mode %} data-abrir-facturacion data-fiscal-vista-inicial="historial" aria-haspopup="dialog" aria-controls="facturacion-manual"{% endif %} style="font-size:.85rem;color:inherit;text-decoration:underline">Ver historial fiscal / CAE</a>
 
 
         </div>
@@ -118,6 +115,7 @@
             <button type="button" id="salon-ver-ventas" class="salon-pos__atajo salon-pos__atajo--ventas" title="Ver ventas y mesas pendientes"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9m5 10V5m5 14v-7m5 7V3M3 20h18"/></svg><span>Ventas</span></button>
             <!-- SF_6F12F_R41_FILTROS -->
             <button type="button" id="sf12f-ver-historial" class="salon-pos__atajo sf12f-history-open" title="Ver cobros confirmados y filtrar por medio o mozo"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6"/></svg><span>Historial</span></button>
+            <button type="button" class="salon-pos__atajo" data-abrir-facturacion aria-haspopup="dialog" aria-controls="facturacion-manual">Facturación manual</button>
             <button type="button" id="pl-abrir" class="salon-pos__atajo salon-pos__atajo--llevar" aria-haspopup="dialog" aria-controls="pl-dialog"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1 13H5L4 8zM8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Para llevar</span></button>
             <button type="button" id="salon-abrir-cuentas" class="salon-pos__atajo salon-pos__atajo--cuentas"
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog"
@@ -175,11 +173,10 @@
     </div>
 
     <!-- Para llevar: seleccion a la izquierda, resumen fijo a la derecha. -->
-    <div id="pl-dialog" class="pl-overlay" hidden aria-hidden="true"
+    <div id="pl-dialog" data-escritorio="{{ sm_local_mode|yesno:'1,0' }}" class="pl-overlay" hidden aria-hidden="true"
          data-list-url="{% url 'pedidos:pedidos_para_llevar' %}"
          data-create-url="{% url 'pedidos:pedidos_para_llevar' %}"
          data-charge-template="{% url 'pedidos:cobrar_para_llevar' 999999 %}"
-         data-fiscal-template="{% url 'pedidos:fiscal_facturar_para_llevar_5j' 999999 %}"
          data-status-template="{% url 'pedidos:estado_para_llevar' 999999 %}">
       <div class="pl-backdrop" data-pl-close></div>
       <section class="pl-window" role="dialog" aria-modal="true" aria-labelledby="pl-title" tabindex="-1">
@@ -192,6 +189,7 @@
           <nav class="pl-tabs" aria-label="Vista de pedidos para llevar">
             <button type="button" id="pl-tab-nuevo" class="pl-tab is-active" aria-pressed="true">✚ Nuevo pedido</button>
             <button type="button" id="pl-tab-historial" class="pl-tab" aria-pressed="false">☷ Pedidos anteriores</button>
+            <button type="button" class="pl-tab" data-abrir-facturacion aria-haspopup="dialog" aria-controls="facturacion-manual">Facturación manual</button>
           </nav>
           <button type="button" class="pl-close" data-pl-close aria-label="Cerrar">✕</button>
         </header>
@@ -451,7 +449,7 @@
             <button type="button" data-sf-vista="plano" aria-pressed="false">◉ Plano visual</button>
             <a href="{% url 'pedidos:configuracion_operativa' %}#editor-salon" title="Editar posiciones, formas y cantidad de mesas">⚙ Editar plano</a>
         </div>
-        <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Cobrar · <kbd>**</kbd> Fiscal manual · <kbd>F2</kbd> Dividir</p>
+        <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Cobrar · <kbd>**</kbd> Emitir en Facturación manual · <kbd>F2</kbd> Dividir</p>
         <!-- STERAKFOOD_PASO2A_FILTROS_V2: filtros VISUALES, nunca modifican cuentas. -->
 <div class="sf-salon-mesas-tools" aria-label="Estado y filtros de mesas">
   <div class="sf-salon-mesas-stats" aria-label="Resumen del salón">
@@ -757,7 +755,7 @@
 <div class="salon-pos__atajos-v115" id="salon-ayuda-teclado" aria-label="Atajos en el campo Cantidad"><small>Escribilos en <strong>CANTIDAD</strong> y presioná Enter: </small>
                 <span><b>..</b> imprimir ticket</span>
                 <span><b>//</b> cobrar</span>
-                <span><b>* / **</b> facturación fiscal manual (requiere habilitación ARCA)</span>
+                <span><b>* / **</b> emitir la venta seleccionada en Facturación manual</span>
                 <span><b>F2</b> dividir cuenta</span>
             </div>
 </details>
@@ -927,6 +925,7 @@
 {{ mozos|json_script:"salon-mozos-data" }}
 {{ pedidos_web_salon|json_script:"salon-pedidos-web-data" }}
 {{ cuentas_corrientes_pos|json_script:"salon-cuentas-corrientes-data" }}
+{% include 'pedidos/facturacion_manual.html' %}
 
 {% endblock %}
 

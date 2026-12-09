@@ -465,6 +465,7 @@ class FacturaFiscal(models.Model):
     receptor_nombre = models.CharField(max_length=150, blank=True, default='')
     origen = models.CharField(max_length=20, choices=[('salon','Salón'),('para_llevar','Para llevar')], default='salon')
     origen_pedido = models.ForeignKey('Pedido', on_delete=models.PROTECT, null=True, blank=True)
+    identidad_venta = models.CharField(max_length=95, null=True, blank=True, unique=True, editable=False)
     impresion_confirmada = models.BooleanField(default=False, db_index=True)
     fecha_impresion = models.DateTimeField(null=True, blank=True)
     creado = models.DateTimeField(auto_now_add=True)

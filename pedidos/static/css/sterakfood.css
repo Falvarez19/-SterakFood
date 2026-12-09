@@ -12436,3 +12436,42 @@ body[data-sf-scope="interno"][data-sf-theme] .sf-dash-panel :is(.salon-pos__tool
 #tab-cuentas .cuentas-vacio strong{font-size:.9rem}
 #tab-cuentas .cuentas-vacio p{font-size:.78rem;margin:3px 0}
 #tab-cuentas .cuenta-card__estado{padding:0!important}
+
+/* Facturación manual */
+.sf-facturacion {
+    width: min(44rem, calc(100% - 1.25rem));
+    max-height: calc(100dvh - 1.25rem);
+    box-sizing: border-box;
+    padding: clamp(.8rem, 3vw, 1.25rem);
+    border: 1px solid var(--border-color, #465161);
+    border-radius: .85rem;
+    background: var(--card-bg, #202934);
+    color: var(--text-color, #f5f7fa);
+}
+.sf-facturacion::backdrop { background: rgb(0 0 0 / .65); }
+.sf-facturacion__cabecera, .sf-facturacion__filtros,
+.sf-facturacion__acciones, .sf-facturacion__paginas {
+    display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+}
+.sf-facturacion__cabecera { justify-content: space-between; margin-bottom: .8rem; }
+.sf-facturacion h2, .sf-facturacion h3 { margin: 0; }
+.sf-facturacion__filtros button, .sf-facturacion__lista button,
+.sf-facturacion__paginas button, .sf-facturacion__cabecera button {
+    min-height: 2.5rem; padding: .4rem .65rem; border: 1px solid var(--border-color, #465161);
+    border-radius: .4rem; color: inherit; background: transparent; font: inherit; cursor: pointer;
+}
+.sf-facturacion button[aria-pressed="true"] {
+    border-color: var(--primary-color, #62aefa); outline: 1px solid var(--primary-color, #62aefa);
+}
+.sf-facturacion__lista { max-height: min(24rem, 42vh); overflow: auto; }
+.sf-facturacion table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.sf-facturacion td, .sf-facturacion th { padding: .4rem .25rem; text-align: left; vertical-align: middle; }
+.sf-facturacion td:last-child, .sf-facturacion th:last-child { text-align: right; white-space: nowrap; }
+.sf-facturacion__detalle { border-top: 1px solid var(--border-color, #465161); margin-top: .8rem; padding-top: .8rem; }
+.sf-facturacion__detalle ul { max-height: 9rem; overflow: auto; padding-inline-start: 1.25rem; }
+.sf-facturacion [hidden] { display: none !important; }
+.sf-facturacion [data-fiscal-estado]:empty { display: none; }
+@media (max-width: 440px) {
+    .sf-facturacion th:first-child, .sf-facturacion td:first-child { font-size: .78rem; }
+    .sf-facturacion__lista button { padding-inline: .45rem; min-width: 0; }
+}

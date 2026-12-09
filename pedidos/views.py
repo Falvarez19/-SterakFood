@@ -2114,7 +2114,7 @@ def cobrar_mesa_salon(request):
         if fiscal:
             # No aceptamos falsas facturas fiscales en el cobro normal.
             return JsonResponse({'status':'error', 'mensaje':
-                'La emisión fiscal todavía está en preparación. La mesa sigue abierta. '                 'Usá * o ** para guardar un borrador NO fiscal.'}, status=409)
+                'Primero registrá el cobro y después elegí la venta en Facturación manual.'}, status=409)
         items = data.get('items', [])
         if not mesa.isdigit() or not (1 <= int(mesa) <= 200):
             raise ValueError('Mesa inválida.')
@@ -2132,8 +2132,6 @@ def cobrar_mesa_salon(request):
         if operacion_id and not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
             raise ValueError('El identificador del cobro no es válido.')
         if es_cuenta_corriente:
-            if fiscal:
-                raise ValueError('El cierre fiscal no puede registrarse como cuenta corriente.')
             try:
                 cuenta_credito_id = int(data.get('cuenta_corriente_id') or 0)
             except (TypeError, ValueError):
