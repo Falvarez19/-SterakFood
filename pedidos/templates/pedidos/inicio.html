@@ -96,7 +96,6 @@
     </div>
     {% endif %}
     <section id="sf-r25-menu-root" aria-label="Productos del menú" class="container menu-principal-moderno" data-r254-motion="{{ marca.menu_animaciones|yesno:'1,0' }}"{% if not marca.menu_formas_auto or marca.menu_diseno == 'original' %} data-r254-button="{{ marca.menu_boton_estilo }}"{% endif %}>
-        {% regroup productos by categoria_carta as categorias_lista %}
         <div class="sf-r17-menu-tools">
           <nav class="sf-qr-categorias" aria-label="Categorías del menú"></nav>
           <div class="sf-qr-buscador"><input id="buscador-menu" type="search" aria-label="Buscar productos" placeholder="Buscar platos, ingredientes…"></div>
@@ -235,7 +234,7 @@
             >
                 <div>
                     <h2 class="seccion-titulo">
-                        {{ categoria.grouper|slice:"4:" }}
+                        {{ categoria.nombre }}
                     </h2>
                     <span class="categoria-cantidad">
                         {{ categoria.list|length }}

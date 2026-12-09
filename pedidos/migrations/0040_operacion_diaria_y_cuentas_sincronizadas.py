@@ -15,11 +15,6 @@ def completar_identidades(apps, schema_editor):
             for fila in lote:
                 fila.sync_uid = uuid.uuid4()
             modelo.objects.using(alias).bulk_update(lote, ['sync_uid'])
-    puestos = apps.get_model('pedidos', 'PuntoVenta').objects.using(alias)
-    puestos.filter(slug='menu').update(horario_pedidos={
-        str(dia): ['08:00', cierre] for dia, cierre in enumerate(
-            ('21:00', '21:00', '23:00', '23:00', '23:00', '19:00', '19:00'))})
-    puestos.filter(slug='foodtruck').update(horario_pedidos={str(dia): ['10:00', '18:00'] for dia in range(7)})
 
 
 class Migration(migrations.Migration):

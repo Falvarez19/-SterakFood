@@ -208,6 +208,7 @@ def bienvenida(request):
 @never_cache
 def inicio(request, carta_preview=False):
     from time import perf_counter
+    from .categorias_carta import agrupar_productos
     from .horarios_mostrador import acepta_pedidos
     started = perf_counter()
     config = obtener_configuracion()
@@ -290,20 +291,10 @@ def inicio(request, carta_preview=False):
                 'nombre'
             )
         )
-    from django.db.models import F, OuterRef, Subquery
-    from django.db.models.functions import Coalesce
-    from .models import CategoriaMostrador, ImagenMostrador
+    from .models import ImagenMostrador
     imagenes_mostrador = set(
         ImagenMostrador.objects.filter(puesto=puesto_activo).values_list('tipo', flat=True)
     ) if puesto_activo else set()
-    if puesto_activo:
-        categoria_mostrador = CategoriaMostrador.objects.filter(
-            producto=OuterRef('pk'), puesto=puesto_activo,
-        ).values('categoria__nombre')[:1]
-        categoria_carta = Coalesce(Subquery(categoria_mostrador), F('categoria__nombre'))
-    else:
-        categoria_carta = F('categoria__nombre')
-    productos = productos.annotate(categoria_carta=categoria_carta).order_by('categoria_carta', 'orden', 'nombre')
     # ==========================================================
     # PROMOCIONES
     # ==========================================================
@@ -339,6 +330,7 @@ def inicio(request, carta_preview=False):
             'imagenes_mostrador': imagenes_mostrador,
             'productos':
                 productos,
+            'categorias_lista': agrupar_productos(productos, puesto_activo),
             'promociones':
                 promociones,
             'buffet_habilitado':

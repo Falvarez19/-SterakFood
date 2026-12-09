@@ -1,5 +1,6 @@
 """Configuración central que una caja vinculada puede usar sin Internet."""
 import json
+from collections import defaultdict
 
 from django.conf import settings
 from django.db import connection, transaction
@@ -59,10 +60,16 @@ def operativa(request):
     if request.GET.get('cierres') == '1':
         datos['cierres'] = list(CorteHistorialVentas.objects.filter(confirmado=True, operacion_id__isnull=False)
                                .exclude(origen='r192_desktop').order_by().values('mostrador').annotate(hasta=Max('fecha')))
-    if request.GET.get('categorias_mostrador') == '1':
+    protocolo_categorias = request.GET.get('categorias_mostrador')
+    if protocolo_categorias in ('1', '2'):
         categorias = list(CategoriaMostrador.objects.order_by('pk').values(*CAMPOS_CATEGORIAS)[:LIMITE_CATEGORIAS + 1])
         if len(categorias) > LIMITE_CATEGORIAS:
             return JsonResponse({'error': 'La configuración de categorías supera el límite.'}, status=413)
+        if protocolo_categorias == '1':
+            primeras = {}
+            for fila in categorias:
+                primeras.setdefault((fila['producto_id'], fila['puesto_id']), fila)
+            categorias = list(primeras.values())
         datos['categorias_mostrador'] = categorias
     return JsonResponse(datos)
 
@@ -164,7 +171,7 @@ def _copiar_categorias(filas):
             type(fila[campo]) is not int or not 0 < fila[campo] < 2**63 for campo in CAMPOS_CATEGORIAS
         ):
             raise ValueError('Referencia de categoría inválida.')
-        clave = (fila['producto_id'], fila['puesto_id'])
+        clave = tuple(fila[campo] for campo in CAMPOS_CATEGORIAS)
         if clave in combinaciones:
             raise ValueError('Categoría repetida para un mostrador.')
         combinaciones.add(clave)
@@ -175,35 +182,37 @@ def _copiar_categorias(filas):
         vigentes = modelo.objects.filter(pk__in=enlazados.values('local_id')).values('pk')
         mapas[tipo] = dict(enlazados.filter(local_id__in=vigentes).values_list('remote_id', 'local_id'))
     pendientes = set()
-    asignadas = {}
+    asignadas = defaultdict(set)
     for fila in filas:
         producto = mapas['producto'].get(fila['producto_id'])
         puesto = mapas['puesto'].get(fila['puesto_id'])
         categoria = mapas['categoria'].get(fila['categoria_id'])
-        if not producto:
+        if producto is None:
             continue
-        if not puesto or not categoria:
+        if puesto is None or categoria is None:
             pendientes.add(producto)
             continue
-        asignadas[(producto, puesto)] = categoria
+        asignadas[producto].add((puesto, categoria))
     reemplazados = set(mapas['producto'].values()) - pendientes
-    vigentes = list(CategoriaMostrador.objects.filter(producto_id__in=reemplazados))
-    borrar, modificar = [], []
-    for fila in vigentes:
-        nueva = asignadas.pop((fila.producto_id, fila.puesto_id), None)
-        if nueva is None:
-            borrar.append(fila.pk)
-        elif nueva != fila.categoria_id:
-            fila.categoria_id = nueva
-            modificar.append(fila)
-    if borrar:
-        CategoriaMostrador.objects.filter(pk__in=borrar).delete()
-    if modificar:
-        CategoriaMostrador.objects.bulk_update(modificar, ['categoria'])
-    if asignadas:
+    vigentes = {
+        (producto_id, puesto_id, categoria_id): pk
+        for pk, producto_id, puesto_id, categoria_id in CategoriaMostrador.objects.filter(
+            producto_id__in=reemplazados,
+        ).values_list('pk', 'producto_id', 'puesto_id', 'categoria_id')
+    }
+    esperadas = {
+        (producto_id, puesto_id, categoria_id)
+        for producto_id in reemplazados
+        for puesto_id, categoria_id in asignadas[producto_id]
+    }
+    bajas = vigentes.keys() - esperadas
+    if bajas:
+        CategoriaMostrador.objects.filter(pk__in=[vigentes[clave] for clave in bajas]).delete()
+    altas = esperadas - vigentes.keys()
+    if altas:
         CategoriaMostrador.objects.bulk_create([
             CategoriaMostrador(producto_id=producto, puesto_id=puesto, categoria_id=categoria)
-            for (producto, puesto), categoria in asignadas.items() if producto in reemplazados
+            for producto, puesto, categoria in altas
         ])
 
 
@@ -234,6 +243,6 @@ def actualizar_operativa():
             remoto = Remote(link)
             url = remoto.base.removesuffix('catalogo-r25/') + 'configuracion-operativa/'
             datos = json.loads(remoto.request(
-                'GET', url, 1024 * 1024, params={'cierres': '1', 'categorias_mostrador': '1'},
+                'GET', url, 1024 * 1024, params={'cierres': '1', 'categorias_mostrador': '2'},
             ))
             return aplicar_operativa(datos, link.web_instance_id)

@@ -96,7 +96,7 @@ class CategoriaMostrador(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=('producto', 'puesto'), name='categoria_producto_mostrador_unica'),
+            models.UniqueConstraint(fields=('producto', 'puesto', 'categoria'), name='categoria_mostrador_asignacion_unica'),
         ]
 
 
