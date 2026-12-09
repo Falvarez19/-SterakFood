@@ -3381,7 +3381,7 @@ function eliminarOpinion(opinionId, url) {
             return false;
         }
     }
-    function cancelarMesaActual() {
+    async function cancelarMesaActual() {
         if (cancelandoMesa || enviando || !mesaActual) return;
         var numero = String(mesaActual);
         var cuenta = cuentaActual();
@@ -3397,24 +3397,15 @@ function eliminarOpinion(opinionId, url) {
         var firma = JSON.stringify(items);
         cancelandoMesa = true;
         var inertOriginal = modalComanda.inert;
-        var cerrarConfirmacion;
-        var confirmacionCerrada = new Promise(resolve => { cerrarConfirmacion = resolve; });
-        Swal.fire({
-            icon: 'warning', title: '¿Anular esta cuenta?', showCancelButton: true,
-            confirmButtonText: 'Sí, anular', cancelButtonText: 'No', focusCancel: true,
-            returnFocus: false, didClose: cerrarConfirmacion,
-            reverseButtons: true, background: 'var(--card-bg)', color: 'var(--text-color)'
-        }).then(async function(resultado) {
-            await confirmacionCerrada;
-            if (!resultado.isConfirmed) return;
-            var actual = cuentaActual();
-            if (numero !== String(mesaActual) || !actual || enviando ||
-                    actual.pos_id !== cuenta.pos_id || JSON.stringify(obtenerItemsTicket(actual, false)) !== firma) {
-                throw new Error('La cuenta cambió. Revisá los consumos antes de anular.');
-            }
+        try {
             modalComanda.inert = true;
             guardar();
             await esperarRespaldoAntesDeCobrar();
+            var actual = cuentaActual();
+            if (numero !== String(mesaActual) || !actual || actual.pos_id !== cuenta.pos_id ||
+                    JSON.stringify(obtenerItemsTicket(actual, false)) !== firma) {
+                throw new Error('La cuenta cambió. Revisá los consumos antes de anular.');
+            }
             var response = await fetch(root.getAttribute('data-anular-url'), {
                 method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': obtenerCsrf()},
                 body: JSON.stringify({confirmar: true, mesa: numero, cuenta_id: cuenta.pos_id,
@@ -3427,11 +3418,13 @@ function eliminarOpinion(opinionId, url) {
             }
             if (Number.isSafeInteger(datos.version)) respaldoVersion = datos.version;
             liberarMesaActual();
-        }).catch(mostrarError).finally(function() {
+        } catch (error) {
+            mostrarError(error);
+        } finally {
             modalComanda.inert = inertOriginal;
             cancelandoMesa = false;
             if (numero === String(mesaActual) && !(window.Swal && Swal.isVisible())) enfocarCantidad();
-        });
+        }
     }
     function liberarMesaCobradaSinReescribir() {
         cancelarFocoInicialCantidad();
