@@ -58,6 +58,24 @@ def leer_credencial(ruta):
     return {"device_id": str(UUID(datos["device_id"])), "token": datos["token"]}
 
 
+def datos_instalacion(raiz):
+    config = _leer_json(raiz / CONFIG_NOMBRE)
+    instalada = (raiz / "DESKTOP_VERSION").read_text(encoding="ascii").strip()
+    version_numerica(instalada)
+    id_windows = (raiz / "DESKTOP_APP_ID").read_text(encoding="ascii").strip()
+    prefijo = "SterakFoodDesktop."
+    alcance = id_windows.removeprefix(prefijo)
+    if not id_windows.startswith(prefijo) or not ID.fullmatch(alcance):
+        raise ValueError("Perfil de caja inválido.")
+    return config["origen"], {
+        "scope": alcance,
+        "product": config["producto"],
+        "architecture": "x64",
+        "database_revision": config["revision_base"],
+        "installed_version": instalada,
+    }
+
+
 class Actualizador:
     def __init__(self, raiz, perfil):
         from sterak_agent import UpdateClient
@@ -66,22 +84,10 @@ class Actualizador:
         self.perfil = perfil
         self.cache = perfil / "Actualizaciones"
         self.estado = self.cache / "aplicacion.json"
-        self.config = _leer_json(raiz / CONFIG_NOMBRE)
+        origen, self.compatibilidad = datos_instalacion(raiz)
         self.clave = (raiz / "DESKTOP_UPDATE_PUBLIC.pem").read_bytes()
-        self.instalada = (raiz / "DESKTOP_VERSION").read_text(encoding="ascii").strip()
-        version_numerica(self.instalada)
-        id_windows = (raiz / "DESKTOP_APP_ID").read_text(encoding="ascii").strip()
-        prefijo = "SterakFoodDesktop."
-        alcance = id_windows.removeprefix(prefijo)
-        if not id_windows.startswith(prefijo) or not ID.fullmatch(alcance):
-            raise ValueError("Perfil de caja inválido.")
-        self.compatibilidad = {
-            "scope": alcance,
-            "product": self.config["producto"],
-            "architecture": "x64",
-            "database_revision": self.config["revision_base"],
-        }
-        self.client = UpdateClient(self.config["origen"], **leer_credencial(perfil / CREDENCIAL_NOMBRE))
+        self.instalada = self.compatibilidad.pop("installed_version")
+        self.client = UpdateClient(origen, **leer_credencial(perfil / CREDENCIAL_NOMBRE))
         self.cache.mkdir(parents=True, exist_ok=True)
         self.preparado = None
 

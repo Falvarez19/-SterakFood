@@ -49,6 +49,7 @@ if ($MostradorOffline) {
     }
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desktop_instalado.pyw') -Destination $app
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'activacion_windows.py') -Destination $app
 $actualizador = Join-Path $PSScriptRoot '../../desktop6c/actualizaciones.py'
 Copy-Item -LiteralPath $actualizador -Destination (Join-Path $app 'desktop6c/actualizaciones.py')
 $canalInstalado = Join-Path $app 'DESKTOP_UPDATE_CONFIG.json'

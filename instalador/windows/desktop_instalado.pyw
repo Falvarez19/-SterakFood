@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 
+from activacion_windows import activar_sterakmanage
 from desktop6c.native_shell_r21 import main, native_message, profile_dir
 
 
@@ -51,7 +52,7 @@ def preparar_perfil(notificar):
     temporary.replace(marker)
 
 
-def iniciar():
+def iniciar(*, activar=False):
     import win32api
     import win32event
     from desktop6c.actualizaciones import MUTEX_ACTUALIZACION
@@ -74,6 +75,8 @@ def iniciar():
             notificar("Ya hay una instancia del Desktop abierta.")
             return 1
         preparar_perfil(notificar)
+        if activar:
+            activar_sterakmanage(ROOT, profile_dir(ROOT), title)
         return iniciar_caja(title)
     except Exception:
         logs = profile_dir(ROOT) / "Logs"
@@ -152,5 +155,8 @@ def vincular_actualizaciones():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--vincular-actualizaciones"]:
         vincular_actualizaciones()
+    elif sys.argv[1:] == ["--activar-sterakmanage"]:
+        nombre = (ROOT / "DESKTOP_NAME").read_text(encoding="utf-8-sig").strip()
+        activar_sterakmanage(ROOT, profile_dir(ROOT), nombre, manual=True)
     else:
-        raise SystemExit(iniciar())
+        raise SystemExit(iniciar(activar=sys.argv[1:] == ["--primer-inicio"]))

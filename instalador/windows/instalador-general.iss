@@ -27,6 +27,9 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Files]
 #include AddBackslash(ChildDir) + "Archivos.iss"
 
+[Run]
+Filename: "{code:RutaDesktop}\runtime\pythonw.exe"; Parameters: """{code:RutaDesktop}\app\desktop_instalado.pyw"" --primer-inicio"; WorkingDir: "{code:RutaDesktop}\app"; Description: "Abrir Desktop"; Flags: nowait postinstall skipifsilent
+
 [Code]
 var
   PerfilPage: TInputOptionWizardPage;
@@ -62,6 +65,16 @@ begin
   Result := (CurPageID <> PerfilPage.ID) or (PerfilPage.SelectedValueIndex >= 0);
   if not Result then
     MsgBox('Elegí un perfil para continuar.', mbInformation, MB_OK);
+end;
+
+function RutaDesktop(Param: String): String;
+begin
+  case PerfilPage.SelectedValueIndex of
+#include AddBackslash(ChildDir) + "Directorios.iss"
+  else
+    RaiseException('Falta el perfil instalado.');
+  end;
+  Result := ExpandConstant('{localappdata}\Programs\') + Result;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

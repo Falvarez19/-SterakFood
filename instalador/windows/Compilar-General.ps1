@@ -53,6 +53,7 @@ foreach ($opcion in @('DirectorioSterakManage','OrigenSterakManage','ProductoSte
 $archivos = [Collections.Generic.List[string]]::new()
 $opciones = [Collections.Generic.List[string]]::new()
 $casos = [Collections.Generic.List[string]]::new()
+$directorios = [Collections.Generic.List[string]]::new()
 $compilar = Join-Path $PSScriptRoot 'Compilar-Desktop.ps1'
 $edicion = (New-Item -ItemType Directory -Path (Join-Path $destino "artefactos/$Version") -Force).FullName
 for ($i = 0; $i -lt $perfilesLocal.Count; $i++) {
@@ -73,12 +74,14 @@ for ($i = 0; $i -lt $perfilesLocal.Count; $i++) {
     $nombrePascal = $perfil.nombre.Replace("'", "''")
     $opciones.Add("  Page.Add('$nombrePascal');")
     $casos.Add(("    {0}: Result := '{1}';" -f $i, $nombreExe))
+    $directorios.Add(("    {0}: Result := 'Desktop-{1}';" -f $i, $perfil.id))
     $archivos.Add(('Source: "{0}"; Flags: dontcopy' -f (Join-Path $componentes $nombreExe)))
 }
 $codificacion = [Text.UTF8Encoding]::new($true)
 [IO.File]::WriteAllLines((Join-Path $componentes 'Archivos.iss'), $archivos, $codificacion)
 [IO.File]::WriteAllLines((Join-Path $componentes 'Opciones.iss'), $opciones, $codificacion)
 [IO.File]::WriteAllLines((Join-Path $componentes 'Casos.iss'), $casos, $codificacion)
+[IO.File]::WriteAllLines((Join-Path $componentes 'Directorios.iss'), $directorios, $codificacion)
 $icono = Join-Path $copia 'app/DESKTOP_ICON.ico'
 if (Test-Path -LiteralPath $icono) { Copy-Item -LiteralPath $icono -Destination (Join-Path $componentes 'Desktop.ico') }
 & $datos.Compilador /Q "/DChildDir=$componentes" "/DOutputFolder=$destino" "/DVersion=$Version" "/DBusinessId=$IdInstalador" "/DBusinessName=$NombreInstalador" (Join-Path $PSScriptRoot 'instalador-general.iss')

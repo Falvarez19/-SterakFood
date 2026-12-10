@@ -73,7 +73,7 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"
 Name: "{group}\{#DesktopName}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\desktop_instalado.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{#IconoAcceso}"; AppUserModelID: "{#DesktopAppId}"
 Name: "{autodesktop}\{#DesktopName}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\desktop_instalado.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{#IconoAcceso}"; AppUserModelID: "{#DesktopAppId}"; Tasks: desktopicon
 #if FileExists(PayloadDir + "\app\DESKTOP_UPDATE_CONFIG.json")
-Name: "{group}\Vincular actualizaciones de SterakManage"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\desktop_instalado.pyw"" --vincular-actualizaciones"; WorkingDir: "{app}\app"; IconFilename: "{#IconoAcceso}"
+Name: "{group}\Vincular actualizaciones de SterakManage"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\desktop_instalado.pyw"" --activar-sterakmanage"; WorkingDir: "{app}\app"; IconFilename: "{#IconoAcceso}"
 #endif
 #if FileExists(PayloadDir + "\app\Caja Foodtruck.url")
 #if FileExists(IconoInstalador)
@@ -90,5 +90,5 @@ Name: "{autodesktop}\Caja Foodtruck"; Filename: "{app}\app\Caja Foodtruck.url"; 
 #endif
 
 [Run]
-Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\desktop_instalado.pyw"""; WorkingDir: "{app}\app"; Description: "Abrir {#DesktopName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\desktop_instalado.pyw"" --primer-inicio"; WorkingDir: "{app}\app"; Description: "Abrir {#DesktopName}"; Flags: nowait postinstall skipifsilent
 #endif
