@@ -20,7 +20,7 @@ Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = [Windows.Forms.Form]::new()
 $form.Text = $env:STERAK_DESKTOP_ACTIVATION_TITLE
-$form.ClientSize = [Drawing.Size]::new(530, 245)
+$form.ClientSize = [Drawing.Size]::new(530, 300)
 $form.FormBorderStyle = 'FixedDialog'
 $form.AutoScaleMode = 'Dpi'
 $form.StartPosition = 'CenterScreen'
@@ -30,27 +30,29 @@ $form.TopMost = $true
 $form.Font = [Drawing.Font]::new('Segoe UI', 10)
 
 $info = [Windows.Forms.Label]::new()
-$info.SetBounds(20, 16, 490, 112)
+$info.SetBounds(20, 16, 490, 145)
 $info.Text = "Pegá el código emitido en SterakManage desde Licencias → Códigos de activación." +
     [Environment]::NewLine * 2 + "Producto  $env:STERAK_DESKTOP_ACTIVATION_PRODUCT" +
-    [Environment]::NewLine + "Alcance  $env:STERAK_DESKTOP_ACTIVATION_SCOPE"
+    [Environment]::NewLine + "Alcance  $env:STERAK_DESKTOP_ACTIVATION_SCOPE" +
+    [Environment]::NewLine + "Versión  $env:STERAK_DESKTOP_ACTIVATION_VERSION" +
+    [Environment]::NewLine + "Revisión de la base  $env:STERAK_DESKTOP_ACTIVATION_REVISION"
 $form.Controls.Add($info)
 
 $code = [Windows.Forms.TextBox]::new()
-$code.SetBounds(20, 130, 490, 30)
+$code.SetBounds(20, 170, 490, 30)
 $code.MaxLength = 45
 $code.UseSystemPasswordChar = $true
 $form.Controls.Add($code)
 
 $later = [Windows.Forms.Button]::new()
-$later.SetBounds(202, 185, 170, 36)
+$later.SetBounds(202, 237, 170, 36)
 $later.Text = 'Activar más tarde'
 $later.DialogResult = 'Cancel'
 $form.Controls.Add($later)
 $form.CancelButton = $later
 
 $activate = [Windows.Forms.Button]::new()
-$activate.SetBounds(383, 185, 126, 36)
+$activate.SetBounds(383, 237, 126, 36)
 $activate.Text = 'Activar'
 $activate.DialogResult = 'OK'
 $activate.Enabled = $false
@@ -73,6 +75,8 @@ def pedir_codigo(title, datos):
         "STERAK_DESKTOP_ACTIVATION_TITLE": title,
         "STERAK_DESKTOP_ACTIVATION_PRODUCT": datos["product"],
         "STERAK_DESKTOP_ACTIVATION_SCOPE": datos["scope"],
+        "STERAK_DESKTOP_ACTIVATION_VERSION": datos["installed_version"],
+        "STERAK_DESKTOP_ACTIVATION_REVISION": datos["database_revision"],
     })
     comando = base64.b64encode(_FORMULARIO.encode("utf-16-le")).decode("ascii")
     resultado = subprocess.run(
