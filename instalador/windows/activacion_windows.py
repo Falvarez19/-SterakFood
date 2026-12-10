@@ -20,7 +20,7 @@ Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = [Windows.Forms.Form]::new()
 $form.Text = $env:STERAK_DESKTOP_ACTIVATION_TITLE
-$form.ClientSize = [Drawing.Size]::new(530, 300)
+$form.ClientSize = [Drawing.Size]::new(470, 180)
 $form.FormBorderStyle = 'FixedDialog'
 $form.AutoScaleMode = 'Dpi'
 $form.StartPosition = 'CenterScreen'
@@ -30,29 +30,27 @@ $form.TopMost = $true
 $form.Font = [Drawing.Font]::new('Segoe UI', 10)
 
 $info = [Windows.Forms.Label]::new()
-$info.SetBounds(20, 16, 490, 145)
-$info.Text = "Pegá el código emitido en SterakManage desde Licencias → Códigos de activación." +
-    [Environment]::NewLine * 2 + "Producto  $env:STERAK_DESKTOP_ACTIVATION_PRODUCT" +
-    [Environment]::NewLine + "Alcance  $env:STERAK_DESKTOP_ACTIVATION_SCOPE" +
-    [Environment]::NewLine + "Versión  $env:STERAK_DESKTOP_ACTIVATION_VERSION" +
-    [Environment]::NewLine + "Revisión de la base  $env:STERAK_DESKTOP_ACTIVATION_REVISION"
+$info.SetBounds(20, 18, 430, 55)
+$info.Text = 'Ingresá el código que te pasó el administrador, el dueño o el proveedor.'
+$info.UseMnemonic = $false
 $form.Controls.Add($info)
 
 $code = [Windows.Forms.TextBox]::new()
-$code.SetBounds(20, 170, 490, 30)
+$code.SetBounds(20, 78, 430, 30)
+$code.AccessibleName = 'Código de activación'
 $code.MaxLength = 45
 $code.UseSystemPasswordChar = $true
 $form.Controls.Add($code)
 
 $later = [Windows.Forms.Button]::new()
-$later.SetBounds(202, 237, 170, 36)
+$later.SetBounds(143, 125, 170, 36)
 $later.Text = 'Activar más tarde'
 $later.DialogResult = 'Cancel'
 $form.Controls.Add($later)
 $form.CancelButton = $later
 
 $activate = [Windows.Forms.Button]::new()
-$activate.SetBounds(383, 237, 126, 36)
+$activate.SetBounds(325, 125, 125, 36)
 $activate.Text = 'Activar'
 $activate.DialogResult = 'OK'
 $activate.Enabled = $false
@@ -68,16 +66,10 @@ try {
 """
 
 
-def pedir_codigo(title, datos):
+def pedir_codigo(title):
     powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     env = os.environ.copy()
-    env.update({
-        "STERAK_DESKTOP_ACTIVATION_TITLE": title,
-        "STERAK_DESKTOP_ACTIVATION_PRODUCT": datos["product"],
-        "STERAK_DESKTOP_ACTIVATION_SCOPE": datos["scope"],
-        "STERAK_DESKTOP_ACTIVATION_VERSION": datos["installed_version"],
-        "STERAK_DESKTOP_ACTIVATION_REVISION": datos["database_revision"],
-    })
+    env["STERAK_DESKTOP_ACTIVATION_TITLE"] = title
     comando = base64.b64encode(_FORMULARIO.encode("utf-16-le")).decode("ascii")
     resultado = subprocess.run(
         [str(powershell), "-NoProfile", "-STA", "-EncodedCommand", comando],
@@ -118,18 +110,18 @@ def registrar_caja(raiz, perfil, destino, title):
     origen, datos = datos_instalacion(raiz)
     perfil.mkdir(parents=True, exist_ok=True)
     while True:
-        codigo = pedir_codigo(title, datos).upper().replace("-", "")
+        codigo = pedir_codigo(title).upper().replace("-", "")
         if not codigo:
             return
         if not CODIGO.fullmatch(codigo):
-            native_message("Pegá un código de equipo que empiece con SM1.", True, title=title)
+            native_message("Revisá que hayas pegado el código completo.", True, title=title)
             continue
         try:
             activate_device(origen, gethostname(), codigo, destino, profile=datos)
         except HTTPError as error:
             mensaje = {
                 400: "SterakManage no pudo validar esta solicitud. Revisá la versión del instalador.",
-                403: "Revisá que el código siga vigente, tenga cupo y corresponda al producto y alcance de esta caja.",
+                403: "No pudimos activar esta caja con ese código. Pedile al administrador, al dueño o al proveedor que lo revise.",
                 429: "Se hicieron varios intentos. Esperá un minuto y volvé a probar.",
             }.get(error.code, "SterakManage no está disponible. Probá de nuevo en unos minutos.")
             error.close()
