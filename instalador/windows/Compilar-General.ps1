@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$Payload,
     [Parameter(Mandatory)][string]$Compilador,
     [Parameter(Mandatory)][string]$Salida,
@@ -83,7 +83,7 @@ $codificacion = [Text.UTF8Encoding]::new($true)
 [IO.File]::WriteAllLines((Join-Path $componentes 'Casos.iss'), $casos, $codificacion)
 [IO.File]::WriteAllLines((Join-Path $componentes 'Directorios.iss'), $directorios, $codificacion)
 $icono = Join-Path $copia 'app/DESKTOP_ICON.ico'
-if (Test-Path -LiteralPath $icono) { Copy-Item -LiteralPath $icono -Destination (Join-Path $componentes 'Desktop.ico') }
+Copy-Item -LiteralPath $icono -Destination (Join-Path $componentes 'Desktop.ico')
 & $datos.Compilador /Q "/DChildDir=$componentes" "/DOutputFolder=$destino" "/DVersion=$Version" "/DBusinessId=$IdInstalador" "/DBusinessName=$NombreInstalador" (Join-Path $PSScriptRoot 'instalador-general.iss')
 if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar el instalador general. Código $LASTEXITCODE." }
 Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $destino "$IdInstalador-Instalador-General-x64-v$Version.exe")

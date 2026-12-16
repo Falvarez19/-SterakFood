@@ -38,6 +38,14 @@ $archivo += '-Desktop-Setup-x64'
 
 $payloadPath = (Resolve-Path -LiteralPath $Payload).Path
 $app = Join-Path $payloadPath 'app'
+$logoProyecto = Join-Path $app 'static/sterak_site/logo.png'
+if ($LogoNegocio) {
+    $logo = (Resolve-Path -LiteralPath $LogoNegocio).Path
+} elseif (Test-Path -LiteralPath $logoProyecto -PathType Leaf) {
+    $logo = $logoProyecto
+} else {
+    $logo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'logo-negocio.png')).Path
+}
 $modoFoodtruck = Join-Path $app 'DESKTOP_FOODTRUCK_OFFLINE'
 $slugMostrador = Join-Path $app 'DESKTOP_MOSTRADOR_SLUG'
 if ($MostradorOffline) {
@@ -109,20 +117,13 @@ if ($MesasCompartidas) {
 }
 $logoInstalado = Join-Path $app 'DESKTOP_LOGO.png'
 $iconoInstalado = Join-Path $app 'DESKTOP_ICON.ico'
-if ($LogoNegocio) {
-    $logo = (Resolve-Path -LiteralPath $LogoNegocio).Path
-    Copy-Item -LiteralPath $logo -Destination $logoInstalado
-    $python = Join-Path $payloadPath 'runtime\python.exe'
-    & $python (Join-Path $PSScriptRoot 'crear_icono.py') $logo $iconoInstalado
-    if ($LASTEXITCODE -ne 0) {
-        throw 'No se pudo crear el icono de Windows a partir del logo.'
-    }
-} else {
-    foreach ($asset in @($logoInstalado, $iconoInstalado)) {
-        if (Test-Path -LiteralPath $asset) {
-            Remove-Item -LiteralPath $asset
-        }
-    }
+if ($logo -ne $logoInstalado) {
+    Copy-Item -LiteralPath $logo -Destination $logoInstalado -Force
+}
+$python = Join-Path $payloadPath 'runtime\python.exe'
+& $python (Join-Path $PSScriptRoot 'crear_icono.py') $logoInstalado $iconoInstalado
+if ($LASTEXITCODE -ne 0) {
+    throw 'No se pudo crear el icono de Windows a partir del logo.'
 }
 $outputPath = (New-Item -ItemType Directory -Path $Salida -Force).FullName
 $iss = Join-Path $PSScriptRoot 'desktop.iss'
