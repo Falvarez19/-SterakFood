@@ -52,7 +52,9 @@ def validar_rutas_6f3(data):
                 ip = str(direccion)
             except ValueError as exc:
                 raise ValueError('IP de ' + sector + ' inválida.') from exc
-        res[campo_ip] = (ip or None) if sector == 'caja' else (ip or str(data.get(campo_ip) or '').strip())
+        # Cocina y barra conservan la última dirección si el destino inactivo no envía IP.
+        if ip or sector == 'caja':
+            res[campo_ip] = ip or None
     ancho = int(data.get('ancho_ticket', 32))
     if ancho not in (32,42,48):
         raise ValueError('Ancho de ticket inválido.')

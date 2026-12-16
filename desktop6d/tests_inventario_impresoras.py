@@ -1,9 +1,12 @@
 """Pruebas R17.5A sin hardware ni conexiones externas."""
+from subprocess import CompletedProcess
 from types import SimpleNamespace
 from unittest.mock import patch
 from django.test import SimpleTestCase, TestCase, RequestFactory, override_settings
+from django.urls import reverse
 from .impresoras_r175a import validar, prueba_bytes, administrar_adicionales
 from .models import ImpresoraAdicional, ImpresionLocal6D
+from .printer_discovery import impresoras_instaladas
 from pedidos.models import ConfiguracionImpresorasPOS
 
 
@@ -61,8 +64,31 @@ class InventarioImpresoras(TestCase):
         self.crear()
         self.crear()
         self.assertEqual(ImpresoraAdicional.objects.count(),1)
-    def test_solo_propietario(self):
-        self.assertEqual(self.post({'accion':'guardar'},False).status_code,403)
+    def test_gestion_con_pin_sin_sesion_de_propietario(self):
+        self.assertEqual(self.post(dict(accion='guardar', nombre='Cocina', modo='windows',
+                                        cola_windows='EPSON', ancho=80), propietario=False).status_code, 302)
+        self.assertTrue(ImpresoraAdicional.objects.filter(nombre='Cocina').exists())
+
+    @override_settings(PANEL_PIN='24681357')
+    @patch('desktop6d.printer_discovery.impresoras_instaladas', return_value=([], ''))
+    def test_pin_abre_y_guarda_impresoras_con_destinos_inactivos(self, inventario):
+        url = reverse('pedidos:impresoras_unificadas')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.post(reverse('pedidos:login_dashboard'), {'pin': '24681357'})
+        self.assertContains(self.client.get(url), 'Impresoras principales')
+        self.assertContains(self.client.post(url, {
+            'caja_modo': 'windows', 'caja_windows': 'EPSON',
+            'cocina_modo': 'off', 'ip_cocina': '', 'barra_modo': 'off', 'ip_barra': '',
+        }), 'Configuracion local guardada.')
+        cocina, barra = self.cfg.ip_cocina, self.cfg.ip_barra
+        self.cfg.refresh_from_db()
+        self.assertEqual((self.cfg.cocina_modo, self.cfg.barra_modo), ('off', 'off'))
+        self.assertEqual((self.cfg.ip_cocina, self.cfg.ip_barra), (cocina, barra))
+
+    def test_sin_sesion_del_pos_no_puede_gestionar(self):
+        self.session.clear()
+        self.assertEqual(self.crear().status_code, 403)
+        self.assertFalse(ImpresoraAdicional.objects.exists())
     @override_settings(STERAK_DESKTOP_MODE=False)
     def test_render_no_administra_ni_imprime(self):
         self.assertEqual(self.crear().status_code,403)
@@ -76,3 +102,13 @@ class InventarioImpresoras(TestCase):
         self.assertEqual(enviar.call_count,1)
         self.assertEqual(enviar.call_args.args[0],'EPSON')
         self.assertEqual(ImpresionLocal6D.objects.count(),0)
+
+
+class InventarioWindows(SimpleTestCase):
+    @patch('desktop6d.printer_discovery._r247_system_powershell', return_value='powershell.exe')
+    @patch('desktop6d.printer_discovery.subprocess.run')
+    @patch.dict('sys.modules', {'win32print': None})
+    def test_consulta_vacia_de_powershell_devuelve_inventario_vacio(self, comando, ejecutable):
+        with patch('desktop6d.printer_discovery.os', SimpleNamespace(name='nt')):
+            comando.return_value = CompletedProcess([], 0, stdout=b'null')
+            self.assertEqual(impresoras_instaladas(), ([], ''))

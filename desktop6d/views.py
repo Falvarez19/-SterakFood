@@ -65,8 +65,8 @@ def _ip_local(valor):
 @never_cache
 def configurar_impresoras(request):
     """sf69r2_desktop_printers_redirect: misma UI que la Web."""
-    if not _owner(request):
-        return HttpResponseForbidden('Solo el propietario local.')
+    if not _permitido(request):
+        return HttpResponseForbidden('Ingresá al POS de esta PC para configurar las impresoras.')
     return redirect('pedidos:impresoras_unificadas')
 
 
@@ -86,7 +86,7 @@ def detectadas_6f3(request):
     vinculado = (urlsplit(link.server_url).scheme + '://' + urlsplit(link.server_url).netloc
                  if link else '')
     remoto = bool(origin and vinculado.startswith('https://') and origin == vinculado)
-    if not remoto and not _owner(request):
+    if not remoto and not _permitido(request):
         return HttpResponseForbidden('Primero iniciá sesión local o abrí la web vinculada.')
     if request.method not in ('GET', 'OPTIONS'):
         return HttpResponse(status=405)

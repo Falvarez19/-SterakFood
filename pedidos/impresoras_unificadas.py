@@ -23,11 +23,7 @@ def _local():
 
 
 def _permiso(request):
-    if not request.session.get('dashboard_auth'):
-        return False
-    if _local():
-        return bool(request.user.is_authenticated and request.user.is_active and request.user.is_superuser)
-    return True  # Misma autorizacion existente del panel web de impresoras.
+    return bool(request.session.get('dashboard_auth'))
 
 
 def _trabajos_locales():
@@ -47,7 +43,7 @@ def _trabajos_locales():
 @never_cache
 def impresoras_unificadas(request):
     if not _permiso(request):
-        return HttpResponseForbidden('Acceso limitado al responsable del POS.')
+        return HttpResponseForbidden('Ingresá al POS para configurar las impresoras.')
     if request.method not in ('GET', 'POST'):
         return HttpResponseNotAllowed(['GET', 'POST'])
 
@@ -111,7 +107,7 @@ def prueba_local(request, sector):
     if not _local():
         return HttpResponseForbidden('Render no puede imprimir en las impresoras del local.')
     if not _permiso(request):
-        return HttpResponseForbidden('Acceso exclusivo del propietario Desktop.')
+        return HttpResponseForbidden('Ingresá al POS de esta PC para probar la impresora.')
     if sector not in ('caja','cocina','barra'):
         return HttpResponseForbidden('Destino no valido.')
 

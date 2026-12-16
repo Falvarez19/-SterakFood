@@ -1,5 +1,4 @@
 """R17.5A: inventario y prueba física local, sin ruteo ni cola comercial."""
-from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseForbidden
@@ -7,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from .models import ImpresoraAdicional
-from .views import _ip_local
+from .views import _ip_local, _permitido
 from . import printing
 
 
@@ -45,11 +44,8 @@ def prueba_bytes(imp):
 
 @require_POST
 def administrar_adicionales(request):
-    if not (getattr(settings,'STERAK_DESKTOP_MODE',False)
-            and request.session.get('dashboard_auth')
-            and request.user.is_authenticated and request.user.is_active
-            and request.user.is_superuser):
-        return HttpResponseForbidden('Solo el propietario de Desktop local.')
+    if not _permitido(request):
+        return HttpResponseForbidden('Ingresá al POS de esta PC para administrar las impresoras.')
     accion = request.POST.get('accion')
     ident = request.POST.get('id')
     if ident and (not ident.isascii() or not ident.isdecimal() or len(ident)>18):

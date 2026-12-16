@@ -75,9 +75,13 @@ def impresoras_instaladas():
             if proc.returncode != 0:
                 raise RuntimeError('No se pudo consultar el catálogo de impresoras de Windows.')
             raw = proc.stdout.decode('utf-8-sig', errors='replace').strip()
-            values = json.loads(raw) if raw else []
+            values = json.loads(raw) if raw else None
             if isinstance(values, dict):
                 values = [values]
+            if values is None:
+                values = []
+            if not isinstance(values, list):
+                raise ValueError('Windows devolvió un inventario de impresoras inválido.')
             for p in values:
                 if not isinstance(p, dict):
                     continue
