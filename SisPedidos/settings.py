@@ -95,7 +95,8 @@ DATABASES = {
 if os.environ.get('DATABASE_URL'):
     DATABASES['default'] = dj_database_url.config(
         default=os.environ.get('DATABASE_URL'),
-        conn_max_age=600,
+        conn_max_age=60,
+        conn_health_checks=True,
     )
 
 # Password validation
@@ -250,6 +251,23 @@ INSTALLED_APPS += ['entregas_r25']
 # R26: compresión de CSS/JS en collectstatic, sin cambiar las URLs existentes.
 # Solo producción web; se conserva el backend de imágenes de Neon.
 if PRODUCTION:
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'handlers': {
+            'request_errors': {
+                'class': 'logging.StreamHandler',
+                'level': 'ERROR',
+            },
+        },
+        'loggers': {
+            'django.request': {
+                'handlers': ['request_errors'],
+                'level': 'ERROR',
+                'propagate': False,
+            },
+        },
+    }
     STORAGES = {**globals().get('STORAGES', {
         'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     }), 'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'}}
