@@ -187,6 +187,7 @@ STERAK_6F12F_COBROS_SERVIDOR = os.environ.get('STERAK_6F12F_COBROS_SERVIDOR', '0
 # Explicit promotion from mesa 99 pilot to registered/activated Desktop terminals.
 # Does NOT enable offline, QR, credit, partial or fiscal payments.
 STERAK_6F12F_COBROS_DIRECTOS = os.environ.get('STERAK_6F12F_COBROS_DIRECTOS', '0').strip() == '1'
+STERAK_COBRO_CRUZADO_WEB = os.environ.get('STERAK_COBRO_CRUZADO_WEB', '0').strip() == '1'
 
 # SF_6F12F_R53_GUARDAS: restricciones obligatorias del piloto central.
 # Sin UUID de equipo y numero de mesa expresamente configurados, no hay POST.

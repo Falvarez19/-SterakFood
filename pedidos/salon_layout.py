@@ -364,6 +364,16 @@ def cobros_directos_pc(request):
         return _res({'status':'error','mensaje':'Confirmación inválida.'},400)
     if nuevo == activo:
         return _res({'status':'ok','activo':activo,'requiere_reinicio':False,'mensaje':'Ya estaba configurado.'})
+    if not nuevo:
+        from pedidos.models import RespaldoMesasLocal
+
+        respaldo = RespaldoMesasLocal.objects.filter(pk=1).first()
+        punto = Desktop6f12SyncCheckpoint.objects.filter(pk=1).first()
+        pendientes = (respaldo.datos if respaldo else {}, punto.base_snapshot if punto else {})
+        if any(cuenta.get('items') for mesas in pendientes
+               if isinstance(mesas, dict) for cuenta in mesas.values() if isinstance(cuenta, dict)):
+            return _res({'status': 'error', 'mensaje':
+                         'Cerrá y sincronizá las mesas abiertas antes de volver al cobro local.'}, 409)
     if nuevo:
         try:
             from django.utils import timezone
