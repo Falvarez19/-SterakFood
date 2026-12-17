@@ -101,6 +101,7 @@ class Desktop6f12ManagedDevice(models.Model):
     token_label = models.CharField(max_length=80)
     activated = models.BooleanField(default=False)
     last_seen_at = models.DateTimeField(null=True, blank=True)
+    cobro_central_verificado = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

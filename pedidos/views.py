@@ -2409,9 +2409,21 @@ def cobrar_mesa_salon(request):
             # SF_6F12D_WEB_SHARED: una sola caja cobra cada version de la mesa.
             estado_compartido = None
             cobrado_compartido = None
+            cierre_cruzado = None
             if _sf12d_activo():
                 estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items)
-                pos_id = estado_compartido.datos[mesa].get('pos_id')
+                cuenta_compartida = estado_compartido.datos[mesa]
+                pos_id = cuenta_compartida.get('pos_id')
+                if cuenta_compartida.get('_sf12e_device'):
+                    from desktop6e.bidirectional_client_6f12e import _ocupadas
+                    normalizada = _ocupadas({mesa: cuenta_compartida})[mesa]
+                    cierre_cruzado = {
+                        'device_id': normalizada['_sf12e_device'],
+                        'cuenta_hash': hashlib.sha256(json.dumps(
+                            normalizada, sort_keys=True, ensure_ascii=False, separators=(',', ':'),
+                        ).encode('utf-8')).hexdigest(),
+                        'contabilizado_en_neon': True,
+                    }
                 if pos_id and cuenta_pos_id is not None and str(cuenta_pos_id) != pos_id:
                     raise ValueError('La cuenta de la mesa cambió. Actualizá antes de cobrar.')
                 if pos_id:
@@ -2628,6 +2640,8 @@ def cobrar_mesa_salon(request):
             }
             if version_cobro_compartido is not None:
                 respuesta['web_shared_version'] = version_cobro_compartido
+            if cierre_cruzado:
+                respuesta.update(cierre_cruzado)
             if es_cuenta_corriente:
                 respuesta.update({
                     'cuenta_corriente_id': cuenta_credito.pk,

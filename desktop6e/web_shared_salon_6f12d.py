@@ -8,14 +8,17 @@ Desktop continua usando SU SQLite; la replica 6F.12A permanece de solo lectura.
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from uuid import UUID
 from django.conf import settings
 from django.db import connection, transaction
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
-from .models import WebSharedSalon, Desktop6f12MesaMirror
-from desktop6c.models import WebInstallation
+from .models import WebSharedSalon, Desktop6f12ManagedDevice, Desktop6f12MesaMirror
+from desktop6c.models import DesktopRegisteredDevice, WebInstallation
 
 MAX_JSON_BYTES = 800_000
 MAX_MESAS = 200
@@ -110,7 +113,6 @@ def _comprobar_espejos_desktop(cuentas, mesa_especifica=None):
     # SF_6F12E_PILOTO_SKIP_MIRRORS
     activos = set()
     if getattr(settings, 'STERAK_6F12E_PILOTO', False):
-        from .models import Desktop6f12ManagedDevice
         activos = set(Desktop6f12ManagedDevice.objects.filter(
             activated=True).values_list('device_id', flat=True))
     for espejo in Desktop6f12MesaMirror.objects.filter(
@@ -172,12 +174,11 @@ def preparar_cobro(datos, mesa, items):
     estado = registro.datos or {}
     _comprobar_espejos_desktop(estado, mesa_especifica=mesa)
     cuenta = estado.get(mesa)
-    # SF_6F12E_PILOTO_BLOCK_WEB_CHARGE: no hay confirmación fiscal multi-caja todavía.
-    if (getattr(settings, 'STERAK_6F12E_PILOTO', False)
-            and isinstance(cuenta, dict) and cuenta.get('_sf12e_device')):
-        raise ConflictoWeb('Mesa de Desktop en piloto: edición permitida, cobro cruzado deshabilitado por seguridad.')
     if not isinstance(cuenta, dict):
         raise ConflictoWeb('Esa mesa ya no está abierta en Neon.')
+    titular = cuenta.get('_sf12e_device')
+    if titular:
+        _comprobar_cobro_cruzado(titular, cuenta, datos)
     disponibles = {}
     for item in cuenta.get('items', []):
         k = _item_key(item)
@@ -189,7 +190,37 @@ def preparar_cobro(datos, mesa, items):
     for k, cantidad in solicitados.items():
         if cantidad > disponibles.get(k, 0):
             raise ConflictoWeb('Los productos de la mesa cambiaron en otra caja. Actualizá antes de cobrar.')
+    if titular and solicitados != disponibles:
+        raise ConflictoWeb('El cobro cruzado requiere cobrar la cuenta completa.')
     return registro, solicitados
+
+
+def _comprobar_cobro_cruzado(titular, cuenta, datos):
+    if not getattr(settings, 'STERAK_COBRO_CRUZADO_WEB', False):
+        raise ConflictoWeb('El cobro cruzado está deshabilitado.')
+    if (not getattr(settings, 'STERAK_6F12E_PILOTO', False)
+            or not getattr(settings, 'STERAK_6F12F_COBROS_SERVIDOR', False)
+            or not getattr(settings, 'STERAK_6F12F_COBROS_DIRECTOS', False)):
+        raise ConflictoWeb('El servidor de cobros compartidos aún no está disponible.')
+    if any(item.get('origen') == 'web' for item in cuenta.get('items', [])):
+        raise ConflictoWeb('La mesa tiene un pedido QR pendiente de conciliación.')
+    if (datos.get('parcial') is True or not cuenta.get('pos_id')
+            or str(datos.get('cuenta_pos_id') or '') != cuenta['pos_id']):
+        raise ConflictoWeb('Actualizá la mesa y seleccioná el cobro completo.')
+    try:
+        equipo = UUID(titular)
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise ConflictoWeb('La caja de origen no tiene una identidad válida.') from exc
+    instalacion = WebInstallation.objects.get(pk=1).instance_id
+    vigente = DesktopRegisteredDevice.objects.filter(
+        device_uid=equipo, installation_id=instalacion, revoked_at__isnull=True, token__active=True,
+    ).exists()
+    central = Desktop6f12ManagedDevice.objects.filter(
+        device_id=equipo, installation_id=instalacion, activated=True,
+        cobro_central_verificado__gte=timezone.now() - timedelta(seconds=90),
+    ).exists()
+    if not (vigente and central):
+        raise ConflictoWeb('La caja de origen debe estar conectada con Cobros online activado.')
 
 
 def confirmar_cobro(registro, mesa, solicitados):
@@ -218,7 +249,7 @@ def confirmar_cobro(registro, mesa, solicitados):
     if lineas:
         cuenta['pos_cobro_parcial'] = True
     else:
-        for campo in ('pos_id', 'pos_cobro_parcial', 'pos_legada'):
+        for campo in ('pos_id', 'pos_cobro_parcial', 'pos_legada', '_sf12e_device'):
             cuenta.pop(campo, None)
     if not lineas:
         cuenta['mozo_id'] = None

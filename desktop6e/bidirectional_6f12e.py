@@ -1,7 +1,6 @@
 """6F.12E PILOTO: API web para pasar comandas Desktop<->Neon.
 
-NO emite ventas ni pagos. Una mesa importada de Desktop no se cobra hasta
-implementar la conciliación fiscal/cobros 6F.12F. No habilitar en producción.
+Comparte las comandas y confirma si el equipo vinculado usa el cobro central.
 """
 from __future__ import annotations
 import json
@@ -65,7 +64,12 @@ def api(request):
     # No permitir reasignar otra credencial a un mismo ID de equipo.
     if device.token_label != token.label:
         return responder({'status': 'error', 'mensaje': 'Credencial del equipo cambió; revincular'}, 403)
-    Desktop6f12ManagedDevice.objects.filter(pk=device.pk).update(last_seen_at=timezone.now())
+    ahora = timezone.now()
+    datos_equipo = {'last_seen_at': ahora}
+    modo_cobro = request.headers.get('X-Sterak-Cobro-Central')
+    if modo_cobro in ('0', '1'):
+        datos_equipo['cobro_central_verificado'] = ahora if modo_cobro == '1' and registro else None
+    Desktop6f12ManagedDevice.objects.filter(pk=device.pk).update(**datos_equipo)
 
     if request.method == 'GET':
         current = WebSharedSalon.objects.filter(pk=1).first()

@@ -10,6 +10,7 @@ Base para restaurantes, cafeterías y buffets. La web usa Django con PostgreSQL.
 
 ## Cambios recientes
 
+- `#cobro-cruzado-salon` Las cuentas compartidas de Salón pueden cobrarse completas desde la web cuando la caja de origen está vinculada y tiene **Cobros online** activos.
 - `#anulacion-directa-salon` El atajo `//` + Enter en Cantidad y el botón **Anular cuenta** anulan directamente las cuentas abiertas sin cobro ni trámite fiscal. El ticket común impreso permite seguir usando ambos accesos.
 - `#anulado-salon-resumen` **Anulado Salón** muestra la cantidad y el importe de las anulaciones debajo de las ventas del día en el panel y en Salón POS.
 

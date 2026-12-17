@@ -182,6 +182,16 @@ def _post(url, token, headers, version, merged):
         return ack['version']
 
 
+def _cobro_central_activo():
+    if not getattr(settings, 'STERAK_6F12F_R52_DESKTOP', False):
+        return False
+    try:
+        config = json.loads(settings.LOCAL_CONFIG.read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError):
+        return False
+    return isinstance(config, dict) and config.get('cobros_online_r52') is True
+
+
 def sincronizar_una_vez():
     if not getattr(settings, 'STERAK_DESKTOP_MODE', False):
         return 'Solo disponible en Desktop'
@@ -197,6 +207,7 @@ def sincronizar_una_vez():
     token = decrypt_token(link.token_ciphertext)
     headers = {'X-Sterak-Device': str(device.uid),
                'X-Sterak-Installation': str(link.web_instance_id),
+               'X-Sterak-Cobro-Central': '1' if _cobro_central_activo() else '0',
                'Accept': 'application/json'}
     try:
         # Pasar productos IDs propios a IDs del catálogo Neon y viceversa.
