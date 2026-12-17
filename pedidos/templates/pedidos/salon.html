@@ -670,10 +670,10 @@
             </div>
 
             <p id="salon-ayuda-rapida" class="sf-cuenta-indicacion">Ingresá la cantidad y pasá al código con <kbd>Enter</kbd>. El Salón registra consumos; las comandas de cocina se manejan en papel.</p>
-<details class="sf-cuenta-atajos"><summary>Ver atajos de teclado (imprimir, cobrar, dividir)</summary>
+<details class="sf-cuenta-atajos"><summary>Ver atajos de teclado</summary>
 <div class="salon-pos__atajos-v115" id="salon-ayuda-teclado" aria-label="Atajos en el campo Cantidad"><small>Escribilos en <strong>CANTIDAD</strong> y presioná Enter: </small>
                 <span><b>..</b> imprimir ticket</span>
-                <span><b>//</b> anular cuenta</span>
+                <span><b>//</b> anular cuenta, incluso con ticket impreso</span>
                 <span><b>* / **</b> facturación fiscal manual (requiere habilitación ARCA)</span>
                 <span><b>F2</b> dividir cuenta</span>
             </div>
@@ -738,6 +738,7 @@
 
                 </div>
 
+                <span id="salon-estado-ticket" class="salon-pos__contador" role="status" hidden></span>
                 <div class="salon-pos__seleccion-total">
 
                     <span>
@@ -807,7 +808,7 @@
                                 <!-- PASO 2D: cancelar una cuenta NO es cobrar ni solamente cerrar el modal. -->
                 <button type="button" id="btn-cancelar-mesa"
                         class="salon-pos__btn salon-pos__btn--cancelar"
-                        title="Guardar la anulación y liberar la mesa">
+                        title="Anular directamente y liberar la mesa">
                     Anular cuenta
                 </button>
 

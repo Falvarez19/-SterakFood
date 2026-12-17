@@ -8410,6 +8410,8 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-nav-ghost {
 .salon-ventas-cifras > div {padding:13px; border:1px solid var(--borde, #555); border-radius:12px; background:var(--card-bg); min-width:0;}
 .salon-ventas-cifras small {display:block; font-size:.76rem; opacity:.8;}
 .salon-ventas-cifras strong {display:block; font-size:1.18rem; margin-top:4px; overflow-wrap:anywhere;}
+.salon-ventas-cifras .salon-ventas-anuladas {display:block; margin-top:10px; max-width:100%; text-align:left; white-space:normal;}
+.salon-ventas-anuladas span {display:block; margin-top:3px; font-variant-numeric:tabular-nums;}
 .salon-ventas-nota {font-size:.8rem; line-height:1.55; opacity:.88;}
 .salon-ventas-resumen > button {justify-self:start; cursor:pointer;}
 @media (max-width:520px) { .salon-ventas-cifras {grid-template-columns:1fr;} }
