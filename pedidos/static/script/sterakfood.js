@@ -2678,6 +2678,7 @@ function eliminarOpinion(opinionId, url) {
     var btnParcial = document.getElementById("btn-pago-parcial");
     var btnAccion = document.getElementById("btn-accion-principal");
     var btnTicket = document.getElementById("btn-imprimir-mesa");
+    var avisoTicket = document.getElementById("salon-estado-ticket");
     var modalComanda = document.getElementById("salon-comanda-modal");
     var modalOverlay = document.getElementById("salon-modal-overlay");
     var btnCerrarComanda = document.getElementById("btn-cerrar-comanda");
@@ -2874,7 +2875,7 @@ function eliminarOpinion(opinionId, url) {
     function refrescarPedidosWebSalon() {
         var url = root.getAttribute('data-web-pedidos-url');
         // Una sola consulta a la vez. No llenar Render de peticiones pendientes.
-        if (!url || consultaPedidosWebActiva || enviando || modoParcial || document.hidden) return;
+        if (!url || consultaPedidosWebActiva || enviando || cancelandoMesa || modoParcial || document.hidden) return;
         consultaPedidosWebActiva = true;
         var controlador = new AbortController();
         var vencimiento = window.setTimeout(function () { controlador.abort(); }, 12000);
@@ -2883,7 +2884,9 @@ function eliminarOpinion(opinionId, url) {
               if (!resp.ok) throw new Error('No se pudo sincronizar salón (HTTP ' + resp.status + ')');
               return resp.json();
           })
-          .then(function (resp) { if (resp.status === 'ok') sincronizarPedidosWebSalon(resp.items); })
+          .then(function (resp) {
+              if (!cancelandoMesa && resp.status === 'ok') sincronizarPedidosWebSalon(resp.items);
+          })
           .catch(function (error) {
               console.warn('Sincronización de pedidos web:',
                   error.name === 'AbortError' ? 'la consulta excedió 12 segundos' : error.message);
@@ -3318,9 +3321,7 @@ function eliminarOpinion(opinionId, url) {
         }
         abrirSelectorMozoMesa(mesaActual, cuenta);
     }
-    // STERAKFOOD_PASO_2D_COMANDA_CANCELACION_V1
-    // PASO 2D: la cancelación es una operación LOCAL de una mesa abierta.
-    // Nunca registrar una venta, borrar pagos confirmados ni eliminar pedidos QR.
+    // Registrar la anulación de una cuenta abierta, incluso con el ticket común impreso.
     var cancelandoMesa = false;
     function bloqueoCobroSinRespuesta(numeroMesa) {
         // Si Render cobró pero el navegador no recibió la respuesta, bloquear
@@ -3629,7 +3630,7 @@ function eliminarOpinion(opinionId, url) {
     }
     function consultarEstadoTickets() {
         var url = root.getAttribute('data-print-status-url');
-        if (!url || document.hidden) return;
+        if (!url || cancelandoMesa || document.hidden) return;
         var ids = [];
         Object.keys(cuentas).forEach(function (mesa) {
             var c = cuentas[mesa];
@@ -3641,7 +3642,7 @@ function eliminarOpinion(opinionId, url) {
             {credentials:'same-origin',cache:'no-store'})
         .then(function (r) { if (!r.ok) throw new Error('Estado no disponible'); return r.json(); })
         .then(function (data) {
-            if (data.status !== 'ok' || !data.estados) return;
+            if (cancelandoMesa || data.status !== 'ok' || !data.estados) return;
             var cambiado = false;
             Object.keys(cuentas).forEach(function (mesa) {
                 var c = cuentas[mesa];
@@ -3984,6 +3985,10 @@ function eliminarOpinion(opinionId, url) {
         btnTicket.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
         if (btnCancelarMesa) btnCancelarMesa.disabled = enviando || respaldoBloqueado;
         btnTicket.textContent = modoParcial ? '🖨 Ticket selección' : '🖨 Ticket mesa';
+        var estadoTicket = estadoVisibleTicket(cuenta);
+        var mensajeTicket = {pendiente: 'Ticket en cola', impreso: 'Ticket impreso'}[estadoTicket] || '';
+        avisoTicket.hidden = !mensajeTicket;
+        if (avisoTicket.textContent !== mensajeTicket) avisoTicket.textContent = mensajeTicket;
         guardar();
         actualizarMesas();
     }
@@ -4324,7 +4329,7 @@ function eliminarOpinion(opinionId, url) {
     });
     function imprimirMesa() {
         var cuenta = cuentaActual();
-        if (!cuenta || !cuenta.items.length || enviando) return Promise.resolve();
+        if (!cuenta || !cuenta.items.length || enviando || cancelandoMesa) return Promise.resolve();
         // En división, un control de caja con SOLAMENTE los renglones y cantidades elegidos.
         // Nunca marcar el control de la mesa completa como impreso por un ticket parcial.
         if (modoParcial) {
@@ -4377,10 +4382,7 @@ function eliminarOpinion(opinionId, url) {
                     guardar(); actualizarMesas(); render();
                     consultarEstadoTickets();
                 }
-                return Swal.fire({icon:'success',title:'Ticket en cola',
-                    text:'La mesa cambiará a verde cuando la ticketera confirme la impresión.',
-                    timer:1700,showConfirmButton:false,
-                    background:'var(--card-bg)',color:'var(--text-color)'});
+                if (cuentaActual() === cuenta) enfocarCantidadInicialMesa();
             }).catch(mostrarError);
         }
         if (estado === 'impreso') {
@@ -4861,9 +4863,9 @@ function eliminarOpinion(opinionId, url) {
         var local = resumenPendienteMesasLocal();
         var html = '<div class="salon-ventas-resumen">' +
             '<div class="salon-ventas-cifras">' +
-            '<div><small>Venta del día</small><strong id="sm-venta-total">Cargando...</strong><small id="sm-venta-cantidad"></small></div>' +
+            '<div><small>Venta del día</small><strong id="sm-venta-total">Cargando...</strong><small id="sm-venta-cantidad"></small>' +
+            '<button type="button" class="salon-pos__atajo salon-ventas-anuladas" id="sm-ver-anuladas">Anulado Salón <span id="sm-venta-anuladas"></span></button></div>' +
             '<div><small>Efectivo</small><strong id="sm-venta-efectivo">$0</strong></div>' +
-            '<div><button type="button" class="salon-pos__atajo" id="sm-ver-anuladas">Anuladas <strong id="sm-venta-anuladas"></strong></button></div>' +
             '<div><small>Facturado en ARCA</small><strong id="sm-venta-fiscal">Consultando...</strong></div>' +
             '<div><small>Ventas de salón · turno vigente</small><strong id="sm-venta-salon">Cargando...</strong></div>' +
             '<div><small>Mesas abiertas · este navegador</small><strong>' + local.mesas + ' · ' + dinero(local.importe) + '</strong></div>' +
@@ -4893,7 +4895,11 @@ function eliminarOpinion(opinionId, url) {
                         var efectivo = document.getElementById('sm-venta-efectivo');
                         if (efectivo) efectivo.textContent = dinero(Number(d.medios_pago.efectivo || 0));
                         var anuladas = document.getElementById('sm-venta-anuladas');
-                        if (anuladas) anuladas.textContent = d.anuladas.cantidad + ' · ' + dinero(Number(d.anuladas.importe));
+                        if (anuladas) {
+                            var cuentasAnuladas = d.anuladas.cantidad;
+                            anuladas.textContent = cuentasAnuladas + (cuentasAnuladas === 1 ? ' cuenta' : ' cuentas') +
+                                ' · ' + dinero(Number(d.anuladas.importe));
+                        }
                         if(s)s.textContent=dinero(d.total_salon);
                         var f=document.getElementById('sm-venta-fiscal');
                         if(f)f.textContent=d.total_ventas == null ? 'Sin datos' :
@@ -5363,7 +5369,7 @@ function eliminarOpinion(opinionId, url) {
         function sf12eRefrescarDesdeSQLite() {
             if (sf12eConsultaEnCurso || !respaldoPreparado || respaldoBloqueado ||
                 respaldoGuardando || respaldoPendiente || respaldoReintentoTimer ||
-                enviando || modoParcial || document.hidden ||
+                enviando || cancelandoMesa || modoParcial || document.hidden ||
                 (window.Swal && typeof Swal.isVisible === 'function' && Swal.isVisible())) return;
             sf12eConsultaEnCurso = true;
             fetch(respaldoUrl, {credentials:'same-origin', cache:'no-store'})
@@ -5382,7 +5388,7 @@ function eliminarOpinion(opinionId, url) {
                 // Revalidar al llegar la respuesta: el operador podría haber editado
                 // mientras la petición estaba en vuelo.
                 if (respaldoBloqueado || respaldoGuardando || respaldoPendiente ||
-                    respaldoReintentoTimer || enviando || modoParcial ||
+                    respaldoReintentoTimer || enviando || cancelandoMesa || modoParcial ||
                     (window.Swal && typeof Swal.isVisible === 'function' && Swal.isVisible())) return;
 
                 // Renderizar NO es una operación: render() llama a guardar().

@@ -922,8 +922,10 @@ def panel_control(request):
     opiniones_no_leidas = opiniones.filter(leida=False).count()
     cuentas_corrientes, cuentas_total_deuda, cuentas_total_favor = _preparar_cuentas_corrientes()
 
+    from .anulaciones_salon import resumen as resumen_anulaciones
     from .ventas_jornada import resumen_cajas
-    ventas_hoy = resumen_cajas(puestos=tablero['puestos'])
+    hoy = timezone.localdate()
+    ventas_hoy = resumen_cajas(hoy, puestos=tablero['puestos'])
     ventas_hoy_total = ventas_hoy['total']
     for fila in ventas_hoy['medios']:
         fila['porcentaje'] = int(100 * fila['total'] / ventas_hoy_total) if ventas_hoy_total > 0 else 0
@@ -956,6 +958,8 @@ def panel_control(request):
         'welcome_image_url': bienvenida_popup_url(),
         'welcome_images': bienvenida_popup_urls(),
         'ventas_hoy_total': ventas_hoy_total,
+        'anulado_salon_hoy': resumen_anulaciones(hoy),
+        'dia_resumen': hoy,
         'cobros_por_medio': ventas_hoy['medios'],
         'pedidos_pendientes_count': pedidos_pendientes_count,
         'pedidos_preparacion_count': pedidos_preparacion_count,
@@ -2872,7 +2876,7 @@ def salon_resumen_ventas_api(request):
         'total_salon': float(salon),
         'cantidad_cobradas': sum(m['cantidad'] for m in cajas['medios'] if m['tipo_pago'] in ('efectivo', 'debito', 'mercadopago')),
         'medios_pago': {m['tipo_pago']: float(m['total']) for m in cajas['medios']},
-        'anuladas': resumen_anulaciones(),
+        'anuladas': resumen_anulaciones(hoy),
         'total_para_llevar': float(pedidos.filter(tipo_entrega='para_llevar').aggregate(importe=Sum('total'))['importe'] or Decimal('0.00')),
         'total_facturado_fiscal': float(control['facturado_arca']),
         'cantidad_facturas_fiscales': control['cantidad_facturas_arca'],

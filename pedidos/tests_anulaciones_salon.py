@@ -1,6 +1,10 @@
+from datetime import timedelta
+from decimal import Decimal
+from uuid import uuid4
+
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from uuid import uuid4
+from django.utils import timezone
 
 from .models import AnulacionSalon, BorradorFiscal, Categoria, Configuracion, FacturaFiscal, Pedido, Producto, RespaldoMesasLocal
 from desktop6e.models import Desktop6eOutbox
@@ -40,7 +44,9 @@ class AnulacionesSalonTests(TestCase):
                 'tipo': 'cuenta_mesa', 'mesa': '2', 'items': [self.item],
             }, content_type='application/json')
             self.assertEqual(ticket.status_code, 200)
-        self.assertEqual(Pedido.objects.filter(tipo_pago='ticket_salon_temporal').count(), 2)
+            Pedido.objects.filter(pk=ticket.json()['ticket_id']).update(impreso_caja=True)
+        tickets = Pedido.objects.filter(tipo_pago='ticket_salon_temporal', impreso_caja=True)
+        self.assertEqual(tickets.count(), 2)
         self.assertEqual(self.resumen()['anuladas']['cantidad'], 0)
         self.assertEqual(self.resumen()['total_registrado'], 0)
         self.assertEqual(self.anular(cuenta_id, confirmar=False).status_code, 409)
@@ -48,6 +54,9 @@ class AnulacionesSalonTests(TestCase):
         self.assertEqual(primera.status_code, 200, primera.content)
         self.assertEqual(self.anular(cuenta_id).json(), primera.json())
         self.assertEqual(AnulacionSalon.objects.count(), 1)
+        self.assertEqual(tickets.count(), 2)
+        self.assertEqual(self.resumen()['total_registrado'], 0)
+        self.assertEqual(self.resumen()['cantidad_facturas_fiscales'], 0)
         self.assertEqual(self.comprar(cuenta_id).status_code, 400)
         self.assertEqual(self.comprar(str(uuid4()), '3', item={**self.item, 'cantidad': 2}).status_code, 200)
         resumen = self.resumen()
@@ -63,6 +72,22 @@ class AnulacionesSalonTests(TestCase):
         }, content_type='application/json').status_code, 200)
         self.assertEqual(self.resumen()['anuladas']['cantidad'], 1)
         self.assertTrue(AnulacionSalon.objects.filter(pk=cuenta_id).exists())
+
+    def test_panel_muestra_anuladas_de_hoy_debajo_de_las_ventas(self):
+        anterior = self.anular(str(uuid4()), mesa='1')
+        self.assertEqual(anterior.status_code, 200)
+        AnulacionSalon.objects.filter(pk=anterior.json()['anulacion']['cuenta_id']).update(
+            fecha=timezone.now() - timedelta(days=1)
+        )
+        self.assertEqual(self.anular(str(uuid4())).status_code, 200)
+        self.assertEqual(self.comprar(str(uuid4()), '3', item={**self.item, 'cantidad': 2}).status_code, 200)
+
+        panel = self.client.get(reverse('pedidos:panel_control'))
+        self.assertContains(panel, 'Anulado Salón · 1 cuenta')
+        self.assertEqual(panel.context['ventas_hoy_total'], Decimal('30000'))
+        self.assertEqual(panel.context['anulado_salon_hoy']['cantidad'], 1)
+        self.assertEqual(Decimal(panel.context['anulado_salon_hoy']['importe']), Decimal('15000'))
+        self.assertEqual(panel.context['anulado_salon_hoy'], self.resumen()['anuladas'])
 
     def test_cuenta_con_cobro_no_se_anula(self):
         for parcial in (True, False):

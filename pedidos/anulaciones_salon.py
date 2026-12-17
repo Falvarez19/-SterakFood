@@ -7,6 +7,7 @@ from uuid import UUID
 import requests
 from django.conf import settings
 from django.db import DatabaseError, transaction
+from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -42,9 +43,8 @@ def _corte():
     return CorteHistorialVentas.objects.filter(confirmado=True, mostrador__in=('', 'menu')).first()
 
 
-def _jornada():
-    dia = timezone.localdate()
-    return AnulacionSalon.objects.filter(fecha__date=dia)
+def _jornada(dia=None):
+    return AnulacionSalon.objects.filter(fecha__date=dia or timezone.localdate())
 
 
 def _serializar(anulacion):
@@ -55,10 +55,9 @@ def _serializar(anulacion):
     }
 
 
-def resumen():
-    from django.db.models import Sum
-    filas = _jornada()
-    return {'cantidad': filas.count(), 'importe': str(filas.aggregate(total=Sum('total'))['total'] or Decimal('0.00'))}
+def resumen(dia=None):
+    totales = _jornada(dia).aggregate(cantidad=Count('pk'), importe=Sum('total'))
+    return {'cantidad': totales['cantidad'], 'importe': str(totales['importe'] or Decimal('0.00'))}
 
 
 @never_cache

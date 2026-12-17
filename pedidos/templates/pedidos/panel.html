@@ -64,7 +64,7 @@
             <header class="sf-dash-home__head">
                 <div class="sf-dash-home__heading">
                     <span class="sf-dash-home__eyebrow">RESUMEN OPERATIVO</span>
-                    <h2 id="sf-dash-titulo">Hoy <small>{% now "d/m/Y" %}</small></h2>
+                    <h2 id="sf-dash-titulo">Hoy <small>{{ dia_resumen|date:"d/m/Y" }}</small></h2>
                 </div>
                 {% if sm_local_mode %}
                     <div class="sf-dash-home__connection" role="status">POS local <span class="sf-dash-home__connection-detail" id="smqr-home-sync">Pedidos QR: esperando sincronización</span></div>
@@ -80,6 +80,7 @@
                 <div class="sf-dash-home__metric">
                     <span>Ventas registradas hoy</span>
                     <strong>${{ ventas_hoy_total|floatformat:0 }}</strong>
+                    <span id="sf-dash-anulado-salon">Anulado Salón · {{ anulado_salon_hoy.cantidad }} cuenta{{ anulado_salon_hoy.cantidad|pluralize }} · $&nbsp;{{ anulado_salon_hoy.importe|floatformat:"-2g" }}</span>
                 </div>
                 <div class="sf-dash-home__metric {% if pedidos_pendientes_count %}has-pending{% endif %}">
                     <span>Pedidos pendientes</span>

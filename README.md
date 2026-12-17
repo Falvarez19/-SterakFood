@@ -8,6 +8,11 @@ Base para restaurantes, cafeterías y buffets. La web usa Django con PostgreSQL.
 - ARCA WSAA + WSFEv1 en módulo experimental: `*` manual, autorización de Factura B y cola de impresión fiscal.
 - Marca y servicios configurables por instalación (`RESTAURANT_NAME`, `PANEL_PIN`, credenciales de WhatsApp y ARCA).
 
+## Cambios recientes
+
+- `#anulacion-directa-salon` El atajo `//` + Enter en Cantidad y el botón **Anular cuenta** anulan directamente las cuentas abiertas sin cobro ni trámite fiscal. El ticket común impreso permite seguir usando ambos accesos.
+- `#anulado-salon-resumen` **Anulado Salón** muestra la cantidad y el importe de las anulaciones debajo de las ventas del día en el panel y en Salón POS.
+
 ## Instalación
 Configurá las variables de `.env.example` fuera de Git. La [guía de ensayo web y Desktop](docs/ENSAYO_WEB_Y_DESKTOP.md) explica cómo migrar una copia, probar los flujos, compilar por perfil y preparar una entrega para SterakManage.
 

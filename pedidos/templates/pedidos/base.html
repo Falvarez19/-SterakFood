@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=731a2179590d">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=d035b95247c7">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -130,7 +130,7 @@
     <script src="{% static 'script/sterakfood_publico.js' %}?v=f6e5c32a60a4"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=49cc3ec51ad6"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=f75c33c554fd"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}
