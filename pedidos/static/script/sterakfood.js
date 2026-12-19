@@ -3323,30 +3323,47 @@ function eliminarOpinion(opinionId, url) {
     }
     // Registrar la anulación de una cuenta abierta, incluso con el ticket común impreso.
     var cancelandoMesa = false;
-    function bloqueoCobroSinRespuesta(numeroMesa) {
-        // Si Render cobró pero el navegador no recibió la respuesta, bloquear
-        // la cancelación hasta verificar ese cobro. Así no ocultamos la deuda.
+    function marcaCobroMesa(numeroMesa, cuentaId) {
         try {
-            var bruto = localStorage.getItem('sterak_pos_cobro_pendiente_v1');
-            if (!bruto) return false;
-            var pendiente = JSON.parse(bruto);
+            var pendiente = JSON.parse(localStorage.getItem('sterak_pos_cobro_pendiente_v1') || 'null');
+            if (!pendiente || typeof pendiente.id !== 'string') return null;
             var firma = JSON.parse(pendiente.firma || '{}');
-            return String(firma.mesa || '') === String(numeroMesa);
-        } catch (error) {
-            // Una clave corrupta no debe impedir cancelar otras mesas.
-            return false;
+            if (String(firma.mesa || '') !== String(numeroMesa) ||
+                    (cuentaId && pendiente.cuenta_id && pendiente.cuenta_id !== cuentaId)) return null;
+            return pendiente.id;
+        } catch (_) {
+            return null;
         }
+    }
+    function bloqueoCobroSinRespuesta(numeroMesa) {
+        return Boolean(marcaCobroMesa(numeroMesa, cuentas[numeroMesa]?.pos_id));
+    }
+    function marcaBorradorMesa(numeroMesa, cuentaId) {
+        try {
+            var borrador = JSON.parse(localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numeroMesa) || 'null');
+            return borrador && typeof borrador.id === 'string' &&
+                (!cuentaId || !borrador.cuenta_id || borrador.cuenta_id === cuentaId) ? borrador.id : null;
+        } catch (_) { return null; }
+    }
+    function limpiarReferenciasAnuladas(numero, cuentaId, cobroId, fiscalId) {
+        try {
+            if (cobroId && marcaCobroMesa(numero, cuentaId) === cobroId)
+                localStorage.removeItem('sterak_pos_cobro_pendiente_v1');
+            if (fiscalId && marcaBorradorMesa(numero, cuentaId) === fiscalId)
+                localStorage.removeItem('sanmartin_borrador_fiscal_mesa_' + numero);
+        } catch (_) { /* El servidor ya confirmó la anulación. */ }
     }
     async function cancelarMesaActual() {
         if (cancelandoMesa || enviando || !mesaActual) return;
         var numero = String(mesaActual);
         var cuenta = cuentaActual();
         if (!cuenta || !cuenta.items.length) return;
-        var tramiteFiscal = false;
-        try { tramiteFiscal = Boolean(localStorage.getItem('sanmartin_borrador_fiscal_mesa_' + numero)); }
-        catch (_) { /* el servidor vuelve a verificar la cuenta al confirmar */ }
-        if (bloqueoCobroSinRespuesta(numero) || cuenta.pos_cobro_parcial || cuenta.pagos_digitales?.length || tramiteFiscal) {
-            mostrarError(new Error('La cuenta tiene un cobro o trámite fiscal. Revisá el historial antes de corregirla.'));
+        // Los identificadores guardados en el navegador pueden provenir de intentos
+        // fallidos. El servidor verifica la operación bajo el bloqueo de la cuenta.
+        var cobroPendiente = marcaCobroMesa(numero, cuenta.pos_id);
+        var borradorPendiente = marcaBorradorMesa(numero, cuenta.pos_id);
+        if (cuenta.pos_cobro_parcial || cuenta.pagos_digitales?.length) {
+            mostrarError(new Error('La cuenta tiene un cobro parcial registrado. Revisá el historial de cobros.'));
             return;
         }
         var items = obtenerItemsTicket(cuenta, false);
@@ -3366,7 +3383,8 @@ function eliminarOpinion(opinionId, url) {
                 method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': obtenerCsrf()},
                 body: JSON.stringify({confirmar: true, mesa: numero, cuenta_id: cuenta.pos_id,
                     version: respaldoVersion, mozo_nombre: cuenta.mozo_nombre, items: items,
-                    pos_legada: cuenta.pos_legada === true})
+                    pos_legada: cuenta.pos_legada === true,
+                    cobro_pendiente_id: cobroPendiente, borrador_pendiente_id: borradorPendiente})
             });
             var datos = await response.json();
             if (response.ok && ['pendiente', 'procesando'].includes(datos.status)) {
@@ -3389,6 +3407,7 @@ function eliminarOpinion(opinionId, url) {
                     if (window.Swal) Swal.close();
                 }
                 if (datos.status === 'ok') {
+                    limpiarReferenciasAnuladas(numero, cuenta.pos_id, cobroPendiente, borradorPendiente);
                     borrarMesaActualGuardada();
                     window.location.reload();
                     return;
@@ -3400,6 +3419,7 @@ function eliminarOpinion(opinionId, url) {
             if (!response.ok || datos.status !== 'ok') {
                 throw new Error(datos.mensaje || 'No se pudo confirmar la anulación.');
             }
+            limpiarReferenciasAnuladas(numero, cuenta.pos_id, cobroPendiente, borradorPendiente);
             if (Number.isSafeInteger(datos.version)) respaldoVersion = datos.version;
             ultimaFirmaPedidosWebSalon = null;
             liberarMesaActual();
@@ -4201,12 +4221,13 @@ function eliminarOpinion(opinionId, url) {
         var opPendiente = null;
         try {
             var previa = JSON.parse(localStorage.getItem(storageCobro) || 'null');
-            if (previa && previa.firma === firma && previa.creado > Date.now() - 24*60*60*1000)
+            if (previa && previa.firma === firma && (!previa.cuenta_id || previa.cuenta_id === cuenta.pos_id) &&
+                    previa.creado > Date.now() - 24*60*60*1000)
                 opPendiente = previa;
         } catch (error) { /* navegador sin storage */ }
         if (!opPendiente) {
             opPendiente = {
-                firma: firma, creado: Date.now(),
+                firma: firma, creado: Date.now(), cuenta_id: cuenta.pos_id,
                 id: (window.crypto && window.crypto.randomUUID
                     ? window.crypto.randomUUID().replace(/-/g, '')
                     : Date.now().toString(36) + Math.random().toString(36).slice(2))
@@ -4610,7 +4631,7 @@ function eliminarOpinion(opinionId, url) {
             var op = null;
             try {
                 var previo = JSON.parse(localStorage.getItem(clave) || 'null');
-                if (previo && previo.firma === firma) op = previo.id;
+                if (previo && previo.firma === firma && (!previo.cuenta_id || previo.cuenta_id === cuenta.pos_id)) op = previo.id;
             } catch (e) { /* almacenamiento deshabilitado */ }
             if (!op) {
                 if (window.crypto && window.crypto.randomUUID) op = window.crypto.randomUUID();
@@ -4618,7 +4639,7 @@ function eliminarOpinion(opinionId, url) {
                     var n = Math.floor(Math.random() * 16);
                     return (c === 'x' ? n : (n & 3 | 8)).toString(16);
                 });
-                try { localStorage.setItem(clave, JSON.stringify({firma: firma, id: op})); }
+                try { localStorage.setItem(clave, JSON.stringify({firma: firma, id: op, cuenta_id: cuenta.pos_id})); }
                 catch (e) { /* almacenamiento deshabilitado */ }
             }
             var url = root.getAttribute('data-fiscal-draft-url');

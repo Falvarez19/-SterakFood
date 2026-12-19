@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import AnulacionSalon, BorradorFiscal, Categoria, Configuracion, FacturaFiscal, Pedido, Producto, RespaldoMesasLocal
+from .models import OperacionCobroSalon, AnulacionSalon, BorradorFiscal, Categoria, Configuracion, FacturaFiscal, Pedido, Producto, RespaldoMesasLocal
 from desktop6e.models import Desktop6eOutbox
 
 
@@ -88,6 +88,48 @@ class AnulacionesSalonTests(TestCase):
         self.assertEqual(panel.context['anulado_salon_hoy']['cantidad'], 1)
         self.assertEqual(Decimal(panel.context['anulado_salon_hoy']['importe']), Decimal('15000'))
         self.assertEqual(panel.context['anulado_salon_hoy'], self.resumen()['anuladas'])
+
+    def test_referencias_sin_registro_no_impiden_anular(self):
+        cuenta = str(uuid4())
+        respuesta = self.client.post(reverse('pedidos:anular_cuenta_salon'), {
+            'mesa': '2', 'cuenta_id': cuenta, 'confirmar': True, 'version': 0,
+            'items': [self.item], 'cobro_pendiente_id': uuid4().hex,
+            'borrador_pendiente_id': str(uuid4()),
+        }, content_type='application/json')
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertEqual(AnulacionSalon.objects.filter(pk=cuenta).count(), 1)
+        self.assertFalse(OperacionCobroSalon.objects.exists())
+        self.assertFalse(FacturaFiscal.objects.exists())
+
+    def test_referencia_legacy_a_cobro_real_conserva_la_cuenta(self):
+        op = uuid4().hex
+        OperacionCobroSalon.objects.create(operacion_id=op, mesa='2', tipo_pago='efectivo',
+            firma='prueba', respuesta={'status': 'ok', 'total': 15000})
+        respuesta = self.client.post(reverse('pedidos:anular_cuenta_salon'), {
+            'mesa': '2', 'cuenta_id': str(uuid4()), 'confirmar': True, 'version': 0,
+            'items': [self.item], 'cobro_pendiente_id': op,
+        }, content_type='application/json')
+        self.assertEqual(respuesta.status_code, 409)
+        self.assertIn('cobro anterior registrado', respuesta.json()['mensaje'])
+        self.assertFalse(AnulacionSalon.objects.exists())
+        self.assertTrue(OperacionCobroSalon.objects.filter(pk=op).exists())
+
+    def test_borrador_real_y_factura_incierta_tienen_mensajes_especificos(self):
+        op = uuid4()
+        borrador = BorradorFiscal.objects.create(operacion_id=op, mesa='2', total_estimado=15000)
+        datos = {'mesa': '2', 'cuenta_id': str(uuid4()), 'confirmar': True,
+                 'version': 0, 'items': [self.item], 'borrador_pendiente_id': str(op)}
+        url = reverse('pedidos:anular_cuenta_salon')
+        respuesta = self.client.post(url, datos, content_type='application/json')
+        self.assertEqual(respuesta.status_code, 409)
+        self.assertIn('borrador fiscal guardado', respuesta.json()['mensaje'])
+        FacturaFiscal.objects.create(borrador=borrador, estado='incierto', entorno='homologacion',
+            cuit_emisor='20123456786', punto_venta=1, total=15000)
+        respuesta = self.client.post(url, datos, content_type='application/json')
+        self.assertEqual(respuesta.status_code, 409)
+        self.assertIn('solicitud fiscal anterior', respuesta.json()['mensaje'])
+        self.assertFalse(AnulacionSalon.objects.exists())
+        self.assertEqual(FacturaFiscal.objects.count(), 1)
 
     def test_cuenta_con_cobro_no_se_anula(self):
         for parcial in (True, False):
