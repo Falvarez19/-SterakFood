@@ -13200,3 +13200,20 @@ body[data-theme="light"] #tab-cuentas{--cuenta-deuda:#aa333b;--cuenta-favor:#086
 #sf-operacion .sf-grilla-ejemplo small {font-size:.72rem;color:var(--texto-mutado);}
 #sf-operacion .sf-grilla-ejemplo--nombre {width:min(100%,var(--mesa-nombre-ancho,136px));min-height:var(--mesa-nombre-alto,62px);border-inline-start:4px solid #a486d2;}
 #sf-operacion .sf-grilla-ejemplo--nombre strong {font-size:var(--mesa-nombre-texto,1.1rem);}
+
+
+/* #SM_ANULACION_PENDIENTE_CAJA */
+#salon-pos .salon-pos__mesa .sf-salon-anulacion-pendiente {
+    display: block;
+    max-width: 100%;
+    padding: 2px 4px;
+    background: #f5c65b;
+    color: #34270d;
+    border-radius: 4px;
+    font-size: .63rem;
+    font-weight: 750;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

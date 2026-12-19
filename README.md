@@ -47,3 +47,8 @@ El POS web puede registrar un cobro completo de una mesa abierta en una caja vin
 ### #SM_VALIDAR_MARCAS_ANULACION
 
 Las referencias de cobro y borrador guardadas por el navegador se consultan en el registro real antes de decidir una anulación. Los intentos fallidos sin registro no bloquean una mesa abierta. Los cobros, solicitudes fiscales existentes y comprobantes autorizados conservan su protección. La anulación confirmada limpia las referencias locales de esa cuenta.
+
+
+### #SM_ANULACION_PENDIENTE_CAJA
+
+Desde la web se puede solicitar la anulación de una cuenta abierta sin cobro aunque la caja titular esté fuera de línea. La grilla muestra la solicitud pendiente, que se puede retirar antes de que la caja la tome y vence a las 24 horas. Al reconectar, la caja verifica el identificador y los consumos locales, así como los cobros y trámites fiscales existentes. Solo una confirmación registrada por la caja libera la mesa y agrega la anulación al historial.

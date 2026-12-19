@@ -2522,6 +2522,7 @@ function eliminarOpinion(opinionId, url) {
     // si se borra el almacenamiento del navegador. Una sola terminal de edición.
     var respaldoUrl = root.getAttribute('data-backup-url') || '';
     var sf12dWeb = root.getAttribute('data-sf12-web-shared') === '1';
+    var anulacionesPendientes = {};
     var sf12eDesktop = root.getAttribute('data-sf12e-desktop') === '1';
     const cobroCentralDesktop = sf12eDesktop && root.dataset.r52CobrosOnline === '1';
     const estadoVentas = document.getElementById('estado-sincronizacion-ventas');
@@ -3390,31 +3391,60 @@ function eliminarOpinion(opinionId, url) {
             if (response.ok && ['pendiente', 'procesando'].includes(datos.status)) {
                 var urlEstado = root.getAttribute('data-anular-estado-url').replace(
                     '00000000-0000-0000-0000-000000000000', encodeURIComponent(datos.solicitud_id));
-                if (window.Swal) Swal.fire({
-                    title: 'Anulando en ' + datos.caja,
-                    text: 'Esperando la confirmación de la caja de origen.',
-                    allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
-                    didOpen: function () { Swal.showLoading(); }
-                });
-                try {
-                    for (var intento = 0; intento < 12; intento++) {
-                        await new Promise(function (resolve) { setTimeout(resolve, 2000); });
-                        var estadoRespuesta = await fetch(urlEstado, {cache: 'no-store'});
-                        datos = await estadoRespuesta.json();
-                        if (!estadoRespuesta.ok || !['pendiente', 'procesando'].includes(datos.status)) break;
+                if (!datos.esperando_conexion) {
+                    if (window.Swal) Swal.fire({
+                        title: 'Anulando en ' + datos.caja,
+                        text: 'Esperando la confirmación de la caja de origen.',
+                        allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+                        didOpen: function () { Swal.showLoading(); }
+                    });
+                    try {
+                        for (var intento = 0; intento < 12; intento++) {
+                            await new Promise(function (resolve) { setTimeout(resolve, 2000); });
+                            var estadoRespuesta = await fetch(urlEstado, {cache: 'no-store'});
+                            datos = await estadoRespuesta.json();
+                            if (!estadoRespuesta.ok || datos.esperando_conexion ||
+                                    !['pendiente', 'procesando'].includes(datos.status)) break;
+                        }
+                    } finally {
+                        if (window.Swal) Swal.close();
                     }
-                } finally {
-                    if (window.Swal) Swal.close();
+                }
+                if (['pendiente', 'procesando'].includes(datos.status)) {
+                    var mensaje = datos.mensaje + ' La mesa sigue abierta hasta la confirmación.';
+                    if (datos.retirable && datos.vence) {
+                        mensaje += ' Podés retirar la solicitud antes de que la caja la reciba. Vence el ' +
+                            new Date(datos.vence).toLocaleString('es-AR') + '.';
+                    }
+                    if (window.Swal) {
+                        var decision = await Swal.fire({
+                            icon: 'info', title: 'Anulación solicitada', text: mensaje,
+                            confirmButtonText: 'Entendido', showCancelButton: Boolean(datos.retirable),
+                            cancelButtonText: 'Retirar solicitud', allowOutsideClick: false, allowEscapeKey: false
+                        });
+                        if (decision.dismiss === Swal.DismissReason.cancel) {
+                            var retiro = await fetch(urlEstado, {
+                                method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': obtenerCsrf()},
+                                body: JSON.stringify({accion: 'retirar'})
+                            });
+                            datos = await retiro.json();
+                            if (!retiro.ok) throw new Error(datos.mensaje || 'No se pudo retirar la solicitud.');
+                            if (datos.status === 'retirada' || datos.status === 'vencida') {
+                                await Swal.fire({icon: 'info', title: 'Solicitud finalizada', text: datos.mensaje});
+                            }
+                        }
+                    } else {
+                        window.alert(mensaje);
+                    }
                 }
                 if (datos.status === 'ok') {
                     limpiarReferenciasAnuladas(numero, cuenta.pos_id, cobroPendiente, borradorPendiente);
-                    borrarMesaActualGuardada();
-                    window.location.reload();
-                    return;
+                } else if (!['pendiente', 'procesando', 'retirada', 'vencida'].includes(datos.status)) {
+                    throw new Error(datos.mensaje || 'La caja no confirmó la anulación.');
                 }
-                throw new Error(['pendiente', 'procesando'].includes(datos.status)
-                    ? 'La solicitud sigue pendiente en ' + datos.caja + '. Abrí o actualizá esa caja y volvé a consultar.'
-                    : datos.mensaje || 'La caja no confirmó la anulación.');
+                borrarMesaActualGuardada();
+                window.location.reload();
+                return;
             }
             if (!response.ok || datos.status !== 'ok') {
                 throw new Error(datos.mensaje || 'No se pudo confirmar la anulación.');
@@ -3715,6 +3745,9 @@ function eliminarOpinion(opinionId, url) {
                 });
             }
             var ocupada = items.length > 0;
+            var solicitud = anulacionesPendientes[numero];
+            var anulacionPendiente = ocupada && solicitud && solicitud.cuenta_id === cuenta.pos_id;
+            boton.classList.toggle('sf-anulacion-pendiente', Boolean(anulacionPendiente));
             var total = 0;
             items.forEach(function (item) {
                 total += Number(item.precio || 0) * Number(item.cantidad || 0);
@@ -3737,6 +3770,7 @@ function eliminarOpinion(opinionId, url) {
             }
             if (ocupada) {
                 var htmlOcupada = encabezado + "<span class=\"salon-pos__mesa-total\">" + dinero(total) + "</span>" + (cuenta && cuenta.mozo_nombre ? "<span class=\"salon-pos__mesa-mozo\">\uD83E\uDDD1\u200D\uD83C\uDF73 " + escapar(cuenta.mozo_nombre) + "</span>" : "") + "<span class=\"salon-pos__mesa-items\">" + items.length + (items.length === 1 ? " producto" : " productos") + "</span>" + (estadoTicket ? "<span class=\"salon-pos__mesa-ticket\">" + (estadoTicket === 'impreso' ? '✓ Control impreso' : '⌛ En cola') + "</span>" : '');
+                if (anulacionPendiente) htmlOcupada += '<span class="sf-salon-anulacion-pendiente">Anulación pendiente</span>';
                 if (boton.innerHTML !== htmlOcupada) boton.innerHTML = htmlOcupada;
             }
             else {
@@ -5503,6 +5537,7 @@ function eliminarOpinion(opinionId, url) {
             }
             respaldoVersion = Number(d.version || 0);
             if (sf12dWeb) {
+                anulacionesPendientes = d.anulaciones_pendientes || {};
                 // En el primer arranque, nunca importar antiguas mesas web sin preguntar.
                 var habiaCuentas = Object.keys(cuentas).some(function (k) {
                     var c = cuentas[k];
@@ -5542,9 +5577,16 @@ function eliminarOpinion(opinionId, url) {
         fetch(respaldoUrl, {credentials:'same-origin',cache:'no-store'})
         .then(function (res) { if (!res.ok) throw new Error('No disponible'); return res.json(); })
         .then(function (d) {
-            if (d.status !== 'ok' || Number(d.version) === respaldoVersion) return;
+            if (d.status !== 'ok') return;
             // Un cambio remoto mientras el operador miraba una mesa: solo refresco si no hay edicion activa.
             if (respaldoGuardando || respaldoPendiente || enviando || modalEstaAbierto()) return;
+            var pendientes = d.anulaciones_pendientes || {};
+            var cambiaronSolicitudes = JSON.stringify(pendientes) !== JSON.stringify(anulacionesPendientes);
+            anulacionesPendientes = pendientes;
+            if (Number(d.version) === respaldoVersion) {
+                if (cambiaronSolicitudes) actualizarMesas();
+                return;
+            }
             cuentas = d.cuentas;
             respaldoVersion = Number(d.version);
             ultimaFirmaGuardada = JSON.stringify(cuentas);

@@ -9,7 +9,7 @@ from django.utils import timezone
 from desktop6c.models import DesktopAccessToken, DesktopRegisteredDevice, WebInstallation
 from desktop6c.security import token_hash
 from desktop6e.models import Desktop6eDevice, Desktop6eOutbox, Desktop6f12ManagedDevice, SolicitudAnulacionSalon, WebSharedSalon
-from .anulaciones_remotas import huella_cuenta, procesar_en_desktop, validar_cambio_cuentas
+from .anulaciones_remotas import estado_grilla, huella_cuenta, procesar_en_desktop, validar_cambio_cuentas
 from .anulaciones_salon import _items, validar_cuenta_para_cobro
 from .models import AnulacionSalon, Configuracion, FacturaFiscal, OperacionCobroSalon, Pedido, RespaldoMesasLocal
 
@@ -89,13 +89,84 @@ class AnulacionRemotaTests(TestCase):
 
     def test_origen_desconectado_y_vencimiento(self):
         Desktop6f12ManagedDevice.objects.filter(pk=self.equipo).update(last_seen_at=timezone.now()-timedelta(minutes=3))
-        self.assertEqual(self.solicitar().status_code, 409)
+        respuesta = self.solicitar()
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        datos = respuesta.json()
+        self.assertEqual(datos['status'], 'pendiente')
+        self.assertTrue(datos['esperando_conexion'])
+        self.assertTrue(datos['retirable'])
+        sid = datos['solicitud_id']
+        self.assertGreater(SolicitudAnulacionSalon.objects.get(pk=sid).vence, timezone.now()+timedelta(hours=23))
+        self.assertEqual(estado_grilla()['50']['solicitud_id'], sid)
+        self.registro.refresh_from_db()
+        self.assertEqual(self.registro.datos, {'50': self.cuenta})
+        self.assertFalse(AnulacionSalon.objects.exists())
+        self.assertEqual(self.solicitar().json()['solicitud_id'], sid)
         Desktop6f12ManagedDevice.objects.filter(pk=self.equipo).update(last_seen_at=timezone.now())
-        sid = self.solicitar().json()['solicitud_id']
+        url = reverse('pedidos:estado_anulacion_salon', args=[sid])
+        self.assertFalse(self.client.get(url).json()['esperando_conexion'])
         SolicitudAnulacionSalon.objects.filter(pk=sid).update(vence=timezone.now()-timedelta(seconds=1))
+        self.assertNotIn('50', estado_grilla())
         self.assertEqual(self.equipo_post(sid, {'accion': 'tomar'}).json()['status'], 'vencida')
         self.assertNotEqual(self.solicitar().json()['solicitud_id'], sid)
         self.assertFalse(AnulacionSalon.objects.exists())
+
+    def test_retirar_pendiente_antes_de_tomar(self):
+        sid = self.solicitar().json()['solicitud_id']
+        url = reverse('pedidos:estado_anulacion_salon', args=[sid])
+        respuesta = self.client.post(url, {'accion': 'retirar'}, content_type='application/json')
+        self.assertEqual(respuesta.json()['status'], 'retirada')
+        self.assertNotIn('50', estado_grilla())
+        self.assertEqual(self.equipo_post(sid, {'accion': 'tomar'}).json()['status'], 'retirada')
+        self.registro.refresh_from_db()
+        self.assertEqual(self.registro.datos, {'50': self.cuenta})
+        self.assertFalse(AnulacionSalon.objects.exists())
+        validar_cuenta_para_cobro(self.cuenta_id)
+        otro_sid = self.solicitar().json()['solicitud_id']
+        self.assertNotEqual(sid, otro_sid)
+        self.assertEqual(self.equipo_post(otro_sid, {'accion': 'tomar'}).json()['status'], 'procesando')
+        otro_url = reverse('pedidos:estado_anulacion_salon', args=[otro_sid])
+        self.assertEqual(self.client.post(otro_url, {'accion': 'retirar'}, content_type='application/json').status_code, 409)
+        self.assertEqual(SolicitudAnulacionSalon.objects.get(pk=otro_sid).estado, 'procesando')
+
+    def test_cuenta_cambio_antes_de_reconectar(self):
+        sid = self.solicitar().json()['solicitud_id']
+        self.registro.datos['50']['items'][0]['cantidad'] = 3
+        self.registro.save(update_fields=['datos'])
+        respuesta = self.equipo_post(sid, {'accion': 'tomar'})
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertEqual(respuesta.json()['status'], 'rechazada')
+        self.assertFalse(AnulacionSalon.objects.exists())
+        self.assertNotIn('50', estado_grilla())
+        self.registro.refresh_from_db()
+        self.assertEqual(self.registro.datos['50']['items'][0]['cantidad'], 3)
+
+    @override_settings(STERAK_DESKTOP_MODE=True, SM_LOCAL_MODE=True,
+                       STERAK_6F12F_R52_DESKTOP=False, DESKTOP_INSTALL_NAME='Prueba')
+    def test_desktop_rechaza_solicitud_si_cobro_sin_conexion(self):
+        respaldo = RespaldoMesasLocal.objects.create(
+            pk=1, version=4, datos={'50': {**self.cuenta, 'pos_cobro_parcial': True}})
+        solicitud = {'id': str(uuid4()), 'mesa': '50', 'cuenta_id': self.cuenta_id,
+                     'cuenta_hash': huella_cuenta('50', self.cuenta), 'operador': 'POS'}
+        mensajes = []
+
+        def post(url, **kwargs):
+            datos = kwargs['json']
+            mensajes.append(datos)
+            respuesta = Mock(status_code=200)
+            respuesta.json.return_value = {'status': 'procesando' if datos['accion'] == 'tomar' else 'rechazada'}
+            cm = Mock()
+            cm.__enter__ = Mock(return_value=respuesta)
+            cm.__exit__ = Mock(return_value=False)
+            return cm
+
+        with patch('pedidos.anulaciones_remotas.requests.post', side_effect=post):
+            procesar_en_desktop('https://example.test', self.token, {}, [solicitud], {9: 9}, str(self.equipo))
+        self.assertEqual([m['accion'] for m in mensajes], ['tomar', 'rechazar'])
+        respaldo.refresh_from_db()
+        self.assertTrue(respaldo.datos['50']['pos_cobro_parcial'])
+        self.assertFalse(AnulacionSalon.objects.exists())
+        self.assertFalse(Desktop6eOutbox.objects.filter(tipo='anulacion.salon').exists())
 
     @override_settings(STERAK_DESKTOP_MODE=True, SM_LOCAL_MODE=True,
                        STERAK_6F12F_R52_DESKTOP=False, DESKTOP_INSTALL_NAME='Prueba')
