@@ -42,3 +42,8 @@ En Editar mesas se elige el tamaño de cuadros numerados y nombrados por separad
 ### #SM_COBRO_REMOTO_MESA
 
 El POS web puede registrar un cobro completo de una mesa abierta en una caja vinculada con cobros locales. La caja de origen reserva la cuenta exacta en SQLite antes del cobro central y recupera el acuse por ID de operación tras una interrupción. El cobro se registra una sola vez, con su medio elegido; se conserva la anulación auditada de cuentas sin cobrar y la emisión fiscal manual.
+
+
+### #SM_VALIDAR_MARCAS_ANULACION
+
+Las referencias de cobro y borrador guardadas por el navegador se consultan en el registro real antes de decidir una anulación. Los intentos fallidos sin registro no bloquean una mesa abierta. Los cobros, solicitudes fiscales existentes y comprobantes autorizados conservan su protección. La anulación confirmada limpia las referencias locales de esa cuenta.

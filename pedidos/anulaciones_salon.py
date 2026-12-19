@@ -7,7 +7,7 @@ from uuid import UUID
 import requests
 from django.conf import settings
 from django.db import DatabaseError, transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -24,7 +24,7 @@ from desktop6e.web_shared_salon_6f12d import _comprobar_espejos_desktop, activo
 
 from . import anulaciones_remotas
 from .models import (
-    AnulacionSalon, Configuracion, CorteHistorialVentas, DetallePedido, FacturaFiscal,
+    AnulacionSalon, BorradorFiscal, Configuracion, CorteHistorialVentas, DetallePedido, FacturaFiscal,
     OperacionCobroSalon, Pedido, RespaldoMesasLocal,
 )
 
@@ -146,6 +146,29 @@ def _verificar_cobros(cuenta_id, mesa, cuenta):
         raise ValueError('La mesa tiene una solicitud fiscal anterior. Revisá el historial fiscal antes de anular.')
 
 
+def _verificar_referencias_navegador(datos, mesa, cuenta_id):
+    """Una marca de la interfaz solamente identifica una operación para consultar."""
+    cobro_id = datos.get('cobro_pendiente_id')
+    if isinstance(cobro_id, str) and len(cobro_id) <= 64:
+        # A legacy charge may not yet have an account UUID. Keep its record
+        # protected if it is the operation remembered by this browser.
+        if OperacionCobroSalon.objects.filter(
+            operacion_id=cobro_id, mesa=mesa,
+        ).filter(Q(cuenta_pos_id=cuenta_id) | Q(cuenta_pos_id__isnull=True)).exists():
+            raise ValueError('Existe un cobro anterior registrado para esta mesa. Revisá su historial.')
+    try:
+        borrador_id = UUID(str(datos.get('borrador_pendiente_id') or ''))
+    except (ValueError, TypeError):
+        return
+    borrador = BorradorFiscal.objects.filter(operacion_id=borrador_id, mesa=mesa).first()
+    if borrador is None:
+        return
+    if FacturaFiscal.objects.filter(borrador=borrador, estado__in=('autorizada', 'incierto', 'pendiente')).exists():
+        raise ValueError('Hay una autorización fiscal o solicitud de ARCA registrada. Revisá el historial fiscal.')
+    if borrador.estado == 'borrador':
+        raise ValueError('Existe un borrador fiscal guardado desde el asterisco. Revisá el borrador antes de corregir la cuenta.')
+
+
 def _cancelar_pedidos_web(mesa, items):
     pedidos_ids = sorted({i['pedido_id'] for i in items if i['pedido_id'] or i['detalle_id']})
     if not pedidos_ids:
@@ -208,6 +231,7 @@ def _operar(datos, operador, registro=None, equipo=None, *, verificar_items=True
     if verificar_items and _huella(items) != _huella(_items(datos.get('items'))):
         raise ValueError('Los consumos cambiaron. Volvé a revisar la mesa.')
     _verificar_cobros(cuenta_id, mesa, cuenta)
+    _verificar_referencias_navegador(datos, mesa, cuenta_id)
     if isinstance(registro, WebSharedSalon) and titular and equipo != titular:
         return anulaciones_remotas.solicitar(registro, mesa, cuenta_id, cuenta, operador)
     ids = _cancelar_pedidos_web(mesa, items)
@@ -278,10 +302,13 @@ def _anular_piloto(datos, operador):
     cuenta = respaldo.datos[mesa]
     if _huella(_items(cuenta['items'])) != _huella(_items(datos['items'])):
         raise ValueError('Los consumos cambiaron. Revisá la mesa.')
+    _verificar_referencias_navegador(datos, mesa, cuenta_id)
     base, _, _, cabeceras = _conexion()
     with requests.post(base + '/desktop/api/v1/anulaciones-salon/', headers=cabeceras,
                        json={'mesa': mesa, 'cuenta_id': str(cuenta_id), 'version': punto.remote_version,
-                             'confirmar': True, 'operador': operador}, timeout=(4, 18), allow_redirects=False) as resp:
+                             'confirmar': True, 'operador': operador,
+                             'cobro_pendiente_id': datos.get('cobro_pendiente_id'),
+                             'borrador_pendiente_id': datos.get('borrador_pendiente_id')}, timeout=(4, 18), allow_redirects=False) as resp:
         respuesta = resp.json()
         if resp.status_code == 200 and respuesta.get('status') in anulaciones_remotas.PENDIENTES:
             return respuesta
