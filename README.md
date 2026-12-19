@@ -28,3 +28,8 @@ La emisión real está **deshabilitada** por defecto. Las pruebas incluidas son 
 El instalador universal recibe el perfil de SterakManage y vincula la caja al negocio. El catálogo y la operación se descargan al iniciar por primera vez; las ventas y la configuración de impresoras permanecen en SQLite local.
 
 El código SM1 selecciona la web, el mostrador y la licencia. El instalador contiene los núcleos compatibles para SterakFood y Buffet SM; no contiene una base de datos del negocio. Para compilarlo se usa instalador/windows/build_universal.py.
+
+
+### #SM_ANULACION_ENTRE_CAJAS
+
+Las cuentas abiertas sin cobro de una caja vinculada pueden solicitarse para anulación desde otra caja o la web. La caja titular verifica y registra la anulación en SQLite; Neon confirma el cierre con el mismo identificador, conservando el historial y los importes. Si no responde, la operación permanece pendiente o vence antes de ejecutarse. Requiere la versión compatible de Desktop.

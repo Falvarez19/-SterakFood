@@ -93,7 +93,9 @@ def api(request):
             return _res({'status': 'conflicto', 'mensaje':
                          'Otra caja actualizó mesas. Recargá la página; no sobrescribimos las cuentas.'}, 409)
         try:
+            from pedidos.anulaciones_remotas import validar_cambio_cuentas
             _comprobar_espejos_desktop(cuentas)
+            validar_cambio_cuentas(estado.datos, cuentas)
         except ConflictoWeb as exc:
             return _res({'status': 'conflicto', 'mensaje': str(exc)}, 409)
         estado.datos = cuentas

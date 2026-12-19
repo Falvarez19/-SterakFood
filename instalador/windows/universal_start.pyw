@@ -19,8 +19,8 @@ from sterak_agent import NoRedirect, UpdateClient, activate_device, exclusive_js
 
 ORIGIN = "https://sterakmanage-ensayo.onrender.com"
 BUNDLE = {"product": "sterakfood-universal", "scope": "auto", "architecture": "x64",
-          "installed_version": "1.0.0", "database_revision": "universal-1"}
-CORES = {"sterakfood": ("26.0.8", "sterakfood-r26"), "buffetclubsm": ("1.4.10", "buffet-sm-sqlite-1")}
+          "installed_version": "1.0.1", "database_revision": "universal-1"}
+CORES = {"sterakfood": ("26.0.9", "sterakfood-r26"), "buffetclubsm": ("1.4.11", "buffet-sm-sqlite-1")}
 CREDENTIAL = "sterak-equipo.json"
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
@@ -257,6 +257,13 @@ def start():
             app = Path(record["app"]).resolve()
             if not app.is_relative_to(PROGRAMS.resolve()) or not (app / "DESKTOP_MANAGED_PROFILE.json").is_file():
                 raise ValueError("No se encontró la instalación asignada.")
+            profile = validate_profile(read_json(app / "DESKTOP_MANAGED_PROFILE.json"))
+            target = CORES[profile["family"]][0]
+            current = (app / "DESKTOP_VERSION").read_text(encoding="ascii").strip()
+            if tuple(map(int, current.split("."))) < tuple(map(int, target.split("."))):
+                credential = read_json(profile_dir(app) / CREDENTIAL)
+                app = prepare(profile, credential, legacy=app)
+                save_json(active, {"app": str(app)})
             launch(app)
             return
         pending = STATE / CREDENTIAL

@@ -159,14 +159,18 @@ class Actualizador:
         if not marker.is_file():
             return
         family = _leer_json(marker)["family"]
-        versions = {"sterakfood": "26.0.8", "buffetclubsm": "1.4.10"}
-        if self.instalada != versions.get(family):
+        bundles = {
+            "sterakfood": {"26.0.8": "1.0.0", "26.0.9": "1.0.1"},
+            "buffetclubsm": {"1.4.10": "1.0.0", "1.4.11": "1.0.1"},
+        }
+        bundle = bundles.get(family, {}).get(self.instalada)
+        if not bundle:
             return
         reported = self.cache / "universal-bundle.json"
-        if reported.is_file():
+        if reported.is_file() and _leer_json(reported).get("version") == self.instalada:
             return
         with self.client.request("perfil/", {
-            "bundle": "1.0.0", "installed_version": self.instalada,
+            "bundle": bundle, "installed_version": self.instalada,
             "database_revision": self.compatibilidad["database_revision"],
         }) as response:
             receipt = json.loads(response.read(8192))

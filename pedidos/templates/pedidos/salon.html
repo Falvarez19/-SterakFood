@@ -45,6 +45,7 @@
 
     data-charge-url="{% url 'pedidos:cobrar_mesa_salon' %}"
     data-charge-status-url="{% url 'pedidos:estado_cobro_salon' %}"
+    data-anular-estado-url="{% url 'pedidos:estado_anulacion_salon' '00000000-0000-0000-0000-000000000000' %}"
     data-anular-url="{% url 'pedidos:anular_cuenta_salon' %}"
     data-anuladas-url="{% url 'pedidos:anulaciones_salon' %}"
     data-sales-url="{% url 'pedidos:salon_resumen_ventas_api' %}"

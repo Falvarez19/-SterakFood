@@ -106,3 +106,27 @@ class Desktop6f12ManagedDevice(models.Model):
 
     class Meta:
         verbose_name = 'Terminal bajo piloto 6F.12E'
+
+
+
+class SolicitudAnulacionSalon(models.Model):
+    """Una solicitud de anulación para la caja que posee una cuenta local."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    cuenta_id = models.UUIDField(db_index=True)
+    mesa = models.CharField(max_length=10)
+    device_id = models.UUIDField(db_index=True)
+    installation_id = models.UUIDField()
+    cuenta_hash = models.CharField(max_length=64)
+    caja = models.CharField(max_length=80)
+    operador = models.CharField(max_length=150)
+    estado = models.CharField(max_length=12, default='pendiente', db_index=True)
+    creada = models.DateTimeField(auto_now_add=True)
+    vence = models.DateTimeField()
+    observacion = models.CharField(max_length=240, blank=True)
+    version_resultado = models.PositiveBigIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['cuenta_id'], condition=models.Q(estado__in=('pendiente', 'procesando')),
+            name='una_anulacion_remota_activa',
+        )]

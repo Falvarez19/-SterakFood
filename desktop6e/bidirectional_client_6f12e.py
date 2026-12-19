@@ -214,13 +214,17 @@ def sincronizar_una_vez():
         maps = list(RemoteObjectMap.objects.filter(kind='producto').values_list('local_id','remote_id'))
         local_to_remote = dict(maps)
         remote_to_local = {remote: local for local, remote in maps}
+        answer = _get(url, token, headers)
+        if answer.get('installation_id') != str(link.web_instance_id):
+            raise ConflictoSync('La identidad Neon no coincide con este restaurante')
+        from pedidos.anulaciones_remotas import procesar_en_desktop
+        if procesar_en_desktop(clean_server_url(link.server_url), token, headers,
+                              answer.get('solicitudes_anulacion'), local_to_remote, str(device.uid)):
+            return 'Solicitud de anulación procesada; conciliando mesas'
         local_raw = _ocupadas(row.datos or {})
         if not checkpoint.inicializado and local_raw:
             raise ConflictoSync('Incorporación bloqueada: hay mesas locales pendientes; conciliarlas antes de activar el modo bidireccional.')
         local = _ocupadas(row.datos or {}, local_to_remote)
-        answer = _get(url, token, headers)
-        if answer.get('installation_id') != str(link.web_instance_id):
-            raise ConflictoSync('La identidad Neon no coincide con este restaurante')
         remote = _ocupadas(answer['cuentas'])
         base = checkpoint.base_snapshot if checkpoint.inicializado else {}
         candidate = _merge(base, local, remote, str(device.uid),
