@@ -217,6 +217,10 @@ def sincronizar_una_vez():
         answer = _get(url, token, headers)
         if answer.get('installation_id') != str(link.web_instance_id):
             raise ConflictoSync('La identidad Neon no coincide con este restaurante')
+        from pedidos.cobros_remotos import procesar_en_desktop as procesar_cobro
+        if procesar_cobro(clean_server_url(link.server_url), token, headers,
+                          answer.get('solicitudes_cobro'), local_to_remote, str(device.uid), str(link.web_instance_id)):
+            return 'Solicitud de cobro procesada; conciliando mesas'
         from pedidos.anulaciones_remotas import procesar_en_desktop
         if procesar_en_desktop(clean_server_url(link.server_url), token, headers,
                               answer.get('solicitudes_anulacion'), local_to_remote, str(device.uid)):

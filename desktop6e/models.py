@@ -130,3 +130,27 @@ class SolicitudAnulacionSalon(models.Model):
             fields=['cuenta_id'], condition=models.Q(estado__in=('pendiente', 'procesando')),
             name='una_anulacion_remota_activa',
         )]
+
+
+
+class SolicitudCobroSalon(models.Model):
+    """Solicitud central y reserva persistente en la caja titular."""
+    operacion_id = models.CharField(max_length=64, primary_key=True)
+    cuenta_id = models.UUIDField(db_index=True)
+    mesa = models.CharField(max_length=10)
+    device_id = models.UUIDField(db_index=True)
+    installation_id = models.UUIDField()
+    cuenta_hash = models.CharField(max_length=64)
+    caja = models.CharField(max_length=80)
+    datos = models.JSONField(default=dict)
+    respuesta = models.JSONField(default=dict)
+    estado = models.CharField(max_length=12, default='pendiente', db_index=True)
+    creada = models.DateTimeField(auto_now_add=True)
+    vence = models.DateTimeField()
+    observacion = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['cuenta_id'], condition=models.Q(estado__in=('pendiente', 'procesando')),
+            name='un_cobro_remoto_activo',
+        )]

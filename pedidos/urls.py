@@ -7,7 +7,7 @@ from . import ayuda_pin, whatsapp_views
 from .mostrador import caja_foodtruck, caja_mostrador, ticket_foodtruck
 from . import foodtruck_web, impresion_foodtruck
 from . import horarios_mostrador
-from . import anulaciones_remotas, anulaciones_salon, publicaciones
+from . import anulaciones_remotas, anulaciones_salon, cobros_remotos, publicaciones
 
 app_name = 'pedidos'
 from .fotos_r174 import foto_optimizada
@@ -15,6 +15,7 @@ from .fotos_r174 import foto_optimizada
 urlpatterns = [
     path('carta/<slug:slug>/imagen/<slug:tipo>/', publicaciones.imagen_mostrador, name='imagen_mostrador'),
     path('dashboard/mostradores/<slug:slug>/imagenes/', publicaciones.configurar_imagenes, name='configurar_imagenes_mostrador'),
+    path('desktop/api/v1/cobros-salon/solicitud/<str:operacion_id>/', cobros_remotos.api_equipo, name='solicitud_cobro_remoto'),
     path('salon/anular-cuenta/estado/<uuid:solicitud_id>/', anulaciones_remotas.estado_web, name='estado_anulacion_salon'),
     path('desktop/api/v1/anulaciones-salon/solicitud/<uuid:solicitud_id>/', anulaciones_remotas.api_equipo, name='solicitud_anulacion_central'),
     path('salon/anular-cuenta/', anulaciones_salon.anular, name='anular_cuenta_salon'),

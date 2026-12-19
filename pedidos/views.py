@@ -2296,6 +2296,11 @@ def estado_cobro_salon(request):
     if _usa_cobro_central_desktop():
         from desktop6e.cobros_online_r52 import estado_cobro_desktop_r52
         return estado_cobro_desktop_r52(operacion_id)
+    if not getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        from .cobros_remotos import estado_consulta
+        estado = estado_consulta(operacion_id)
+        if estado is not None:
+            return JsonResponse(estado)
     operacion = (OperacionCobroSalon.objects.filter(operacion_id=operacion_id)
                  .values('respuesta').first())
     if operacion and operacion['respuesta'] and operacion['respuesta'].get('status') == 'ok':
@@ -2306,9 +2311,9 @@ def estado_cobro_salon(request):
     return JsonResponse({'status': 'ok', 'confirmado': False})
 
 
-def cobrar_mesa_salon(request):
+def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
     # SF_6F12F_R52_ONLINE: cobro Desktop sólo tras validar sesión y método.
-    if not request.session.get('dashboard_auth'):
+    if solicitud_remota is None and not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if not obtener_configuracion().salon_habilitado:
         return JsonResponse({'status':'error','mensaje':'Salón desactivado'}, status=403)
@@ -2318,7 +2323,9 @@ def cobrar_mesa_salon(request):
         from desktop6e.cobros_online_r52 import cobrar_desktop_r52
         return cobrar_desktop_r52(request)
     try:
-        data = json.loads(request.body.decode('utf-8') or '{}')
+        data = dict(solicitud_remota.datos) if solicitud_remota else json.loads(request.body.decode('utf-8') or '{}')
+        if solicitud_remota:
+            data['web_shared_version'] = version_remota
         mesa = str(data.get('mesa','')).strip()
         medio = str(data.get('tipo_pago','')).lower().strip()
         mozo = str(data.get('mozo','')).strip()[:100]
@@ -2358,6 +2365,11 @@ def cobrar_mesa_salon(request):
         return JsonResponse({'status':'error','mensaje':str(exc)}, status=400)
 
     try:
+        if solicitud_remota is None and _sf12d_activo():
+            from .cobros_remotos import solicitar_si_necesario
+            solicitud = solicitar_si_necesario(data, mesa, cuenta_pos_id, operacion_id)
+            if solicitud is not None:
+                return JsonResponse(solicitud)
         with transaction.atomic():
             cuenta_credito = None
             saldo_credito = None
@@ -2411,7 +2423,10 @@ def cobrar_mesa_salon(request):
             cobrado_compartido = None
             cierre_cruzado = None
             if _sf12d_activo():
-                estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items)
+                if solicitud_remota:
+                    estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items, solicitud_remota=solicitud_remota)
+                else:
+                    estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items)
                 cuenta_compartida = estado_compartido.datos[mesa]
                 pos_id = cuenta_compartida.get('pos_id')
                 if cuenta_compartida.get('_sf12e_device'):
@@ -2432,7 +2447,7 @@ def cobrar_mesa_salon(request):
                         operacion_cobro.cuenta_pos_id = cuenta_pos_id
                         operacion_cobro.save(update_fields=['cuenta_pos_id'])
             from .anulaciones_salon import validar_cuenta_para_cobro
-            validar_cuenta_para_cobro(cuenta_pos_id)
+            validar_cuenta_para_cobro(cuenta_pos_id, operacion_remota=solicitud_remota.pk if solicitud_remota else None)
             filas_pos = []
             snapshot_items = []
             web_solicitados = {}
@@ -3094,9 +3109,9 @@ def respaldo_mesas_local_api(request):
         try:
             with transaction.atomic():
                 from .anulaciones_remotas import validar_cambio_cuentas
-                RespaldoMesasLocal.objects.get_or_create(pk=1)
+                respaldo, _ = RespaldoMesasLocal.objects.select_for_update().get_or_create(pk=1)
                 try:
-                    validar_cambio_cuentas({}, cuentas)
+                    validar_cambio_cuentas(respaldo.datos, cuentas)
                 except ValueError as exc:
                     return JsonResponse({'status': 'conflicto', 'mensaje': str(exc)}, status=409)
                 actualizados=RespaldoMesasLocal.objects.filter(pk=1,version=version).update(

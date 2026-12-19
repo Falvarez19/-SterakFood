@@ -161,7 +161,7 @@ def _unidades(item):
     return int(qty)
 
 
-def preparar_cobro(datos, mesa, items):
+def preparar_cobro(datos, mesa, items, *, solicitud_remota=None):
     """Llamar DENTRO de la misma transacción que crea el cobro. Bloqueo mantenido."""
     if not isinstance(items, list) or not items:
         raise ValueError('Cobro sin productos')
@@ -180,7 +180,13 @@ def preparar_cobro(datos, mesa, items):
         raise ConflictoWeb('Esa mesa ya no está abierta en Neon.')
     titular = cuenta.get('_sf12e_device')
     if titular:
-        _comprobar_cobro_cruzado(titular, cuenta, datos)
+        if solicitud_remota:
+            if (solicitud_remota.estado != 'procesando' or str(solicitud_remota.device_id) != titular
+                    or str(solicitud_remota.cuenta_id) != cuenta.get('pos_id')
+                    or solicitud_remota.pk != datos['operacion_id']):
+                raise ConflictoWeb('La confirmación no corresponde a esta cuenta.')
+        else:
+            _comprobar_cobro_cruzado(titular, cuenta, datos)
     disponibles = {}
     for item in cuenta.get('items', []):
         k = _item_key(item)
