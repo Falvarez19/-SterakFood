@@ -160,8 +160,8 @@ class Actualizador:
             return
         family = _leer_json(marker)["family"]
         bundles = {
-            "sterakfood": {"26.0.8": "1.0.0", "26.0.9": "1.0.1", "26.0.10": "1.0.2"},
-            "buffetclubsm": {"1.4.10": "1.0.0", "1.4.11": "1.0.1", "1.4.12": "1.0.2"},
+            "sterakfood": {"26.0.8": "1.0.0", "26.0.9": "1.0.1", "26.0.10": "1.0.2", "26.0.11": "1.0.3"},
+            "buffetclubsm": {"1.4.10": "1.0.0", "1.4.11": "1.0.1", "1.4.12": "1.0.2", "1.4.13": "1.0.3"},
         }
         bundle = bundles.get(family, {}).get(self.instalada)
         if not bundle:

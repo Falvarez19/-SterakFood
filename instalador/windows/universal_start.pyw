@@ -19,8 +19,8 @@ from sterak_agent import NoRedirect, UpdateClient, activate_device, exclusive_js
 
 ORIGIN = "https://sterakmanage-ensayo.onrender.com"
 BUNDLE = {"product": "sterakfood-universal", "scope": "auto", "architecture": "x64",
-          "installed_version": "1.0.2", "database_revision": "universal-1"}
-CORES = {"sterakfood": ("26.0.10", "sterakfood-r26"), "buffetclubsm": ("1.4.12", "buffet-sm-sqlite-1")}
+          "installed_version": "1.0.3", "database_revision": "universal-1"}
+CORES = {"sterakfood": ("26.0.11", "sterakfood-r26"), "buffetclubsm": ("1.4.13", "buffet-sm-sqlite-1")}
 CREDENTIAL = "sterak-equipo.json"
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home())))

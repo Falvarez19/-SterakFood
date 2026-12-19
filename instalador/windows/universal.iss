@@ -7,7 +7,7 @@
 [Setup]
 AppId=SterakFoodDesktop.Universal
 AppName=SterakFood Desktop Universal
-AppVersion=1.0.2
+AppVersion=1.0.3
 DefaultDirName={localappdata}\Programs\SterakFoodUniversal
 DefaultGroupName=SterakFood Desktop Universal
 PrivilegesRequired=lowest
@@ -20,7 +20,7 @@ AppMutex=Local\SterakFoodDesktop8765,Local\SterakFoodDesktopSetup8765,Local\Ster
 CloseApplications=yes
 RestartApplications=no
 OutputDir={#OutputFolder}
-OutputBaseFilename=SterakFood-Instalador-Universal-Final-v1.0.2
+OutputBaseFilename=SterakFood-Instalador-Universal-Final-v1.0.3
 SetupIconFile={#PayloadDir}\app\DESKTOP_ICON.ico
 UninstallDisplayIcon={app}\app\DESKTOP_ICON.ico
 Compression=lzma2
