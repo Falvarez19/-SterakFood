@@ -4256,6 +4256,37 @@ function eliminarOpinion(opinionId, url) {
                 throw new Error('Sin respuesta de Render. Revisá Ventas antes de reintentar; conservamos el identificador del cobro.');
             });
         }
+        function liberarIdentificadorRechazado() {
+            try {
+                var previa = JSON.parse(localStorage.getItem(storageCobro) || 'null');
+                if (previa && previa.id === opPendiente.id) localStorage.removeItem(storageCobro);
+            } catch (_) { /* almacenamiento no disponible */ }
+        }
+        async function esperarCobroRemoto(solicitud) {
+            var statusUrl = root.getAttribute('data-charge-status-url');
+            Swal.fire({title:'Confirmando cobro en ' + solicitud.caja,
+                text:'Esperando la confirmación de la caja de origen.',
+                allowOutsideClick:false, allowEscapeKey:false, showConfirmButton:false,
+                background:'var(--card-bg)',color:'var(--text-color)',
+                didOpen:function(){Swal.showLoading();}});
+            try {
+                for (var intento=0; intento<14; intento++) {
+                    await new Promise(function(resolve){setTimeout(resolve,2000);});
+                    var resp=await fetch(statusUrl + '?operacion_id=' + encodeURIComponent(opPendiente.id),
+                        {credentials:'same-origin',cache:'no-store'});
+                    if (!resp.ok) continue;
+                    var estado=await resp.json();
+                    if (estado.confirmado && estado.cobro) return estado.cobro;
+                    if (['rechazada','vencida'].includes(estado.solicitud_estado)) {
+                        liberarIdentificadorRechazado();
+                        throw new Error(estado.mensaje || 'La caja de origen rechazó el cobro.');
+                    }
+                }
+                throw new Error('El cobro sigue pendiente en ' + solicitud.caja + '. Consultá el estado o volvé a intentar con el mismo medio de pago.');
+            } finally {
+                Swal.close();
+            }
+        }
         enviando = true;
         render();
         return esperarRespaldoAntesDeCobrar().then(function () { return fetch(url, {
@@ -4279,7 +4310,10 @@ function eliminarOpinion(opinionId, url) {
                 web_shared_version: sf12dWeb ? respaldoVersion : null
             })
         }); }).then(function (response) {
-            return response.json().catch(function () { return {}; }).then(function (data) {
+            return response.json().catch(function () { return {}; }).then(async function (data) {
+                if (response.ok && ['pendiente','procesando'].includes(data.status))
+                    data = await esperarCobroRemoto(data);
+                if (response.ok && ['rechazada','vencida'].includes(data.status)) liberarIdentificadorRechazado();
                 if (!response.ok || data.status !== "ok") {
                     var mensaje = data.mensaje || (response.status === 403
                         ? 'La sesión venció o el formulario no tiene CSRF válido. Volvé a iniciar sesión.'
@@ -4441,6 +4475,14 @@ function eliminarOpinion(opinionId, url) {
             if (!resultado.isConfirmed)
                 return;
             registrarCobroSalon(items, resultado.value, false, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (datosCobro.cobro_remoto && sf12dWeb) {
+                    borrarMesaActualGuardada();
+                    var aviso = resultado.value === 'cuenta_corriente' ? preguntarTicketCuenta(datosCobro) :
+                        Swal.fire({icon:'success',title:'Mesa cobrada',timer:1200,showConfirmButton:false,
+                            background:'var(--card-bg)',color:'var(--text-color)'});
+                    Promise.resolve(aviso).finally(function(){window.location.reload();});
+                    return;
+                }
                 if (Number.isFinite(datosCobro.total) && resultado.value !== 'cuenta_corriente') {
                     cuenta.pagos_digitales = [...(cuenta.pagos_digitales || []),
                         {monto: datosCobro.total, medio: resultado.value}].slice(-25);
@@ -4507,6 +4549,14 @@ function eliminarOpinion(opinionId, url) {
             if (!resultado.isConfirmed)
                 return;
             registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId).then(function (datosCobro) {
+                if (datosCobro.cobro_remoto && sf12dWeb) {
+                    borrarMesaActualGuardada();
+                    var notificacion = resultado.value === 'cuenta_corriente' ? preguntarTicketCuenta(datosCobro) :
+                        Swal.fire({icon:'success',title:'Mesa cobrada',text:'Cobro confirmado por la caja de origen.',
+                            timer:1200,showConfirmButton:false,background:'var(--card-bg)',color:'var(--text-color)'});
+                    Promise.resolve(notificacion).finally(function(){window.location.reload();});
+                    return;
+                }
                 if (cobroCentralDesktop) {
                     Swal.fire({icon:'success',title:'Mesa cobrada en Neon',
                         text:'Venta confirmada en la caja central. No se agrega una segunda venta en SQLite.',

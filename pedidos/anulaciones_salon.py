@@ -119,10 +119,12 @@ def _bloquear_pos():
     Configuracion.objects.select_for_update().get_or_create(pk=1)
 
 
-def validar_cuenta_para_cobro(cuenta_id):
+def validar_cuenta_para_cobro(cuenta_id, *, operacion_remota=None):
     if cuenta_id is None:
         return
     _bloquear_pos()
+    from .cobros_remotos import validar_cierre
+    validar_cierre(cuenta_id, operacion_remota)
     if not getattr(settings, 'STERAK_DESKTOP_MODE', False):
         anulaciones_remotas.validar_cierre_pendiente(cuenta_id)
     if AnulacionSalon.objects.filter(pk=cuenta_id).exists():
@@ -173,6 +175,8 @@ def _operar(datos, operador, registro=None, equipo=None, *, verificar_items=True
         raise ValueError('Confirmá la anulación de la cuenta.')
     mesa, cuenta_id = _mesa(datos['mesa']), UUID(datos['cuenta_id'])
     _bloquear_pos()
+    from .cobros_remotos import validar_cierre
+    validar_cierre(cuenta_id)
     if isinstance(registro, WebSharedSalon):
         solicitud = anulaciones_remotas.solicitud_actual(cuenta_id)
         if solicitud and solicitud.mesa == mesa:

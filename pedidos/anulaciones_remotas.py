@@ -122,6 +122,8 @@ def validar_cambio_cuentas(actuales, nuevas):
             ids.append(UUID(cuenta['pos_id']))
         except (ValueError, TypeError):
             continue
+    from .cobros_remotos import validar_snapshot
+    validar_snapshot(actuales, nuevas)
     if AnulacionSalon.objects.filter(pk__in=ids).exists():
         raise ConflictoWeb('Una cuenta ya fue anulada. Actualizá las mesas antes de seguir.')
     for solicitud in activas():

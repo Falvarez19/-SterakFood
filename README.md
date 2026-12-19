@@ -43,3 +43,8 @@ Historial responsive de Salón con selector de fecha, resumen de cobros vigentes
 ### #SM_TAMANO_GRILLA
 
 En Editar mesas se elige el tamaño de cuadros numerados y nombrados por separado. La configuración se guarda en el plano central y se recupera en Desktop, con la copia local disponible sin internet.
+
+
+### #SM_COBRO_REMOTO_MESA
+
+El POS web puede registrar un cobro completo de una mesa abierta en una caja vinculada con cobros locales. La caja de origen reserva la cuenta exacta en SQLite antes del cobro central y recupera el acuse por ID de operación tras una interrupción. El cobro se registra una sola vez, con su medio elegido; se conserva la anulación auditada de cuentas sin cobrar y la emisión fiscal manual.

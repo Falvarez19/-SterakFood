@@ -86,9 +86,12 @@ def api(request):
                 cierres.append({'mesa': str(item.mesa), 'cuenta_hash': ack['cuenta_hash'],
                                 'version': ack['web_shared_version']})
         solicitudes = []
+        cobros = []
         if registro and device.activated:
             from pedidos.anulaciones_remotas import pendientes_equipo
             solicitudes = pendientes_equipo(instalacion, ident)
+            from pedidos.cobros_remotos import pendientes_equipo as cobros_pendientes
+            cobros = cobros_pendientes(instalacion, ident)
             from .models import SolicitudAnulacionSalon
             anulaciones = SolicitudAnulacionSalon.objects.filter(
                 installation_id=instalacion, device_id=ident, estado='confirmada',
@@ -99,6 +102,7 @@ def api(request):
                           'cuentas': current.datos if current else {},
                           'cierres_confirmados': cierres[:120],
                           'solicitudes_anulacion': solicitudes,
+                          'solicitudes_cobro': cobros,
                           'installation_id': str(web.instance_id)})
     if len(request.body) > 800_000:
         return responder({'status': 'error', 'mensaje': 'Estado demasiado grande'}, 413)
