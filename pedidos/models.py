@@ -667,6 +667,10 @@ class DistribucionSalon(models.Model):
     """Coordenadas y forma por número de mesa. La web es la autoridad del plano."""
     id = models.BigAutoField(primary_key=True)
     modo = models.CharField(max_length=10, choices=[('cuadros', 'Cuadros'), ('plano', 'Plano')], default='cuadros')
+    TAMANOS = [(v, nombre) for v, nombre in (
+        ('automatico', 'Automático'), ('compacto', 'Compacto'), ('mediano', 'Mediano'), ('grande', 'Grande'))]
+    tamano_numeradas = models.CharField(max_length=10, choices=TAMANOS, default='automatico')
+    tamano_nombradas = models.CharField(max_length=10, choices=TAMANOS, default='automatico')
     mesas = models.JSONField(default=dict)
     version = models.PositiveBigIntegerField(default=0)
     actualizado = models.DateTimeField(auto_now=True)

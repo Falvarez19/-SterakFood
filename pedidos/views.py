@@ -2240,7 +2240,7 @@ def salon(request):
     from .salon_layout import escritorio_con_plano_central, mesas_visibles, plano_del_servidor
     plano = plano_del_servidor() if escritorio_con_plano_central() else None
     if plano is None:
-        plano = DistribucionSalon.objects.filter(pk=1).values('modo', 'mesas').first()
+        plano = DistribucionSalon.objects.filter(pk=1).values('modo', 'mesas', 'tamano_numeradas', 'tamano_nombradas').first()
     orden = mesas_visibles(plano['mesas'] if plano else {}, config.numero_mesas_visibles)
     seleccion = set(orden)
     instalador_personalizado = bool(getattr(settings, 'STERAK_DESKTOP_MODE', False)

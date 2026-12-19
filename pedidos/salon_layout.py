@@ -19,6 +19,7 @@ from .models import DistribucionSalon
 
 LOG = logging.getLogger(__name__)
 MAX_BODY = 65_536
+CAMPOS_TAMANO = ('tamano_numeradas', 'tamano_nombradas')
 
 
 def _res(d, code=200):
@@ -121,9 +122,19 @@ def _validar(data):
     return modo, limpio
 
 
+def _tamanos(data, row=None):
+    tamanos = {}
+    for campo in CAMPOS_TAMANO:
+        valor = data.get(campo, getattr(row, campo, 'automatico'))
+        if not isinstance(valor, str) or valor not in dict(DistribucionSalon.TAMANOS):
+            raise ValueError('Tamaño de cuadros inválido.')
+        tamanos[campo] = valor
+    return tamanos
+
+
 def _estado(row, **extras):
     return {'status': 'ok', 'version': row.version, 'modo': row.modo,
-            'mesas': row.mesas, **extras}
+            'mesas': row.mesas, **_tamanos({}, row), **extras}
 
 
 def _almacenar(data):
@@ -133,13 +144,16 @@ def _almacenar(data):
         raise ValueError('Versión de plano inválida.')
     with transaction.atomic():
         row, _ = DistribucionSalon.objects.select_for_update().get_or_create(pk=1)
-        if row.modo == modo and row.mesas == mesas:
+        tamanos = _tamanos(data, row)
+        if row.modo == modo and row.mesas == mesas and _tamanos({}, row) == tamanos:
             return _estado(row)
         if row.version != version:
             return {'status': 'conflicto', 'mensaje': 'Otra computadora modificó el plano. Recargalo antes de guardar.'}
         row.modo, row.mesas = modo, mesas
+        for campo, valor in tamanos.items():
+            setattr(row, campo, valor)
         row.version += 1
-        row.save(update_fields=['modo', 'mesas', 'version', 'actualizado'])
+        row.save(update_fields=['modo', 'mesas', 'version', 'actualizado', *CAMPOS_TAMANO])
     return _estado(row)
 
 
@@ -150,10 +164,13 @@ def _cachear_remoto(data):
         raise ValueError('Versión de plano incompatible.')
     with transaction.atomic():
         row, _ = DistribucionSalon.objects.select_for_update().get_or_create(pk=1)
-        if (row.modo, row.mesas, row.version) != (modo, mesas, version):
+        tamanos = _tamanos(data, row)
+        if (row.modo, row.mesas, row.version) != (modo, mesas, version) or _tamanos({}, row) != tamanos:
             row.modo, row.mesas, row.version = modo, mesas, version
-            row.save(update_fields=['modo', 'mesas', 'version', 'actualizado'])
-    return {'status': 'ok', 'modo': modo, 'mesas': mesas, 'version': version}
+            for campo, valor in tamanos.items():
+                setattr(row, campo, valor)
+            row.save(update_fields=['modo', 'mesas', 'version', 'actualizado', *CAMPOS_TAMANO])
+    return _estado(row)
 
 
 def _remoto(method, body=None):
@@ -226,6 +243,7 @@ def salon_layout_api(request):
     try:
         payload = json.loads(request.body.decode('utf-8'))
         _validar(payload)
+        _tamanos(payload)
     except (TypeError, ValueError, UnicodeDecodeError) as exc:
         return _res({'status': 'error', 'mensaje': str(exc)}, 400)
     if central:

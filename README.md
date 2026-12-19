@@ -27,3 +27,13 @@ La emisión real está **deshabilitada** por defecto. Las pruebas incluidas son 
 ### #SM_ANULACION_ENTRE_CAJAS
 
 Las cuentas abiertas sin cobro de una caja vinculada pueden solicitarse para anulación desde otra caja o la web. La caja titular verifica y registra la anulación en SQLite; Neon confirma el cierre con el mismo identificador, conservando el historial y los importes. Si no responde, la operación permanece pendiente o vence antes de ejecutarse. Requiere la versión compatible de Desktop.
+
+
+### #SM_HISTORIAL_COBROS
+
+Historial responsive de Salón con selector de fecha, resumen de cobros vigentes, importe de comprobantes ARCA autorizados en producción y cantidad e importe de cuentas anuladas. Los importes fiscales corresponden a la fecha del comprobante y las anuladas se consultan por fecha de anulación; ambos conservan su registro histórico. El detalle de anuladas permite revisar las cuentas del período. Web y Desktop consultan los mismos totales centrales.
+
+
+### #SM_TAMANO_GRILLA
+
+En Editar mesas se elige el tamaño de cuadros numerados y nombrados por separado. La configuración se guarda en el plano central y se recupera en Desktop, con la copia local disponible sin internet.
