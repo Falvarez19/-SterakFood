@@ -39,11 +39,11 @@ class AnulacionRemotaTests(TestCase):
                        'mozo_nombre': 'Andrea', 'items': self.items}
         self.registro = WebSharedSalon.objects.create(pk=1, version=4, datos={'50': self.cuenta})
 
-    def solicitar(self, version=4):
+    def solicitar(self, version=4, **extra):
         with patch('pedidos.anulaciones_salon.activo', return_value=True):
             return self.client.post(reverse('pedidos:anular_cuenta_salon'),
                                     {'mesa': '50', 'cuenta_id': self.cuenta_id,
-                                     'confirmar': True, 'version': version, 'items': self.items},
+                                     'confirmar': True, 'version': version, 'items': self.items, **extra},
                                     content_type='application/json')
 
     def equipo_post(self, sid, datos, otro=False):
@@ -110,6 +110,39 @@ class AnulacionRemotaTests(TestCase):
         self.assertEqual(self.equipo_post(sid, {'accion': 'tomar'}).json()['status'], 'vencida')
         self.assertNotEqual(self.solicitar().json()['solicitud_id'], sid)
         self.assertFalse(AnulacionSalon.objects.exists())
+
+    def test_contingencia_cierra_sin_esperar_a_la_caja(self):
+        from desktop6e.bidirectional_client_6f12e import ConflictoSync, _merge, _ocupadas
+        Desktop6f12ManagedDevice.objects.filter(pk=self.equipo).update(last_seen_at=timezone.now()-timedelta(minutes=3))
+        sid = self.solicitar().json()['solicitud_id']
+        respuesta = self.solicitar(contingencia_confirmada=True)
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertEqual(respuesta.json()['status'], 'ok')
+        self.assertEqual(self.solicitar(contingencia_confirmada=True).json()['status'], 'ok')
+        self.registro.refresh_from_db()
+        self.assertEqual(self.registro.datos, {})
+        solicitud = SolicitudAnulacionSalon.objects.get(pk=sid)
+        self.assertEqual(solicitud.estado, 'confirmada')
+        self.assertIn('contingencia', solicitud.observacion)
+        self.assertEqual(AnulacionSalon.objects.count(), 1)
+        self.assertEqual(AnulacionSalon.objects.get().total, 7000)
+        self.assertFalse(OperacionCobroSalon.objects.exists())
+        self.assertFalse(FacturaFiscal.objects.exists())
+        base = _ocupadas({'50': self.cuenta})
+        cierres = [{'mesa': '50', 'cuenta_hash': solicitud.cuenta_hash, 'version': solicitud.version_resultado}]
+        self.assertEqual(_merge(base, base, {}, str(self.equipo), cierres, 4, True), {})
+        modificado = _ocupadas({'50': {**self.cuenta, 'items': [{**self.items[0], 'cantidad': 3}]}})
+        with self.assertRaises(ConflictoSync):
+            _merge(base, modificado, {}, str(self.equipo), cierres, 4, False)
+
+    def test_contingencia_no_interrumpe_caja_conectada_o_procesando(self):
+        self.assertEqual(self.solicitar(contingencia_confirmada=True).status_code, 409)
+        sid = self.solicitar().json()['solicitud_id']
+        self.assertEqual(self.equipo_post(sid, {'accion': 'tomar'}).json()['status'], 'procesando')
+        Desktop6f12ManagedDevice.objects.filter(pk=self.equipo).update(last_seen_at=timezone.now()-timedelta(minutes=3))
+        self.assertEqual(self.solicitar(contingencia_confirmada=True).status_code, 409)
+        self.assertFalse(AnulacionSalon.objects.exists())
+        self.assertEqual(SolicitudAnulacionSalon.objects.get(pk=sid).estado, 'procesando')
 
     def test_retirar_pendiente_antes_de_tomar(self):
         sid = self.solicitar().json()['solicitud_id']

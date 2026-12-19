@@ -100,6 +100,62 @@ def estado_grilla():
             for s in activas()}
 
 
+def cajas_desconectadas(cuentas):
+    titulares = {c['_sf12e_device'] for c in cuentas.values()
+                 if isinstance(c.get('_sf12e_device'), str) and c['_sf12e_device']}
+    if not titulares:
+        return {}
+    instalacion = WebInstallation.objects.filter(pk=1).values_list('instance_id', flat=True).first()
+    conectados = set(str(uid) for uid in Desktop6f12ManagedDevice.objects.filter(
+        installation_id=instalacion, activated=True, last_seen_at__gte=_ahora()-timedelta(seconds=90),
+    ).values_list('device_id', flat=True))
+    return {str(r.device_uid): r.label for r in DesktopRegisteredDevice.objects.filter(
+        installation_id=instalacion,
+    ) if str(r.device_uid) in titulares and str(r.device_uid) not in conectados}
+
+
+def verificar_contingencia(mesa, cuenta_id, cuenta, *, operacion_id=None):
+    """Only a specifically confirmed unpaid account from a disconnected known register."""
+    if not (getattr(settings, 'STERAK_COBRO_CRUZADO_WEB', False)
+            and getattr(settings, 'STERAK_6F12E_PILOTO', False)):
+        raise ValueError('La operación entre cajas está deshabilitada.')
+    if cuenta.get('pos_id') != str(cuenta_id) or not cuenta.get('_sf12e_device'):
+        raise ValueError('La cuenta cambió de titular. Revisá la mesa.')
+    if cuenta['_sf12e_device'] not in cajas_desconectadas({mesa: cuenta}):
+        raise ValueError('La caja volvió a conectarse o no se reconoce su identidad. Actualizá y usá el cierre habitual.')
+    if any(i.get('origen') == 'web' or i.get('pedido_id') or i.get('detalle_id') for i in cuenta['items']):
+        raise ValueError('La mesa contiene pedidos web que requieren conciliación de sus pagos.')
+    from .anulaciones_salon import _verificar_cobros
+    _verificar_cobros(cuenta_id, mesa, cuenta, operacion_id=operacion_id)
+    from .cobros_remotos import validar_cierre
+    validar_cierre(cuenta_id)
+    solicitud = activas().select_for_update().filter(cuenta_id=cuenta_id).first()
+    if solicitud and solicitud.estado == 'procesando':
+        raise ValueError('La caja ya tomó la solicitud. Esperá su confirmación.')
+    return solicitud
+
+
+def registrar_anulacion_contingencia(registro, mesa, cuenta_id, cuenta, operador, solicitud):
+    """Central audit and exact close acknowledgement for the disconnected register."""
+    if solicitud is None:
+        instalacion = WebInstallation.objects.get(pk=1).instance_id
+        equipo = UUID(cuenta['_sf12e_device'])
+        etiqueta = DesktopRegisteredDevice.objects.filter(
+            installation_id=instalacion, device_uid=equipo,
+        ).values_list('label', flat=True).first() or 'Caja de origen'
+        solicitud = SolicitudAnulacionSalon.objects.create(
+            cuenta_id=cuenta_id, mesa=mesa, device_id=equipo, installation_id=instalacion,
+            cuenta_hash=huella_cuenta(mesa, cuenta), operador=operador, caja=etiqueta,
+            vence=_ahora() + PLAZO_SOLICITUD, estado='confirmada',
+        )
+    solicitud.estado = 'confirmada'
+    solicitud.operador = operador
+    solicitud.cuenta_hash = huella_cuenta(mesa, cuenta)
+    solicitud.version_resultado = registro.version
+    solicitud.observacion = 'Cierre web de contingencia. El operador verificó la cuenta y el cese de uso de la caja de origen.'
+    solicitud.save(update_fields=['estado','operador','cuenta_hash','version_resultado','observacion'])
+
+
 def solicitar(registro, mesa, cuenta_id, cuenta, operador):
     """Caller already holds the shared salon and sale locks."""
     if not (getattr(settings, 'STERAK_COBRO_CRUZADO_WEB', False)
@@ -150,6 +206,11 @@ def validar_cambio_cuentas(actuales, nuevas):
             continue
     from .cobros_remotos import validar_snapshot
     validar_snapshot(actuales, nuevas)
+    from .models import OperacionCobroSalon
+    if OperacionCobroSalon.objects.filter(
+        cuenta_pos_id__in=ids, respuesta__status='ok',
+    ).filter(Q(respuesta__parcial=False) | Q(respuesta__parcial__isnull=True)).exists():
+        raise ConflictoWeb('Una cuenta ya fue cobrada. Actualizá las mesas antes de seguir.')
     if AnulacionSalon.objects.filter(pk__in=ids).exists():
         raise ConflictoWeb('Una cuenta ya fue anulada. Actualizá las mesas antes de seguir.')
     for solicitud in activas():

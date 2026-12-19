@@ -84,7 +84,9 @@ def api(request):
                     len(ack['cuenta_hash']) == 64 and
                     type(ack.get('web_shared_version')) is int):
                 cierres.append({'mesa': str(item.mesa), 'cuenta_hash': ack['cuenta_hash'],
-                                'version': ack['web_shared_version']})
+                                'version': ack['web_shared_version'],
+                                **({'cuenta_id': str(item.cuenta_pos_id), 'operacion_id': item.pk,
+                                    'contingencia': True} if ack.get('contingencia_web') and item.cuenta_pos_id else {})})
         solicitudes = []
         cobros = []
         if registro and device.activated:
@@ -96,7 +98,9 @@ def api(request):
             anulaciones = SolicitudAnulacionSalon.objects.filter(
                 installation_id=instalacion, device_id=ident, estado='confirmada',
             ).order_by('-creada')[:120]
-            cierres = [{'mesa': a.mesa, 'cuenta_hash': a.cuenta_hash, 'version': a.version_resultado}
+            cierres = [{'mesa': a.mesa, 'cuenta_hash': a.cuenta_hash, 'version': a.version_resultado,
+                        **({'cuenta_id': str(a.cuenta_id), 'contingencia': True}
+                           if a.observacion.startswith('Cierre web de contingencia.') else {})}
                        for a in anulaciones] + cierres
         return responder({'status': 'ok', 'version': current.version if current else 0,
                           'cuentas': current.datos if current else {},

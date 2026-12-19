@@ -2685,6 +2685,7 @@ function eliminarOpinion(opinionId, url) {
     var btnCerrarComanda = document.getElementById("btn-cerrar-comanda");
     var btnCerrarComandaInferior = document.getElementById("btn-cerrar-comanda-inferior");
     var btnCancelarMesa = document.getElementById("btn-cancelar-mesa");
+    var btnCobrarFiscalWeb = document.getElementById("btn-cobrar-fiscal-web");
     reconstruirSelectorMozos();
     function cargarCuentas() {
         var claves = [
@@ -3354,6 +3355,28 @@ function eliminarOpinion(opinionId, url) {
                 localStorage.removeItem('sanmartin_borrador_fiscal_mesa_' + numero);
         } catch (_) { /* El servidor ya confirmó la anulación. */ }
     }
+    async function confirmarContingencia(cuenta, accion) {
+        if (!sf12dWeb || !cuenta._sf12e_device) return false;
+        var respuesta = await fetch(respaldoUrl, {credentials: 'same-origin', cache: 'no-store'});
+        if (!respuesta.ok) throw new Error('No se pudo verificar la copia central de la mesa.');
+        var estado = await respuesta.json();
+        var actual = estado.cuentas && estado.cuentas[String(mesaActual)];
+        if (!actual || actual.pos_id !== cuenta.pos_id) throw new Error('La mesa cambió. Actualizá el salón.');
+        var caja = (estado.cajas_desconectadas || {})[actual._sf12e_device];
+        if (!caja) return false;
+        var decision = await Swal.fire({
+            icon: 'warning', title: 'Continuar desde el gestor web',
+            text: caja + ' está desconectada. Mesa ' + mesaActual + ' · ' + dinero(cuenta.total) +
+                '. Confirmá que los consumos coinciden, que todavía no se recibió ningún pago ni se inició una factura y que esta mesa dejó de atenderse en la caja de origen.',
+            showCancelButton: true, confirmButtonText: accion === 'anular' ? 'Anular desde web' : 'Cobrar desde web',
+            showDenyButton: accion === 'anular', denyButtonText: 'Esperar conexión',
+            cancelButtonText: 'Volver', allowOutsideClick: false
+        });
+        if (decision.isConfirmed) return true;
+        if (decision.isDenied) return false;
+        return null;
+    }
+
     async function cancelarMesaActual() {
         if (cancelandoMesa || enviando || !mesaActual) return;
         var numero = String(mesaActual);
@@ -3380,9 +3403,11 @@ function eliminarOpinion(opinionId, url) {
                     JSON.stringify(obtenerItemsTicket(actual, false)) !== firma) {
                 throw new Error('La cuenta cambió. Revisá los consumos antes de anular.');
             }
+            var contingencia = await confirmarContingencia(actual, 'anular');
+            if (contingencia === null) return;
             var response = await fetch(root.getAttribute('data-anular-url'), {
                 method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': obtenerCsrf()},
-                body: JSON.stringify({confirmar: true, mesa: numero, cuenta_id: cuenta.pos_id,
+                body: JSON.stringify({confirmar: true, contingencia_confirmada: contingencia, mesa: numero, cuenta_id: cuenta.pos_id,
                     version: respaldoVersion, mozo_nombre: cuenta.mozo_nombre, items: items,
                     pos_legada: cuenta.pos_legada === true,
                     cobro_pendiente_id: cobroPendiente, borrador_pendiente_id: borradorPendiente})
@@ -4066,6 +4091,10 @@ function eliminarOpinion(opinionId, url) {
         btnAccion.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
         btnTicket.disabled = !cuenta.items.length || enviando || (modoParcial && resumen.cantidad === 0);
         if (btnCancelarMesa) btnCancelarMesa.disabled = enviando || respaldoBloqueado;
+        if (btnCobrarFiscalWeb) {
+            btnCobrarFiscalWeb.hidden = !sf12dWeb;
+            btnCobrarFiscalWeb.disabled = !cuenta.items.length || enviando || modoParcial || respaldoBloqueado;
+        }
         btnTicket.textContent = modoParcial ? '🖨 Ticket selección' : '🖨 Ticket mesa';
         var estadoTicket = estadoVisibleTicket(cuenta);
         var mensajeTicket = {pendiente: 'Ticket en cola', impreso: 'Ticket impreso'}[estadoTicket] || '';
@@ -4237,7 +4266,7 @@ function eliminarOpinion(opinionId, url) {
         });
     }
 
-    function registrarCobroSalon(items, tipoPago, modoFiscal, cuentaCorrienteId) {
+    function registrarCobroSalon(items, tipoPago, modoFiscal, cuentaCorrienteId, contingencia, facturarDespues) {
         var cuenta = cuentaActual();
         if (!cuenta || !items.length) {
             return Promise.reject(new Error("No hay productos para cobrar."));
@@ -4251,7 +4280,8 @@ function eliminarOpinion(opinionId, url) {
         // volver a intentar NO crea una segunda venta.
         var storageCobro = 'sterak_pos_cobro_pendiente_v1';
         var firma = JSON.stringify({mesa: mesaActual, tipo_pago: tipoPago,
-            mozo: cuenta.mozo_nombre || '', cliente: cuentaCorrienteId || null, items: items});
+            mozo: cuenta.mozo_nombre || '', cliente: cuentaCorrienteId || null, items: items,
+            ...(facturarDespues ? {facturar_despues: true} : {})});
         var opPendiente = null;
         try {
             var previa = JSON.parse(localStorage.getItem(storageCobro) || 'null');
@@ -4361,6 +4391,7 @@ function eliminarOpinion(opinionId, url) {
                 cuenta_corriente_id: cuentaCorrienteId || null,
                 operacion_id: opPendiente.id,
                 modo_fiscal: Boolean(modoFiscal),
+                contingencia_confirmada: Boolean(contingencia), facturar_despues: Boolean(facturarDespues),
                 items: items,
                 web_shared_version: sf12dWeb ? respaldoVersion : null
             })
@@ -4591,7 +4622,30 @@ function eliminarOpinion(opinionId, url) {
             }).catch(mostrarError);
         });
     }
-    function cobrarMesa(modoFiscal) {
+    async function emitirBorradorCobro(borradorId) {
+        if (root.getAttribute('data-fiscal-emission-enabled') !== '1') {
+            await Swal.fire({icon: 'info', title: 'Borrador fiscal #' + borradorId,
+                text: 'El cobro quedó registrado. El comprobante permanece pendiente de emisión en la configuración fiscal actual.'});
+            return;
+        }
+        var receptor = await window.SterakFiscal5J.pedirReceptor();
+        if (!receptor) return;
+        var respuesta = await fetch(root.getAttribute('data-fiscal-emit-url'), {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': obtenerCsrf()},
+            body: JSON.stringify(Object.assign({borrador_id: borradorId,
+                confirmacion: 'FACTURAR_CON_ASTERISCO'}, receptor))
+        });
+        var datos = await respuesta.json();
+        if (!respuesta.ok || datos.status !== 'ok') {
+            await Swal.fire({icon: 'warning', title: 'Cobro registrado',
+                text: datos.mensaje || 'Revisá el historial fiscal antes de volver a intentar.'});
+            return;
+        }
+        await Swal.fire({icon: 'success', title: 'Comprobante ' + datos.tipo + ' · ' + datos.numero,
+            text: 'CAE de homologación: ' + datos.cae + '. Consultá el comprobante en el historial fiscal.'});
+    }
+
+    function cobrarMesa(modoFiscal, facturarDespues) {
         if (enviando || cancelandoMesa) return;
         var cuenta = cuentaActual();
         modoFiscal = Boolean(modoFiscal);
@@ -4599,11 +4653,24 @@ function eliminarOpinion(opinionId, url) {
             return;
         var numeroMesa = mesaActual;
         var items = obtenerItemsTicket(cuenta, false);
-        var titulo = modoFiscal ? "Cierre fiscal · Mesa " + numeroMesa : "Cobrar Mesa " + numeroMesa;
-        elegirMedioPago(cuenta.total, titulo, modoFiscal).then(function (resultado) {
+        var titulo = facturarDespues ? 'Cobrar y facturar · Mesa ' + numeroMesa :
+            modoFiscal ? "Cierre fiscal · Mesa " + numeroMesa : "Cobrar Mesa " + numeroMesa;
+        elegirMedioPago(cuenta.total, titulo, modoFiscal || facturarDespues).then(async function (resultado) {
             if (!resultado.isConfirmed)
                 return;
-            registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId).then(function (datosCobro) {
+            var contingencia = await confirmarContingencia(cuenta, 'cobrar');
+            if (contingencia === null) return;
+            registrarCobroSalon(items, resultado.value, modoFiscal, resultado.cuentaCorrienteId, contingencia, facturarDespues).then(async function (datosCobro) {
+                if (facturarDespues && datosCobro.borrador_id) {
+                    borrarMesaActualGuardada();
+                    try { await emitirBorradorCobro(datosCobro.borrador_id); }
+                    catch (error) {
+                        await Swal.fire({icon: 'warning', title: 'Cobro registrado',
+                            text: 'La factura sigue disponible para consultar en el historial. ' + error.message});
+                    }
+                    window.location.reload();
+                    return;
+                }
                 if (datosCobro.cobro_remoto && sf12dWeb) {
                     borrarMesaActualGuardada();
                     var notificacion = resultado.value === 'cuenta_corriente' ? preguntarTicketCuenta(datosCobro) :
@@ -4636,12 +4703,13 @@ function eliminarOpinion(opinionId, url) {
                 });
                 liberarMesaActual();
             }).catch(mostrarError);
-        });
+        }).catch(mostrarError);
     }
 
     // Emisión MANUAL por *, independiente del medio de cobro.
     // Con ARCA deshabilitado conserva el borrador de diagnóstico.
     function cobrarMesaFiscal() {
+        if (sf12dWeb) { cobrarMesa(false, true); return; }
         var cuenta = cuentaActual();
         if (!cuenta || !cuenta.items.length || enviando) return;
         var items = obtenerItemsTicket(cuenta, false);
@@ -4683,7 +4751,7 @@ function eliminarOpinion(opinionId, url) {
             fetch(url, {
                 method: 'POST',
                 headers: {'Content-Type':'application/json','X-CSRFToken':obtenerCsrf()},
-                body: JSON.stringify({operacion_id:op, mesa:mesaActual,
+                body: JSON.stringify({operacion_id:op, mesa:mesaActual, cuenta_pos_id:cuenta.pos_id,
                     mozo:cuenta.mozo_nombre || '', items:items})
             }).then(function(resp) {
                 return resp.json().then(function(data) {
@@ -5264,13 +5332,17 @@ function eliminarOpinion(opinionId, url) {
                             var id = Number(venta.id);
                             if (!Number.isSafeInteger(id) || id < 1) return '';
                             var autorizado = venta.estado_fiscal === 'autorizada';
+                            var borradorId = Number(venta.borrador_id);
+                            var botonFactura = sf12dWeb && venta.estado_fiscal === 'sin_factura' &&
+                                Number.isSafeInteger(borradorId) && borradorId > 0
+                                ? '<button type="button" class="salon-pos__btn" data-facturar-cobro="' + borradorId + '">Facturar</button>' : '';
                             return '<tr class="sf12f-r42-venta" tabindex="0" role="button" data-sf12f-ticket="' + id + '"' +
                                 ' aria-label="Ver ticket de la mesa ' + escapar(venta.mesa || '') + '">' +
                                 '<td data-label="Fecha">' + escapar(venta.fecha || '') + '</td><td data-label="Mesa"><b>' + escapar(venta.mesa || '') + '</b></td>' +
                                 '<td data-label="Mozo">' + escapar(venta.mozo || 'Sin asignar') + '</td><td data-label="Medio"><span class="sf12f-r42-medio">' +
                                 escapar(medioNombre(venta.medio)) + '</span></td><td data-label="Facturación"><span class="sf-historial-estado-fiscal' + (autorizado ? ' is-autorizada' : '') + '">' +
                                 escapar(estadosFiscales[venta.estado_fiscal] || 'Sin datos centrales') + '</span></td><td data-label="Importe" class="sf12f-r42-importe">' +
-                                dinero(venta.total) + '</td><td class="sf12f-r42-indicador">Ver ›</td></tr>';
+                                dinero(venta.total) + '</td><td class="sf12f-r42-indicador">' + botonFactura + ' Ver ›</td></tr>';
                         }).join('') + '</tbody></table>';
                     resultado.scrollTop = posicion;
                 }
@@ -5331,6 +5403,12 @@ function eliminarOpinion(opinionId, url) {
                 anterior.addEventListener('click', function(){if (pagina > 1) {pagina--; cargar();}});
                 siguiente.addEventListener('click', function(){pagina++; cargar();});
                 resultado.addEventListener('click', function(evento){
+                    var factura = evento.target.closest('[data-facturar-cobro]');
+                    if (factura) {
+                        evento.stopPropagation();
+                        emitirBorradorCobro(Number(factura.dataset.facturarCobro)).then(cargar).catch(mostrarError);
+                        return;
+                    }
                     var fila = evento.target.closest('[data-sf12f-ticket]');
                     if (fila && resultado.contains(fila)) abrirTicket(fila.getAttribute('data-sf12f-ticket'));
                 });
@@ -5413,6 +5491,9 @@ function eliminarOpinion(opinionId, url) {
     if (btnCancelarMesa) {
         btnCancelarMesa.addEventListener("click", cancelarMesaActual);
     }
+    if (btnCobrarFiscalWeb) btnCobrarFiscalWeb.addEventListener('click', function () {
+        cobrarMesa(false, true);
+    });
     if (modalOverlay) {
         modalOverlay.addEventListener("click", cerrarComanda);
     }

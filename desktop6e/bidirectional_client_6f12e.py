@@ -225,6 +225,20 @@ def sincronizar_una_vez():
         if procesar_en_desktop(clean_server_url(link.server_url), token, headers,
                               answer.get('solicitudes_anulacion'), local_to_remote, str(device.uid)):
             return 'Solicitud de anulación procesada; conciliando mesas'
+        # If the register was used despite a web handoff, keep the real local
+        # payment and raise a conflict instead of silently treating it as the
+        # same central operation. Outbox records remain available for review.
+        from pedidos.models import OperacionCobroSalon
+        for cierre in answer.get('cierres_confirmados') or []:
+            if not cierre.get('contingencia') or not cierre.get('cuenta_id'):
+                continue
+            cobros = OperacionCobroSalon.objects.filter(
+                cuenta_pos_id=cierre['cuenta_id'], respuesta__status='ok')
+            if cierre.get('operacion_id'):
+                cobros = cobros.exclude(pk=cierre['operacion_id'])
+            if cobros.exists():
+                raise ConflictoSync('La mesa ' + cierre['mesa'] +
+                    ' tiene un cobro local y un cierre web de contingencia. Revisá ambas operaciones.')
         local_raw = _ocupadas(row.datos or {})
         if not checkpoint.inicializado and local_raw:
             raise ConflictoSync('Incorporación bloqueada: hay mesas locales pendientes; conciliarlas antes de activar el modo bidireccional.')

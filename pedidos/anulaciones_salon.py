@@ -129,16 +129,22 @@ def validar_cuenta_para_cobro(cuenta_id, *, operacion_remota=None):
         anulaciones_remotas.validar_cierre_pendiente(cuenta_id)
     if AnulacionSalon.objects.filter(pk=cuenta_id).exists():
         raise ValueError('La cuenta ya quedó anulada. Actualizá las mesas.')
-    if OperacionCobroSalon.objects.filter(cuenta_pos_id=cuenta_id).exclude(respuesta__parcial=True).exists():
+    if OperacionCobroSalon.objects.filter(cuenta_pos_id=cuenta_id, respuesta__status='ok').filter(
+            Q(respuesta__parcial=False) | Q(respuesta__parcial__isnull=True)).exists():
         raise ValueError('La cuenta ya está cobrada. Verificá el historial de cobros.')
 
 
-def _verificar_cobros(cuenta_id, mesa, cuenta):
+def _verificar_cobros(cuenta_id, mesa, cuenta, *, operacion_id=None):
     cobros = OperacionCobroSalon.objects.filter(cuenta_pos_id=cuenta_id)
     if cuenta.get('pos_legada'):
         # Las comandas abiertas con versiones anteriores carecen de UUID de cobro.
         cobros = cobros | OperacionCobroSalon.objects.filter(cuenta_pos_id__isnull=True, mesa=mesa,
                                                               fecha__date=timezone.localdate())
+    if operacion_id:
+        cobros = cobros.exclude(pk=operacion_id)
+    from desktop6e.models import Desktop6eInbox
+    if Desktop6eInbox.objects.filter(tipo='venta.salon', payload__cuenta_pos_id=str(cuenta_id)).exists():
+        raise ValueError('La cuenta tiene un cobro recibido de Desktop. Revisá el historial antes de corregirla.')
     if cuenta.get('pos_cobro_parcial') or cuenta.get('pagos_digitales') or cobros.exists():
         raise ValueError('La cuenta tiene un cobro total o parcial. Revisá el historial antes de corregirla.')
     if FacturaFiscal.objects.filter(borrador__mesa=mesa, origen='salon', origen_pedido__isnull=True,
@@ -200,7 +206,9 @@ def _operar(datos, operador, registro=None, equipo=None, *, verificar_items=True
     _bloquear_pos()
     from .cobros_remotos import validar_cierre
     validar_cierre(cuenta_id)
-    if isinstance(registro, WebSharedSalon):
+    contingencia = (isinstance(registro, WebSharedSalon) and equipo is None
+                   and datos.get('contingencia_confirmada') is True)
+    if isinstance(registro, WebSharedSalon) and not contingencia:
         solicitud = anulaciones_remotas.solicitud_actual(cuenta_id)
         if solicitud and solicitud.mesa == mesa:
             return anulaciones_remotas._estado(solicitud)
@@ -232,7 +240,10 @@ def _operar(datos, operador, registro=None, equipo=None, *, verificar_items=True
         raise ValueError('Los consumos cambiaron. Volvé a revisar la mesa.')
     _verificar_cobros(cuenta_id, mesa, cuenta)
     _verificar_referencias_navegador(datos, mesa, cuenta_id)
-    if isinstance(registro, WebSharedSalon) and titular and equipo != titular:
+    solicitud_contingencia = None
+    if contingencia:
+        solicitud_contingencia = anulaciones_remotas.verificar_contingencia(mesa, cuenta_id, cuenta)
+    elif isinstance(registro, WebSharedSalon) and titular and equipo != titular:
         return anulaciones_remotas.solicitar(registro, mesa, cuenta_id, cuenta, operador)
     ids = _cancelar_pedidos_web(mesa, items)
     fecha = timezone.now()
@@ -246,6 +257,9 @@ def _operar(datos, operador, registro=None, equipo=None, *, verificar_items=True
         registro.datos.pop(mesa, None)
         registro.version += 1
         registro.save(update_fields=['datos', 'version', 'modificado'])
+    if contingencia:
+        anulaciones_remotas.registrar_anulacion_contingencia(
+            registro, mesa, cuenta_id, cuenta, operador, solicitud_contingencia)
     evento = _serializar(fila)
     encolar(TIPO_EVENTO, f'cuenta:{cuenta_id}', evento)
     return {'status': 'ok', 'anulacion': evento, 'version': registro.version if registro else None}

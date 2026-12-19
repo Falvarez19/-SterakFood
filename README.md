@@ -52,3 +52,8 @@ Las referencias de cobro y borrador guardadas por el navegador se consultan en e
 ### #SM_ANULACION_PENDIENTE_CAJA
 
 Desde la web se puede solicitar la anulación de una cuenta abierta sin cobro aunque la caja titular esté fuera de línea. La grilla muestra la solicitud pendiente, que se puede retirar antes de que la caja la tome y vence a las 24 horas. Al reconectar, la caja verifica el identificador y los consumos locales, así como los cobros y trámites fiscales existentes. Solo una confirmación registrada por la caja libera la mesa y agrega la anulación al historial.
+
+
+### #SM_CIERRE_WEB_CONTINGENCIA
+
+Desde una sesión POS web, una mesa de una caja desconectada puede cobrarse o anularse de forma inmediata cuando el operador confirma que el contenido coincide, que no se cobró ni se inició factura y que dejó de atenderse en la caja de origen. La operación conserva el ID, el historial y el acuse exacto para Desktop. Los cambios locales incompatibles quedan como conflicto de sincronización y los pagos o trámites fiscales existentes mantienen su protección. El botón Cobrar y facturar registra el cobro una sola vez y prepara un borrador ligado a esa venta para la emisión manual según la configuración fiscal. El gestor permite trabajar también con mesas abiertas en la web, que se sincronizan al Desktop y conservan su ID.
