@@ -64,6 +64,21 @@ class PantallaDeConfiguracion(TestCase):
         self.assertEqual(consulta['modo'],'plano')
         self.assertEqual(Pedido.objects.count(),antes)
 
+    def test_tamanos_independientes_y_cliente_anterior(self):
+        data = {'version': 0, 'modo': 'cuadros', 'mesas': {},
+                'tamano_numeradas': 'grande', 'tamano_nombradas': 'compacto'}
+        response = self.client.post(self.url, json.dumps(data), content_type='application/json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['tamano_numeradas'], 'grande')
+        self.assertEqual(response.json()['tamano_nombradas'], 'compacto')
+        old = {'version': response.json()['version'], 'modo': 'plano', 'mesas': {}}
+        self.assertEqual(self.client.post(self.url, json.dumps(old), content_type='application/json').status_code, 200)
+        meta = self.client.get(self.url).json()
+        self.assertEqual((meta['tamano_numeradas'], meta['tamano_nombradas']), ('grande', 'compacto'))
+        old['version'] = meta['version']
+        old['tamano_numeradas'] = 'invalido'
+        self.assertEqual(self.client.post(self.url, json.dumps(old), content_type='application/json').status_code, 400)
+
     def test_cas_no_pisa_configuracion_ajena(self):
         a={'version':0,'modo':'plano', 'mesas':{'5':{'x':2,'y':3,'forma':'redonda'}}}
         b={'version':0,'modo':'plano', 'mesas':{'5':{'x':10,'y':40,'forma':'redonda'}}}

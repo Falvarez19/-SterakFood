@@ -5044,19 +5044,31 @@ function eliminarOpinion(opinionId, url) {
         Swal.fire({
             title:'Historial de cobros',
             html:'<div class="sf12f-r42">' +
-                '<p class="sf12f-r42-intro">Ventas de salón confirmadas en Neon · últimas 60 operaciones no archivadas.</p>' +
-                '<div class="sf12f-r42-controls">' +
-                '<div class="sf12f-r41-filtro"><span>MEDIO DE PAGO</span><div id="sf12f-r41-medios" class="sf12f-r41-chips"></div></div>' +
-                '<div class="sf12f-r41-filtro"><span>MOZO</span><div id="sf12f-r41-mozos" class="sf12f-r41-chips"></div></div>' +
-                '<div class="sui-actions"><label class="sui-field">Fecha<input type="date" id="sui-hist-fecha"></label>' +
-                '<label class="sui-field">Facturación<select id="sui-hist-fiscal"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="pendiente">Pendiente</option><option value="incierto">En revisión</option><option value="rechazada">Rechazada</option><option value="sin_factura">Sin factura registrada</option></select></label>' +
-                '<button type="button" class="sui-button" id="sui-hist-hoy">Operaciones de hoy</button></div>' +
-                '</div><div class="sf12f-r41-barra"><span id="sf12f-r41-resumen">Consultando Neon...</span>' +
-                '<button type="button" id="sf12f-r41-actualizar">↻ Actualizar</button>' +
+                '<div class="sf-historial-periodo">' +
+                '<label class="sf-historial-field">Fecha<input type="date" id="sui-hist-fecha"></label>' +
+                '<div class="sf-historial-periodo-acciones"><button type="button" id="sui-hist-hoy">Hoy</button>' +
+                '<button type="button" id="sui-hist-todas">Todas las fechas</button></div>' +
+                '<button type="button" id="sf12f-r41-actualizar" class="sf-historial-actualizar">↻ Actualizar</button></div>' +
+                '<div class="sf-historial-resumen-heading"><strong id="sf-historial-periodo-label">Resumen del período</strong><span>Todos los medios y mozos</span></div>' +
+                '<div class="sf-historial-totales" aria-live="polite">' +
+                '<button type="button" class="sf-historial-total sf-historial-total--cobros" data-historial-vista="cobros" aria-pressed="true"><span>Cobrado <span aria-hidden="true">›</span></span>' +
+                '<strong id="sf-historial-cobrado">—</strong><small id="sf-historial-cobros-cantidad">Consultando...</small></button>' +
+                '<div class="sf-historial-total sf-historial-total--fiscal"><span>Facturado ARCA</span>' +
+                '<strong id="sf-historial-facturado">—</strong><small id="sf-historial-facturas-cantidad">Comprobantes autorizados</small></div>' +
+                '<button type="button" class="sf-historial-total sf-historial-total--anuladas" data-historial-vista="anuladas" aria-pressed="false"><span>Anuladas <span aria-hidden="true">›</span></span>' +
+                '<strong id="sf-historial-anulado">—</strong><small id="sf-historial-anuladas-cantidad">Consultando...</small></button></div>' +
+                '<div class="sf12f-r42-controls" id="sf-historial-filtros">' +
+                '<div class="sf12f-r41-filtro"><span>Medio de pago</span><div id="sf12f-r41-medios" class="sf12f-r41-chips"></div></div>' +
+                '<div class="sf12f-r41-filtro"><span>Mozo</span><div id="sf12f-r41-mozos" class="sf12f-r41-chips"></div></div>' +
+                '<label class="sf-historial-field">Facturación<select id="sui-hist-fiscal"><option value="">Todas</option><option value="autorizada">Autorizada</option><option value="pendiente">Pendiente</option><option value="incierto">En revisión</option><option value="rechazada">Rechazada</option><option value="sin_factura">Sin factura registrada</option></select></label>' +
+                '</div><div class="sf12f-r41-barra"><div><strong id="sf-historial-listado">Cobros registrados</strong>' +
+                '<span id="sf12f-r41-resumen">Consultando historial...</span></div>' +
                 '<a class="sf-r16-corte" target="_blank" rel="noopener noreferrer" href="' + escapar(root.getAttribute('data-weekly-history-url') || '#') + '">Limpiar semana</a></div>' +
-                '<div id="sf12f-r41-tabla" class="sf12f-r41-tabla" role="region" aria-label="Resultados filtrados">Cargando...</div>' +
+                '<div id="sf12f-r41-tabla" class="sf12f-r41-tabla" role="region" aria-label="Historial del período">Cargando...</div>' +
+                '<div id="sf-historial-paginas" class="sf-historial-paginas" hidden><button type="button" id="sf-historial-anterior">‹ Anterior</button>' +
+                '<span id="sf-historial-pagina">Página 1</span><button type="button" id="sf-historial-siguiente">Siguiente ›</button></div>' +
                 '<p id="sf12f-r41-estado" class="sf12f-r41-estado" role="status"></p></div>',
-            width:'920px',
+            width:'1020px',
             confirmButtonText:'Cerrar',
             confirmButtonColor:'var(--naranja-sterak, #ff7500)',
             background:'var(--card-bg)', color:'var(--text-color)',
@@ -5067,6 +5079,7 @@ function eliminarOpinion(opinionId, url) {
                 if (!pane) return;
                 var filtrosMedio = pane.querySelector('#sf12f-r41-medios');
                 var filtrosMozo = pane.querySelector('#sf12f-r41-mozos');
+                var filtros = pane.querySelector('#sf-historial-filtros');
                 var resultado = pane.querySelector('#sf12f-r41-tabla');
                 var resumen = pane.querySelector('#sf12f-r41-resumen');
                 var estado = pane.querySelector('#sf12f-r41-estado');
@@ -5074,13 +5087,23 @@ function eliminarOpinion(opinionId, url) {
                 var fecha = pane.querySelector('#sui-hist-fecha');
                 var fiscal = pane.querySelector('#sui-hist-fiscal');
                 var hoy = pane.querySelector('#sui-hist-hoy');
-                var fechaHoy = '';
+                var todas = pane.querySelector('#sui-hist-todas');
+                var paginas = pane.querySelector('#sf-historial-paginas');
+                var anterior = pane.querySelector('#sf-historial-anterior');
+                var siguiente = pane.querySelector('#sf-historial-siguiente');
+                var fechaHoy = '', periodo = 'hoy', vista = 'cobros', pagina = 1;
+                var datosPeriodo = null, anulaciones = [];
                 var estadosFiscales = {autorizada:'Autorizada',pendiente:'Pendiente',incierto:'En revisión',
                     rechazada:'Rechazada',sin_factura:'Sin factura registrada'};
+                function texto(id, valor) {
+                    pane.querySelector('#' + id).textContent = valor;
+                }
+                function cantidad(n, singular, plural) {
+                    return n + ' ' + (n === 1 ? singular : plural);
+                }
                 function boton(tipo, id, titulo, activo) {
                     return '<button type="button" data-sf12f-filtro="' + tipo + '" data-sf12f-valor="' +
-                        escapar(id) + '" aria-pressed="' + (activo ? 'true' : 'false') + '"' +
-                        ' class="' + (activo ? 'is-active' : '') + '">' + escapar(titulo) + '</button>';
+                        escapar(id) + '" aria-pressed="' + (activo ? 'true' : 'false') + '">' + escapar(titulo) + '</button>';
                 }
                 function dibujarFiltros() {
                     filtrosMedio.innerHTML = medios.map(function(item){
@@ -5097,12 +5120,25 @@ function eliminarOpinion(opinionId, url) {
                         mozos.map(function(nombre){return boton('mozo', nombre, nombre, mozoActivo === nombre);}).join('') +
                         (!mozos.length ? '<span class="sf12f-r41-vacio">Sin mozos registrados</span>' : '');
                 }
+                function dibujarTotales() {
+                    var d = datosPeriodo;
+                    var dia = d ? d.fecha : '';
+                    texto('sf-historial-periodo-label', d ? (
+                        dia === fechaHoy ? 'Resumen de hoy' : dia ? 'Resumen · ' + dia.split('-').reverse().join('/') : 'Resumen · todas las fechas'
+                    ) : 'Resumen del período');
+                    texto('sf-historial-cobrado', d ? dinero(d.cobrado) : '—');
+                    texto('sf-historial-cobros-cantidad', d ? cantidad(d.cantidad_cobros, 'operación', 'operaciones') +
+                        (Number(d.a_cuenta) ? ' · A cuenta ' + dinero(d.a_cuenta) : '') : 'Sin datos');
+                    texto('sf-historial-facturado', d ? dinero(d.facturado) : '—');
+                    texto('sf-historial-facturas-cantidad', d ? cantidad(d.cantidad_facturas, 'factura autorizada', 'facturas autorizadas') : 'Comprobantes autorizados');
+                    texto('sf-historial-anulado', d ? dinero(d.anuladas.importe) : '—');
+                    texto('sf-historial-anuladas-cantidad', d ? cantidad(d.anuladas.cantidad, 'cuenta anulada', 'cuentas anuladas') : 'Sin datos');
+                }
                 function dibujarVentas() {
                     var posicion = resultado.scrollTop;
                     var visibles = ventas.filter(function(venta){
                         return (medioActivo === 'todos' || venta.medio === medioActivo) &&
                             (mozoActivo === 'todos' || String(venta.mozo || '').trim() === mozoActivo) &&
-                            (!fecha.value || (venta.fecha_iso || String(venta.fecha || '').slice(0,10).split('/').reverse().join('-')) === fecha.value) &&
                             (!fiscal.value || venta.estado_fiscal === fiscal.value);
                     });
                     var cobrado = 0, fiado = 0;
@@ -5112,25 +5148,53 @@ function eliminarOpinion(opinionId, url) {
                         if (venta.medio === 'cuenta_corriente') fiado += importe;
                         else cobrado += importe;
                     });
-                    resumen.textContent = visibles.length + ' operación' + (visibles.length === 1 ? '' : 'es') +
-                        ' · Cobrado ' + dinero(cobrado) + (fiado ? ' · A cuenta ' + dinero(fiado) : '');
+                    resumen.textContent = cantidad(visibles.length, 'operación mostrada', 'operaciones mostradas') +
+                        ' · ' + dinero(cobrado) + (fiado ? ' · A cuenta ' + dinero(fiado) : '');
                     if (!visibles.length) {
-                        resultado.textContent = 'No hay cobros que coincidan con los filtros seleccionados.';
+                        resultado.textContent = 'No hay cobros que coincidan con los filtros.';
                         return;
                     }
                     resultado.innerHTML = '<table><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Medio</th><th>Facturación</th><th>Importe</th><th></th></tr></thead><tbody>' +
                         visibles.map(function(venta){
                             var id = Number(venta.id);
                             if (!Number.isSafeInteger(id) || id < 1) return '';
+                            var autorizado = venta.estado_fiscal === 'autorizada';
                             return '<tr class="sf12f-r42-venta" tabindex="0" role="button" data-sf12f-ticket="' + id + '"' +
                                 ' aria-label="Ver ticket de la mesa ' + escapar(venta.mesa || '') + '">' +
-                                '<td>' + escapar(venta.fecha || '') + '</td><td><b>' + escapar(venta.mesa || '') + '</b></td>' +
-                                '<td>' + escapar(venta.mozo || 'Sin asignar') + '</td><td><span class="sf12f-r42-medio">' +
-                                escapar(medioNombre(venta.medio)) + '</span></td><td>' +
-                                escapar(estadosFiscales[venta.estado_fiscal] || 'Sin datos centrales') + '</td><td class="sf12f-r42-importe">' +
+                                '<td data-label="Fecha">' + escapar(venta.fecha || '') + '</td><td data-label="Mesa"><b>' + escapar(venta.mesa || '') + '</b></td>' +
+                                '<td data-label="Mozo">' + escapar(venta.mozo || 'Sin asignar') + '</td><td data-label="Medio"><span class="sf12f-r42-medio">' +
+                                escapar(medioNombre(venta.medio)) + '</span></td><td data-label="Facturación"><span class="sf-historial-estado-fiscal' + (autorizado ? ' is-autorizada' : '') + '">' +
+                                escapar(estadosFiscales[venta.estado_fiscal] || 'Sin datos centrales') + '</span></td><td data-label="Importe" class="sf12f-r42-importe">' +
                                 dinero(venta.total) + '</td><td class="sf12f-r42-indicador">Ver ›</td></tr>';
                         }).join('') + '</tbody></table>';
                     resultado.scrollTop = posicion;
+                }
+                function dibujarAnuladas() {
+                    var total = datosPeriodo ? datosPeriodo.anuladas.cantidad : 0;
+                    resumen.textContent = cantidad(total, 'cuenta anulada', 'cuentas anuladas') + ' · ' +
+                        (datosPeriodo ? dinero(datosPeriodo.anuladas.importe) : '—');
+                    if (!anulaciones.length) {
+                        resultado.textContent = 'No hay cuentas anuladas en este período.';
+                        return;
+                    }
+                    resultado.innerHTML = '<table><thead><tr><th>Fecha</th><th>Mesa</th><th>Mozo</th><th>Estado</th><th>Importe</th></tr></thead><tbody>' +
+                        anulaciones.map(function(fila){
+                            return '<tr><td data-label="Fecha">' + escapar(fila.fecha) + '</td><td data-label="Mesa"><b>' +
+                                escapar(fila.mesa) + '</b></td><td data-label="Mozo">' + escapar(fila.mozo || 'Sin asignar') +
+                                '</td><td data-label="Estado"><span class="sf-historial-anulada">Anulada</span></td>' +
+                                '<td data-label="Importe" class="sf12f-r42-importe">' + dinero(fila.total) + '</td></tr>';
+                        }).join('') + '</tbody></table>';
+                }
+                function dibujarVista() {
+                    var esAnuladas = vista === 'anuladas';
+                    pane.querySelectorAll('[data-historial-vista]').forEach(function(b){
+                        b.setAttribute('aria-pressed', String(b.dataset.historialVista === vista));
+                    });
+                    filtros.hidden = esAnuladas;
+                    paginas.hidden = !esAnuladas || (pagina === 1 && siguiente.disabled);
+                    texto('sf-historial-listado', esAnuladas ? 'Cuentas anuladas' : 'Cobros registrados');
+                    if (esAnuladas) dibujarAnuladas();
+                    else dibujarVentas();
                 }
                 function filtrar(evento) {
                     var elegido = evento.target.closest('button[data-sf12f-filtro]');
@@ -5141,11 +5205,26 @@ function eliminarOpinion(opinionId, url) {
                     if (tipo === 'mozo') mozoActivo = valor;
                     dibujarFiltros(); dibujarVentas();
                 }
-                fecha.addEventListener('change', dibujarVentas);
+                function seleccionarPeriodo(valor) {
+                    periodo = valor;
+                    pagina = 1;
+                    datosPeriodo = null; ventas = []; anulaciones = [];
+                    dibujarTotales();
+                    resultado.textContent = 'Consultando período...';
+                    resumen.textContent = '';
+                    cargar();
+                }
+                fecha.addEventListener('change', function(){seleccionarPeriodo(fecha.value || 'todas');});
                 fiscal.addEventListener('change', dibujarVentas);
-                hoy.addEventListener('click', function(){fecha.value = fechaHoy; dibujarVentas();});
+                hoy.addEventListener('click', function(){seleccionarPeriodo('hoy');});
+                todas.addEventListener('click', function(){seleccionarPeriodo('todas');});
                 filtrosMedio.addEventListener('click', filtrar);
                 filtrosMozo.addEventListener('click', filtrar);
+                pane.querySelectorAll('[data-historial-vista]').forEach(function(b){
+                    b.addEventListener('click', function(){vista = b.dataset.historialVista; dibujarVista();});
+                });
+                anterior.addEventListener('click', function(){if (pagina > 1) {pagina--; cargar();}});
+                siguiente.addEventListener('click', function(){pagina++; cargar();});
                 resultado.addEventListener('click', function(evento){
                     var fila = evento.target.closest('[data-sf12f-ticket]');
                     if (fila && resultado.contains(fila)) abrirTicket(fila.getAttribute('data-sf12f-ticket'));
@@ -5153,30 +5232,44 @@ function eliminarOpinion(opinionId, url) {
                 resultado.addEventListener('keydown', function(evento){
                     if (evento.key !== 'Enter' && evento.key !== ' ') return;
                     var fila = evento.target.closest('[data-sf12f-ticket]');
-                    if (fila && resultado.contains(fila)) { evento.preventDefault(); abrirTicket(fila.getAttribute('data-sf12f-ticket')); }
+                    if (fila && resultado.contains(fila)) {evento.preventDefault(); abrirTicket(fila.getAttribute('data-sf12f-ticket'));}
                 });
                 function cargar() {
                     var consulta = ++solicitud;
                     actualizar.disabled = true;
-                    estado.textContent = 'Actualizando historial central...';
-                    fetch(url, {credentials:'same-origin', cache:'no-store'})
+                    anterior.disabled = siguiente.disabled = true;
+                    estado.textContent = 'Actualizando historial...';
+                    var consultaURL = new URL(url, window.location.href);
+                    consultaURL.searchParams.set('fecha', periodo);
+                    consultaURL.searchParams.set('pagina_anuladas', String(pagina));
+                    fetch(consultaURL, {credentials:'same-origin', cache:'no-store'})
                     .then(function(resp){
                         return resp.json().catch(function(){return {};}).then(function(data){
-                            if (!resp.ok || data.status !== 'ok' || !Array.isArray(data.ventas))
-                                throw new Error(data.mensaje || 'No se pudo consultar Neon');
+                            if (!resp.ok || data.status !== 'ok' || !Array.isArray(data.ventas) || !data.resumen_periodo)
+                                throw new Error(data.mensaje || 'El servidor todavía no ofrece el resumen del período.');
                             return data;
                         });
                     }).then(function(data){
                         if (consulta !== solicitud || !document.body.contains(pane)) return;
                         ventas = data.ventas.filter(function(v){return v && typeof v === 'object';});
+                        datosPeriodo = data.resumen_periodo;
+                        anulaciones = Array.isArray(data.anulaciones) ? data.anulaciones : [];
+                        pagina = data.pagina_anuladas || 1;
                         fechaHoy = data.fecha_hoy || '';
-                        hoy.disabled = !fechaHoy;
-                        fiscal.disabled = !ventas.some(function(v){return Boolean(v.estado_fiscal);});
-                        dibujarFiltros(); dibujarVentas();
-                        estado.textContent = 'Hacé clic en una venta para ver sus productos · Solo lectura';
+                        fecha.value = datosPeriodo.fecha || '';
+                        hoy.setAttribute('aria-pressed', String(fecha.value === fechaHoy));
+                        todas.setAttribute('aria-pressed', String(!fecha.value));
+                        anterior.disabled = pagina <= 1;
+                        siguiente.disabled = !data.hay_mas_anuladas;
+                        texto('sf-historial-pagina', 'Página ' + pagina);
+                        dibujarFiltros(); dibujarTotales(); dibujarVista();
+                        estado.textContent = 'Cobros confirmados sin archivar (últimos 60). Facturas autorizadas de Salón y anulaciones del período.';
                     }).catch(function(error){
                         if (consulta !== solicitud || !document.body.contains(pane)) return;
-                        if (!ventas.length) { resultado.textContent = 'Historial no disponible; no se modificaron ventas.'; resumen.textContent = 'Sin conexión con Neon'; }
+                        ventas = []; anulaciones = []; datosPeriodo = null;
+                        dibujarTotales();
+                        resultado.textContent = 'Historial no disponible.';
+                        resumen.textContent = 'Sin datos';
                         estado.textContent = 'No se pudo actualizar: ' + error.message;
                     }).finally(function(){if (consulta === solicitud) actualizar.disabled = false;});
                 }
@@ -9290,6 +9383,16 @@ window.addEventListener('message', function(event){
     const alto = obtener('sf-plano-alto');
     const sillas = obtener('sf-plano-sillas');
     const tema = obtener('sf-menu-tema');
+    const tamanoNumeradas = obtener('sf-plano-tamano-numeradas');
+    const tamanoNombradas = obtener('sf-plano-tamano-nombradas');
+    const ejemploNumeradas = obtener('sf-plano-ejemplo-numeradas');
+    const ejemploNombradas = obtener('sf-plano-ejemplo-nombradas');
+    function vistaTamanos() {
+      ejemploNumeradas.dataset.tamano = tamanoNumeradas.value;
+      ejemploNombradas.dataset.tamano = tamanoNombradas.value;
+    }
+    tamanoNumeradas.addEventListener('change', vistaTamanos);
+    tamanoNombradas.addEventListener('change', vistaTamanos);
     const form = obtener('sf-plano-visibles');
     const rangos = obtener('sf-plano-rangos');
     const aplicar = form.querySelector('button');
@@ -9327,7 +9430,7 @@ window.addEventListener('message', function(event){
 
     function habilitar(habilitada) {
       editable = habilitada;
-      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, rangos, aplicar, guardar, reorganizar]) {
+      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, tamanoNumeradas, tamanoNombradas, rangos, aplicar, guardar, reorganizar]) {
         control.disabled = !habilitada;
       }
       ocultar.disabled = !habilitada || seleccion.length <= 1;
@@ -9650,7 +9753,8 @@ window.addEventListener('message', function(event){
         const respuesta = await fetch(seccion.dataset.layoutUrl, {
           method: 'POST', credentials: 'same-origin',
           headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
-          body: JSON.stringify({version, modo: modo.value, mesas: datos}),
+          body: JSON.stringify({version, modo: modo.value, mesas: datos,
+            tamano_numeradas: tamanoNumeradas.value, tamano_nombradas: tamanoNombradas.value}),
         });
         const resultado = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok || resultado.status !== 'ok') throw Error(resultado.mensaje || 'No se pudo guardar el Salón.');
@@ -9683,6 +9787,9 @@ window.addEventListener('message', function(event){
           : consecutivas(limitar(Number(meta.cantidad || form.dataset.cantidadInicial) || 100, 1, 200));
         modo.value = resultado.modo === 'plano' ? 'plano' : 'cuadros';
         tema.value = meta.tema_menu === 'crema' ? 'crema' : 'oscuro';
+        tamanoNumeradas.value = resultado.tamano_numeradas || 'automatico';
+        tamanoNombradas.value = resultado.tamano_nombradas || 'automatico';
+        vistaTamanos();
         escribirRangos();
         actualizarVista();
         pintar();

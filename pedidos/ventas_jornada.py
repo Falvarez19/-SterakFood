@@ -144,19 +144,28 @@ def resumen_cajas(dia=None, *, puestos=None, incluir_recientes=False, incluir_ar
     }
 
 
-def control_ventas_y_facturas(dia=None, *, total_ventas=None):
-    """Compara el registro completo del día con los comprobantes emitidos en esa fecha."""
+def comprobantes_autorizados(dia=None, *, origen=None):
+    """Totales de comprobantes reales de producción, por fecha de emisión y origen."""
     from .fiscal_integral_5j import TIPOS
 
-    dia = dia or timezone.localdate()
     facturas = FacturaFiscal.objects.filter(
-        fecha_comprobante=dia.strftime('%Y%m%d'),
         entorno='produccion',
         estado='autorizada',
         tipo_comprobante__in=TIPOS,
         numero__gt=0,
         cae__regex=r'^[0-9]{14}$',
-    ).aggregate(total=Sum('total', default=Decimal(0)), cantidad=Count('pk'))
+    )
+    if dia is not None:
+        facturas = facturas.filter(fecha_comprobante=dia.strftime('%Y%m%d'))
+    if origen is not None:
+        facturas = facturas.filter(origen=origen)
+    return facturas.aggregate(total=Sum('total', default=Decimal(0)), cantidad=Count('pk'))
+
+
+def control_ventas_y_facturas(dia=None, *, total_ventas=None):
+    """Compara el registro completo del día con los comprobantes emitidos en esa fecha."""
+    dia = dia or timezone.localdate()
+    facturas = comprobantes_autorizados(dia)
     return {
         'total_ventas': resumen_cajas(dia, incluir_archivadas=True)['total'] if total_ventas is None else total_ventas,
         'facturado_arca': facturas['total'],

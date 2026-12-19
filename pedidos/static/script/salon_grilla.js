@@ -82,6 +82,8 @@
       if (mesa) rapida.value = mesa.dataset.mesa;
     }, true);
     const plano = JSON.parse(document.getElementById('sf-salon-plano-inicial').textContent);
+    root.dataset.tamanoNumeradas = plano?.tamano_numeradas || 'automatico';
+    root.dataset.tamanoNombradas = plano?.tamano_nombradas || 'automatico';
     const mesas = plano?.mesas || {};
     aplicar({...mesas, __config__: {...mesas.__config__, modo: plano?.modo || 'cuadros'}});
   }
@@ -92,7 +94,7 @@
      let scheduled=false;
      function fit(){
       scheduled=false;
-      if(grid.classList.contains('sf-salon-plano')){grid.classList.remove('sf-r17-fit');return;}
+      if(grid.classList.contains('sf-salon-plano') || document.getElementById('salon-pos').dataset.tamanoNumeradas !== 'automatico'){grid.classList.remove('sf-r17-fit');return;}
       const width=grid.clientWidth, height=window.innerHeight-grid.getBoundingClientRect().top-18;
       if(width<620||height<180){grid.classList.remove('sf-r17-fit');return;}
       const count=[...grid.querySelectorAll('.salon-pos__mesa')].filter(b=>!b.hidden&&getComputedStyle(b).display!=='none').length;

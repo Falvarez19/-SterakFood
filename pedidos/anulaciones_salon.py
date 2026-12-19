@@ -56,8 +56,9 @@ def _serializar(anulacion):
     }
 
 
-def resumen(dia=None):
-    totales = _jornada(dia).aggregate(cantidad=Count('pk'), importe=Sum('total'))
+def resumen(dia=None, *, todas=False):
+    cuentas = AnulacionSalon.objects.all() if todas else _jornada(dia)
+    totales = cuentas.aggregate(cantidad=Count('pk'), importe=Sum('total'))
     return {'cantidad': totales['cantidad'], 'importe': str(totales['importe'] or Decimal('0.00'))}
 
 
