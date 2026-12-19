@@ -2331,6 +2331,13 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
         mozo = str(data.get('mozo','')).strip()[:100]
         cuenta_pos_id = uuid.UUID(str(data['cuenta_pos_id'])) if data.get('cuenta_pos_id') else None
         parcial = data.get('parcial') is True
+        contingencia = data.get('contingencia_confirmada') is True
+        facturar_despues = data.get('facturar_despues') is True
+        if contingencia and (solicitud_remota is not None or not _sf12d_activo()):
+            raise ValueError('El cierre de contingencia se realiza desde el gestor web.')
+        if facturar_despues and (not _sf12d_activo() or parcial
+                                 or medio == 'cuenta_corriente'):
+            raise ValueError('La factura manual requiere un cobro completo en el gestor web.')
         fiscal = bool(data.get('modo_fiscal'))
         if fiscal:
             # No aceptamos falsas facturas fiscales en el cobro normal.
@@ -2352,6 +2359,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
         # aunque no contarán con protección contra reintentos.
         if operacion_id and not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
             raise ValueError('El identificador del cobro no es válido.')
+        if facturar_despues:
+            UUID(operacion_id)
         if es_cuenta_corriente:
             if fiscal:
                 raise ValueError('El cierre fiscal no puede registrarse como cuenta corriente.')
@@ -2406,6 +2415,7 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                     'mesa': mesa, 'tipo_pago': medio, 'mozo': mozo,
                     'cuenta_corriente_id': cuenta_credito_id, 'items': items,
                     **({'cuenta_pos_id': str(cuenta_pos_id), 'parcial': parcial} if cuenta_pos_id else {}),
+                    **({'facturar_despues': True} if facturar_despues else {}),
                 }, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
                 operacion_cobro, creada = OperacionCobroSalon.objects.get_or_create(
                     operacion_id=operacion_id, defaults={
@@ -2429,6 +2439,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                     estado_compartido, cobrado_compartido = _sf12d_preparar(data, mesa, items)
                 cuenta_compartida = estado_compartido.datos[mesa]
                 pos_id = cuenta_compartida.get('pos_id')
+                if contingencia and not cuenta_compartida.get('_sf12e_device'):
+                    raise ValueError('La mesa ya está bajo control web. Actualizá la cuenta.')
                 if cuenta_compartida.get('_sf12e_device'):
                     from desktop6e.bidirectional_client_6f12e import _ocupadas
                     normalizada = _ocupadas({mesa: cuenta_compartida})[mesa]
@@ -2439,6 +2451,9 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                         ).encode('utf-8')).hexdigest(),
                         'contabilizado_en_neon': True,
                     }
+                    if contingencia:
+                        from .anulaciones_salon import _operador
+                        cierre_cruzado.update({'contingencia_web': True, 'operador': _operador(request)})
                 if pos_id and cuenta_pos_id is not None and str(cuenta_pos_id) != pos_id:
                     raise ValueError('La cuenta de la mesa cambió. Actualizá antes de cobrar.')
                 if pos_id:
@@ -2653,6 +2668,21 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                 'parcial': parcial,
                 'mensaje': 'Consumo cargado en cuenta corriente.' if es_cuenta_corriente else 'Cobro registrado y mesa actualizada.',
             }
+            if facturar_despues:
+                if not pedido_pos or web_por_pedido:
+                    raise ValueError('La emisión manual requiere una venta POS completa.')
+                lineas_fiscales = [
+                    {'producto_id': str(d.producto_id), 'codigo': str(d.producto.codigo_rapido or ''),
+                     'nombre': d.producto.nombre, 'cantidad': d.cantidad, 'precio': str(d.precio_unitario),
+                     'subtotal': str(d.precio_unitario*d.cantidad), 'detalle_id': str(d.pk), 'pedido_id': str(pedido_pos.pk)}
+                    for d in DetallePedido.objects.filter(pedido=pedido_pos).select_related('producto').order_by('pk')
+                ]
+                if not lineas_fiscales or len(lineas_fiscales) > 150:
+                    raise ValueError('La venta supera el límite de renglones para facturar.')
+                borrador = BorradorFiscal.objects.create(
+                    operacion_id=UUID(operacion_id), mesa=mesa, mozo=mozo,
+                    items=lineas_fiscales, total_estimado=total_cobrado)
+                respuesta['borrador_id'] = borrador.pk
             if version_cobro_compartido is not None:
                 respuesta['web_shared_version'] = version_cobro_compartido
             if cierre_cruzado:
@@ -3008,11 +3038,24 @@ def fiscal_guardar_borrador(request):
             raise ValueError('Total estimado inválido.')
         mozo = str(data.get('mozo') or '')[:100]
         # La operación se identifica por UUID: reintentos no crean nuevos borradores.
-        borrador, creado = BorradorFiscal.objects.get_or_create(
-            operacion_id=identificador,
-            defaults={'mesa': mesa,'mozo': mozo,'items': guardados,'total_estimado': total})
-        if not creado and (borrador.mesa != mesa or borrador.items != guardados):
-            raise ValueError('El identificador ya corresponde a otro borrador. Refrescá la mesa.')
+        with transaction.atomic():
+            if _sf12d_activo():
+                from desktop6e.models import WebSharedSalon
+                from .anulaciones_salon import _items, _huella, _verificar_cobros
+                from .anulaciones_remotas import validar_cierre_pendiente
+                estado = WebSharedSalon.objects.select_for_update().get(pk=1)
+                actual = estado.datos.get(mesa)
+                if (not actual or actual.get('pos_id') != str(data.get('cuenta_pos_id') or '')
+                        or _huella(_items(actual['items'])) != _huella(_items(items))):
+                    raise ValueError('La cuenta cambió o se cerró. Revisá el historial de cobros.')
+                cuenta_id = UUID(actual['pos_id'])
+                _verificar_cobros(cuenta_id, mesa, actual)
+                validar_cierre_pendiente(cuenta_id)
+            borrador, creado = BorradorFiscal.objects.get_or_create(
+                operacion_id=identificador,
+                defaults={'mesa': mesa,'mozo': mozo,'items': guardados,'total_estimado': total})
+            if not creado and (borrador.mesa != mesa or borrador.items != guardados):
+                raise ValueError('El identificador ya corresponde a otro borrador. Refrescá la mesa.')
     except (ValueError, TypeError, ArithmeticError, OverflowError, InvalidOperation, UnicodeDecodeError, json.JSONDecodeError) as error:
         return JsonResponse({'status':'error','mensaje':str(error)}, status=400)
     return JsonResponse({'status':'ok', 'borrador_id':borrador.pk,

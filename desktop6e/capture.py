@@ -41,13 +41,14 @@ def capturar_pedido(pk):
         if p.estado not in ('listo','entregado') or p.tipo_pago not in ('efectivo','debito','mercadopago','cuenta_corriente'):
             return
         if p.total is None or Decimal(p.total)<=0:return
-        operacion = OperacionCobroSalon.objects.filter(respuesta__pedido_id=p.pk).values_list('operacion_id', flat=True).first()
+        operacion = OperacionCobroSalon.objects.filter(respuesta__pedido_id=p.pk).first()
         encolar('venta.salon',f'pedido:{p.pk}',{
             'local_id':p.pk,'total':str(p.total),'medio':p.tipo_pago,
             'mesa':str(p.numero_mesa or '')[:10],'mozo':str(p.mozo or '')[:100],
             'fecha':p.fecha_creacion.isoformat(),'items':_detalle(p),
             'cuenta_corriente':p.tipo_pago=='cuenta_corriente',
-            'operacion_id':operacion or '',
+            'operacion_id':operacion.pk if operacion else '',
+            'cuenta_pos_id':str(operacion.cuenta_pos_id) if operacion and operacion.cuenta_pos_id else '',
         })
     if p.tipo_entrega!='para_llevar': return
     try: extra=PedidoParaLlevar.objects.get(pedido_id=pk)

@@ -74,10 +74,11 @@ def api(request):
     if not request.session.get('dashboard_auth'):
         return _res({'status': 'error', 'mensaje': 'Acceso de POS requerido'}, 403)
     if request.method == 'GET':
-        from pedidos.anulaciones_remotas import estado_grilla
+        from pedidos.anulaciones_remotas import estado_grilla, cajas_desconectadas
         estado = WebSharedSalon.objects.filter(pk=1).first()
         return _res({'status': 'ok', 'version': estado.version if estado else 0,
-                     'cuentas': estado.datos if estado else {}, 'anulaciones_pendientes': estado_grilla()})
+                     'cuentas': estado.datos if estado else {}, 'anulaciones_pendientes': estado_grilla(),
+                     'cajas_desconectadas': cajas_desconectadas(estado.datos if estado else {})})
     if len(request.body) > MAX_JSON_BYTES:
         return _res({'status': 'error', 'mensaje': 'Respaldo demasiado grande'}, 413)
     try:
@@ -186,6 +187,16 @@ def preparar_cobro(datos, mesa, items, *, solicitud_remota=None):
                     or str(solicitud_remota.cuenta_id) != cuenta.get('pos_id')
                     or solicitud_remota.pk != datos['operacion_id']):
                 raise ConflictoWeb('La confirmación no corresponde a esta cuenta.')
+        elif datos.get('contingencia_confirmada') is True:
+            if datos.get('parcial') or not cuenta.get('pos_id'):
+                raise ConflictoWeb('En contingencia se cobra la cuenta completa.')
+            from pedidos.anulaciones_salon import _bloquear_pos
+            from pedidos.anulaciones_remotas import verificar_contingencia, retirar_pendiente
+            _bloquear_pos()
+            solicitud = verificar_contingencia(mesa, datos.get('cuenta_pos_id'), cuenta,
+                                                operacion_id=datos['operacion_id'])
+            if solicitud:
+                retirar_pendiente(solicitud)
         else:
             _comprobar_cobro_cruzado(titular, cuenta, datos)
     disponibles = {}

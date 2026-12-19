@@ -280,7 +280,20 @@ def _procesar(bid,data):
         proximo=ultimo_autorizado(runtime.punto_venta,tipo)+1
         if proximo>99999999: raise ArcaError('Se agotó la numeración fiscal.')
         montos=calcular(total,tipo)
-        p_id=int(b.mesa[2:]) if b.mesa.startswith('PL') else None
+        para_llevar = b.mesa.startswith('PL')
+        p_id = int(b.mesa[2:]) if para_llevar else None
+        if not para_llevar:
+            from .models import OperacionCobroSalon
+            cobro = OperacionCobroSalon.objects.filter(
+                operacion_id__in=(str(b.operacion_id), b.operacion_id.hex),
+                respuesta__borrador_id=b.pk,
+            ).first()
+            if cobro:
+                p_id = cobro.respuesta.get('pedido_id')
+                if not p_id:
+                    raise ArcaError('La venta no tiene un pedido confirmado.')
+                if FacturaFiscal.objects.filter(origen_pedido_id=p_id).exists():
+                    raise ArcaError('La venta ya tiene un trámite fiscal. Consultá el historial.')
         f=FacturaFiscal.objects.create(
            borrador=b,estado='incierto',entorno=runtime.entorno,cuit_emisor=runtime.cuit,
            punto_venta=runtime.punto_venta,tipo_comprobante=tipo,numero=proximo,
@@ -290,7 +303,7 @@ def _procesar(bid,data):
            receptor_numero_documento=receptor['doc_nro'],
            receptor_condicion_iva=receptor['iva_receptor'],
            receptor_nombre=receptor['nombre'],
-           origen='para_llevar' if p_id else 'salon',origen_pedido_id=p_id,
+           origen='para_llevar' if para_llevar else 'salon',origen_pedido_id=p_id,
            observaciones='Solicitud reservada. Si se pierde la conexión, consultar ARCA antes de reintentar.')
     try:
         token,sign,cuit=_get_token(runtime.entorno)

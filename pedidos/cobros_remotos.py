@@ -116,7 +116,7 @@ def solicitar_si_necesario(datos, mesa, cuenta_id, operacion_id):
             # The snapshot version may have advanced on an unrelated table.
             if previa.cuenta_id != cuenta_id or previa.mesa != mesa or any(
                     datos.get(campo) != previa.datos.get(campo)
-                    for campo in ('tipo_pago', 'cuenta_corriente_id', 'items', 'parcial', 'mozo')):
+                    for campo in ('tipo_pago', 'cuenta_corriente_id', 'items', 'parcial', 'mozo', 'facturar_despues')):
                 raise ConflictoWeb('El identificador de cobro corresponde a otra operación.')
             _vencer(previa)
             return _datos_estado(previa)
@@ -124,6 +124,9 @@ def solicitar_si_necesario(datos, mesa, cuenta_id, operacion_id):
             return None
         cuenta = registro.datos.get(mesa)
         if not cuenta or not cuenta.get('_sf12e_device'):
+            return None
+        if datos.get('contingencia_confirmada') is True:
+            # The central transaction independently verifies origin, exact account, and payments.
             return None
         if not (getattr(settings, 'STERAK_COBRO_CRUZADO_WEB', False)
                 and getattr(settings, 'STERAK_6F12E_PILOTO', False)

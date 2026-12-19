@@ -23,7 +23,7 @@ from desktop6c.models import DesktopLink
 from desktop6c.security import clean_server_url, decrypt_token
 from desktop6e.cobros_6f12f import _identidad, RechazoCobro
 from desktop6e.models import Desktop6eDevice
-from pedidos.models import AnulacionSalon, FacturaFiscal, Pedido
+from pedidos.models import AnulacionSalon, FacturaFiscal, OperacionCobroSalon, Pedido
 from pedidos.anulaciones_salon import resumen as resumen_anulaciones
 from pedidos.ventas_jornada import comprobantes_autorizados
 
@@ -74,13 +74,22 @@ def _ventas_neon(dia=None, *, todas=False, pagina_anuladas=1):
     estado_fiscal = FacturaFiscal.objects.filter(origen_pedido_id=OuterRef('pk')).order_by('-creado', '-pk')
     ventas = []
     listado = base.filter(fecha_creacion__date=dia) if dia is not None else base
-    for pedido in listado.annotate(estado_fiscal=Subquery(estado_fiscal.values('estado')[:1])).order_by('-fecha_creacion', '-pk')[:_LIMIT]:
+    pedidos = list(listado.annotate(estado_fiscal=Subquery(estado_fiscal.values('estado')[:1])).order_by('-fecha_creacion', '-pk')[:_LIMIT])
+    borradores = {
+        op['pedido_id']: op['borrador_id']
+        for op in OperacionCobroSalon.objects.filter(
+            respuesta__pedido_id__in=[p.pk for p in pedidos], respuesta__borrador_id__isnull=False,
+        ).values_list('respuesta', flat=True)
+        if op.get('pedido_id') and op.get('borrador_id')
+    }
+    for pedido in pedidos:
         when = timezone.localtime(pedido.fecha_creacion)
         ventas.append({
             'id': pedido.pk,
             'fecha': when.strftime('%d/%m/%Y %H:%M'),
             'fecha_iso': when.date().isoformat(),
             'estado_fiscal': pedido.estado_fiscal or 'sin_factura',
+            'borrador_id': borradores.get(pedido.pk),
             'mesa': str(pedido.numero_mesa or ''),
             'mozo': str(pedido.mozo or '')[:100],
             'medio': pedido.tipo_pago,
