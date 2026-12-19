@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import secrets
 from datetime import timedelta
@@ -20,6 +21,7 @@ from django.db import connection, transaction
 from django.http import JsonResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_http_methods
@@ -56,6 +58,67 @@ def _codigo_nuevo():
     # 100 bits aleatorios, cinco grupos de cuatro para escribirlo fácilmente.
     plano = base64.b32encode(secrets.token_bytes(13)).decode('ascii')[:20]
     return '-'.join(plano[i:i+4] for i in range(0, 20, 4))
+
+
+@transaction.atomic
+def emitir_codigo(instalacion_pk, etiqueta):
+    etiqueta = etiqueta.strip()
+    if not 2 <= len(etiqueta) <= 80 or not etiqueta.isprintable():
+        raise ValueError('Escribí un nombre para la caja, de 2 a 80 caracteres.')
+    instalacion = WebInstallation.objects.select_for_update().get(pk=instalacion_pk)
+    ahora = timezone.now()
+    pendientes = DesktopPairingCode.objects.filter(
+        installation_id=instalacion.instance_id, redeemed_at__isnull=True, expires_at__gt=ahora,
+    )
+    if pendientes.count() >= 10:
+        raise ValueError('Hay 10 códigos pendientes. Esperá su vencimiento antes de generar más.')
+    for _ in range(5):
+        codigo = _codigo_nuevo()
+        codigo_hash = token_hash(_normalizar_codigo(codigo))
+        if not DesktopPairingCode.objects.filter(code_hash=codigo_hash).exists():
+            DesktopPairingCode.objects.create(
+                installation_id=instalacion.instance_id, code_hash=codigo_hash, label=etiqueta,
+                expires_at=ahora + timedelta(minutes=VIGENCIA_MINUTOS),
+            )
+            return codigo
+    raise ValueError('No se pudo generar el código. Volvé a intentarlo.')
+
+
+@csrf_exempt
+@never_cache
+@require_http_methods(['GET', 'POST'])
+def emitir_desde_manage(request):
+    """Emite un vínculo de un solo uso para el panel autorizado de este sitio."""
+    clave = os.environ.get('STERAK_MANAGE_PAIRING_KEY', '')
+    dominio = os.environ.get('STERAK_MANAGE_PAIRING_HOST') or os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+    if not _web() or not TOKEN_RE.fullmatch(clave) or not dominio or request.get_host().lower() != dominio:
+        return _respuesta({'error': 'Vinculación desde SterakManage no configurada.'}, 404)
+    if not request.is_secure() or not constant_time_compare(request.headers.get('Authorization', ''), 'Bearer ' + clave):
+        return _respuesta({'error': 'Vinculación no autorizada.'}, 403)
+    if connection.vendor != 'postgresql':
+        return _respuesta({'error': 'Vinculación no disponible.'}, 503)
+    if request.method == 'GET':
+        return _respuesta({'status': 'ok', 'minutos': VIGENCIA_MINUTOS})
+    try:
+        body = request.read(1025)
+        if len(body) > 1024 or request.content_type != 'application/json':
+            raise ValueError
+        datos = json.loads(body)
+        if not isinstance(datos, dict) or set(datos) not in ({'label'}, {'label', 'counter'}) or not isinstance(datos['label'], str):
+            raise ValueError
+    except (ValueError, UnicodeError):
+        return _respuesta({'error': 'Solicitud de vínculo inválida.'}, 400)
+    counter = datos.get('counter')
+    if counter is not None:
+        from pedidos.models import PuntoVenta
+        if not isinstance(counter, str) or (counter != 'menu' and not PuntoVenta.objects.filter(slug=counter).exists()):
+            return _respuesta({'error': 'El mostrador no está registrado en este negocio.'}, 409)
+    instalacion, _ = WebInstallation.objects.get_or_create(pk=1)
+    try:
+        codigo = emitir_codigo(instalacion.pk, datos['label'])
+    except ValueError as exc:
+        return _respuesta({'error': str(exc)}, 409)
+    return _respuesta({'status': 'ok', 'codigo': codigo, 'minutos': VIGENCIA_MINUTOS}, 201)
 
 
 @never_cache

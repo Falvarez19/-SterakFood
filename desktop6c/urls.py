@@ -42,6 +42,7 @@ from . import pairing_6f12 as _sf12b_pair
 urlpatterns += [
     path('web/equipos/', _sf12b_pair.equipos, name='equipos'),
     path('api/v1/vincular-codigo/', _sf12b_pair.canjear, name='canjear_codigo'),
+    path('api/v1/manage/vinculos/', _sf12b_pair.emitir_desde_manage, name='emitir_desde_manage'),
     path('vincular-codigo/', _sf12b_pair.vincular, name='vincular_codigo'),
 ]
 
