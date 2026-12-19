@@ -23,6 +23,7 @@ from desktop6e.web_shared_salon_6f12d import ConflictoWeb, activo
 from .models import AnulacionSalon, RespaldoMesasLocal
 
 PENDIENTES = ('pendiente', 'procesando')
+PLAZO_SOLICITUD = timedelta(hours=24)
 
 
 def huella_cuenta(mesa, cuenta, producto_map=None, equipo_local=None):
@@ -48,14 +49,24 @@ def activas():
 
 
 def _estado(solicitud):
+    esperando_conexion = solicitud.estado == 'pendiente' and not Desktop6f12ManagedDevice.objects.filter(
+        pk=solicitud.device_id, installation_id=solicitud.installation_id,
+        activated=True, last_seen_at__gte=_ahora() - timedelta(seconds=90),
+    ).exists()
+    mensaje = solicitud.observacion or 'La solicitud finalizó.'
+    if solicitud.estado == 'pendiente':
+        mensaje = ('Anulación pendiente de conexión con ' + solicitud.caja + '.'
+                   if esperando_conexion else 'Solicitud enviada a ' + solicitud.caja + '. Esperando confirmación.')
+    elif solicitud.estado == 'procesando':
+        mensaje = 'La caja ' + solicitud.caja + ' está verificando la cuenta.'
     return {
         'status': 'ok' if solicitud.estado == 'confirmada' else solicitud.estado,
         'solicitud_id': str(solicitud.pk),
         'caja': solicitud.caja,
-        'mensaje': solicitud.observacion or (
-            'Solicitud enviada a ' + solicitud.caja + '. Esperando confirmación.'
-            if solicitud.estado in PENDIENTES else 'La solicitud finalizó.'
-        ),
+        'mensaje': mensaje,
+        'esperando_conexion': esperando_conexion,
+        'retirable': solicitud.estado == 'pendiente',
+        'vence': solicitud.vence.isoformat(),
         'version': solicitud.version_resultado,
     }
 
@@ -63,13 +74,30 @@ def _estado(solicitud):
 def _vencer(solicitud):
     if solicitud.estado == 'pendiente' and solicitud.vence <= _ahora():
         solicitud.estado = 'vencida'
-        solicitud.observacion = ('La caja ' + solicitud.caja +
-                                 ' no confirmó a tiempo. Abrí o actualizá esa caja y volvé a intentar.')
+        solicitud.observacion = ('La solicitud venció sin confirmación de ' + solicitud.caja +
+                                 '. Revisá la mesa antes de solicitarla de nuevo.')
         solicitud.save(update_fields=['estado', 'observacion'])
 
 
 def solicitud_actual(cuenta_id):
     return activas().filter(cuenta_id=cuenta_id).order_by('-creada').first()
+
+
+def retirar_pendiente(solicitud):
+    _vencer(solicitud)
+    if solicitud.estado == 'procesando':
+        return JsonResponse({'status': 'error', 'mensaje':
+            'La caja ya está verificando esta cuenta. Esperá su confirmación.'}, status=409)
+    if solicitud.estado == 'pendiente':
+        solicitud.estado = 'retirada'
+        solicitud.observacion = 'Solicitud retirada desde el POS.'
+        solicitud.save(update_fields=['estado', 'observacion'])
+    return JsonResponse(_estado(solicitud))
+
+
+def estado_grilla():
+    return {s.mesa: {'cuenta_id': str(s.cuenta_id), 'solicitud_id': str(s.pk), 'estado': s.estado}
+            for s in activas()}
 
 
 def solicitar(registro, mesa, cuenta_id, cuenta, operador):
@@ -96,12 +124,10 @@ def solicitar(registro, mesa, cuenta_id, cuenta, operador):
         _vencer(anterior)
         if anterior.estado in PENDIENTES:
             return _estado(anterior)
-    if not terminal.last_seen_at or terminal.last_seen_at < _ahora() - timedelta(seconds=90):
-        raise ValueError('La caja ' + registro_equipo.label + ' está desconectada. Abrila y volvé a intentar.')
     solicitud = SolicitudAnulacionSalon.objects.create(
         cuenta_id=cuenta_id, mesa=mesa, device_id=equipo, installation_id=instalacion,
         cuenta_hash=huella_cuenta(mesa, cuenta), operador=operador, caja=registro_equipo.label,
-        vence=_ahora() + timedelta(seconds=45),
+        vence=_ahora() + PLAZO_SOLICITUD,
     )
     return _estado(solicitud)
 
@@ -175,12 +201,16 @@ def api_equipo(request, solicitud_id):
             if request.method == 'GET':
                 _vencer(solicitud)
                 return JsonResponse(_estado(solicitud))
-            if solicitud.device_id != equipo:
-                return JsonResponse({'status': 'error', 'mensaje': 'Solicitud de otra caja.'}, status=403)
             if len(request.body) > 48 * 1024:
                 raise ValueError('Solicitud demasiado grande.')
             datos = json.loads(request.body)
+            if not isinstance(datos, dict):
+                raise ValueError('Acción inválida.')
             accion = datos.get('accion')
+            if accion == 'retirar':
+                return retirar_pendiente(solicitud)
+            if solicitud.device_id != equipo:
+                return JsonResponse({'status': 'error', 'mensaje': 'Solicitud de otra caja.'}, status=403)
             _vencer(solicitud)
             if solicitud.estado not in PENDIENTES:
                 return JsonResponse(_estado(solicitud))
@@ -192,10 +222,18 @@ def api_equipo(request, solicitud_id):
                 solicitud.observacion = str(datos.get('motivo') or 'La caja de origen rechazó la operación.')[:240]
                 solicitud.save(update_fields=['estado', 'observacion'])
                 return JsonResponse(_estado(solicitud))
-            if (not cuenta or cuenta.get('pos_id') != str(solicitud.cuenta_id)
-                    or huella_cuenta(solicitud.mesa, cuenta) != solicitud.cuenta_hash):
-                raise ValueError('La mesa cambió mientras se resolvía la solicitud.')
-            _verificar_cobros(solicitud.cuenta_id, solicitud.mesa, cuenta)
+            try:
+                if (not cuenta or cuenta.get('pos_id') != str(solicitud.cuenta_id)
+                        or huella_cuenta(solicitud.mesa, cuenta) != solicitud.cuenta_hash):
+                    raise ValueError('La mesa cambió mientras se resolvía la solicitud.')
+                _verificar_cobros(solicitud.cuenta_id, solicitud.mesa, cuenta)
+            except ValueError as exc:
+                if accion != 'tomar' or solicitud.estado != 'pendiente':
+                    raise
+                solicitud.estado = 'rechazada'
+                solicitud.observacion = str(exc)[:240]
+                solicitud.save(update_fields=['estado', 'observacion'])
+                return JsonResponse(_estado(solicitud))
             if accion == 'tomar':
                 if solicitud.estado == 'pendiente':
                     solicitud.estado = 'procesando'
@@ -230,16 +268,27 @@ def api_equipo(request, solicitud_id):
 
 
 @never_cache
-@require_http_methods(['GET'])
+@require_http_methods(['GET', 'POST'])
 def estado_web(request, solicitud_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'Iniciá sesión en el POS.'}, status=403)
+    if request.method == 'POST':
+        try:
+            if len(request.body) > 8192 or json.loads(request.body).get('accion') != 'retirar':
+                raise ValueError('Acción inválida.')
+        except (ValueError, AttributeError):
+            return JsonResponse({'status': 'error', 'mensaje': 'Acción inválida.'}, status=400)
     if getattr(settings, 'STERAK_DESKTOP_MODE', False):
         from desktop6e.cobros_online_r52 import _conexion
         try:
             base, _, _, headers = _conexion()
-            with requests.get(base + '/desktop/api/v1/anulaciones-salon/solicitud/' + str(solicitud_id) + '/',
-                              headers=headers, timeout=(4, 10), allow_redirects=False) as resp:
+            url = base + '/desktop/api/v1/anulaciones-salon/solicitud/' + str(solicitud_id) + '/'
+            if request.method == 'POST':
+                consulta = requests.post(url, headers=headers, json={'accion': 'retirar'},
+                                         timeout=(4, 10), allow_redirects=False)
+            else:
+                consulta = requests.get(url, headers=headers, timeout=(4, 10), allow_redirects=False)
+            with consulta as resp:
                 return JsonResponse(resp.json(), status=resp.status_code)
         except (OSError, ValueError, requests.RequestException):
             return JsonResponse({'status': 'error', 'mensaje': 'No se pudo consultar la caja de origen.'}, status=503)
@@ -247,6 +296,8 @@ def estado_web(request, solicitud_id):
         solicitud = SolicitudAnulacionSalon.objects.select_for_update().filter(pk=solicitud_id).first()
         if not solicitud:
             return JsonResponse({'status': 'error', 'mensaje': 'Solicitud desconocida.'}, status=404)
+        if request.method == 'POST':
+            return retirar_pendiente(solicitud)
         _vencer(solicitud)
         return JsonResponse(_estado(solicitud))
 

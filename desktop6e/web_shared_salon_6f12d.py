@@ -74,9 +74,10 @@ def api(request):
     if not request.session.get('dashboard_auth'):
         return _res({'status': 'error', 'mensaje': 'Acceso de POS requerido'}, 403)
     if request.method == 'GET':
+        from pedidos.anulaciones_remotas import estado_grilla
         estado = WebSharedSalon.objects.filter(pk=1).first()
         return _res({'status': 'ok', 'version': estado.version if estado else 0,
-                     'cuentas': estado.datos if estado else {}})
+                     'cuentas': estado.datos if estado else {}, 'anulaciones_pendientes': estado_grilla()})
     if len(request.body) > MAX_JSON_BYTES:
         return _res({'status': 'error', 'mensaje': 'Respaldo demasiado grande'}, 413)
     try:
