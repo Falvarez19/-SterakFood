@@ -73,3 +73,8 @@ Los cuadros del Salón conservan ancho y altura uniformes dentro de cada grupo. 
 ### #SM_GRILLA_CUENTAS
 
 Los cuadros numerados y las mesas con nombre comparten el tamaño elegido en Editar mesas y las mismas columnas. El filtro Cuenta muestra únicamente las mesas con nombre. Los nombres conservan su acento visual, código e identificación operativa; el nombre completo y los detalles se consultan al abrir la cuenta o en su descripción accesible. Las configuraciones previas con dos tamaños usan el de las mesas numeradas.
+
+
+### Instalador universal v1.0.4
+
+Incluye el cierre de mesas desde el gestor web, los controles de conciliación de Desktop y la grilla de tamaño común con filtro Cuenta. La instalación actualizada conserva la ruta del perfil, el vínculo y la base de datos local.
