@@ -14,7 +14,7 @@ from desktop6c.security import clean_server_url
 class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.STERAK_DESKTOP_MODE:
-            raise CommandError("Esta operaci?n solo se ejecuta en Desktop.")
+            raise CommandError("Esta operación solo se ejecuta en Desktop.")
         root = settings.PROJECT_ROOT
         marker = root / "DESKTOP_MANAGED_PROFILE.json"
         if not marker.is_file():
@@ -23,21 +23,21 @@ class Command(BaseCommand):
         url = clean_server_url(profile["url"])
         existing = DesktopLink.objects.first()
         if existing and clean_server_url(existing.server_url) != url:
-            raise CommandError("La caja contiene un v?nculo a otro negocio.")
+            raise CommandError("La caja contiene un vínculo a otro negocio.")
         ready = settings.DATA_DIR / "managed-initial-sync"
         if existing and existing.last_sync_at and ready.is_file():
             return
         try:
             if not existing:
                 if _hay_cuentas_locales():
-                    raise CommandError("Hay operaciones locales sin v?nculo. Se conservaron para su migraci?n.")
+                    raise CommandError("Hay operaciones locales sin vínculo. Se conservaron para su migración.")
                 from sterak_agent import UpdateClient
 
                 configuration = json.loads((root / "DESKTOP_UPDATE_CONFIG.json").read_text(encoding="utf-8"))
                 client = UpdateClient(configuration["origen"], **leer_credencial(settings.DATA_DIR / CREDENCIAL_NOMBRE))
                 response = client.desktop_profile(pair=True)
                 if response["profile"] != profile:
-                    raise CommandError("El perfil autorizado cambi?.")
+                    raise CommandError("El perfil autorizado cambió.")
                 origin, instance, encrypted = canjear_vinculo_remoto(url, _normalizar_codigo(response["code"]))
                 with transaction.atomic():
                     if DesktopLink.objects.exists():
@@ -47,10 +47,10 @@ class Command(BaseCommand):
             from desktop6c.sync import run_sync
             from desktop6c.operativa import actualizar_operativa
             if not run_sync():
-                raise CommandError("No se pudo descargar el cat?logo inicial.")
+                raise CommandError("No se pudo descargar el catálogo inicial.")
             actualizar_operativa()
             ready.touch()
         except CommandError:
             raise
         except Exception as exc:
-            raise CommandError("No se pudo completar el v?nculo inicial. Verific? internet y la licencia.") from exc
+            raise CommandError("No se pudo completar el vínculo inicial. Verificá internet y la licencia.") from exc

@@ -154,9 +154,30 @@ class Actualizador:
         self.archivo(datos["id"]).unlink(missing_ok=True)
         return True
 
+    def informar_instalacion_universal(self):
+        marker = self.raiz / "DESKTOP_MANAGED_PROFILE.json"
+        if not marker.is_file():
+            return
+        family = _leer_json(marker)["family"]
+        versions = {"sterakfood": "26.0.8", "buffetclubsm": "1.4.10"}
+        if self.instalada != versions.get(family):
+            return
+        reported = self.cache / "universal-bundle.json"
+        if reported.is_file():
+            return
+        with self.client.request("perfil/", {
+            "bundle": "1.0.0", "installed_version": self.instalada,
+            "database_revision": self.compatibilidad["database_revision"],
+        }) as response:
+            receipt = json.loads(response.read(8192))
+        if receipt.get("status") != "ok":
+            raise ValueError("No se registró la versión instalada.")
+        _guardar_estado(reported, {"version": self.instalada})
+
     def vigilar(self, detener):
         while not detener.is_set():
             try:
+                self.informar_instalacion_universal()
                 if self.informar_resultado():
                     self.descargar(detener)
             except (AttributeError, KeyError, OSError, TypeError, ValueError) as exc:

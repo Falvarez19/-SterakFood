@@ -27,7 +27,7 @@ LOCAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
 PROGRAMS = LOCAL / "Programs"
 DATA = LOCAL / "SterakFood" / "Desktop"
 STATE = LOCAL / "SterakFood" / "Universal"
-TITLE = "SterakFood Desktop ? Activaci?n"
+TITLE = "SterakFood Desktop · Activación"
 
 
 def read_json(path):
@@ -52,12 +52,12 @@ def validate_profile(profile):
     UUID(profile["site_id"])
     for key in ("scope", "product"):
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", profile[key]):
-            raise ValueError("Identificador de caja inv?lido.")
+            raise ValueError("Identificador de caja inválido.")
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,49}", profile["counter"]):
-        raise ValueError("Mostrador inv?lido.")
+        raise ValueError("Mostrador inválido.")
     https_origin(profile["url"])
     if not isinstance(profile["name"], str) or not profile["name"].strip():
-        raise ValueError("Nombre de negocio inv?lido.")
+        raise ValueError("Nombre de negocio inválido.")
     return profile
 
 
@@ -162,7 +162,7 @@ def prepare(profile, credential, *, legacy=None):
     local.mkdir(parents=True, exist_ok=True)
     credential_path = local / CREDENTIAL
     if credential_path.exists() and read_json(credential_path) != credential:
-        raise ValueError("Esta caja ya tiene una licencia distinta. Revis? el equipo en SterakManage.")
+        raise ValueError("Esta caja ya tiene una licencia distinta. Revisá el equipo en SterakManage.")
     old_marker = app / "DESKTOP_MANAGED_PROFILE.json"
     if old_marker.exists() and read_json(old_marker) != profile:
         raise ValueError("El perfil instalado corresponde a otro negocio.")
@@ -246,7 +246,7 @@ def start():
         from socket import create_connection
         try:
             with create_connection(("127.0.0.1", 8765), timeout=0.5):
-                message("Cerr? la caja que est? abierta antes de continuar.")
+                message("Cerrá la caja que está abierta antes de continuar.")
                 return
         except OSError:
             pass
@@ -256,7 +256,7 @@ def start():
             record = read_json(active)
             app = Path(record["app"]).resolve()
             if not app.is_relative_to(PROGRAMS.resolve()) or not (app / "DESKTOP_MANAGED_PROFILE.json").is_file():
-                raise ValueError("No se encontr? la instalaci?n asignada.")
+                raise ValueError("No se encontró la instalación asignada.")
             launch(app)
             return
         pending = STATE / CREDENTIAL
@@ -275,7 +275,7 @@ def start():
                 except (OSError, ValueError, KeyError):
                     continue
             for candidate, credential, profile in candidates:
-                if message("?Usar la caja instalada " + label(profile) + " y conservar sus datos?", 4 | 0x20) == 6:
+                if message("¿Usar la caja instalada " + label(profile) + " y conservar sus datos?", 4 | 0x20) == 6:
                     legacy = candidate
                     exclusive_json(pending, credential)
                     break
@@ -299,10 +299,10 @@ def start():
         pending.unlink(missing_ok=True)
         launch(app)
     except HTTPError as error:
-        message("No se pudo autorizar la caja. Revis? el c?digo, los cupos y el sitio asignado en SterakManage.", 0x10)
+        message("No se pudo autorizar la caja. Revisá el código, los cupos y el sitio asignado en SterakManage.", 0x10)
         error.close()
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
-        message("No se pudo completar la instalaci?n autom?tica. Revis? la conexi?n y la configuraci?n del negocio. Tus datos locales est?n conservados.", 0x10)
+        message("No se pudo completar la instalación automática. Revisá la conexión y la configuración del negocio. Tus datos locales están conservados.", 0x10)
     finally:
         mutex.Close()
 

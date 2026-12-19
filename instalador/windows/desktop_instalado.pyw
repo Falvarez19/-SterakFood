@@ -85,7 +85,7 @@ def iniciar(*, activar=False):
                 cwd=ROOT, env=env, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW,
             )
             if result.returncode:
-                notificar("No se complet? la sincronizaci?n inicial. Conectate a internet y volv? a abrir la caja.")
+                notificar("No se completó la sincronización inicial. Conectate a internet y volvé a abrir la caja.")
                 return 1
         if activar:
             activar_sterakmanage(ROOT, profile_dir(ROOT), title)

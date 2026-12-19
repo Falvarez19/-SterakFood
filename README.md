@@ -25,6 +25,6 @@ La emisión real está **deshabilitada** por defecto. Las pruebas incluidas son 
 
 
 ### #DESKTOP-UNIVERSAL
-El instalador universal recibe el perfil de SterakManage y vincula la caja al negocio. El cat?logo y la operaci?n se descargan al iniciar por primera vez; las ventas y la configuraci?n de impresoras permanecen en SQLite local.
+El instalador universal recibe el perfil de SterakManage y vincula la caja al negocio. El catálogo y la operación se descargan al iniciar por primera vez; las ventas y la configuración de impresoras permanecen en SQLite local.
 
-El c?digo SM1 selecciona la web, el mostrador y la licencia. El instalador contiene los n?cleos compatibles para SterakFood y Buffet SM; no contiene una base de datos del negocio. Para compilarlo se usa instalador/windows/build_universal.py.
+El código SM1 selecciona la web, el mostrador y la licencia. El instalador contiene los núcleos compatibles para SterakFood y Buffet SM; no contiene una base de datos del negocio. Para compilarlo se usa instalador/windows/build_universal.py.
