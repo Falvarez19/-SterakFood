@@ -107,7 +107,7 @@ def matches_legacy(app, profile):
 
 
 def managed_path(profile):
-    key = UUID(profile["site_id"]).hex + "-" + sha256(profile["scope"].encode()).hexdigest()[:12]
+    key = sha256((UUID(profile["site_id"]).hex + ":" + profile["scope"]).encode()).hexdigest()[:24]
     return PROGRAMS / "SterakFoodManaged" / key / "app"
 
 
@@ -179,11 +179,11 @@ def prepare(profile, credential, *, legacy=None):
         runtime = app.parent / "runtime"
         if not (runtime / "pythonw.exe").is_file():
             shutil.copytree(ROOT / "runtime", runtime, dirs_exist_ok=True)
-        staging = app.with_name("app-universal-" + uuid4().hex)
+        staging = app.with_name("new-" + uuid4().hex[:8])
         shutil.copytree(ROOT / "cores" / profile["family"], staging)
         # Core files and metadata are prepared before switching the active application.
         create_markers(staging, profile, version, revision)
-        backup = app.with_name("app-before-universal-" + uuid4().hex)
+        backup = app.with_name("old-" + uuid4().hex[:8])
         if app.exists():
             app.rename(backup)
         try:
