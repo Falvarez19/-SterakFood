@@ -75,6 +75,18 @@ def iniciar(*, activar=False):
             notificar("Ya hay una instancia del Desktop abierta.")
             return 1
         preparar_perfil(notificar)
+        if (ROOT / "DESKTOP_MANAGED_PROFILE.json").is_file():
+            env = os.environ.copy()
+            env.pop("DATABASE_URL", None)
+            env["DJANGO_SETTINGS_MODULE"] = "SisPedidos.settings_desktop"
+            result = subprocess.run(
+                [str(Path(sys.executable).with_name("python.exe")), "-X", "utf8",
+                 str(ROOT / "manage.py"), "desktop_link_managed"],
+                cwd=ROOT, env=env, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            if result.returncode:
+                notificar("No se complet? la sincronizaci?n inicial. Conectate a internet y volv? a abrir la caja.")
+                return 1
         if activar:
             activar_sterakmanage(ROOT, profile_dir(ROOT), title)
         return iniciar_caja(title)

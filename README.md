@@ -22,3 +22,9 @@ Las credenciales de terceros que existían en copias anteriores ya no están inc
 
 ## Estado fiscal
 La emisión real está **deshabilitada** por defecto. Las pruebas incluidas son simuladas, no se verificó homologación/producción con ARCA ni la impresión física. DTMaxNet puede continuar como respaldo, evitando uso simultáneo del mismo punto de venta fiscal.
+
+
+### #DESKTOP-UNIVERSAL
+El instalador universal recibe el perfil de SterakManage y vincula la caja al negocio. El cat?logo y la operaci?n se descargan al iniciar por primera vez; las ventas y la configuraci?n de impresoras permanecen en SQLite local.
+
+El c?digo SM1 selecciona la web, el mostrador y la licencia. El instalador contiene los n?cleos compatibles para SterakFood y Buffet SM; no contiene una base de datos del negocio. Para compilarlo se usa instalador/windows/build_universal.py.
