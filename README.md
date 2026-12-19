@@ -62,3 +62,8 @@ Desde una sesión POS web, una mesa de una caja desconectada puede cobrarse o an
 ### #SM_GRILLA_ESTABLE
 
 Los cuadros del Salón conservan ancho y altura uniformes dentro de cada grupo. Los tamaños configurados y el ancho disponible definen las columnas; abrir, cobrar, anular, filtrar o recibir cambios de una mesa no recalcula las dimensiones. Los nombres largos admiten hasta dos líneas; la descripción accesible conserva el nombre, código, consumos y estado completo. La vista de plano mantiene las dimensiones configuradas de cada mesa.
+
+
+### #SM_GRILLA_CUENTAS
+
+Los cuadros numerados y las mesas con nombre comparten el tamaño elegido en Editar mesas y las mismas columnas. El filtro Cuenta muestra únicamente las mesas con nombre. Los nombres conservan su acento visual, código e identificación operativa; el nombre completo y los detalles se consultan al abrir la cuenta o en su descripción accesible. Las configuraciones previas con dos tamaños usan el de las mesas numeradas.

@@ -83,7 +83,6 @@
     }, true);
     const plano = JSON.parse(document.getElementById('sf-salon-plano-inicial').textContent);
     root.dataset.tamanoNumeradas = plano?.tamano_numeradas || 'automatico';
-    root.dataset.tamanoNombradas = plano?.tamano_nombradas || 'automatico';
     const mesas = plano?.mesas || {};
     aplicar({...mesas, __config__: {...mesas.__config__, modo: plano?.modo || 'cuadros'}});
   }

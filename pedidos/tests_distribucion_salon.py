@@ -64,20 +64,30 @@ class PantallaDeConfiguracion(TestCase):
         self.assertEqual(consulta['modo'],'plano')
         self.assertEqual(Pedido.objects.count(),antes)
 
-    def test_tamanos_independientes_y_cliente_anterior(self):
+    def test_tamano_compartido_y_cliente_anterior(self):
         data = {'version': 0, 'modo': 'cuadros', 'mesas': {},
                 'tamano_numeradas': 'grande', 'tamano_nombradas': 'compacto'}
         response = self.client.post(self.url, json.dumps(data), content_type='application/json')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['tamano_numeradas'], 'grande')
-        self.assertEqual(response.json()['tamano_nombradas'], 'compacto')
+        self.assertEqual(response.json()['tamano_nombradas'], 'grande')
         old = {'version': response.json()['version'], 'modo': 'plano', 'mesas': {}}
         self.assertEqual(self.client.post(self.url, json.dumps(old), content_type='application/json').status_code, 200)
         meta = self.client.get(self.url).json()
-        self.assertEqual((meta['tamano_numeradas'], meta['tamano_nombradas']), ('grande', 'compacto'))
+        self.assertEqual((meta['tamano_numeradas'], meta['tamano_nombradas']), ('grande', 'grande'))
         old['version'] = meta['version']
         old['tamano_numeradas'] = 'invalido'
         self.assertEqual(self.client.post(self.url, json.dumps(old), content_type='application/json').status_code, 400)
+
+    def test_configuracion_previa_con_tamanos_distintos_usa_el_de_mesas_numeradas(self):
+        row = DistribucionSalon.objects.create(pk=1, tamano_numeradas='mediano', tamano_nombradas='grande')
+        respuesta = self.client.get(self.url).json()
+        self.assertEqual((respuesta['tamano_numeradas'], respuesta['tamano_nombradas']), ('mediano', 'mediano'))
+        datos = {'version': row.version, 'modo': 'cuadros', 'mesas': {},
+                 'tamano_numeradas': 'compacto', 'tamano_nombradas': 'grande'}
+        self.assertEqual(self.client.post(self.url, json.dumps(datos), content_type='application/json').status_code, 200)
+        row.refresh_from_db()
+        self.assertEqual((row.tamano_numeradas, row.tamano_nombradas), ('compacto', 'compacto'))
 
     def test_cas_no_pisa_configuracion_ajena(self):
         a={'version':0,'modo':'plano', 'mesas':{'5':{'x':2,'y':3,'forma':'redonda'}}}

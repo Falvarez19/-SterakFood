@@ -13178,16 +13178,11 @@ html:has(#salon-pos) {
   --mesa-num-ancho: clamp(76px, 5vw, 104px);
   --mesa-num-alto: 78px;
   --mesa-num-texto: clamp(1.12rem, 1.2vw, 1.4rem);
-  --mesa-nombre-ancho: clamp(120px, 8.7vw, 166px);
-  --mesa-nombre-alto: 104px;
-  --mesa-nombre-texto: clamp(.94rem, 1.05vw, 1.2rem);
+  --mesa-nombre-texto: clamp(.78rem, .78vw, .9rem);
 }
-#salon-pos[data-tamano-numeradas="compacto"], #sf-operacion .sf-grilla-ejemplo[data-tamano="compacto"] { --mesa-num-ancho:76px; --mesa-num-alto:68px; --mesa-num-texto:1.1rem; }
-#salon-pos[data-tamano-numeradas="mediano"], #sf-operacion .sf-grilla-ejemplo[data-tamano="mediano"] { --mesa-num-ancho:104px; --mesa-num-alto:78px; --mesa-num-texto:1.32rem; }
-#salon-pos[data-tamano-numeradas="grande"], #sf-operacion .sf-grilla-ejemplo[data-tamano="grande"] { --mesa-num-ancho:144px; --mesa-num-alto:94px; --mesa-num-texto:1.5rem; }
-#salon-pos[data-tamano-nombradas="compacto"], #sf-operacion .sf-grilla-ejemplo--nombre[data-tamano="compacto"] { --mesa-nombre-ancho:104px; --mesa-nombre-alto:92px; --mesa-nombre-texto:.88rem; }
-#salon-pos[data-tamano-nombradas="mediano"], #sf-operacion .sf-grilla-ejemplo--nombre[data-tamano="mediano"] { --mesa-nombre-ancho:152px; --mesa-nombre-alto:106px; --mesa-nombre-texto:1.14rem; }
-#salon-pos[data-tamano-nombradas="grande"], #sf-operacion .sf-grilla-ejemplo--nombre[data-tamano="grande"] { --mesa-nombre-ancho:192px; --mesa-nombre-alto:120px; --mesa-nombre-texto:1.32rem; }
+#salon-pos[data-tamano-numeradas="compacto"], #sf-operacion .sf-grilla-ejemplo[data-tamano="compacto"] { --mesa-num-ancho:76px; --mesa-num-alto:68px; --mesa-num-texto:1.1rem; --mesa-nombre-texto:.78rem; }
+#salon-pos[data-tamano-numeradas="mediano"], #sf-operacion .sf-grilla-ejemplo[data-tamano="mediano"] { --mesa-num-ancho:104px; --mesa-num-alto:78px; --mesa-num-texto:1.32rem; --mesa-nombre-texto:.94rem; }
+#salon-pos[data-tamano-numeradas="grande"], #sf-operacion .sf-grilla-ejemplo[data-tamano="grande"] { --mesa-num-ancho:144px; --mesa-num-alto:94px; --mesa-num-texto:1.5rem; --mesa-nombre-texto:1.12rem; }
 
 #salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mesa-num-ancho)), 1fr)) !important;
@@ -13204,11 +13199,19 @@ html:has(#salon-pos) {
   height: auto !important;
   overflow: visible !important;
 }
-#salon-pos #sf-salon-grilla-nombradas {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mesa-nombre-ancho)), 1fr));
-  grid-auto-rows: var(--mesa-nombre-alto);
+#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas {
+  box-sizing: border-box;
+  width: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mesa-num-ancho)), 1fr));
+  grid-auto-rows: var(--mesa-num-alto);
   align-content: start;
-  gap: 8px;
+  gap: 5px;
+  padding: 3px 4px 9px 2px;
+}
+#salon-pos #grilla-mesas[hidden] + #sf-salon-nombradas {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 #salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas) .salon-pos__mesa {
   box-sizing: border-box !important;
@@ -13272,14 +13275,31 @@ html:has(#salon-pos) {
   font-size: .61rem;
   line-height: 1.05;
 }
+/* Los nombres pueden ocupar dos líneas; importe y código siempre tienen espacio.
+   El detalle accesible de la tarjeta conserva mozo, productos y estado completo. */
+#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .salon-pos__mesa-items,
+#salon-pos.salon-pos--inspiracion:not([data-tamano-numeradas="grande"]) #sf-salon-grilla-nombradas .salon-pos__mesa-mozo,
+#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .salon-pos__mesa:is(.ticket-impreso, .ticket-en-cola) .salon-pos__mesa-mozo {
+  display: none !important;
+}
+#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .salon-pos__mesa:is(.sf-anulacion-pendiente, .ticket-impreso, .ticket-en-cola) .salon-pos__mesa-numero {
+  -webkit-line-clamp: 1;
+}
+#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .sf-salon-anulacion-pendiente {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 
 #sf-operacion .sf-grilla-tamanos {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:12px 0;padding:12px;border:1px solid var(--borde);border-radius:8px;}
-#sf-operacion .sf-grilla-tamanos label {display:grid;grid-template-rows:auto auto minmax(120px,auto);align-items:start;justify-items:start;gap:7px;font-weight:650;font-size:.85rem;}
+#sf-operacion .sf-grilla-tamanos label {display:grid;grid-template-rows:auto auto;align-content:start;justify-items:start;gap:7px;font-weight:650;font-size:.85rem;}
+#sf-operacion .sf-grilla-previews {display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;}
 #sf-operacion .sf-grilla-tamanos select {width:100%;max-width:230px;background:var(--bg-color);color:var(--text-color);border:1px solid var(--borde);border-radius:6px;padding:8px;}
 #sf-operacion .sf-grilla-ejemplo {width:min(100%,var(--mesa-num-ancho,96px));height:var(--mesa-num-alto,78px);min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card-bg);border:1px solid var(--borde);border-radius:8px;gap:3px;text-align:center;padding:4px;box-sizing:border-box;}
 #sf-operacion .sf-grilla-ejemplo strong {font-size:var(--mesa-num-texto,1.3rem);}
 #sf-operacion .sf-grilla-ejemplo small {font-size:.72rem;color:var(--texto-mutado);}
-#sf-operacion .sf-grilla-ejemplo--nombre {width:min(100%,var(--mesa-nombre-ancho,144px));height:var(--mesa-nombre-alto,104px);min-height:0;border-inline-start:4px solid #a486d2;}
+#sf-operacion .sf-grilla-ejemplo--nombre {border-inline-start:4px solid #a486d2;}
 #sf-operacion .sf-grilla-ejemplo--nombre strong {font-size:var(--mesa-nombre-texto,1.1rem);}
 
 
