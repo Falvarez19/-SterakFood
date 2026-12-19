@@ -16,7 +16,7 @@ from desktop6c.api import _authenticate, _denied
 from desktop6c.models import WebInstallation, DesktopRegisteredDevice
 from pedidos.models import OperacionCobroSalon
 from .models import WebSharedSalon, Desktop6f12ManagedDevice, Desktop6f12MesaMirror
-from .web_shared_salon_6f12d import _validar_cuentas
+from .web_shared_salon_6f12d import ConflictoWeb, _validar_cuentas
 
 
 def disponible():
@@ -85,9 +85,20 @@ def api(request):
                     type(ack.get('web_shared_version')) is int):
                 cierres.append({'mesa': str(item.mesa), 'cuenta_hash': ack['cuenta_hash'],
                                 'version': ack['web_shared_version']})
+        solicitudes = []
+        if registro and device.activated:
+            from pedidos.anulaciones_remotas import pendientes_equipo
+            solicitudes = pendientes_equipo(instalacion, ident)
+            from .models import SolicitudAnulacionSalon
+            anulaciones = SolicitudAnulacionSalon.objects.filter(
+                installation_id=instalacion, device_id=ident, estado='confirmada',
+            ).order_by('-creada')[:120]
+            cierres = [{'mesa': a.mesa, 'cuenta_hash': a.cuenta_hash, 'version': a.version_resultado}
+                       for a in anulaciones] + cierres
         return responder({'status': 'ok', 'version': current.version if current else 0,
                           'cuentas': current.datos if current else {},
-                          'cierres_confirmados': cierres,
+                          'cierres_confirmados': cierres[:120],
+                          'solicitudes_anulacion': solicitudes,
                           'installation_id': str(web.instance_id)})
     if len(request.body) > 800_000:
         return responder({'status': 'error', 'mensaje': 'Estado demasiado grande'}, 413)
@@ -147,6 +158,11 @@ def api(request):
             return responder({'status': 'conflicto', 'mensaje':
                              'Neon cambió mientras Desktop sincronizaba; se conservaron ambas copias.'}, 409)
         if shared.datos != cuentas:
+            from pedidos.anulaciones_remotas import validar_cambio_cuentas
+            try:
+                validar_cambio_cuentas(shared.datos, cuentas)
+            except ConflictoWeb as exc:
+                return responder({'status': 'conflicto', 'mensaje': str(exc)}, 409)
             shared.datos = cuentas
             shared.version += 1
             shared.save(update_fields=['datos', 'version', 'modificado'])

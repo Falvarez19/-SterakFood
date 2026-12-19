@@ -3093,7 +3093,12 @@ def respaldo_mesas_local_api(request):
     for intento in range(3):
         try:
             with transaction.atomic():
+                from .anulaciones_remotas import validar_cambio_cuentas
                 RespaldoMesasLocal.objects.get_or_create(pk=1)
+                try:
+                    validar_cambio_cuentas({}, cuentas)
+                except ValueError as exc:
+                    return JsonResponse({'status': 'conflicto', 'mensaje': str(exc)}, status=409)
                 actualizados=RespaldoMesasLocal.objects.filter(pk=1,version=version).update(
                     datos=cuentas,version=F('version')+1,modificado=timezone.now()
                 )

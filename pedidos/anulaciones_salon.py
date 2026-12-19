@@ -19,9 +19,10 @@ from desktop6c.api import _authenticate, _denied
 from desktop6e.capture import encolar
 from desktop6e.cobros_6f12f import RechazoCobro, _identidad_registrada
 from desktop6e.cobros_online_r52 import _conexion
-from desktop6e.models import Desktop6f12ManagedDevice, Desktop6f12SyncCheckpoint, WebSharedSalon
+from desktop6e.models import Desktop6eDevice, Desktop6f12ManagedDevice, Desktop6f12SyncCheckpoint, WebSharedSalon
 from desktop6e.web_shared_salon_6f12d import _comprobar_espejos_desktop, activo
 
+from . import anulaciones_remotas
 from .models import (
     AnulacionSalon, Configuracion, CorteHistorialVentas, DetallePedido, FacturaFiscal,
     OperacionCobroSalon, Pedido, RespaldoMesasLocal,
@@ -121,6 +122,8 @@ def validar_cuenta_para_cobro(cuenta_id):
     if cuenta_id is None:
         return
     _bloquear_pos()
+    if not getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        anulaciones_remotas.validar_cierre_pendiente(cuenta_id)
     if AnulacionSalon.objects.filter(pk=cuenta_id).exists():
         raise ValueError('La cuenta ya quedó anulada. Actualizá las mesas.')
     if OperacionCobroSalon.objects.filter(cuenta_pos_id=cuenta_id).exclude(respuesta__parcial=True).exists():
@@ -164,11 +167,15 @@ def _cancelar_pedidos_web(mesa, items):
     return pedidos_ids
 
 
-def _operar(datos, operador, registro=None, equipo=None):
+def _operar(datos, operador, registro=None, equipo=None, *, verificar_items=True):
     if not isinstance(datos, dict) or datos.get('confirmar') is not True:
         raise ValueError('Confirmá la anulación de la cuenta.')
     mesa, cuenta_id = _mesa(datos['mesa']), UUID(datos['cuenta_id'])
     _bloquear_pos()
+    if isinstance(registro, WebSharedSalon):
+        solicitud = anulaciones_remotas.solicitud_actual(cuenta_id)
+        if solicitud and solicitud.mesa == mesa:
+            return anulaciones_remotas._estado(solicitud)
     anterior = AnulacionSalon.objects.filter(pk=cuenta_id).first()
     if anterior:
         if anterior.mesa != mesa:
@@ -178,6 +185,7 @@ def _operar(datos, operador, registro=None, equipo=None):
         if cuenta_actual and cuenta_actual.get('items') and cuenta_actual.get('pos_id') != str(cuenta_id):
             raise ValueError('La mesa ya tiene una cuenta nueva. Actualizá las mesas.')
         return {'status': 'ok', 'anulacion': _serializar(anterior), 'version': registro.version if registro else None}
+    titular = None
     if registro:
         if type(datos.get('version')) is not int or registro.version != datos['version']:
             raise ValueError('La mesa cambió en otra ventana. Actualizá y revisá la cuenta.')
@@ -185,16 +193,18 @@ def _operar(datos, operador, registro=None, equipo=None):
         if not isinstance(cuenta, dict) or cuenta.get('pos_id') != str(cuenta_id):
             raise ValueError('La cuenta cambió de mesa o ya fue cerrada.')
         titular = cuenta.get('_sf12e_device')
-        if titular and equipo != titular:
-            raise ValueError('La mesa pertenece a otra caja. Anulá desde esa caja.')
+        if titular and equipo != titular and not isinstance(registro, WebSharedSalon):
+            raise ValueError('La mesa pertenece a otra caja. Abrí el Panel web para solicitar la anulación.')
         if isinstance(registro, WebSharedSalon):
             _comprobar_espejos_desktop(registro.datos, mesa_especifica=mesa)
     else:
         cuenta = datos
     items = _items(cuenta.get('items'))
-    if not equipo and _huella(items) != _huella(_items(datos.get('items'))):
+    if verificar_items and _huella(items) != _huella(_items(datos.get('items'))):
         raise ValueError('Los consumos cambiaron. Volvé a revisar la mesa.')
     _verificar_cobros(cuenta_id, mesa, cuenta)
+    if isinstance(registro, WebSharedSalon) and titular and equipo != titular:
+        return anulaciones_remotas.solicitar(registro, mesa, cuenta_id, cuenta, operador)
     ids = _cancelar_pedidos_web(mesa, items)
     fecha = timezone.now()
     corte = _corte()
@@ -268,6 +278,8 @@ def _anular_piloto(datos, operador):
                        json={'mesa': mesa, 'cuenta_id': str(cuenta_id), 'version': punto.remote_version,
                              'confirmar': True, 'operador': operador}, timeout=(4, 18), allow_redirects=False) as resp:
         respuesta = resp.json()
+        if resp.status_code == 200 and respuesta.get('status') in anulaciones_remotas.PENDIENTES:
+            return respuesta
         if resp.status_code != 200 or respuesta.get('status') != 'ok':
             raise ValueError(respuesta.get('mensaje', 'El servidor central no confirmó la anulación.'))
     if respuesta['anulacion']['cuenta_id'] != str(cuenta_id):
@@ -296,13 +308,23 @@ def anular(request):
         from .views import _usa_cobro_central_desktop
         if _usa_cobro_central_desktop():
             return _respuesta(_anular_piloto(datos, operador))
+        equipo = None
+        if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+            device = Desktop6eDevice.objects.filter(pk=1).first()
+            equipo = str(device.uid) if device else None
+            if getattr(settings, 'STERAK_6F12E_PILOTO', False):
+                respaldo = RespaldoMesasLocal.objects.filter(pk=1).first()
+                cuenta = respaldo.datos.get(datos.get('mesa'), {}) if respaldo else {}
+                titular = cuenta.get('_sf12e_device')
+                if titular and titular != equipo:
+                    return _respuesta(_anular_piloto(datos, operador))
         with transaction.atomic():
             registro = None
             if activo():
                 registro, _ = WebSharedSalon.objects.select_for_update().get_or_create(pk=1)
             elif getattr(settings, 'SM_LOCAL_MODE', False):
                 registro, _ = RespaldoMesasLocal.objects.select_for_update().get_or_create(pk=1)
-            return _respuesta(_operar(datos, operador, registro))
+            return _respuesta(_operar(datos, operador, registro, equipo))
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         return _error(str(exc)[:240])
     except (DatabaseError, requests.RequestException):
@@ -326,7 +348,7 @@ def anular_central(request):
         operador = f'{token.label} / {str(datos.get("operador") or "POS")}'[:150]
         with transaction.atomic():
             registro, _ = WebSharedSalon.objects.select_for_update().get_or_create(pk=1)
-            return _respuesta(_operar(datos, operador, registro, str(equipo)))
+            return _respuesta(_operar(datos, operador, registro, str(equipo), verificar_items=False))
     except RechazoCobro as exc:
         return _error(str(exc), exc.status)
     except (ValueError, KeyError, TypeError, AttributeError) as exc:

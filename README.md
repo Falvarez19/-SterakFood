@@ -22,3 +22,8 @@ Las credenciales de terceros que existían en copias anteriores ya no están inc
 
 ## Estado fiscal
 La emisión real está **deshabilitada** por defecto. Las pruebas incluidas son simuladas, no se verificó homologación/producción con ARCA ni la impresión física. DTMaxNet puede continuar como respaldo, evitando uso simultáneo del mismo punto de venta fiscal.
+
+
+### #SM_ANULACION_ENTRE_CAJAS
+
+Las cuentas abiertas sin cobro de una caja vinculada pueden solicitarse para anulación desde otra caja o la web. La caja titular verifica y registra la anulación en SQLite; Neon confirma el cierre con el mismo identificador, conservando el historial y los importes. Si no responde, la operación permanece pendiente o vence antes de ejecutarse. Requiere la versión compatible de Desktop.

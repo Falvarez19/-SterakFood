@@ -3369,6 +3369,34 @@ function eliminarOpinion(opinionId, url) {
                     pos_legada: cuenta.pos_legada === true})
             });
             var datos = await response.json();
+            if (response.ok && ['pendiente', 'procesando'].includes(datos.status)) {
+                var urlEstado = root.getAttribute('data-anular-estado-url').replace(
+                    '00000000-0000-0000-0000-000000000000', encodeURIComponent(datos.solicitud_id));
+                if (window.Swal) Swal.fire({
+                    title: 'Anulando en ' + datos.caja,
+                    text: 'Esperando la confirmación de la caja de origen.',
+                    allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false,
+                    didOpen: function () { Swal.showLoading(); }
+                });
+                try {
+                    for (var intento = 0; intento < 12; intento++) {
+                        await new Promise(function (resolve) { setTimeout(resolve, 2000); });
+                        var estadoRespuesta = await fetch(urlEstado, {cache: 'no-store'});
+                        datos = await estadoRespuesta.json();
+                        if (!estadoRespuesta.ok || !['pendiente', 'procesando'].includes(datos.status)) break;
+                    }
+                } finally {
+                    if (window.Swal) Swal.close();
+                }
+                if (datos.status === 'ok') {
+                    borrarMesaActualGuardada();
+                    window.location.reload();
+                    return;
+                }
+                throw new Error(['pendiente', 'procesando'].includes(datos.status)
+                    ? 'La solicitud sigue pendiente en ' + datos.caja + '. Abrí o actualizá esa caja y volvé a consultar.'
+                    : datos.mensaje || 'La caja no confirmó la anulación.');
+            }
             if (!response.ok || datos.status !== 'ok') {
                 throw new Error(datos.mensaje || 'No se pudo confirmar la anulación.');
             }
