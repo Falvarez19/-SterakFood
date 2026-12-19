@@ -4759,14 +4759,16 @@ window.addEventListener('message', function(event){
       var habilitada = mesa.dataset.sfFueraConfiguracion !== '1' || ocupada;
       if (habilitada) totalConfiguradas += 1;
       if (habilitada && ocupada) totalOcupadas += 1;
+      var conNombre = nombradas.contains(mesa);
       var mostrar = habilitada && (filtroActual === 'todas' ||
+        (filtroActual === 'cuenta' && conNombre) ||
         (filtroActual === 'ocupadas' && ocupada) ||
         (filtroActual === 'libres' && !ocupada));
       // hidden no modifica los eventos ni el contenido de ninguna mesa.
       mesa.hidden = !mostrar;
       if (mostrar) {
         totalVisibles += 1;
-        if (nombradas.contains(mesa)) totalNombradas += 1;
+        if (conNombre) totalNombradas += 1;
       }
     });
     grilla.hidden = totalVisibles === totalNombradas;
@@ -6001,15 +6003,13 @@ window.addEventListener('message', function(event){
     const sillas = obtener('sf-plano-sillas');
     const tema = obtener('sf-menu-tema');
     const tamanoNumeradas = obtener('sf-plano-tamano-numeradas');
-    const tamanoNombradas = obtener('sf-plano-tamano-nombradas');
     const ejemploNumeradas = obtener('sf-plano-ejemplo-numeradas');
     const ejemploNombradas = obtener('sf-plano-ejemplo-nombradas');
     function vistaTamanos() {
       ejemploNumeradas.dataset.tamano = tamanoNumeradas.value;
-      ejemploNombradas.dataset.tamano = tamanoNombradas.value;
+      ejemploNombradas.dataset.tamano = tamanoNumeradas.value;
     }
     tamanoNumeradas.addEventListener('change', vistaTamanos);
-    tamanoNombradas.addEventListener('change', vistaTamanos);
     const form = obtener('sf-plano-visibles');
     const rangos = obtener('sf-plano-rangos');
     const aplicar = form.querySelector('button');
@@ -6047,7 +6047,7 @@ window.addEventListener('message', function(event){
 
     function habilitar(habilitada) {
       editable = habilitada;
-      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, tamanoNumeradas, tamanoNombradas, rangos, aplicar, guardar, reorganizar]) {
+      for (const control of [modo, selector, forma, alias, numeroVisible, ancho, alto, sillas, tamanoNumeradas, rangos, aplicar, guardar, reorganizar]) {
         control.disabled = !habilitada;
       }
       ocultar.disabled = !habilitada || seleccion.length <= 1;
@@ -6371,7 +6371,7 @@ window.addEventListener('message', function(event){
           method: 'POST', credentials: 'same-origin',
           headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
           body: JSON.stringify({version, modo: modo.value, mesas: datos,
-            tamano_numeradas: tamanoNumeradas.value, tamano_nombradas: tamanoNombradas.value}),
+            tamano_numeradas: tamanoNumeradas.value, tamano_nombradas: tamanoNumeradas.value}),
         });
         const resultado = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok || resultado.status !== 'ok') throw Error(resultado.mensaje || 'No se pudo guardar el Salón.');
@@ -6405,7 +6405,6 @@ window.addEventListener('message', function(event){
         modo.value = resultado.modo === 'plano' ? 'plano' : 'cuadros';
         tema.value = meta.tema_menu === 'crema' ? 'crema' : 'oscuro';
         tamanoNumeradas.value = resultado.tamano_numeradas || 'automatico';
-        tamanoNombradas.value = resultado.tamano_nombradas || 'automatico';
         vistaTamanos();
         escribirRangos();
         actualizarVista();

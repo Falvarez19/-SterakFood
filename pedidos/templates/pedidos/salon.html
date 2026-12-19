@@ -381,6 +381,7 @@
     <button type="button" data-sf-filtro-mesa="todas" aria-pressed="true">Todas</button>
     <button type="button" data-sf-filtro-mesa="ocupadas" aria-pressed="false">Ocupadas</button>
     <button type="button" data-sf-filtro-mesa="libres" aria-pressed="false">Libres</button>
+    <button type="button" data-sf-filtro-mesa="cuenta" aria-pressed="false" title="Mostrar mesas con nombre">Cuenta</button>
   </div>
   <a class="btn-nav-ghost" href="{% url 'pedidos:configuracion_operativa' %}#editor-salon">Editar mesas</a>
 </div>
@@ -435,7 +436,7 @@
          ===================================================== -->
 
     {{ plano_inicial|json_script:"sf-salon-plano-inicial" }}
-    <script src="{% static 'script/salon_grilla.js' %}?v=20261219grillaestable" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
+    <script src="{% static 'script/salon_grilla.js' %}?v=20261219grillacuenta" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
     <div
 
         id="salon-modal-overlay"

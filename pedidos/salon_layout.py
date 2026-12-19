@@ -123,13 +123,17 @@ def _validar(data):
 
 
 def _tamanos(data, row=None):
-    tamanos = {}
+    # Both API fields remain readable for earlier Desktop versions, while
+    # the selected numbered-table size is the shared setting for all cards.
+    permitidos = dict(DistribucionSalon.TAMANOS)
     for campo in CAMPOS_TAMANO:
-        valor = data.get(campo, getattr(row, campo, 'automatico'))
-        if not isinstance(valor, str) or valor not in dict(DistribucionSalon.TAMANOS):
+        if campo in data and (not isinstance(data[campo], str) or data[campo] not in permitidos):
             raise ValueError('Tamaño de cuadros inválido.')
-        tamanos[campo] = valor
-    return tamanos
+    valor = data.get('tamano_numeradas', data.get('tamano_nombradas',
+                                                getattr(row, 'tamano_numeradas', 'automatico')))
+    if not isinstance(valor, str) or valor not in permitidos:
+        raise ValueError('Tamaño de cuadros inválido.')
+    return dict.fromkeys(CAMPOS_TAMANO, valor)
 
 
 def _estado(row, **extras):
@@ -145,7 +149,7 @@ def _almacenar(data):
     with transaction.atomic():
         row, _ = DistribucionSalon.objects.select_for_update().get_or_create(pk=1)
         tamanos = _tamanos(data, row)
-        if row.modo == modo and row.mesas == mesas and _tamanos({}, row) == tamanos:
+        if row.modo == modo and row.mesas == mesas and all(getattr(row, campo) == valor for campo, valor in tamanos.items()):
             return _estado(row)
         if row.version != version:
             return {'status': 'conflicto', 'mensaje': 'Otra computadora modificó el plano. Recargalo antes de guardar.'}
@@ -165,7 +169,7 @@ def _cachear_remoto(data):
     with transaction.atomic():
         row, _ = DistribucionSalon.objects.select_for_update().get_or_create(pk=1)
         tamanos = _tamanos(data, row)
-        if (row.modo, row.mesas, row.version) != (modo, mesas, version) or _tamanos({}, row) != tamanos:
+        if (row.modo, row.mesas, row.version) != (modo, mesas, version) or any(getattr(row, campo) != valor for campo, valor in tamanos.items()):
             row.modo, row.mesas, row.version = modo, mesas, version
             for campo, valor in tamanos.items():
                 setattr(row, campo, valor)
