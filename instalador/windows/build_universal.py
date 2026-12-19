@@ -9,7 +9,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 WINDOWS = ROOT / "instalador" / "windows"
 CORE_ROOTS = ("catalogo_r25", "desktop6c", "desktop6d", "desktop6e", "entregas_r25", "marca",
-              "pedidos", "sf_neon_media", "SisPedidos", "static")
+              "pedidos", "sf_neon_media", "SisPedidos", "PedidosSM", "static")
 CORE_FILES = ("manage.py", "control_exclusividad.py", "ticketera.py", "ticket_80mm_r8.py")
 LAUNCH_FILES = ("desktop_instalado.pyw", "activacion_windows.py")
 AGENT_FILES = ("sterak_agent.py", "sterak_artifact.py", "sterak_update_package.py")
@@ -36,6 +36,9 @@ def main():
     for name in ("buffet", "manage", "runtime", "pythonw", "public-key", "payload", "compiler", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
     args = parser.parse_args()
+    subprocess.run([str(args.runtime / "python.exe"), "-c",
+                    "import django, requests, webview, win32api, win32event, win32gui, win32job, win32print, win32com.client, PIL, cryptography"],
+                   check=True)
     args.payload.mkdir(parents=True, exist_ok=False)
     shutil.copytree(args.runtime, args.payload / "runtime", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(args.pythonw, args.payload / "runtime" / "pythonw.exe")
