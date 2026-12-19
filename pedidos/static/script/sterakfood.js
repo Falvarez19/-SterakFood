@@ -3787,6 +3787,21 @@ function eliminarOpinion(opinionId, url) {
             boton.classList.toggle('ticket-impreso', estadoTicket === 'impreso');
             var etiqueta = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(numero) : numero;
             var nombreNumerado = !boton.dataset.sfCodigoMesa && /^Mesa \d+$/.test(etiqueta);
+            var resumenMesa = [etiqueta];
+            if (boton.dataset.sfCodigoMesa) resumenMesa.push('Código ' + boton.dataset.sfCodigoMesa);
+            if (etiqueta !== 'Mesa ' + numero) resumenMesa.push('Mesa ' + numero);
+            if (ocupada) {
+                resumenMesa.push('Ocupada', dinero(total), items.length + (items.length === 1 ? ' producto' : ' productos'));
+                if (cuenta.mozo_nombre) resumenMesa.push('Mozo: ' + cuenta.mozo_nombre);
+                if (estadoTicket) resumenMesa.push(estadoTicket === 'impreso' ? 'Control impreso' : 'Ticket en cola');
+                if (anulacionPendiente) resumenMesa.push('Anulación pendiente');
+            } else {
+                resumenMesa.push('Libre');
+            }
+            var descripcionMesa = resumenMesa.join(' · ');
+            if (boton.title !== descripcionMesa) boton.title = descripcionMesa;
+            if (boton.getAttribute('aria-label') !== 'Abrir ' + descripcionMesa)
+                boton.setAttribute('aria-label', 'Abrir ' + descripcionMesa);
             var encabezado = '<span class="salon-pos__mesa-numero">' + (nombreNumerado
                 ? '<span class="salon-pos__mesa-prefijo">Mesa </span>' + escapar(etiqueta.slice(5))
                 : escapar(etiqueta)) + '</span>';

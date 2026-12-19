@@ -57,3 +57,8 @@ Desde la web se puede solicitar la anulación de una cuenta abierta sin cobro au
 ### #SM_CIERRE_WEB_CONTINGENCIA
 
 Desde una sesión POS web, una mesa de una caja desconectada puede cobrarse o anularse de forma inmediata cuando el operador confirma que el contenido coincide, que no se cobró ni se inició factura y que dejó de atenderse en la caja de origen. La operación conserva el ID, el historial y el acuse exacto para Desktop. Los cambios locales incompatibles quedan como conflicto de sincronización y los pagos o trámites fiscales existentes mantienen su protección. El botón Cobrar y facturar registra el cobro una sola vez y prepara un borrador ligado a esa venta para la emisión manual según la configuración fiscal. El gestor permite trabajar también con mesas abiertas en la web, que se sincronizan al Desktop y conservan su ID.
+
+
+### #SM_GRILLA_ESTABLE
+
+Los cuadros del Salón conservan ancho y altura uniformes dentro de cada grupo. Los tamaños configurados y el ancho disponible definen las columnas; abrir, cobrar, anular, filtrar o recibir cambios de una mesa no recalcula las dimensiones. Los nombres largos admiten hasta dos líneas; la descripción accesible conserva el nombre, código, consumos y estado completo. La vista de plano mantiene las dimensiones configuradas de cada mesa.
