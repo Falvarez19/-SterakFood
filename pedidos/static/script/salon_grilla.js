@@ -89,26 +89,6 @@
   }
   try {
     iniciar();
-    const grid=document.getElementById('grilla-mesas');
-    if(grid){
-     let scheduled=false;
-     function fit(){
-      scheduled=false;
-      if(grid.classList.contains('sf-salon-plano') || document.getElementById('salon-pos').dataset.tamanoNumeradas !== 'automatico'){grid.classList.remove('sf-r17-fit');return;}
-      const width=grid.clientWidth, height=window.innerHeight-grid.getBoundingClientRect().top-18;
-      if(width<620||height<180){grid.classList.remove('sf-r17-fit');return;}
-      const count=[...grid.querySelectorAll('.salon-pos__mesa')].filter(b=>!b.hidden&&getComputedStyle(b).display!=='none').length;
-      if(!count)return;
-      const maxCols=Math.max(1,Math.floor((width+4)/76));
-      let cols=Math.min(maxCols,Math.max(1,Math.ceil(Math.sqrt(count*width/Math.max(height,1)*.7))));
-      while(cols<maxCols&&Math.floor((height-4*(Math.ceil(count/cols)-1))/Math.ceil(count/cols))<48)cols++;
-      const rows=Math.ceil(count/cols), h=Math.max(42,Math.min(76,Math.floor((height-4*(rows-1))/rows)));
-      if(!grid.classList.contains('sf-r17-fit'))grid.classList.add('sf-r17-fit');grid.style.setProperty('--sf-r17-cols',cols);grid.style.setProperty('--sf-r17-row',h+'px');
-     }
-     function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(fit);}}
-     new MutationObserver(schedule).observe(grid,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','data-sf-fuera-configuracion']});
-     window.addEventListener('resize',schedule);fit();
-    }
   } finally {
     document.documentElement.classList.remove('sf-salon-iniciando');
   }
