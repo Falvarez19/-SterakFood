@@ -1,6 +1,8 @@
 from io import BytesIO
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -64,7 +66,8 @@ class PublicacionesMostradorTests(TestCase):
 
     def test_bienvenida_recupera_el_fondo_del_menu_y_prioriza_tarjeta_propia(self):
         url = reverse('pedidos:bienvenida')
-        fondo = reverse('marca:menu_fondo_6a')
+        fondo = static('img/fondo-buffet.png')
+        self.assertTrue(finders.find('img/fondo-buffet.png'))
         self.assertContains(self.client.get(url), fondo)
         ImagenMostrador.objects.create(puesto=self.menu, tipo='tarjeta', contenido=b'imagen', mime='image/webp')
         tarjeta = reverse('pedidos:imagen_mostrador', args=[self.menu.slug, 'tarjeta'])
