@@ -8215,7 +8215,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .nav-container {
   justify-content: space-between;
 }
 body:has(#salon-pos.salon-pos--clasico) .navbar .marca {gap: 9px; min-width: 0;}
-body:has(#salon-pos.salon-pos--clasico) .navbar .nav-logo {height: 35px; max-width: 36px; object-fit: contain;}
+body:has(#salon-pos.salon-pos--clasico) .navbar .nav-logo {height:46px; max-width:54px; object-fit:contain;}
 body:has(#salon-pos.salon-pos--clasico) .navbar .logo-texto {
   font-size: clamp(.95rem, 1.4vw, 1.19rem);
   line-height: 1.15; margin: 0; white-space: nowrap;
@@ -8330,7 +8330,7 @@ body:has(#salon-pos.salon-pos--clasico) .navbar .btn-nav-ghost {
   .salon-pos--clasico .salon-pos__header {gap:6px; flex-direction:row; flex-wrap:wrap;}
   .salon-pos--clasico .salon-pos__section-header {gap:7px;flex-direction:row;}
   body:has(#salon-pos.salon-pos--clasico) .navbar .nav-container {padding:0 11px;gap:6px;}
-  body:has(#salon-pos.salon-pos--clasico) .navbar .nav-logo {height:29px;}
+  body:has(#salon-pos.salon-pos--clasico) .navbar .nav-logo {height:42px;}
   body:has(#salon-pos.salon-pos--clasico) .navbar .logo-texto {font-size:.89rem;}
   body:has(#salon-pos.salon-pos--clasico) .navbar .nav-acciones {gap:4px;}
   body:has(#salon-pos.salon-pos--clasico) .navbar .btn-instalar-app {padding:4px 6px;font-size:.62rem;}
@@ -11605,7 +11605,7 @@ body:has(#salon-pos.salon-pos--inspiracion) .navbar .nav-container {
   min-height:54px!important; max-width:none!important; padding-inline:clamp(12px,1.5vw,24px)!important;
 }
 body:has(#salon-pos.salon-pos--inspiracion) .navbar .nav-logo {
-  width:34px!important;height:34px!important;object-fit:contain!important;
+  width:54px!important;height:46px!important;object-fit:contain!important;
 }
 body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
   color:var(--text-color)!important; font-weight:800!important; letter-spacing:-.025em;
@@ -12353,7 +12353,7 @@ body.sf-menu-qr-premium .sf-qr-pedido-fijo{padding-bottom:max(10px,env(safe-area
 body.sf-menu-qr-premium[data-sf-theme] .navbar .nav-container{min-height:0!important;height:auto!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:8px 12px!important;}
 body.sf-menu-qr-premium[data-sf-theme] .navbar .marca{display:flex!important;flex:1 1 0!important;width:auto!important;min-width:0!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;margin:0!important;}
 body.sf-menu-qr-premium[data-sf-theme] .navbar .logo-texto{font-size:clamp(1rem,4.4vw,1.25rem)!important;line-height:1.2!important;min-width:0!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;}
-body.sf-menu-qr-premium[data-sf-theme] .navbar .nav-logo{width:auto!important;height:36px!important;max-width:42px!important;max-height:36px!important;object-fit:contain;flex-shrink:0;}
+body.sf-menu-qr-premium[data-sf-theme] .navbar .nav-logo{width:52px!important;height:46px!important;max-width:52px!important;max-height:46px!important;object-fit:contain;flex-shrink:0;}
 body.sf-menu-qr-premium[data-sf-theme] .navbar .nav-acciones{width:auto!important;flex:0 0 auto!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;justify-content:flex-end!important;align-items:center!important;gap:5px!important;margin:0!important;}
 body.sf-menu-qr-premium[data-sf-theme] .navbar :is(.btn-instalar-app,.btn-nav-ghost){display:none!important;}
 body.sf-menu-qr-premium[data-sf-theme] .navbar .btn-nav-cart-icon{padding:5px!important;min-width:42px!important;min-height:42px!important;margin:0!important;}
@@ -12460,7 +12460,7 @@ body[data-sf-scope="interno"][data-sf-theme]{
 }
 body[data-sf-scope="interno"][data-sf-theme] .navbar {background:var(--card-bg)!important;border-color:var(--borde)!important;color:var(--text-color)!important;}
 body[data-sf-scope="interno"][data-sf-theme] .navbar .nav-container{max-width:none!important;min-height:54px!important;padding-inline:clamp(12px,1.5vw,24px)!important;}
-body[data-sf-scope="interno"][data-sf-theme] .navbar .nav-logo{width:34px!important;height:34px!important;object-fit:contain!important;}
+body[data-sf-scope="interno"][data-sf-theme] .navbar .nav-logo{width:54px!important;height:46px!important;object-fit:contain!important;}
 body[data-sf-scope="interno"][data-sf-theme] .navbar .logo-texto{color:var(--naranja-sterak)!important;font-weight:800!important;letter-spacing:-.025em;}
 body[data-sf-scope="interno"][data-sf-theme] .navbar .btn-nav-ghost{background:var(--card-bg)!important;color:var(--text-color)!important;border-color:var(--borde)!important;}
 body[data-sf-scope="interno"][data-sf-theme] #salon-pos.salon-pos--inspiracion{--sf-modern-bg:var(--bg-color);--sf-modern-panel:var(--card-bg);--sf-modern-tile:var(--card-bg);--sf-modern-border:var(--borde);--sf-modern-text:var(--text-color);--sf-modern-muted:var(--texto-mutado);--sf-new-panel:var(--card-bg);--sf-new-border:var(--borde);--sf-new-accent:var(--naranja-sterak);}
