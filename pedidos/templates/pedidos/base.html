@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=20261219grillacuenta">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=aa9d4d3a7ee5">
     {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=69595e1dffb0">
     {% endif %}
 
-    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
+    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=d404f7dd71d5">
     {% if sf_tema_publico %}{% include 'sterak_ui/pwa_meta.html' %}{% endif %}
 
     <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}?v=a1173e56fd47">
