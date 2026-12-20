@@ -78,3 +78,7 @@ Los cuadros numerados y las mesas con nombre comparten el tamaño elegido en Edi
 ### Instalador universal v1.0.4
 
 Incluye el cierre de mesas desde el gestor web, los controles de conciliación de Desktop y la grilla de tamaño común con filtro Cuenta. La instalación actualizada conserva la ruta del perfil, el vínculo y la base de datos local.
+
+### #SF_IDENTIDAD_ORIGINAL
+
+Se recuperan los logos originales de SterakFood para los temas claro y oscuro, la portada predeterminada del mostrador principal y la identidad propia de la plantilla y de Desktop. Cada negocio conserva sus im?genes personalizadas.

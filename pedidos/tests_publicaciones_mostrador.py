@@ -62,6 +62,16 @@ class PublicacionesMostradorTests(TestCase):
         self.assertContains(self.client.get(reverse('pedidos:inicio'), {'puesto': self.truck.slug}), imagen)
         self.assertNotContains(self.client.get(reverse('pedidos:inicio'), {'puesto': self.menu.slug}), imagen)
 
+    def test_bienvenida_recupera_el_fondo_del_menu_y_prioriza_tarjeta_propia(self):
+        url = reverse('pedidos:bienvenida')
+        fondo = reverse('marca:menu_fondo_6a')
+        self.assertContains(self.client.get(url), fondo)
+        ImagenMostrador.objects.create(puesto=self.menu, tipo='tarjeta', contenido=b'imagen', mime='image/webp')
+        tarjeta = reverse('pedidos:imagen_mostrador', args=[self.menu.slug, 'tarjeta'])
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, tarjeta)
+        self.assertNotContains(respuesta, "background-image: url('" + fondo + "')")
+
     def test_sync_traduce_los_ids_y_preserva_identidad_local_al_repetir(self):
         Binding.objects.bulk_create([
             Binding(kind='producto', local_id=self.producto.pk, remote_id=601),
