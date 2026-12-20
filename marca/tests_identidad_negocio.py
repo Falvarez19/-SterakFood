@@ -62,7 +62,8 @@ class MarcaTests(TestCase):
     def test_logo_original_se_conserva_hasta_subir_otro(self):
         respuesta = self.cliente.get(reverse('marca:logo'))
         self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(respuesta.url, static('img/logo.png'))
+        self.assertEqual(respuesta.url, static('img/logo.png') + '?v=20261220identidad')
+        self.assertEqual(respuesta['Cache-Control'], 'no-store')
 
     def test_logo_se_guarda_y_lee_sin_archivos_media(self):
         import io

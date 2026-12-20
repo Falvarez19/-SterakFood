@@ -160,7 +160,9 @@ def _entregar_logo(campo, fallback):
     if not contenido and campo == 'logo_claro_png' and row:
         contenido = row.logo_png  # Logo principal para ambos temas si no hay segundo.
     if not contenido:
-        return HttpResponseRedirect(static(fallback))
+        response = HttpResponseRedirect(static(fallback) + '?v=20261220identidad')
+        response['Cache-Control'] = 'no-store'
+        return response
     response = HttpResponse(bytes(contenido), content_type='image/png')
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'private, no-store'

@@ -9,8 +9,8 @@
     <div class="puestos-grid">
         {% for puesto in puestos %}
             <a href="{% url 'pedidos:inicio' %}?puesto={{ puesto.slug|urlencode }}"
-               class="tarjeta-puesto{% if puesto.tiene_tarjeta %} tarjeta-con-fondo tarjeta-puesto--foto{% endif %}"
-               {% if puesto.tiene_tarjeta %}style="background-image: url('{% url 'pedidos:imagen_mostrador' puesto.slug 'tarjeta' %}')"{% endif %}
+               class="tarjeta-puesto{% if puesto.tiene_tarjeta %} tarjeta-con-fondo tarjeta-puesto--foto{% elif puesto.slug == 'menu' %} tarjeta-con-fondo{% endif %}"
+               {% if puesto.tiene_tarjeta %}style="background-image: url('{% url 'pedidos:imagen_mostrador' puesto.slug 'tarjeta' %}')"{% elif puesto.slug == 'menu' %}style="background-image: url('{% url 'marca:menu_fondo_6a' %}')"{% endif %}
             >
                 <div class="puesto-nombre">{{ puesto.nombre }}</div>
             </a>

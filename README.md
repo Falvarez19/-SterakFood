@@ -67,3 +67,7 @@ Los cuadros del Salón conservan ancho y altura uniformes dentro de cada grupo. 
 ### #SM_GRILLA_CUENTAS
 
 Los cuadros numerados y las mesas con nombre comparten el tamaño elegido en Editar mesas y las mismas columnas. El filtro Cuenta muestra únicamente las mesas con nombre. Los nombres conservan su acento visual, código e identificación operativa; el nombre completo y los detalles se consultan al abrir la cuenta o en su descripción accesible. Las configuraciones previas con dos tamaños usan el de las mesas numeradas.
+
+### #SF_IDENTIDAD_ORIGINAL
+
+Se recuperan los logos originales de SterakFood para los temas claro y oscuro, la portada predeterminada del mostrador principal y la identidad propia de la plantilla y de Desktop. Cada negocio conserva sus im?genes personalizadas.
