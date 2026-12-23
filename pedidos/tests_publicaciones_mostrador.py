@@ -66,14 +66,24 @@ class PublicacionesMostradorTests(TestCase):
 
     def test_bienvenida_recupera_el_fondo_del_menu_y_prioriza_tarjeta_propia(self):
         url = reverse('pedidos:bienvenida')
-        fondo = static('img/fondo-buffet.png')
-        self.assertTrue(finders.find('img/fondo-buffet.png'))
+        fondo = static('img/fondo-buffet-menu.webp')
+        self.assertTrue(finders.find('img/fondo-buffet-menu.webp'))
         self.assertContains(self.client.get(url), fondo)
         ImagenMostrador.objects.create(puesto=self.menu, tipo='tarjeta', contenido=b'imagen', mime='image/webp')
         tarjeta = reverse('pedidos:imagen_mostrador', args=[self.menu.slug, 'tarjeta'])
         respuesta = self.client.get(url)
         self.assertContains(respuesta, tarjeta)
         self.assertNotContains(respuesta, "background-image: url('" + fondo + "')")
+
+    def test_un_mostrador_abre_carta_en_una_respuesta(self):
+        self.truck.abierto = False
+        self.truck.save(update_fields=['abierto'])
+        respuesta = self.client.get(reverse('pedidos:bienvenida'))
+        self.assertContains(respuesta, 'id="sf-r25-menu-root"')
+        self.assertContains(respuesta, 'data-puesto="menu"')
+        self.assertContains(respuesta, 'script/sterakfood_publico.js')
+        self.assertNotContains(respuesta, 'class="puestos-grid"')
+        self.assertEqual(self.client.session['puesto_carrito'], 'menu')
 
     def test_sync_traduce_los_ids_y_preserva_identidad_local_al_repetir(self):
         Binding.objects.bulk_create([

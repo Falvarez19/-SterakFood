@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 document.addEventListener("DOMContentLoaded", function() {
     const badge = document.getElementById('badge-contador');
-    if (badge) {
+    if (badge && !document.getElementById('sf-r25-menu-root')) {
         fetch('/carrito/ver/')
             .then(res => res.json())
             .then(datos => {
@@ -36,7 +36,7 @@ document.addEventListener("DOMContentLoaded", function() {
 });
 function agregarAlCarrito(productoId) {
     const parametros = new URLSearchParams(window.location.search);
-    const puesto = parametros.get('puesto') || '';
+    const puesto = document.getElementById('sf-menu-visual-config')?.dataset.puesto || parametros.get('puesto') || '';
     fetch(`/carrito/agregar/${productoId}/?puesto=${encodeURIComponent(puesto||'')}`, {method:'POST',headers:{'X-CSRFToken':obtenerCsrfDashboard()}})
         .then(respuesta => respuesta.json())
         .then(datos => {
@@ -888,6 +888,8 @@ function agregarConOpciones(
             window.location.search
         );
     const puesto =
+        document.getElementById('sf-menu-visual-config')?.dataset.puesto
+        ||
         parametrosActuales.get(
             'puesto'
         )
@@ -10469,7 +10471,32 @@ window.addEventListener('message', function(event){
    };
   });
   const badge=document.getElementById('badge-contador'),btn=document.querySelector('.sf-qr-pedido-fijo__abrir');
-  if(badge&&btn){let seq=0;const update=()=>{const ticket=++seq;fetch('/carrito/ver/',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('carrito');return r.json();}).then(d=>{if(ticket!==seq)return;const amount=Number(d.total_general||0);const n=(d.items||[]).reduce((s,x)=>s+Number(x.cantidad||0),0);const text='Ver pedido ('+n+') \u00b7 '+new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:2}).format(amount);if(btn.textContent!==text)btn.textContent=text;}).catch(()=>{});};new MutationObserver(update).observe(badge,{childList:true,characterData:true,subtree:true});update();}
+  if (badge && btn) {
+   let secuencia = 0;
+   const formato = new Intl.NumberFormat('es-AR', {style:'currency', currency:'ARS', minimumFractionDigits:0, maximumFractionDigits:2});
+   const actualizar = async () => {
+    const consulta = ++secuencia;
+    try {
+     const respuesta = await fetch('/carrito/ver/', {credentials:'same-origin', cache:'no-store'});
+     if (!respuesta.ok) return;
+     const datos = await respuesta.json();
+     if (consulta !== secuencia) return;
+     const cantidad = (datos.items || []).reduce((total, item) => total + Number(item.cantidad || 0), 0);
+     const texto = 'Ver pedido (' + cantidad + ') \u00b7 ' + formato.format(Number(datos.total_general || 0));
+     if (btn.textContent !== texto) btn.textContent = texto;
+     // Una sola consulta inicial informa tanto el contador como el importe.
+     if (badge.textContent.trim() !== String(cantidad)) {
+      badge.textContent = cantidad;
+      observador.takeRecords();
+     }
+    } catch (error) {
+     // La próxima modificación del carrito vuelve a consultar el servidor.
+    }
+   };
+   const observador = new MutationObserver(actualizar);
+   observador.observe(badge, {childList:true, characterData:true, subtree:true});
+   actualizar();
+  }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

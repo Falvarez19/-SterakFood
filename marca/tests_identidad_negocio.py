@@ -65,6 +65,24 @@ class MarcaTests(TestCase):
         self.assertEqual(respuesta.url, static('img/logo.png') + '?v=20261220identidad')
         self.assertEqual(respuesta['Cache-Control'], 'no-store')
 
+    def test_logo_web_optimizado_respeta_identidad_y_cache(self):
+        from io import BytesIO
+        from PIL import Image
+        salida = BytesIO()
+        Image.new('RGBA', (1024, 900), (50, 100, 200, 120)).save(salida, format='PNG')
+        MarcaNegocio.objects.create(pk=1, logo_png=salida.getvalue())
+        url = reverse('marca:logo_web', args=['principal'])
+        respuesta = self.cliente.get(url)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta['Content-Type'], 'image/webp')
+        with Image.open(BytesIO(respuesta.content)) as imagen:
+            self.assertEqual(imagen.mode, 'RGBA')
+            self.assertLessEqual(max(imagen.size), 320)
+        self.assertEqual(self.cliente.get(url, HTTP_IF_NONE_MATCH=respuesta['ETag']).status_code, 304)
+        self.assertEqual(self.cliente.get(reverse('marca:logo')).content, salida.getvalue())
+        self.assertEqual(self.cliente.get(reverse('marca:logo_web', args=['claro'])).content, respuesta.content)
+        self.assertEqual(self.cliente.get(reverse('marca:logo_web', args=['otro'])).status_code, 404)
+
     def test_logo_se_guarda_y_lee_sin_archivos_media(self):
         import io
         from django.core.files.uploadedfile import SimpleUploadedFile

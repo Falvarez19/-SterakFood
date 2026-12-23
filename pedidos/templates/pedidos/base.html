@@ -7,22 +7,22 @@
     <title>{% block title %}{{ restaurant_name }}{% endblock %}</title>
 
     
-    <link rel="icon" href="{% url 'marca:logo' %}" type="image/png">
+    <link rel="icon" href="{{ logo_nav_url }}" type="image/webp">
     <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=aa9d4d3a7ee5">
-    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
+    {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
     <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
-    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
+    {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=0520425cece3">
     {% endif %}
-    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
+    {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=fd141d48a222">
     {% endif %}
     {% block extra_css %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=dadf5078a082">{% endif %}
-    {% if not sf_tema_publico or request.resolver_match.url_name != 'inicio' and request.resolver_match.url_name != 'carta_pos' %}
+    {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=69595e1dffb0">
     {% endif %}
 
@@ -41,9 +41,8 @@
     <a class="sui-skip" href="#sui-main">Ir al contenido</a>
     <nav class="navbar">
         <div class="nav-container">
-            <a {% if sm_local_mode and not sf_tema_publico %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}?puesto={{ request.GET.puesto }}"{% endif %} class="marca">
-                <img src="{% url 'marca:logo' %}" alt="Logo de {{ restaurant_name }}" class="nav-logo logo-dark">
-                <img src="{% url 'marca:logo_claro' %}" alt="" class="nav-logo logo-light">
+            <a {% if sm_local_mode and not sf_tema_publico %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:bienvenida' %}"{% endif %} class="marca">
+                <img src="{{ logo_nav_url }}" alt="" class="nav-logo" width="52" height="46" decoding="async">
                 <span class="logo-texto">{{ restaurant_name }}</span>
             </a>
             
@@ -126,11 +125,11 @@
 
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
-    {% if sf_tema_publico and request.resolver_match.url_name == 'inicio' or sf_tema_publico and request.resolver_match.url_name == 'carta_pos' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=20261219grillacuenta"></script>
+    {% if sui_carta %}
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=20261223maqueta"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=20261219grillacuenta"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=20261223maqueta"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}

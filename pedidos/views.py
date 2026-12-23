@@ -198,20 +198,23 @@ def bienvenida(request):
 
     config = obtener_configuracion()
     buffet_habilitado = pedidos_online_habilitados(config)
-    puestos = PuntoVenta.objects.filter(abierto=True).annotate(
+    puestos = list(PuntoVenta.objects.filter(abierto=True).annotate(
         tiene_tarjeta=Exists(ImagenMostrador.objects.filter(puesto=OuterRef('pk'), tipo='tarjeta')),
-    )
+    ))
+    # #rendimiento-maqueta: entrar a la carta en la misma respuesta con un mostrador.
+    if len(puestos) == 1:
+        return inicio(request, puesto_unico=puestos[0], config=config)
     return render(request, 'pedidos/bienvenida.html', {
         'puestos': puestos,
         'buffet_habilitado': buffet_habilitado
     })
 @never_cache
-def inicio(request, carta_preview=False):
+def inicio(request, carta_preview=False, puesto_unico=None, config=None):
     from time import perf_counter
     from .categorias_carta import agrupar_productos
     from .horarios_mostrador import acepta_pedidos
     started = perf_counter()
-    config = obtener_configuracion()
+    config = config if config is not None else obtener_configuracion()
     buffet_habilitado = not carta_preview and pedidos_online_habilitados(config)
     descuento_activo = descuento_efectivo_vigente(config)
     # ==========================================================
@@ -222,7 +225,9 @@ def inicio(request, carta_preview=False):
         or
         request.session.get('puesto_carrito')
     )
-    if puesto_slug:
+    if puesto_unico is not None:
+        puesto_activo = puesto_unico
+    elif puesto_slug:
         puesto_activo = (
             PuntoVenta.objects
             .filter(
@@ -306,13 +311,16 @@ def inicio(request, carta_preview=False):
     # - Pertenecen al mostrador que está viendo el cliente.
     #
     # ==========================================================
+    productos = list(productos)
     promociones = (
-        productos.filter(en_promocion=True).order_by('orden', 'nombre')
+        sorted((producto for producto in productos if producto.en_promocion),
+               key=lambda producto: (producto.orden, producto.nombre))
         if getattr(config, 'mostrar_promociones', True)
-        else Producto.objects.none()
+        else []
     )
     # Resolver las imágenes de bienvenida una sola vez y solo si se usan.
     request.sterak_ui_puesto = puesto_activo.slug if puesto_activo else None
+    request.sterak_ui_carta = True
     popup_urls = bienvenida_popup_urls() if not carta_preview and getattr(config, 'mostrar_bienvenida', False) else []
     contacto = {}
     if not carta_preview and not getattr(settings, 'STERAK_DESKTOP_MODE', False):

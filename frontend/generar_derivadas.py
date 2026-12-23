@@ -12,9 +12,18 @@ for origen, destino, ancho in (
     ('mostrador-foodtruck.webp', 'mostrador-foodtruck-menu.webp', 1240),
     ('mostrador-foodtruck.webp', 'mostrador-foodtruck-tarjeta.webp', 740),
 ):
+    if not (ASSETS / origen).is_file():
+        continue  # Las plantillas pueden no incluir imágenes de otros mostradores.
     with Image.open(ASSETS / origen) as foto:
         foto.thumbnail((ancho, ancho), Image.Resampling.LANCZOS)
         foto.convert('RGB').save(ASSETS / destino, 'WEBP', quality=83, method=6)
+
+for origen, variante in (('logo.png', 'principal'), ('logo_2.png', 'claro')):
+    with Image.open(ASSETS / origen) as foto:
+        logo = foto.convert('RGBA')
+        logo = logo.crop(logo.getbbox() or (0, 0, logo.width, logo.height))
+        logo.thumbnail((320, 320), Image.Resampling.LANCZOS)
+        logo.save(ASSETS / f'logo-web-{variante}.webp', 'WEBP', quality=90, method=6)
 
 with Image.open(ASSETS / 'wok.gif') as gif:
     cuadros = []

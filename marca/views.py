@@ -2,18 +2,21 @@
 from __future__ import annotations
 
 import io
+import hashlib
 import re
 from PIL import Image, ImageOps, UnidentifiedImageError
 from django.conf import settings
 from django.contrib import messages
 from django.db.utils import OperationalError, ProgrammingError
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseNotModified, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils.http import parse_etags
+from django.core.cache import cache
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from .context_processors import datos_marca, DEFAULTS
 from .models import MarcaNegocio
@@ -175,6 +178,43 @@ def logo(request):
 
 def logo_claro(request):
     return _entregar_logo('logo_claro_png', 'img/logo_2.png')
+
+
+# #rendimiento-maqueta: derivados web pequeños y transparentes, con originales disponibles.
+@require_safe
+def logo_web(request, variante):
+    if variante not in ('principal', 'claro'):
+        raise Http404
+    campo = 'logo_claro_png' if variante == 'claro' else 'logo_png'
+    respuesta = _entregar_logo(campo, 'img/logo_2.png' if variante == 'claro' else 'img/logo.png')
+    if respuesta.status_code == 302:
+        return HttpResponseRedirect(static(f'img/logo-web-{variante}.webp') + '?v=1')
+    original = respuesta.content
+    huella = hashlib.sha256(original).hexdigest()
+    etag = f'"logo-web-v1-{huella}"'
+    etiquetas = parse_etags(request.headers.get('If-None-Match', ''))
+    if '*' in etiquetas or etag in etiquetas:
+        resultado = HttpResponseNotModified()
+    else:
+        clave = f'logo-web-v1:{huella}'
+        contenido = cache.get(clave)
+        if contenido is None:
+            try:
+                with Image.open(io.BytesIO(original)) as imagen:
+                    logo = imagen.convert('RGBA')
+                    logo = logo.crop(logo.getbbox() or (0, 0, logo.width, logo.height))
+                    logo.thumbnail((320, 320), Image.Resampling.LANCZOS)
+                    salida = io.BytesIO()
+                    logo.save(salida, format='WEBP', quality=90, method=6)
+                    contenido = salida.getvalue()
+            except (OSError, ValueError, Image.DecompressionBombError):
+                return HttpResponseRedirect(static(f'img/logo-web-{variante}.webp') + '?v=1')
+            cache.set(clave, contenido, 300)
+        resultado = HttpResponse(contenido, content_type='image/webp')
+    resultado['ETag'] = etag
+    resultado['Cache-Control'] = 'public, max-age=300'
+    resultado['X-Content-Type-Options'] = 'nosniff'
+    return resultado
 
 
 def manifiesto(request):

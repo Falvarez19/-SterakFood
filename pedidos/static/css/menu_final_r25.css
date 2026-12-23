@@ -80,7 +80,7 @@ body[data-sf-scope="publico"]:has(#sf-r25-menu-root[data-r254-motion="0"]) :is(#
 /* Cabecera común: imagen Fondo de Mi negocio, con respaldo original. */
 .sf-portada-mostrador{display:block;width:100%;height:auto;max-height:450px;object-fit:contain;margin-block:1rem;}
 body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {
-  background: linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))), var(--sf-hero-fondo,url('../img/fondo-buffet.png')) center / cover no-repeat !important;
+  background: linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))), var(--sf-hero-fondo,url('../img/fondo-buffet-menu.webp')) center / cover no-repeat !important;
   color:#fff!important; border-radius:20px!important; overflow:hidden;
   min-height:0!important; height:auto!important; padding:clamp(18px,3vw,34px)!important;
 }
@@ -89,7 +89,7 @@ body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto :is(h1,p,.hero-kicke
 body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto>p {display:block!important;}
 body[data-sf-scope="publico"] #sf-r25-menu-hero .sf-r25-hero-photo {display:none!important;}
 @media(max-width:768px){
- body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {margin:10px 10px 16px!important;padding:20px 16px!important;}
+ body[data-sf-scope="publico"] #sf-r25-menu-hero.hero-menu-moderno {margin:10px 10px 16px!important;padding:20px 16px!important;background-image:linear-gradient(rgba(0,0,0,var(--sf-hero-sombra,.48)),rgba(0,0,0,var(--sf-hero-sombra,.48))),var(--sf-hero-fondo,url('../img/fondo-buffet-celular.webp'))!important;}
  body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-content {flex-direction:column!important;text-align:center;gap:8px;}
  body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto {text-align:center;}
  body[data-sf-scope="publico"] #sf-r25-menu-hero .hero-texto h1 {font-size:clamp(1.35rem,5vw,1.8rem)!important;line-height:1.15!important;}

@@ -1,5 +1,8 @@
 """Identidad por instalación; los valores predeterminados conservan la estética original."""
 from django.db.utils import OperationalError, ProgrammingError
+from django.db.models import Exists
+from django.templatetags.static import static
+from django.urls import reverse
 from .models import MarcaNegocio, NOMBRE_CORTO_PREDETERMINADO, NOMBRE_PREDETERMINADO
 from .sterak_ui import CLAROS, TEMAS_ORIGINALES, modulo_ui, validar_apariencia
 
@@ -31,10 +34,27 @@ DEFAULTS = {
 
 def datos_marca():
     try:
-        row = MarcaNegocio.objects.filter(pk=1).values(*DEFAULTS.keys()).first()
+        perfil = MarcaNegocio.objects.filter(pk=1)
+        row = perfil.annotate(
+            tiene_logo=Exists(perfil.filter(logo_png__isnull=False).exclude(logo_png=b'')),
+            tiene_logo_claro=Exists(perfil.filter(logo_claro_png__isnull=False).exclude(logo_claro_png=b'')),
+        ).values(*DEFAULTS.keys(), 'actualizado', 'tiene_logo', 'tiene_logo_claro').first()
     except (OperationalError, ProgrammingError):
         row = None  # Antes de migrate, la web conserva su tema actual.
     return {**DEFAULTS, **(row or {})}
+
+
+def url_logo_web(marca, claro=False):
+    """Usa el recurso estático ligero o la versión del logo del negocio."""
+    if claro and marca.get('tiene_logo_claro'):
+        variante = 'claro'
+    elif marca.get('tiene_logo'):
+        variante = 'principal'
+    else:
+        variante = 'claro' if claro else 'principal'
+        return static(f'img/logo-web-{variante}.webp') + '?v=1'
+    version = marca['actualizado'].strftime('%Y%m%d%H%M%S%f')
+    return reverse('marca:logo_web', args=[variante]) + '?v=' + version
 
 
 TEMAS_VALIDOS = ('clasico', 'azulado', 'crema', 'blanco', 'bosque', 'vino', 'salvia')
@@ -60,11 +80,12 @@ def marca_context(request):
         'bienvenida', 'inicio', 'carta_pos', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
     wifi_publico = bool(match and match.namespace == 'marca' and match.url_name == 'wifi_publico')
     publico = menu_publico or wifi_publico
+    carta = publico and (match.url_name in ('inicio', 'carta_pos') or getattr(request, 'sterak_ui_carta', False))
     tema = tema_efectivo(marca, publico)
     contexto = {'marca': marca, 'restaurant_name': marca['nombre'],
                 'sf_tema': tema, 'sf_tema_base': 'light' if tema in TEMAS_CLAROS else 'dark',
                 'sf_tema_publico': publico}
-    if publico and match.url_name in ('inicio', 'carta_pos'):
+    if carta:
         diseno = marca.get('menu_diseno')
         if diseno in ('sterak_20','sterak_25','sterak_30','sterak_40'):
             contexto['sf_menu_diseno'] = diseno
@@ -85,7 +106,6 @@ def marca_context(request):
     tema_ui = interfaz.get(f'tema_{preferencias_modulo}', tema)
     if tema_ui != tema:
         contexto['sf_tema'] = tema_ui if tema_ui in TEMAS_ORIGINALES else ('crema' if tema_ui in CLAROS else 'clasico')
-    carta = publico and match.url_name in ('inicio', 'carta_pos')
     puesto = modulo if modulo in ('buffet', 'foodtruck') else 'buffet'
     distribucion = interfaz.get(f'lista_{puesto}', '') if carta else ''
     if tema_ui != tema or distribucion:
@@ -99,5 +119,7 @@ def marca_context(request):
         sui_modulo=modulo,
         sui_carta=carta,
         sui_preferencias=interfaz,
+        logo_hero_url=url_logo_web(marca),
+        logo_nav_url=url_logo_web(marca, claro=contexto['sf_tema_base'] == 'light'),
     )
     return contexto

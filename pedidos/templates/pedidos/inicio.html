@@ -4,11 +4,11 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=9793924e738b">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=99ab5804e879">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=20261223maqueta">
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
-<span id="sf-menu-visual-config" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{% url 'marca:logo' %}" hidden></span>
+<span id="sf-menu-visual-config" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{{ logo_hero_url }}" data-puesto="{{ puesto_activo.slug|default:'' }}" hidden></span>
 
     {% if welcome_modal_enabled and bienvenida_popup_urls %}
     <!-- # MODAL DE BIENVENIDA DEL MENÚ -->
@@ -84,8 +84,9 @@
             </div>
             <div class="hero-logo-side">
                 <img
-                    src="{% url 'marca:logo' %}"
-                    alt="Escudo {{ restaurant_name }}"
+                    src="{{ logo_hero_url }}"
+                    alt=""
+                    width="180" height="180" decoding="async"
                 >
             </div>
         </div>
