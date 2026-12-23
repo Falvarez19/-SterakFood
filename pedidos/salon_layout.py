@@ -324,12 +324,12 @@ def estado_enlace_salon(request):
         respuestas = {}
         for nombre, ruta in [('mesas', '/desktop/api/v1/mesas-sync-6f12e/'),
                              ('cobros', '/desktop/api/v1/cobros-6f12f/')]:
-            with requests.get(servidor+ruta,headers=cabeceras,timeout=(7,35),allow_redirects=False) as r:
+            with requests.get(servidor+ruta,headers=cabeceras,timeout=(3,5),allow_redirects=False) as r:
                 if r.status_code != 200 or len(r.content) > 900_000:
                     # A 403 is an authorization rejection, not proof that the network failed.
                     if r.status_code in (401, 403):
                         return _res({'status':'pendiente', 'mensaje':'Render responde; autorización pendiente en '+nombre+' (HTTP '+str(r.status_code)+').'})
-                    return _res({'status':'offline', 'mensaje':'Render no respondió '+nombre+' (HTTP '+str(r.status_code)+').'})
+                    return _res({'status':'offline', 'mensaje':'Render no respondió '+nombre+' (HTTP '+str(r.status_code)+'). Reconectando automáticamente.'})
                 data = r.json()
                 if not isinstance(data, dict) or data.get('status') != 'ok' or data.get('installation_id') != str(link.web_instance_id):
                     return _res({'status':'offline','mensaje':'Respuesta incompatible en '+nombre+'.'})
@@ -347,7 +347,7 @@ def estado_enlace_salon(request):
                      'cobros_habilitados':respuestas['cobros'].get('cobros_habilitados') is True})
     except Exception as exc:
         LOG.warning('Estado de enlace a Render: %s', type(exc).__name__)
-        return _res({'status':'offline','mensaje':'Sin conexión estable a Render. Revisá la vinculación o el sincronizador.'})
+        return _res({'status':'offline','mensaje':'Sin conexión con Render. Reconectando automáticamente.'})
 
 @never_cache
 @require_http_methods(['GET', 'POST'])

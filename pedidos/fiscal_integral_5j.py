@@ -22,6 +22,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import BorradorFiscal, ConfiguracionFiscal, FacturaFiscal, Pedido, DetallePedido
+from .validacion_entrada import entero, objeto_json
 from .arca_wsfe import (ArcaError, ArcaIncierto, WSFE_NS, URLS,
                         _soap_post, _first, _value, _add, _get_token, ultimo_autorizado,
                         consultar)
@@ -32,9 +33,7 @@ TIPOS = {1:'A',6:'B',11:'C'}
 
 
 def _entero(value, limite=999999999):
-    x = int(value)
-    if x < 0 or x > limite: raise ValueError('Número fuera de rango.')
-    return x
+    return entero(value, minimo=0, maximo=limite)
 
 
 def _dinero(value):
@@ -224,7 +223,7 @@ def emitir_manual_5j(request):
     if not _autorizado(request): return JsonResponse({'status':'error','mensaje':'Sesión POS requerida.'},status=403)
     try:
         if len(request.body)>40_000: raise ArcaError('Solicitud demasiado grande.')
-        data=json.loads(request.body.decode('utf-8'))
+        data=objeto_json(request.body)
         if not isinstance(data,dict) or data.get('confirmacion')!='FACTURAR_CON_ASTERISCO':
             raise ArcaError('Se requiere confirmación manual del operador.')
         bid=_entero(data.get('borrador_id'))
@@ -240,7 +239,7 @@ def facturar_para_llevar_5j(request,pedido_id):
     if not _autorizado(request): return JsonResponse({'status':'error','mensaje':'Sesión POS requerida.'},status=403)
     try:
         if len(request.body)>40_000: raise ArcaError('Solicitud demasiado grande.')
-        data=json.loads(request.body.decode('utf-8'))
+        data=objeto_json(request.body)
         if not isinstance(data,dict) or data.get('confirmacion')!='FACTURAR_CON_ASTERISCO':
             raise ArcaError('La Factura C/A/B requiere confirmación manual.')
         b=_nuevo_borrador_para_llevar(pedido_id)

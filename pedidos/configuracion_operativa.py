@@ -3,13 +3,13 @@
 No administra ventas ni cambia el motor de impresion. Reutiliza los modelos
 Mozo y ConfiguracionImpresorasPOS para evitar listas duplicadas por cliente.
 """
-import json
 from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from .models import Configuracion, Mozo
+from .validacion_entrada import entero, objeto_json
 
 
 def _configuracion():
@@ -39,13 +39,8 @@ def guardar_mesas_visibles(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
     try:
-        data = json.loads(request.body.decode('utf-8'))
-        valor = data.get('numero_mesas_visibles')
-        if isinstance(valor, bool) or not str(valor).isdigit():
-            raise ValueError('Ingresá una cantidad entera de mesas.')
-        numero = int(valor)
-        if numero < 1 or numero > 200:
-            raise ValueError('Elegí entre 1 y 200 mesas.')
+        data = objeto_json(request.body)
+        numero = entero(data.get('numero_mesas_visibles'), maximo=200)
     except (ValueError, TypeError, UnicodeError) as exc:
         return JsonResponse({'status': 'error', 'mensaje': str(exc) or 'Dato inválido'}, status=400)
     config = _configuracion()

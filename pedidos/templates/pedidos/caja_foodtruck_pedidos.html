@@ -6,7 +6,7 @@
       <path d="M10 13a4 4 0 0 0 6 1l4-4a4 4 0 0 0-6-6l-2 2m2 5a4 4 0 0 0-6-1l-4 4a4 4 0 0 0 6 6l2-2"/>
     </svg>
     {% if foodtruck_offline %}
-      {% if estado.enlace_ok %}Web conectada{% elif estado.enlace_rechazado %}La web rechazó el vínculo{% elif estado.vinculada %}Sin conexión con la web{% else %}Caja sin vincular{% endif %}
+      {% if estado.enlace_ok %}Web conectada{% elif estado.enlace_rechazado %}La web rechazó el vínculo{% elif estado.vinculada %}Sin conexión · reconectando automáticamente{% else %}Caja sin vincular{% endif %}
     {% else %}
       {% if estado.enlace_ok %}Base central conectada{% else %}Base local{% endif %}
     {% endif %}

@@ -19,6 +19,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from .models import WebSharedSalon, Desktop6f12ManagedDevice, Desktop6f12MesaMirror
 from desktop6c.models import DesktopRegisteredDevice, WebInstallation
+from pedidos.validacion_entrada import objeto_json
 
 MAX_JSON_BYTES = 800_000
 MAX_MESAS = 200
@@ -42,18 +43,26 @@ def _validar_cuentas(cuentas):
     if not isinstance(cuentas, dict) or len(cuentas) > MAX_MESAS:
         raise ValueError('Estado de mesas inválido')
     for mesa, cuenta in cuentas.items():
-        if not isinstance(mesa, str) or not mesa.isdecimal() or not 1 <= int(mesa) <= 200 or str(int(mesa)) != mesa:
+        if not isinstance(mesa, str) or not mesa.isascii() or not mesa.isdecimal() or len(mesa) > 3 or not 1 <= int(mesa) <= 200 or str(int(mesa)) != mesa:
             raise ValueError('Número de mesa inválido')
         if not isinstance(cuenta, dict):
             raise ValueError('Cuenta inválida')
         lista = cuenta.get('items', [])
         if not isinstance(lista, list) or len(lista) > MAX_ITEMS:
             raise ValueError('Demasiados productos en una mesa')
-        if len(str(cuenta.get('mozo_nombre') or '')) > 100:
+        mozo = cuenta.get('mozo_nombre') or ''
+        if not isinstance(mozo, str) or len(mozo) > 100:
             raise ValueError('Mozo inválido')
         for item in lista:
-            if not isinstance(item, dict) or len(str(item.get('nombre') or '')) > 200:
+            if not isinstance(item, dict):
                 raise ValueError('Producto inválido')
+            nombre = item.get('nombre') or ''
+            if not isinstance(nombre, str) or len(nombre) > 200:
+                raise ValueError('Producto inválido')
+            if 'cant_pagar' in item:
+                cantidad_pago = item['cant_pagar']
+                if type(cantidad_pago) is not int or not 0 <= cantidad_pago <= 1000:
+                    raise ValueError('Cantidad para cobro parcial inválida')
             try:
                 qty = Decimal(str(item.get('cantidad')))
                 precio = Decimal(str(item.get('precio')))
@@ -61,7 +70,8 @@ def _validar_cuentas(cuentas):
                 raise ValueError('Cantidad o precio inválido') from exc
             if not (qty.is_finite() and qty == qty.to_integral_value()
                     and 0 < qty <= 1000 and precio.is_finite()
-                    and 0 <= precio <= 99999999.99):
+                    and 0 <= precio <= Decimal('99999999.99')
+                    and precio == precio.quantize(Decimal('.01'))):
                 raise ValueError('Cantidad o precio fuera de rango')
     return cuentas
 
@@ -82,7 +92,7 @@ def api(request):
     if len(request.body) > MAX_JSON_BYTES:
         return _res({'status': 'error', 'mensaje': 'Respaldo demasiado grande'}, 413)
     try:
-        data = json.loads(request.body.decode('utf-8'))
+        data = objeto_json(request.body)
         version = data['version']
         if type(version) is not int or not 0 <= version < 2**63 - 1:
             raise ValueError('Versión inválida')

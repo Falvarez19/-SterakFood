@@ -8,7 +8,7 @@
 
     
     <link rel="icon" href="{{ logo_nav_url }}" type="image/webp">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=aa9d4d3a7ee5">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=20261223maqueta2">
     {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -125,11 +125,11 @@
 
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
-    {% if sui_carta %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=20261223maqueta"></script>
+    {% if sui_carta or request.resolver_match.url_name == 'seguimiento_pedido' %}
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=20261223maqueta2"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=20261223maqueta"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=20261223maqueta2"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}

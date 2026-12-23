@@ -159,6 +159,8 @@ urlpatterns = [
     path('dashboard/cuentas/comprobante/<int:comprobante_id>/imprimir/', views.imprimir_comprobante_cuenta, name='imprimir_comprobante_cuenta'),
     path('dashboard/cuentas/<int:cuenta_id>/imprimir-estado/', views.imprimir_estado_cuenta, name='imprimir_estado_cuenta'),
     path('salon/api/pedidos-web/', views.salon_pedidos_web_api, name='salon_pedidos_web_api'),
+    path('salon/api/pedidos-online/', foodtruck_web.salon_pedidos_online, name='salon_pedidos_online'),
+    path('salon/api/pedidos-online/<int:pedido_id>/<str:accion>/', foodtruck_web.salon_accion_online, name='salon_accion_online'),
     path('api/tickets-cuenta-pendientes/', views.api_tickets_cuenta_pendientes, name='api_tickets_cuenta_pendientes'),
     path('api/marcar-ticket-cuenta-impreso/<int:trabajo_id>/', views.api_ticket_cuenta_impreso, name='api_ticket_cuenta_impreso'),
 ]

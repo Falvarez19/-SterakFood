@@ -118,9 +118,11 @@ try {
   const operador = await browser.newContext();
   await operador.addCookies([{ name: 'sessionid', value: config.session, url: config.base }]);
   const tablero = await operador.newPage();
-  await tablero.goto(config.base + config.routes.checkout);
-  const pedido = tablero.locator('#pedido-' + primero.pedido_id);
-  await pedido.getByRole('link', { name: 'Aceptar pedido' }).click();
+  await tablero.goto(config.base + config.routes.salon);
+  await tablero.locator('#salon-pedidos-online-alerta').waitFor({state:'visible'});
+  await tablero.getByRole('button', {name:'Ver pedidos', exact:true}).click();
+  const pedido = tablero.locator('#salon-pedidos-online-dialog');
+  await pedido.locator('[data-pedido="' + primero.pedido_id + '"][data-accion="preparacion"]').click();
   await carta.getByRole('heading', { name: 'Estamos preparando tu pedido' }).waitFor();
   assert.match(await carta.locator('#statusIcon img').getAttribute('src'), /wok-seguimiento\.gif/);
   assert.equal(await carta.locator('#seguimiento-whatsapp').isVisible(), false);

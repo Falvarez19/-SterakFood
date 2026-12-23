@@ -4,6 +4,7 @@ import requests
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
+from desktop6c.reconexion import ReintentoConexion
 from desktop6e.mesas_sender_6f12 import enviar_estado
 from desktop6e.bidirectional_client_6f12e import sincronizar_una_vez  # SF_6F12E_PILOTO_LOOP
 
@@ -46,6 +47,7 @@ class Command(BaseCommand):
         anterior = ''
         ultimo_error = 0.0
         ultimo_exito = None
+        reintento = ReintentoConexion()
         while True:
             # SF_R9_SYNC_LOCAL_RAPIDA_0700MS: detectar cambios de SQLite cada 0,7 s.
             # Sin cambios, consultar Render cada 5 s (misma carga que antes).
@@ -65,8 +67,10 @@ class Command(BaseCommand):
                         ultimo_exito = time.monotonic()
                 if piloto:
                     intervalo = 0.7  # Solo lectura local; el HTTP no se repite sin cambios.
+                intervalo = reintento.intervalo(True, intervalo)
             except (ValueError, requests.RequestException, RuntimeError) as exc:
-                intervalo = 30  # Sin red: backoff, no golpear Render cada 5 s.
+                ultimo_exito = None  # La próxima consulta debe volver a intentar el enlace.
+                intervalo = reintento.intervalo(False, intervalo)
                 # Registrar sin exponer token, URL ni contenido de comandas.
                 if time.monotonic() - ultimo_error >= 120:
                     self.stderr.write('6F.12A: conexión pendiente (' + exc.__class__.__name__ + ').')

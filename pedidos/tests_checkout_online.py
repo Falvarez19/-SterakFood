@@ -142,6 +142,7 @@ class CheckoutOnlineTests(TestCase):
         tracking = datos['seguimiento_url']
         for _ in range(2):
             self.assertContains(self.client.get(tracking), 'Pedido pendiente de confirmación')
+            self.assertContains(self.client.get(tracking), 'wok-seguimiento.gif')
         repetir = self.client.post(reverse('pedidos:procesar_pedido'), request)
         self.assertEqual(repetir.json()['pedido_id'], pedido.pk)
         self.assertEqual(CheckoutPedido.objects.count(), 1)
@@ -159,6 +160,62 @@ class CheckoutOnlineTests(TestCase):
         self.assertContains(self.panel.get(cola_qr), 'Tostado')
         estado = self.client.get(reverse('pedidos:api_estado_pedido', args=[pedido.pk]))
         self.assertEqual(estado.json()['estado'], 'preparacion')
+
+    def test_cola_salon_recibe_pedidos_del_celular_y_respeta_la_decision(self):
+        from uuid import uuid4
+        from .models import DetallePedido
+
+        datos, _ = self.comprar(modalidad='mesa', incluir_telefono=False)
+        pedido_id = datos['pedido_id']
+        puesto_truck = PuntoVenta.objects.create(slug='foodtruck', nombre='Foodtruck')
+        Pedido.objects.create(punto_venta=puesto_truck, estado='pendiente_confirmacion', tipo_pago='efectivo')
+        pos = Pedido.objects.create(punto_venta=self.puesto, estado='preparacion', nombre_cliente='POS SALON',
+                                    tipo_entrega='mesa', tipo_pago='ticket_salon_temporal')
+        url = reverse('pedidos:salon_pedidos_online')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        pedidos = self.panel.get(url).json()['pedidos']
+        self.assertEqual([p['id'] for p in pedidos], [pedido_id])
+        self.assertEqual(pedidos[0]['mesa'], '14')
+        self.assertEqual(pedidos[0]['acciones'], ['preparacion', 'rechazado'])
+        self.assertEqual(sum(i['cantidad'] for i in pedidos[0]['items']), 3)
+        # Mismo protocolo de una caja vinculada, con el dispositivo simulado.
+        lista_remota = reverse('pedidos:mostrador_lista_web', args=['menu'])
+        accion_remota = reverse('pedidos:mostrador_accion_web', args=['menu', pedido_id, 'preparacion'])
+        self.assertEqual(self.client.get(lista_remota).status_code, 403)
+        headers = {'HTTP_X_STERAK_INSTALLATION': str(uuid4()), 'HTTP_X_STERAK_DEVICE': str(uuid4())}
+        with patch('pedidos.foodtruck_web._equipo_web', return_value=True):
+            self.assertEqual(self.client.get(lista_remota, **headers).json()['pedidos'][0]['id'], pedido_id)
+            self.assertEqual(self.client.post(accion_remota, **headers).status_code, 200)
+            self.assertEqual(self.client.post(accion_remota, **headers).status_code, 200)
+        self.assertEqual(self.client.get(reverse('pedidos:api_estado_pedido', args=[pedido_id])).json()['estado'], 'preparacion')
+        self.assertEqual(self.panel.post(reverse('pedidos:salon_accion_online', args=[pedido_id, 'listo'])).status_code, 200)
+        self.assertEqual(self.panel.post(reverse('pedidos:salon_accion_online', args=[pedido_id, 'entregado'])).status_code, 409)
+        self.assertEqual(self.panel.post(reverse('pedidos:salon_accion_online', args=[pos.pk, 'listo'])).status_code, 404)
+        self.assertTrue(DetallePedido.objects.filter(pedido_id=pedido_id).exists())
+
+    def test_desktop_muestra_la_copia_web_y_procesa_la_accion_una_sola_vez(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import MagicMock
+        solicitud = {'id': 77, 'numero': 3, 'estado': 'pendiente_confirmacion', 'acciones': ['preparacion']}
+        respuesta = MagicMock()
+        respuesta.status_code = 200
+        respuesta.json.return_value = {'status': 'ok', 'mensaje': 'Pedido actualizado.'}
+        respuesta.__enter__.return_value = respuesta
+        with TemporaryDirectory() as carpeta, override_settings(STERAK_DESKTOP_MODE=True, DATA_DIR=Path(carpeta)):
+            from .foodtruck_web import _directorio, _guardar
+            _directorio('menu').mkdir(parents=True)
+            _guardar({'conectado': True, 'ultima_consulta': timezone.now().isoformat(),
+                      'pedidos': [solicitud], 'total': 1}, 'menu')
+            url = reverse('pedidos:salon_pedidos_online')
+            self.assertEqual(self.panel.get(url).json()['pedidos'], [solicitud])
+            with (patch('pedidos.foodtruck_web._vinculo', return_value=('https://ejemplo.invalid', {})),
+                  patch('pedidos.foodtruck_web.requests.post', return_value=respuesta) as enviar,
+                  patch('pedidos.foodtruck_web._consultar')):
+                accion = reverse('pedidos:salon_accion_online', args=[77, 'preparacion'])
+                self.assertEqual(self.panel.post(accion).status_code, 200)
+                enviar.assert_called_once()
+                self.assertIn('/mostradores/menu/pedidos/77/preparacion/', enviar.call_args.args[0])
 
     def test_rechazo_visible_y_sin_comanda(self):
         datos, _ = self.comprar()

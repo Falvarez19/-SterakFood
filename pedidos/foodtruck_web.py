@@ -7,7 +7,7 @@ import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Case, Q, Value, When
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -25,6 +25,9 @@ from .mostrador import FOODTRUCK
 
 SIGUIENTE_ESTADO = {'pendiente': 'preparacion', 'preparacion': 'listo', 'listo': 'entregado'}
 LIMITE = 80
+ESTADOS_MENU = ('pendiente_confirmacion', 'pendiente', 'preparacion', 'demorado', 'listo')
+ACCIONES_MENU = ('preparacion', 'rechazado', 'listo', 'entregado', 'cancelado', 'verificar')
+
 
 
 class VinculoWebRechazado(ValueError):
@@ -45,13 +48,126 @@ def _pedidos_web(slug=FOODTRUCK):
     )
 
 
+def _pedidos_menu():
+    # Los pedidos del celular pueden tener entrega en mesa o en mostrador.
+    # Las ventas y tickets creados por el POS quedan fuera de esta cola.
+    return (Pedido.objects.filter(Q(punto_venta__slug='menu') | Q(punto_venta__isnull=True),
+                                  para_llevar__isnull=True)
+            .exclude(tipo_pago='ticket_salon_temporal')
+            .exclude(nombre_cliente__istartswith='POS SALON'))
+
+
+def _acciones_menu(pedido, verificar_mp):
+    if pedido.archivado_ventas:
+        return ['entregado'] if pedido.estado == 'listo' else []
+    if pedido.estado == 'pendiente_confirmacion':
+        return ['preparacion', 'rechazado']
+    if pedido.estado == 'pendiente' and pedido.tipo_pago in ('mercadopago', 'nave') and not pedido.mercado_pago_id:
+        return (['verificar'] if pedido.tipo_pago == 'mercadopago' and verificar_mp else []) + ['cancelado']
+    if pedido.tipo_entrega == 'mesa' and pedido.tipo_pago == 'efectivo' and pedido.estado == 'listo':
+        # En mesa el cobro del POS conserva y cierra el consumo pendiente.
+        return []
+    acciones = {'pendiente': ['preparacion'], 'preparacion': ['listo'], 'demorado': ['listo'],
+                'listo': ['entregado']}.get(pedido.estado, [])
+    if not pedido.mercado_pago_id:
+        acciones.append('cancelado')
+    return acciones
+
+
+def _lista_menu():
+    from entregas_r25.mp_credenciales import credenciales, credenciales_por_api
+
+    verificar_mp = bool(credenciales() or credenciales_por_api())
+    pedidos = (_pedidos_menu().filter(estado__in=ESTADOS_MENU)
+               .filter(Q(archivado_ventas=False) | Q(estado='listo'))
+               .select_related('punto_venta').prefetch_related('items__producto')
+               .order_by('-fecha_creacion', '-pk'))
+    total = pedidos.count()
+    datos = []
+    for pedido in pedidos[:LIMITE]:
+        esperando_pago = (pedido.estado == 'pendiente' and pedido.tipo_pago in ('mercadopago', 'nave')
+                          and not pedido.mercado_pago_id)
+        datos.append({
+            'id': pedido.pk, 'numero': pedido.numero_mostrador or pedido.pk,
+            'estado': pedido.estado,
+            'estado_texto': 'Esperando pago' if esperando_pago else pedido.get_estado_display(),
+            'pago_pendiente': esperando_pago, 'tipo_pago': pedido.tipo_pago,
+            'tipo_entrega': pedido.tipo_entrega, 'mesa': pedido.numero_mesa or '',
+            'cliente': pedido.nombre_cliente or '', 'total': str(pedido.total),
+            'hora': timezone.localtime(pedido.fecha_creacion).strftime('%H:%M'),
+            'acciones': _acciones_menu(pedido, verificar_mp),
+            'items': [{'nombre': i.producto.nombre if i.producto else 'Producto eliminado',
+                       'cantidad': i.cantidad,
+                       'opciones': ' · '.join(filter(None, (i.variante_elegida, i.guarnicion_elegida,
+                                   i.punto_coccion_elegido, i.relleno_elegido, i.salsa_elegida,
+                                   i.adicional_elegido, i.hielo_elegido)))} for i in pedido.items.all()],
+        })
+    return {'pedidos': datos, 'total': total}
+
+
+def _accion_menu(pedido_id, accion, actor):
+    if accion not in ACCIONES_MENU:
+        return _error('Acción no válida.', 400)
+    pedidos = _pedidos_menu()
+    if accion != 'verificar':
+        from .views import cambiar_estado_pedido_operativo
+
+        if accion == 'entregado' and pedidos.filter(pk=pedido_id, tipo_entrega='mesa', tipo_pago='efectivo').exclude(estado='entregado').exists():
+            return _error('Cobrá el consumo desde la mesa para cerrar el pedido.', 409)
+        try:
+            return cambiar_estado_pedido_operativo(pedido_id, accion, actor, pedidos=pedidos)
+        except Http404:
+            return _error('Pedido no disponible.', 404)
+    from entregas_r25.mp_credenciales import credenciales, credenciales_por_api
+    from .pagos_seguros_r23 import confirmar_por_api
+
+    pedido = pedidos.filter(pk=pedido_id).first()
+    if not pedido:
+        return _error('Pedido no disponible.', 404)
+    cred = credenciales() or credenciales_por_api()
+    if not cred:
+        return _error('La consulta de Mercado Pago no está disponible.', 409)
+    datos, codigo = confirmar_por_api(pedido, cred)
+    if codigo != 200:
+        return _error(datos.get('error', 'No se pudo verificar el pago.'), codigo)
+    mensajes = {'ok': 'Pago confirmado.', 'pendiente': 'El pago todavía está pendiente.',
+                'pago_rechazado': 'El pago no fue aprobado.'}
+    return JsonResponse({'status': 'ok', 'mensaje': mensajes.get(datos.get('status'), 'Pago consultado.')})
+
+
+@never_cache
+@require_GET
+def salon_pedidos_online(request):
+    if not request.session.get('dashboard_auth'):
+        return _error('Acceso no autorizado.', 403)
+    if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        copia = leer_pedidos_web('menu')
+        return JsonResponse({'status': 'ok', 'conectado': copia['conectado'],
+                             'pedidos': copia['pedidos'], 'total': copia.get('total', len(copia['pedidos']))})
+    return JsonResponse({'status': 'ok', 'conectado': True, **_lista_menu()})
+
+
+@never_cache
+@require_POST
+def salon_accion_online(request, pedido_id, accion):
+    if not request.session.get('dashboard_auth'):
+        return _error('Acceso no autorizado.', 403)
+    if getattr(settings, 'STERAK_DESKTOP_MODE', False):
+        return accion_local(request, pedido_id, accion, slug='menu')
+    from .checkout_online import actor_panel
+
+    return _accion_menu(pedido_id, accion, actor_panel(request))
+
+
 @never_cache
 @require_GET
 def lista_web(request, slug=FOODTRUCK):
     if not _equipo_web(request):
         return _error('Equipo no autorizado.', 403)
+    if slug == 'menu':
+        return JsonResponse({'instalacion': str(UUID(request.headers['X-Sterak-Installation'])), **_lista_menu()})
     prioridad = Case(When(estado__in=(*SIGUIENTE_ESTADO, 'pendiente_confirmacion'), then=Value(0)), default=Value(1))
-    if slug == 'menu' or not PuntoVenta.objects.filter(slug=slug).exists():
+    if not PuntoVenta.objects.filter(slug=slug).exists():
         return _error('Mostrador no disponible.', 404)
     pedidos = (_pedidos_web(slug).filter(Q(archivado_ventas=False) | Q(estado='listo'))
                .select_related('punto_venta', 'checkout_online').prefetch_related('items__producto')
@@ -80,7 +196,7 @@ def accion_web(request, pedido_id, accion, slug=FOODTRUCK):
     if not _equipo_web(request):
         return _error('Equipo no autorizado.', 403)
     if slug == 'menu':
-        return _error('Mostrador no disponible.', 404)
+        return _accion_menu(pedido_id, accion, 'caja:' + request.headers['X-Sterak-Device'])
     pedidos = _pedidos_web(slug).filter(pk=pedido_id)
     if accion == 'imprimir':
         equipo = UUID(request.headers['X-Sterak-Device'])
@@ -168,7 +284,7 @@ def _consultar(servidor, headers, slug):
             not isinstance(datos.get('pedidos'), list) or len(datos['pedidos']) > LIMITE):
         raise ValueError('La respuesta no corresponde al vínculo de esta caja.')
     _guardar({'conectado': True, 'ultima_consulta': timezone.now().isoformat(),
-              'pedidos': datos['pedidos']}, slug)
+              'pedidos': datos['pedidos'], 'total': datos.get('total', len(datos['pedidos']))}, slug)
     dedicado = getattr(settings, 'DESKTOP_MOSTRADOR_SLUG', '') or FOODTRUCK
     if slug == dedicado and getattr(settings, 'DESKTOP_FOODTRUCK_OFFLINE', False) and _cola_habilitada():
         from desktop6d.models import ImpresionLocal6D
@@ -194,12 +310,14 @@ def actualizar_pedidos_web(slug=FOODTRUCK):
             return
         try:
             _consultar(*_vinculo(), slug)
+            return True
         except VinculoWebRechazado:
             _guardar({**leer_pedidos_web(slug), 'conectado': False, 'rechazado': True}, slug)
         except (ValueError, OSError, requests.RequestException):
             anterior = leer_pedidos_web(slug)
             if anterior['conectado']:
                 _guardar({**anterior, 'conectado': False}, slug)
+        return False
 
 
 @never_cache
@@ -207,9 +325,10 @@ def actualizar_pedidos_web(slug=FOODTRUCK):
 def accion_local(request, pedido_id, accion, slug=FOODTRUCK):
     if not getattr(settings, 'STERAK_DESKTOP_MODE', False) or not request.session.get('dashboard_auth'):
         return _error('Acceso exclusivo de la caja Desktop.', 403)
-    if slug == 'menu' or not PuntoVenta.objects.filter(slug=slug).exists():
+    if slug != 'menu' and not PuntoVenta.objects.filter(slug=slug).exists():
         return _error('Mostrador no disponible.', 404)
-    if accion not in (*SIGUIENTE_ESTADO.values(), 'imprimir', 'rechazado'):
+    permitidas = ACCIONES_MENU if slug == 'menu' else (*SIGUIENTE_ESTADO.values(), 'imprimir', 'rechazado')
+    if accion not in permitidas:
         return _error('Acción no válida.', 400)
     if accion == 'imprimir' and not _cola_habilitada():
         return _error('Configurá la impresora USB como Caja y activá el agente local.', 409)
@@ -242,4 +361,4 @@ def accion_local(request, pedido_id, accion, slug=FOODTRUCK):
             _consultar(servidor, headers, slug)
         except (ValueError, OSError, requests.RequestException):
             pass  # La web ya confirmó el cambio; la próxima consulta refresca la copia local.
-    return JsonResponse({'status': 'ok'})
+    return JsonResponse({'status': 'ok', 'mensaje': datos.get('mensaje', 'Pedido actualizado.')})

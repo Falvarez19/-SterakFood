@@ -3,11 +3,10 @@
 Crea pedidos de mostrador sin número de mesa, y los publica en la cola
 existente de la ticketera. Los pagos pendientes no son ventas cobradas.
 """
-import json
 import re
 import uuid
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -19,6 +18,7 @@ from django.views.decorators.http import require_http_methods
 from .models import Configuracion, DetallePedido, Pedido, PedidoParaLlevar, Producto, PuntoVenta
 from .mostrador import tomar_numero
 from .fotos_r174 import foto_url
+from .validacion_entrada import entero, objeto_json, texto
 
 PAGOS = ('efectivo', 'debito', 'mercadopago')
 SIN_COBRAR = 'pendiente_para_llevar'
@@ -108,7 +108,8 @@ def _validar_opciones(producto, raw):
                 diferencia = Decimal(importe)
                 ajuste += diferencia if signo == '+' else -diferencia
     precio_final = producto.precio + ajuste
-    if not Decimal('0.00') < precio_final <= Decimal('99999999.99'):
+    if (not precio_final.is_finite() or not Decimal('0.00') < precio_final <= Decimal('99999999.99')
+            or precio_final != precio_final.quantize(Decimal('0.01'))):
         raise ValueError('El precio con las opciones seleccionadas no es válido.')
     return eleccion, precio_final
 
@@ -124,11 +125,8 @@ def _autorizado(request):
 
 def _leer_json(request):
     try:
-        value = json.loads(request.body.decode('utf-8'))
-        if not isinstance(value, dict):
-            raise ValueError('Se esperaba un objeto.')
-        return value
-    except (UnicodeError, ValueError, TypeError):
+        return objeto_json(request.body)
+    except ValueError:
         return None
 
 
@@ -202,10 +200,8 @@ def pedidos_para_llevar(request):
         for fila in items:
             if not isinstance(fila, dict):
                 raise ValueError('Producto inválido.')
-            producto_id = int(fila.get('producto_id'))
-            cantidad = int(fila.get('cantidad'))
-            if producto_id < 1 or not 1 <= cantidad <= 99:
-                raise ValueError('Cantidad inválida.')
+            producto_id = entero(fila.get('producto_id'))
+            cantidad = entero(fila.get('cantidad'), maximo=99)
             producto = productos_publicos.get(producto_id)
             if producto is None:
                 return JsonResponse({'status': 'error', 'mensaje': 'Un producto no figura disponible en el menú público.'}, status=409)
@@ -223,7 +219,7 @@ def pedidos_para_llevar(request):
                                 'aviso_celiaco': aviso_celiaco}
             if lineas[clave]['cantidad'] > 99:
                 raise ValueError('Cantidad máxima de 99 por combinación.')
-    except (TypeError, ValueError, OverflowError) as error:
+    except (TypeError, ValueError, OverflowError, InvalidOperation) as error:
         return JsonResponse({'status': 'error', 'mensaje': str(error) or 'Opciones inválidas.'}, status=400)
 
     # R25G3_ENTREGAS - staff-entered customer data; never public lookup.
@@ -233,12 +229,18 @@ def pedidos_para_llevar(request):
         if puesto is not None and modalidad != 'retiro':
             raise ValueError('Los pedidos de esta caja se retiran en el mostrador.')
         info_entrega = validate(data, modalidad)
+        nombre = texto(data.get('cliente') or '', 100).strip()
+        if nombre.upper().startswith('POS SALON'):
+            raise ValueError('Ingresá un nombre de cliente válido.')
+        telefono = texto(data.get('telefono') or '', 32).strip()
+        notas = texto(data.get('notas') or '', 350).strip()
         recordar = data.get('recordar_cliente', False)
         if type(recordar) is not bool:
             raise ValueError('Opción de guardado inválida.')
         if modalidad == 'domicilio' or (recordar and data.get('telefono')):
             clean(data.get('cliente',''),100,True)
-            data['telefono'] = phone_key(data.get('telefono',''))
+            telefono = phone_key(data.get('telefono',''))
+        texto(telefono, 20)
         if modalidad == 'domicilio' and not data.get('cliente'):
             raise ValueError('Ingresá el nombre del cliente.')
     except ValueError as exc:
@@ -251,9 +253,7 @@ def pedidos_para_llevar(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Medio de pago inválido.'}, status=400)
     if pago == 'pendiente':
         pago = SIN_COBRAR
-    nombre = str(data.get('cliente') or '').strip()[:100] or 'Cliente para llevar'
-    telefono = str(data.get('telefono') or '').strip()[:20]
-    notas = str(data.get('notas') or '').strip()[:350]
+    nombre = nombre or 'Cliente para llevar'
 
     try:
         with transaction.atomic():

@@ -44,7 +44,7 @@ def panel_web(request):
     link = DesktopLink.objects.first()
     if not link:
         return redirect('desktop6c:vincular_codigo')
-    pantalla = 'pedidos:caja_foodtruck' if request.GET.get('vista') == 'foodtruck' else 'pedidos:panel_control'
+    pantalla = {'foodtruck': 'pedidos:caja_foodtruck', 'salon': 'pedidos:salon'}.get(request.GET.get('vista'), 'pedidos:panel_control')
     try:
         return redirect(clean_server_url(link.server_url) + reverse(pantalla))
     except (OSError, ValueError):

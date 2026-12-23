@@ -25,6 +25,7 @@ from django.utils.timezone import localtime
 from django.utils import timezone
 from django.core.cache import cache
 from .forms import ProductoForm
+from .validacion_entrada import entero, objeto_json, texto
 from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
 from .mostrador import FOODTRUCK
 from django.contrib.staticfiles import finders
@@ -228,6 +229,10 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None):
     if puesto_unico is not None:
         puesto_activo = puesto_unico
     elif puesto_slug:
+        try:
+            texto(puesto_slug, 50)
+        except ValueError as exc:
+            raise Http404('Mostrador no disponible.') from exc
         puesto_activo = (
             PuntoVenta.objects
             .filter(
@@ -243,6 +248,8 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None):
     # ==========================================================
     # PRODUCTOS DEL MOSTRADOR
     # ==========================================================
+    if puesto_slug and puesto_activo is None:
+        raise Http404('Mostrador no disponible.')
     mostrador_recibe_pedidos = acepta_pedidos(puesto_activo)
     if puesto_activo:
         productos = (
@@ -393,12 +400,19 @@ def agregar_al_carrito(request, producto_id):
     salsa = request.GET.get('salsa', '')
     adicional = request.GET.get('adicional', '')
     hielo = request.GET.get('hielo', '')
-    puesto_actual = request.GET.get('puesto')
+    puesto_sesion = request.session.get('puesto_carrito')
+    puesto_actual = request.GET.get('puesto') or puesto_sesion
     if puesto_actual:
         from .horarios_mostrador import acepta_pedidos
+        try:
+            texto(puesto_actual, 50)
+        except ValueError:
+            return JsonResponse({'status': 'error', 'mensaje': 'Mostrador inválido.'}, status=400)
         puesto = PuntoVenta.objects.filter(slug=puesto_actual).first()
         if not puesto or not acepta_pedidos(puesto):
             return JsonResponse({'status': 'error', 'mensaje': 'Este mostrador está fuera de horario o cerrado.'}, status=409)
+    elif PuntoVenta.objects.exists():
+        return JsonResponse({'status': 'error', 'mensaje': 'Elegí un mostrador antes de agregar productos.'}, status=400)
     from .pagos_seguros_r23 import validar_linea
     try:
         validar_linea(producto, {'cantidad':1, 'variante':variante, 'guarnicion':guarnicion,
@@ -406,9 +420,9 @@ def agregar_al_carrito(request, producto_id):
     except (ValueError, InvalidOperation):
         return JsonResponse({'status':'error','mensaje':'Producto u opciones inválidas.'}, status=400)
     carrito = obtener_carrito_seguro(request)
-    puestos_producto = producto.puntos_venta.values_list('slug', flat=True)
-    if puesto_actual and puesto_actual not in puestos_producto:
+    if puesto_actual and puesto_actual != puesto_sesion:
         carrito = {}
+        request.session['puesto_carrito'] = puesto_actual
     llave_str = hashlib.sha256(json.dumps([producto_id, variante, guarnicion, punto, relleno,
                             salsa, adicional, hielo], ensure_ascii=False).encode('utf-8')).hexdigest()
     if llave_str in carrito:
@@ -599,18 +613,33 @@ def _crear_checkout_online(request, carrito, clave, sesion):
     tipo_entrega = request.POST.get('tipo_entrega', 'mostrador')
     telefono = '' if tipo_entrega == 'mesa' else request.POST.get('telefono_cliente', '').strip()
     puesto_slug = request.session.get('puesto_carrito')
+    if not puesto_slug and PuntoVenta.objects.exists():
+        return JsonResponse({'status': 'error', 'mensaje': 'Elegí el mostrador antes de confirmar.'}, status=400)
     if puesto_slug and puesto_slug != 'menu' and tipo_entrega != 'mostrador':
         return JsonResponse({'status': 'error', 'mensaje': 'Este mostrador solo admite pedidos para retirar.'}, status=400)
     numero_mesa = request.POST.get('numero_mesa', '').strip()
     if (len(nombre) > 100 or len(telefono) > 20 or pago not in ('efectivo','mercadopago','nave')
             or tipo_entrega not in ('mostrador','mesa','para_llevar','domicilio') or len(numero_mesa) > 10):
         return JsonResponse({'status':'error','mensaje':'Datos de pedido inválidos.'}, status=400)
+    try:
+        texto(nombre, 100)
+        texto(telefono, 20)
+        texto(numero_mesa, 10)
+        if nombre.upper().startswith('POS SALON'):
+            raise ValueError('Ingresá un nombre de cliente válido.')
+    except ValueError as exc:
+        return JsonResponse({'status': 'error', 'mensaje': str(exc)}, status=400)
     contacto = contacto_hash(telefono)
     if exceso_pedidos(sesion, contacto):
         logging.getLogger(__name__).warning('Límite de pedidos online: sesión=%s', sesion[:12])
         return JsonResponse({'status': 'error', 'mensaje': 'Ya enviaste varios pedidos. Esperá unos minutos.'}, status=429)
-    if tipo_entrega == 'mesa' and (not numero_mesa.isascii() or not numero_mesa.isdecimal() or not 1 <= int(numero_mesa) <= 200):
-        return JsonResponse({'status':'error','mensaje':'Número de mesa inválido.'}, status=400)
+    if tipo_entrega == 'mesa':
+        try:
+            numero_mesa = str(entero(numero_mesa, maximo=200))
+        except ValueError:
+            return JsonResponse({'status':'error','mensaje':'Número de mesa inválido.'}, status=400)
+    else:
+        numero_mesa = ''
     # R25G3_ENTREGAS - validate only delivery here, preserve legacy clients.
     info_entrega = None
     if tipo_entrega == 'domicilio':
@@ -799,7 +828,10 @@ def _decimal_desde_form(valor):
         valor = valor.replace('.', '').replace(',', '.')
     else:
         valor = valor.replace(',', '.')
-    return Decimal(valor)
+    monto = Decimal(valor)
+    if not monto.is_finite() or monto.copy_abs() > Decimal('9999999999.99') or monto != monto.quantize(Decimal('.01')):
+        raise ValueError('Monto fuera de rango o con más de dos decimales.')
+    return monto
 
 
 def _preparar_cuentas_corrientes():
@@ -1011,6 +1043,11 @@ def crear_cuenta_corriente(request):
     if not nombre:
         return _error_cuentas(request, 'Ingresá el nombre de la persona.')
     try:
+        texto(nombre, 120)
+        texto(telefono, 30)
+        texto(nota)
+        if estado_inicial not in ('debe', 'favor'):
+            raise ValueError('Estado inicial inválido.')
         monto = abs(_decimal_desde_form(saldo_inicial))
         if not monto.is_finite() or monto > Decimal('9999999999.99'):
             raise ValueError('Monto fuera de rango')
@@ -1042,6 +1079,7 @@ def agregar_movimiento_cuenta(request, cuenta_id):
     tipo_form = request.POST.get('tipo', 'consumo')
     descripcion = request.POST.get('descripcion', '').strip()
     try:
+        texto(descripcion, 180)
         monto = abs(_decimal_desde_form(request.POST.get('monto', '0')))
     except (InvalidOperation, ValueError):
         return _error_cuentas(request, 'Ingresá un monto válido.', cuenta_id)
@@ -1242,43 +1280,74 @@ def eliminar_pedido(request, pedido_id):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
-    pedido = get_object_or_404(Pedido, id=pedido_id)
-    if pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
-        return JsonResponse({'status':'error','mensaje':'No se elimina una venta o pedido procesado'}, status=409)
-    pedido.delete()
+    with transaction.atomic():
+        pedido = get_object_or_404(Pedido.objects.select_for_update(), id=pedido_id)
+        if (pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id
+                or (pedido.nombre_cliente or '').upper().startswith('POS SALON')
+                or hasattr(pedido, 'checkout_online')):
+            return JsonResponse({'status': 'error', 'mensaje': 'Usá Cancelar pedido para conservar su historial.'}, status=409)
+        pedido.delete()
     return redirect('pedidos:panel_control')
+
+
 def eliminar_item_pedido(request, item_id):
     if not request.session.get('dashboard_auth'):
-        return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
+        return JsonResponse({'status': 'error', 'mensaje': 'No autorizado'}, status=403)
     if request.method != 'POST':
-        return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
-    item = get_object_or_404(DetallePedido, id=item_id)
-    pedido = item.pedido
-    if pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id or (pedido.nombre_cliente or '').upper().startswith('POS SALON'):
-        return JsonResponse({'status':'error','mensaje':'No se modifica una venta o pedido procesado'}, status=409)
-    item.delete()
-    nuevo_total = sum((i.cantidad * i.precio_unitario) for i in pedido.items.all())
-    if nuevo_total == 0: pedido.delete()
-    else:
-        pedido.total = nuevo_total
-        pedido.save()
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+    with transaction.atomic():
+        previo = get_object_or_404(DetallePedido, pk=item_id)
+        pedido = get_object_or_404(Pedido.objects.select_for_update(), pk=previo.pedido_id)
+        item = get_object_or_404(DetallePedido, pk=item_id, pedido=pedido)
+        if (pedido.archivado_ventas or pedido.estado != 'pendiente' or pedido.mercado_pago_id
+                or (pedido.nombre_cliente or '').upper().startswith('POS SALON')
+                or hasattr(pedido, 'checkout_online')):
+            return JsonResponse({'status': 'error', 'mensaje': 'No se modifica un pedido con un importe confirmado para pago.'}, status=409)
+        item.delete()
+        nuevo_total = sum((i.cantidad * i.precio_unitario) for i in pedido.items.all())
+        if nuevo_total == 0:
+            pedido.delete()
+        else:
+            pedido.total = nuevo_total
+            pedido.save(update_fields=['total'])
     return redirect('pedidos:panel_control')
+
+
 def actualizar_producto_puestos(request, producto_id):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
-    if request.method == 'POST': get_object_or_404(Producto, id=producto_id).puntos_venta.set(request.POST.getlist('puestos'))
+    producto = get_object_or_404(Producto, id=producto_id)
+    try:
+        ids = {entero(valor) for valor in request.POST.getlist('puestos')}
+    except ValueError:
+        return JsonResponse({'status': 'error', 'mensaje': 'Mostrador inválido.'}, status=400)
+    puestos = list(PuntoVenta.objects.filter(pk__in=ids))
+    if len(puestos) != len(ids):
+        return JsonResponse({'status': 'error', 'mensaje': 'Un mostrador ya no existe.'}, status=400)
+    producto.puntos_venta.set(puestos)
     return redirect('pedidos:panel_control')
 def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status':'error','mensaje':'No autorizado'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    from .checkout_online import actor_panel
+
+    respuesta = cambiar_estado_pedido_operativo(pedido_id, nuevo_estado, actor_panel(request))
+    if respuesta.status_code != 200 or request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return respuesta
+    return redirect(reverse('pedidos:panel_control', query={'tab': 'pedidos'}))
+
+
+def cambiar_estado_pedido_operativo(pedido_id, nuevo_estado, actor, pedidos=None):
+    # El panel y las cajas vinculadas comparten las mismas validaciones y bloqueo.
     if nuevo_estado not in ('pendiente','preparacion','listo','entregado','cancelado','rechazado'):
         return JsonResponse({'status':'error','mensaje':'Estado inválido'}, status=400)
     with transaction.atomic():
-        pedido = get_object_or_404(Pedido.objects.select_for_update(), id=pedido_id)
+        disponibles = pedidos if pedidos is not None else Pedido.objects.all()
+        pedido = get_object_or_404(disponibles.select_for_update(of=('self',)), id=pedido_id)
         registro_salon = ((pedido.nombre_cliente or '').upper().startswith('POS SALON')
                           or pedido.tipo_pago == 'ticket_salon_temporal')
         entrega_de_archivado = nuevo_estado == 'entregado' and pedido.estado in ('listo', 'entregado')
@@ -1287,13 +1356,11 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
         if pedido.archivado_ventas and not entrega_de_archivado:
             return JsonResponse({'status': 'error', 'mensaje': 'La venta ya está archivada y su historial está protegido.'}, status=409)
         if pedido.estado == 'pendiente_confirmacion' or nuevo_estado == 'rechazado':
-            from .checkout_online import actor_panel, decidir_efectivo
+            from .checkout_online import decidir_efectivo
 
-            if not decidir_efectivo(pedido, nuevo_estado, actor_panel(request)):
+            if not decidir_efectivo(pedido, nuevo_estado, actor):
                 return JsonResponse({'status': 'error', 'mensaje': 'El pedido no admite esa decisión.'}, status=409)
-            if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-                return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
-            return redirect(reverse('pedidos:panel_control', query={'tab': 'pedidos'}))
+            return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
         pago_pendiente = (pedido.tipo_pago in ('mercadopago', 'nave')
                           and pedido.estado in ('pendiente', 'pago_rechazado') and not pedido.mercado_pago_id)
         if pedido.estado in ('cancelado', 'entregado', 'rechazado') and pedido.estado != nuevo_estado:
@@ -1331,9 +1398,9 @@ def cambiar_estado_pedido(request, pedido_id, nuevo_estado):
                 campos.append('impreso_caja')
                 cache.delete(f'solo_cuenta_{pedido.id}')
             pedido.save(update_fields=campos)
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
-    return redirect('pedidos:panel_control')
+    return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
+
+
 def eliminar_todo_historial(request):
     # Compatibility for old bookmarked route: NEVER delete order history on GET.
     # Reset uses a POST+CSRF+explicit confirmation, keeping originals for audit.
@@ -1352,7 +1419,7 @@ def agregar_mozo(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
 
     nombre = request.POST.get('nombre', '').strip()
-    if len(nombre) < 2:
+    if len(nombre) < 2 or len(nombre) > 100 or '\x00' in nombre:
         return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un nombre válido.'}, status=400)
 
     if Mozo.objects.filter(nombre__iexact=nombre).exists():
@@ -1400,6 +1467,13 @@ def enviar_opinion(request):
     mozo = request.POST.get('mozo', '').strip()
     mensaje = request.POST.get('mensaje', '').strip()
 
+    try:
+        texto(mesa, 20)
+        texto(nombre, 100)
+        texto(mozo, 100)
+        texto(mensaje, 1000)
+    except ValueError:
+        return JsonResponse({'status': 'error', 'mensaje': 'Revisá los datos de la opinión.'}, status=400)
     if not mesa:
         return JsonResponse({'status': 'error', 'mensaje': 'Ingresá el número de mesa.'}, status=400)
     if not nombre:
@@ -1657,9 +1731,9 @@ def actualizar_configuracion(request):
         valor = request.POST.get('valor', '').strip()
     else:
         try:
-            payload = json.loads(request.body.decode('utf-8') or '{}')
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            payload = {}
+            payload = objeto_json(request.body or b'{}')
+        except ValueError:
+            return JsonResponse({'status': 'error', 'mensaje': 'Datos inválidos.'}, status=400)
         campo = str(payload.get('campo', '')).strip()
         valor = str(payload.get('valor', '')).strip()
 
@@ -1685,12 +1759,16 @@ def actualizar_configuracion(request):
     campos_actualizados = []
 
     if campo in campos_booleanos:
-        setattr(config, campo, valor.lower() in {'1', 'true', 'on', 'yes', 'si', 'sí'})
+        afirmativos = {'1', 'true', 'on', 'yes', 'si', 'sí'}
+        negativos = {'0', 'false', 'off', 'no'}
+        if valor.lower() not in afirmativos | negativos:
+            return JsonResponse({'status': 'error', 'mensaje': 'Estado inválido.'}, status=400)
+        setattr(config, campo, valor.lower() in afirmativos)
         campos_actualizados.append(campo)
 
     elif campo == 'descuento_efectivo_porcentaje':
         try:
-            config.descuento_efectivo_porcentaje = max(0, min(int(valor), 100))
+            config.descuento_efectivo_porcentaje = entero(valor, minimo=0, maximo=99)
         except (TypeError, ValueError):
             return JsonResponse({'status': 'error', 'mensaje': 'Ingresá un porcentaje válido.'}, status=400)
         campos_actualizados.append(campo)
@@ -1958,62 +2036,53 @@ def imprimir_ticket_salon(request):
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
     try:
-        payload = json.loads(request.body.decode('utf-8') or '{}')
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return JsonResponse({'status': 'error', 'mensaje': 'JSON inválido'}, status=400)
-    mesa = str(payload.get('mesa', '')).strip()
-    mozo = str(payload.get('mozo', '')).strip()
-    items = payload.get('items', [])
-    if not mesa:
-        return JsonResponse({'status': 'error', 'mensaje': 'Falta el número de mesa'}, status=400)
-    if not isinstance(items, list) or not items:
-        return JsonResponse({'status': 'error', 'mensaje': 'No hay productos para imprimir'}, status=400)
-    pedido = Pedido.objects.create(estado='preparacion', total=Decimal('0.00'), nombre_cliente=('POS SALON PARCIAL' if payload.get('tipo') == 'cuenta_parcial' else 'POS SALON'), tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo[:100], tipo_pago='ticket_salon_temporal', impreso_caja=False)
-    total_calculado = Decimal('0.00')
-    detalles_creados = 0
-    try:
+        payload = objeto_json(request.body)
+        mesa = str(entero(payload.get('mesa'), maximo=200))
+        mozo = texto(payload.get('mozo') or '', 100).strip()
+        items = payload.get('items')
+        if not isinstance(items, list) or not 1 <= len(items) <= 250:
+            raise ValueError('Ingresá entre 1 y 250 productos para imprimir.')
+        total = Decimal('0.00')
+        detalles = []
         for item in items:
             if not isinstance(item, dict):
-                continue
-            producto = None
-            producto_id = item.get('producto_id')
-            codigo = str(item.get('codigo', '')).strip()
-            if producto_id:
-                try:
-                    producto = Producto.objects.filter(id=int(producto_id)).first()
-                except (TypeError, ValueError):
-                    producto = None
+                raise ValueError('Producto inválido.')
+            pid = entero(item.get('producto_id', 0) if item.get('producto_id') not in (None, '') else 0, minimo=0)
+            codigo = texto(str(item.get('codigo') or '').strip(), 80)
+            cantidad = entero(item.get('cantidad', 1), maximo=1000)
+            producto = Producto.objects.filter(pk=pid).first() if pid else None
             if producto is None and codigo:
-                producto = Producto.objects.filter(codigo_rapido=codigo).first()
-            if producto is None and codigo.isdigit():
-                producto = Producto.objects.filter(id=int(codigo)).first()
+                candidatos = list(Producto.objects.filter(codigo_rapido=codigo)[:2])
+                if len(candidatos) > 1:
+                    raise ValueError('El código de producto es ambiguo.')
+                producto = candidatos[0] if candidatos else None
+            if producto is None and not pid and codigo.isascii() and codigo.isdecimal():
+                producto = Producto.objects.filter(pk=entero(codigo)).first()
             if producto is None:
-                continue
-            try:
-                cantidad = int(item.get('cantidad', 1))
-            except (TypeError, ValueError):
-                cantidad = 1
-            if cantidad < 1:
-                cantidad = 1
-            try:
-                precio = Decimal(str(item.get('precio', producto.precio)))
-            except (InvalidOperation, TypeError, ValueError):
-                precio = Decimal(str(producto.precio))
-            if precio < 0:
-                precio = Decimal('0.00')
-            DetallePedido.objects.create(pedido=pedido, producto=producto, cantidad=cantidad, precio_unitario=precio)
-            total_calculado += precio * cantidad
-            detalles_creados += 1
-        if detalles_creados == 0:
-            pedido.delete()
-            return JsonResponse({'status': 'error', 'mensaje': 'No se pudo relacionar ningún producto con la base de datos.'}, status=400)
-        pedido.total = total_calculado
-        pedido.save(update_fields=['total'])
-        return JsonResponse({'status': 'ok', 'ticket_id': pedido.id, 'mensaje': 'Ticket enviado a la cola de la caja.'})
-    except Exception as error:
-        pedido.delete()
-        logging.getLogger(__name__).warning('Error preparando el ticket: %s', type(error).__name__)
-        return JsonResponse({'status': 'error', 'mensaje': 'No se pudo preparar el ticket.'}, status=500)
+                raise ValueError('Un producto ya no está en el catálogo.')
+            precio = Decimal(str(item.get('precio', producto.precio)))
+            if (not precio.is_finite() or not 0 <= precio <= Decimal('99999999.99')
+                    or precio != precio.quantize(Decimal('.01'))):
+                raise ValueError('Precio de ticket inválido.')
+            total += precio * cantidad
+            if total > Decimal('99999999.99'):
+                raise ValueError('Importe del ticket fuera de rango.')
+            detalles.append((producto, cantidad, precio))
+
+        with transaction.atomic():
+            pedido = Pedido.objects.create(
+                estado='preparacion', total=total,
+                nombre_cliente='POS SALON PARCIAL' if payload.get('tipo') == 'cuenta_parcial' else 'POS SALON',
+                tipo_entrega='mesa', numero_mesa=mesa, mozo=mozo,
+                tipo_pago='ticket_salon_temporal', impreso_caja=False,
+            )
+            DetallePedido.objects.bulk_create([
+                DetallePedido(pedido=pedido, producto=producto, cantidad=cantidad, precio_unitario=precio)
+                for producto, cantidad, precio in detalles
+            ])
+    except (InvalidOperation, TypeError, ValueError) as error:
+        return JsonResponse({'status': 'error', 'mensaje': str(error) or 'Ticket inválido.'}, status=400)
+    return JsonResponse({'status': 'ok', 'ticket_id': pedido.pk, 'mensaje': 'Ticket enviado a la cola de la caja.'})
 
 
 
@@ -2331,13 +2400,16 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
         from desktop6e.cobros_online_r52 import cobrar_desktop_r52
         return cobrar_desktop_r52(request)
     try:
-        data = dict(solicitud_remota.datos) if solicitud_remota else json.loads(request.body.decode('utf-8') or '{}')
+        data = dict(solicitud_remota.datos) if solicitud_remota else objeto_json(request.body or b'{}')
         if solicitud_remota:
             data['web_shared_version'] = version_remota
         mesa = str(data.get('mesa','')).strip()
         medio = str(data.get('tipo_pago','')).lower().strip()
         mozo = str(data.get('mozo','')).strip()[:100]
         cuenta_pos_id = uuid.UUID(str(data['cuenta_pos_id'])) if data.get('cuenta_pos_id') else None
+        for campo in ('parcial', 'contingencia_confirmada', 'facturar_despues', 'modo_fiscal'):
+            if campo in data and type(data[campo]) is not bool:
+                raise ValueError('Opción de cobro inválida.')
         parcial = data.get('parcial') is True
         contingencia = data.get('contingencia_confirmada') is True
         facturar_despues = data.get('facturar_despues') is True
@@ -2352,9 +2424,7 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
             return JsonResponse({'status':'error', 'mensaje':
                 'La emisión fiscal todavía está en preparación. La mesa sigue abierta. '                 'Usá * o ** para guardar un borrador NO fiscal.'}, status=409)
         items = data.get('items', [])
-        if not mesa.isdigit() or not (1 <= int(mesa) <= 200):
-            raise ValueError('Mesa inválida.')
-        mesa = str(int(mesa))
+        mesa = str(entero(mesa, maximo=200))
         if medio not in ('efectivo', 'mercadopago', 'debito', 'cuenta_corriente'):
             raise ValueError('Elegí un medio de pago válido.')
         if not isinstance(items, list) or not 1 <= len(items) <= 200:
@@ -2373,7 +2443,7 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
             if fiscal:
                 raise ValueError('El cierre fiscal no puede registrarse como cuenta corriente.')
             try:
-                cuenta_credito_id = int(data.get('cuenta_corriente_id') or 0)
+                cuenta_credito_id = entero(data.get('cuenta_corriente_id'))
             except (TypeError, ValueError):
                 raise ValueError('Elegí una persona para cargar la cuenta corriente.')
             if cuenta_credito_id <= 0 or not re.fullmatch(r'[a-zA-Z0-9_-]{12,64}', operacion_id):
@@ -2480,9 +2550,9 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                 detalle_id = fila.get('detalle_id')
                 if detalle_id:
                     try:
-                        did = int(detalle_id)
-                        pedido_id = int(fila.get('pedido_id') or 0)
-                        cantidad = int(fila.get('cantidad') or 0)
+                        did = entero(detalle_id)
+                        pedido_id = entero(fila.get('pedido_id'))
+                        cantidad = entero(fila.get('cantidad'), maximo=1000)
                     except (TypeError, ValueError):
                         raise ValueError('Datos de pedido web inválidos.')
                     if did <= 0 or pedido_id <= 0 or cantidad <= 0 or did in web_solicitados:
@@ -2500,7 +2570,7 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                     p.pk: p for p in Pedido.objects.select_for_update()
                     .filter(pk__in=ids_pedidos).order_by('pk')
                 }
-                detalles = (DetallePedido.objects.select_for_update()
+                detalles = (DetallePedido.objects.select_for_update(of=('self',))
                     .select_related('producto')
                     .filter(pk__in=web_solicitados.keys())
                     .order_by('pedido_id','pk'))
@@ -2533,9 +2603,10 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                 subtotal=Decimal('0.00')
                 for item in filas_pos:
                     try:
-                        producto_id = int(item.get('producto_id') or 0)
-                        codigo = str(item.get('codigo') or '').strip()
-                        cantidad = int(item.get('cantidad') or 0)
+                        valor_id = item.get('producto_id')
+                        producto_id = entero(0 if valor_id in (None, '') else valor_id, minimo=0)
+                        codigo = texto(str(item.get('codigo') or '').strip(), 80)
+                        cantidad = entero(item.get('cantidad'), maximo=1000)
                         precio = Decimal(str(item.get('precio')))
                     except (TypeError, ValueError, InvalidOperation):
                         raise ValueError('Precio o cantidad inválida.')
@@ -2551,8 +2622,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                             raise ValueError(f'El código {codigo} está duplicado en el catálogo. Revisalo antes de cobrar.')
                         if candidatos:
                             producto = candidatos[0]
-                    if producto is None and codigo.isdigit() and not producto_id:
-                        producto = Producto.objects.filter(pk=int(codigo)).first()
+                    if producto is None and codigo.isascii() and codigo.isdecimal() and len(codigo) <= 19 and not producto_id:
+                        producto = Producto.objects.filter(pk=entero(codigo)).first()
                     if not producto or not 1 <= cantidad <= 1000 or not precio.is_finite() or precio < 0:
                         nombre = str(item.get('nombre') or codigo or 'sin nombre')[:70]
                         raise ValueError(f'No se pudo identificar "{nombre}" en el catálogo actual. La mesa sigue abierta; actualizá el producto antes de cobrar.')
@@ -3011,7 +3082,7 @@ def fiscal_guardar_borrador(request):
     try:
         if len(request.body) > 100_000:
             raise ValueError('El borrador es demasiado grande.')
-        data = json.loads(request.body.decode('utf-8'))
+        data = objeto_json(request.body)
         identificador = UUID(str(data.get('operacion_id') or ''))
         mesa = str(data.get('mesa') or '').strip()
         if not mesa.isdigit() or not (1 <= int(mesa) <= 200):
@@ -3025,7 +3096,7 @@ def fiscal_guardar_borrador(request):
         for item in items:
             if not isinstance(item, dict):
                 raise ValueError('Renglón inválido.')
-            cantidad = int(item.get('cantidad'))
+            cantidad = entero(item.get('cantidad'), maximo=1000)
             precio = Decimal(str(item.get('precio')))
             if (not 1 <= cantidad <= 1000 or not precio.is_finite()
                     or precio < 0 or precio > Decimal('9999999.99')
@@ -3141,17 +3212,11 @@ def respaldo_mesas_local_api(request):
     if len(request.body) > 800_000:
         return JsonResponse({'status':'error','mensaje':'Respaldo excesivo'},status=413)
     try:
-        payload=json.loads(request.body)
-        cuentas=payload['cuentas']
-        version=payload['version']
-        if not isinstance(cuentas,dict) or not isinstance(version,int) or isinstance(version,bool) or version<0:
-            raise ValueError()
-        if len(cuentas)>200 or any(
-            not str(m).isdigit() or not 1<=int(m)<=200 or
-            not isinstance(c,dict) or not isinstance(c.get('items',[]),list) or
-            len(c.get('items',[]))>250
-            for m,c in cuentas.items()
-        ):
+        from desktop6e.web_shared_salon_6f12d import _validar_cuentas
+        payload = objeto_json(request.body)
+        cuentas = _validar_cuentas(payload['cuentas'])
+        version = payload['version']
+        if type(version) is not int or not 0 <= version < 2**63 - 1:
             raise ValueError()
     except (ValueError,KeyError,TypeError,UnicodeError):
         return JsonResponse({'status':'error','mensaje':'Estado de mesas inválido'},status=400)

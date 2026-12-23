@@ -6434,16 +6434,18 @@ window.addEventListener('message', function(event){
     const raiz=document.getElementById('salon-pos'), indicador=document.getElementById('sf-estado-enlace');
     if (!raiz || !indicador || !raiz.dataset.enlaceUrl) return;
     let ocupado=false;
+    let proximaConsulta=0;
     function mostrarEstado(estado, detalle) {
       indicador.dataset.estado=estado;
       indicador.textContent=estado==='ok'?'✓':estado==='pendiente'?'…':'×';
       indicador.title=detalle;
       indicador.setAttribute('aria-label',detalle);
+      proximaConsulta=Date.now()+(estado==='offline'?5000:estado==='pendiente'?15000:45000);
     }
-    function comprobar() {
-      if (ocupado || document.hidden) return;
+    function comprobar(forzar=false) {
+      if (ocupado || document.hidden || (!forzar && Date.now()<proximaConsulta)) return;
       ocupado=true;
-      fetch(raiz.dataset.enlaceUrl,{credentials:'same-origin',cache:'no-store'})
+      fetch(raiz.dataset.enlaceUrl,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000)})
         .then(r => r.ok ? r.json() : Promise.reject(Error('No se pudo leer enlace')))
         .then(d => {
           const estado=d.status==='ok'?'ok':d.status==='pendiente'?'pendiente':'offline';
@@ -6451,11 +6453,13 @@ window.addEventListener('message', function(event){
             (d.cobros_directos ? ' · Cobros online' : '');
           mostrarEstado(estado,detalle);
         })
-        .catch(() => mostrarEstado('offline','Sin conexión confirmada'))
+        .catch(() => mostrarEstado('offline','Sin conexión. Reconectando automáticamente.'))
         .finally(() => {ocupado=false;});
     }
-    comprobar(); window.setInterval(comprobar,45000);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)comprobar();});
+    comprobar(true); window.setInterval(comprobar,5000);
+    window.addEventListener('offline',()=>mostrarEstado('offline','Sin conexión. Reconectando automáticamente.'));
+    window.addEventListener('online',()=>comprobar(true));
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)comprobar(true);});
   }
   if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',iniciar);
   else iniciar();
@@ -6922,3 +6926,171 @@ document.addEventListener('DOMContentLoaded', function(){
   else window.location.href='/dashboard/?tab=menu';
  });
 });
+
+/* #SF_SEGUIMIENTO_CLIENTE */
+(() => {
+  const root = document.getElementById('seguimiento-pedido');
+  if (!root) return;
+  const card = document.getElementById('statusCard');
+  const icono = document.getElementById('statusIcon');
+  const titulo = document.getElementById('statusTitle');
+  const descripcion = document.getElementById('statusDesc');
+  const pasos = document.getElementById('seguimiento-pasos');
+  const avisos = document.getElementById('seguimiento-avisos');
+  const btn = document.getElementById('btn-sonido');
+  const nota = document.getElementById('seguimiento-nota');
+  const volver = document.getElementById('seguimiento-volver');
+  const conexion = document.getElementById('seguimiento-conexion');
+  const confirmarPago = document.getElementById('confirmar-pago-al-volver');
+  const reintentar = document.getElementById('seguimiento-reintentar');
+  const whatsapp = document.getElementById('seguimiento-whatsapp');
+  const audio = new Audio(root.dataset.sonido);
+  let estadoAnterior = root.dataset.estado;
+  let consultando = false;
+  let proximaConsultaMp = 0;
+  let sonido = false;
+  let notificaciones = false;
+
+  function establecerPaso(indice) {
+    pasos.querySelectorAll('.step').forEach((paso, i) => {
+      paso.classList.toggle('done', i < indice);
+      paso.classList.toggle('active', i === indice);
+      if (i === indice) paso.setAttribute('aria-current', 'step');
+      else paso.removeAttribute('aria-current');
+    });
+  }
+
+  function mostrarIcono(valor) {
+    icono.replaceChildren();
+    if (valor === 'preparando') {
+      const img = document.createElement('img');
+      img.src = root.dataset.animacion;
+      img.alt = '';
+      img.width = img.height = 140;
+      icono.append(img);
+    } else {
+      const nodo = document.createElement('span');
+      nodo.className = valor === 'cargando' ? 'loader-modern' : 'seguimiento-simbolo';
+      nodo.textContent = valor === 'cargando' ? '' : valor;
+      icono.append(nodo);
+    }
+  }
+
+  function actualizarInterfaz(estado, entrega, pago) {
+    const retiro = root.dataset.puestoNombre;
+    const cerrado = ['rechazado','cancelado','pago_rechazado'].includes(estado);
+    const entregado = estado === 'entregado';
+    card.className = 'status-card ' + estado;
+    pasos.hidden = cerrado;
+    avisos.hidden = cerrado || entregado || estado === 'listo';
+    volver.hidden = !(cerrado || entregado);
+    if (whatsapp) whatsapp.hidden = estado !== 'pendiente_confirmacion';
+    if (reintentar) reintentar.hidden = estado !== 'pendiente';
+    let paso = 0, imagen = 'preparando', encabezado, texto;
+    switch (estado) {
+      case 'pendiente_confirmacion':
+        encabezado = 'Pedido pendiente de confirmación';
+        texto = 'Recibimos tu pedido. Estamos esperando que lo confirmen.';
+        break;
+      case 'pendiente':
+        if (pago === 'efectivo') {
+          imagen = '$'; encabezado = 'Pago pendiente';
+          texto = 'Acercate al mostrador para pagar tu pedido.';
+        } else {
+          encabezado = 'Verificando pago';
+          texto = 'Estamos esperando la confirmación del pago online.';
+        }
+        break;
+      case 'preparacion':
+        paso = 1; encabezado = 'Estamos preparando tu pedido';
+        texto = '¡Ya está en cocina! Te avisamos cuando esté listo.';
+        break;
+      case 'demorado':
+        paso = 1; imagen = '⌛'; encabezado = 'Un poco de demora';
+        texto = 'Estamos preparando muchos pedidos. Gracias por tu paciencia.';
+        break;
+      case 'listo':
+        paso = 2; imagen = '✓';
+        encabezado = '¡Tu pedido está listo!';
+        texto = entrega === 'mesa' ? 'Ya te lo estamos llevando a la mesa.' : 'Podés retirarlo en ' + retiro + '. ¡Buen provecho!';
+        break;
+      case 'entregado':
+        paso = 2; imagen = '✓'; encabezado = 'Pedido entregado';
+        texto = '¡Buen provecho!';
+        break;
+      case 'pago_rechazado':
+        imagen = '✕'; encabezado = 'Pago no aprobado';
+        texto = 'Mercado Pago no confirmó el pago. Tu pedido todavía no pasó a cocina.';
+        break;
+      case 'rechazado':
+      case 'cancelado':
+        imagen = '✕'; encabezado = estado === 'rechazado' ? 'Pedido rechazado' : 'Pedido cancelado';
+        texto = 'El Buffet cerró esta solicitud.';
+        break;
+      default:
+        imagen = 'cargando'; encabezado = 'Recibimos tu pedido';
+        texto = 'Estamos consultando su estado.';
+    }
+    titulo.textContent = encabezado;
+    descripcion.textContent = texto;
+    mostrarIcono(imagen);
+    establecerPaso(cerrado ? -1 : paso);
+  }
+
+  btn.addEventListener('click', async () => {
+    if (sonido || notificaciones) {
+      sonido = notificaciones = false;
+    } else {
+      try { await audio.play(); audio.pause(); audio.currentTime = 0; sonido = true; } catch {}
+      if ('Notification' in window) {
+        try { notificaciones = await Notification.requestPermission() === 'granted'; } catch {}
+      }
+    }
+    const activo = sonido || notificaciones;
+    btn.setAttribute('aria-pressed', String(activo));
+    btn.querySelector('span').textContent = activo ? 'Avisos activados' : 'Activar avisos';
+    nota.textContent = activo ? 'Te avisaremos mientras esta pantalla esté abierta.' : 'Dejá esta pantalla abierta para consultar el estado.';
+  });
+
+  function notificar() {
+    if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+    if (notificaciones && 'Notification' in window && Notification.permission === 'granted') {
+      try { new Notification(titulo.textContent, {body: descripcion.textContent}); } catch {}
+    }
+    if (sonido) {audio.currentTime = 0; audio.play().catch(() => {});}
+  }
+
+  async function revisarEstado() {
+    if (consultando || document.hidden || ['rechazado', 'cancelado', 'entregado'].includes(estadoAnterior)) return;
+    consultando = true;
+    try {
+      if (confirmarPago && Date.now() >= proximaConsultaMp &&
+          ['pendiente','pago_rechazado'].includes(estadoAnterior)) {
+        proximaConsultaMp = Date.now() + 15000;
+        try { await fetch(confirmarPago.action, {method:'POST', body:new FormData(confirmarPago), cache:'no-store',
+                 headers:{'X-Requested-With':'XMLHttpRequest'}, signal:AbortSignal.timeout(16000)}); } catch {}
+      }
+      const respuesta = await fetch(root.dataset.estadoUrl, {cache:'no-store', signal:AbortSignal.timeout(6000)});
+      if (!respuesta.ok || respuesta.redirected) throw new Error('No disponible');
+      const datos = await respuesta.json();
+      if (!datos.success) throw new Error('No disponible');
+      conexion.hidden = true;
+      if (datos.estado !== estadoAnterior) {
+        estadoAnterior = datos.estado;
+        actualizarInterfaz(datos.estado, datos.tipo_entrega, datos.tipo_pago);
+        notificar();
+      }
+    } catch {
+      conexion.hidden = false;
+      conexion.textContent = 'Sin conexión. Volveremos a consultar tu pedido.';
+    } finally {
+      consultando = false;
+    }
+  }
+
+  actualizarInterfaz(estadoAnterior, root.dataset.entrega, root.dataset.pago);
+  revisarEstado();
+  window.setInterval(revisarEstado, 5000);
+  document.addEventListener('visibilitychange', revisarEstado);
+  window.addEventListener('online', revisarEstado);
+})();

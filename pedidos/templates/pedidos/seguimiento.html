@@ -1,217 +1,65 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
 
-{% block title %}Seguimiento | Pedido #{{ pedido.numero_mostrador|default:pedido.pk }}{% endblock %}
+{% block title %}Pedido {{ pedido.numero_mostrador|default:pedido.pk }} | {{ restaurant_name }}{% endblock %}
+{% block nav_acciones %}<a href="{% url 'pedidos:inicio' %}?puesto={{ pedido.punto_venta.slug|default:'menu'|urlencode }}" class="btn-nav-ghost">Menú</a>{% endblock %}
 
 {% block content %}
-<div class="seguimiento-wrapper">
-    <div class="order-header">
+<div class="seguimiento-wrapper" id="seguimiento-pedido"
+     data-estado="{{ pedido.estado }}" data-entrega="{{ pedido.tipo_entrega }}" data-pago="{{ pedido.tipo_pago }}"
+     data-puesto="{{ pedido.punto_venta.slug|default:'menu' }}" data-puesto-nombre="{{ pedido.punto_venta.nombre|default:'Buffet' }}"
+     data-estado-url="{% url 'pedidos:api_estado_pedido' pedido.pk %}" data-animacion="{% static 'img/wok-seguimiento.gif' %}"
+     data-sonido="{% static 'sterak-ui/timbre.wav' %}">
+    <header class="order-header">
+        <span class="seguimiento-kicker">{{ pedido.punto_venta.nombre|default:'Buffet / Menú' }}{% if pedido.tipo_entrega == 'mesa' and pedido.numero_mesa %} · Mesa {{ pedido.numero_mesa }}{% endif %}</span>
         <h1 class="order-number">Pedido Nº {{ pedido.numero_mostrador|default:pedido.pk }}</h1>
-        <p class="order-subtitle">Te avisaremos por acá cuando tu comida esté lista.</p>
-    </div>
+    </header>
     {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
     {% if consultar_pago_mp %}
         <form id="confirmar-pago-al-volver" action="{% url 'pedidos:confirmar_pago_mercadopago' pedido.pk %}" method="post" hidden>{% csrf_token %}</form>
     {% endif %}
-    {% if checkout_para_reintentar %}
-        <form id="seguimiento-reintentar" action="{% url 'pedidos:confirmar_pago_mercadopago' pedido.pk %}" method="post">
-            {% csrf_token %}<button class="sui-button" type="submit" name="accion" value="reintentar">Abrir Mercado Pago</button>
-        </form>
-    {% endif %}
-    {% if whatsapp_url %}
-        <div id="seguimiento-whatsapp">
-            {% if whatsapp_texto_largo %}
-                <label for="texto-whatsapp">Copiá el detalle del pedido para enviarlo por WhatsApp</label>
-                <textarea id="texto-whatsapp" readonly rows="5">{{ whatsapp_texto_largo }}</textarea>
-            {% endif %}
-            <a class="sui-button" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer">Enviar pedido por WhatsApp</a>
-        </div>
-    {% endif %}
 
-    <!-- TARJETA PRINCIPAL -->
-    <div id="statusCard" class="status-card {{ pedido.estado }}" aria-live="polite">
-        <div id="statusIcon" class="icon-container">
+    <section id="statusCard" class="status-card {{ pedido.estado }}" aria-live="polite">
+        <div id="statusIcon" class="icon-container" aria-hidden="true">
             {% if pedido.estado == 'pendiente_confirmacion' or pedido.estado == 'preparacion' %}
-                <img src="{% static 'img/wok-seguimiento.gif' %}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
+                <img src="{% static 'img/wok-seguimiento.gif' %}" alt="" width="140" height="140">
             {% elif pedido.estado == 'pendiente' %}
                 <div class="loader-modern"></div>
             {% endif %}
         </div>
-        
         <h2 id="statusTitle" class="status-title">{% if pedido.estado == 'pendiente_confirmacion' %}Pedido pendiente de confirmación{% elif pedido.estado == 'pendiente' and pedido.tipo_pago == 'mercadopago' %}Verificando pago{% else %}{{ pedido.get_estado_display }}{% endif %}</h2>
-        <p id="statusDesc" class="status-desc">{% if pedido.estado == 'pendiente_confirmacion' %}Recibimos tu solicitud. Estamos esperando que el buffet confirme tu pedido.{% endif %}</p>
-
-        <button id="btn-sonido" class="btn-notificaciones" onclick="habilitarAlertas()">
-            🔕 Tocar para activar notificaciones
-        </button>
-    </div>
-
-    <!-- BARRA DE PROGRESO -->
-    <div class="stepper">
-        <div id="step1" class="step">
-            <div class="step-dot">1</div>
-            <span class="step-label">Recibido</span>
+        <p id="statusDesc" class="status-desc">{% if pedido.estado == 'pendiente_confirmacion' %}Recibimos tu solicitud. Estamos esperando que el Buffet confirme tu pedido.{% endif %}</p>
+        <div class="stepper" id="seguimiento-pasos" aria-label="Progreso del pedido">
+            <div id="step1" class="step"><div class="step-dot">1</div><span class="step-label">Recibido</span></div>
+            <div id="step2" class="step"><div class="step-dot">2</div><span class="step-label">Cocina</span></div>
+            <div id="step3" class="step"><div class="step-dot">3</div><span class="step-label">Listo</span></div>
         </div>
-        <div id="step2" class="step">
-            <div class="step-dot">2</div>
-            <span class="step-label">Cocina</span>
+        <div id="seguimiento-avisos" class="seguimiento-avisos">
+            <button id="btn-sonido" type="button" class="btn-notificaciones" aria-pressed="false">
+                {% include 'sterak_ui/icono.html' with icono='bell' %}<span>Activar avisos</span>
+            </button>
+            <p id="seguimiento-nota">Dejá esta pantalla abierta para recibir avisos.</p>
         </div>
-        <div id="step3" class="step">
-            <div class="step-dot">3</div>
-            <span class="step-label">Listo</span>
+    </section>
+    <div id="seguimiento-conexion" class="seguimiento-conexion" role="status" hidden>Consultando de nuevo...</div>
+    <div class="seguimiento-acciones">
+        {% if checkout_para_reintentar %}
+        <form id="seguimiento-reintentar" action="{% url 'pedidos:confirmar_pago_mercadopago' pedido.pk %}" method="post">
+            {% csrf_token %}<button class="sui-button" type="submit" name="accion" value="reintentar">Abrir Mercado Pago</button>
+        </form>
+        {% endif %}
+        {% if whatsapp_url %}
+        <div id="seguimiento-whatsapp">
+            {% if whatsapp_texto_largo %}
+                <label for="texto-whatsapp">Copiá el detalle del pedido para enviarlo por WhatsApp</label>
+                <textarea id="texto-whatsapp" readonly rows="4">{{ whatsapp_texto_largo }}</textarea>
+            {% endif %}
+            <a class="sui-button seguimiento-whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer">
+                {% include 'sterak_ui/icono.html' with icono='message-circle' %} Enviar pedido por WhatsApp
+            </a>
         </div>
+        {% endif %}
+        <a id="seguimiento-volver" hidden class="sui-button" href="{% url 'pedidos:inicio' %}?puesto={{ pedido.punto_venta.slug|default:'menu'|urlencode }}">Volver al menú</a>
     </div>
 </div>
-
-<script>
-    const confirmarPago = document.getElementById('confirmar-pago-al-volver');
-    let proximaConsultaMp = 0;
-    let revisando = false;
-    const pedidoId = "{{ pedido.id }}";
-    const statusCard = document.getElementById('statusCard');
-    const statusIcon = document.getElementById('statusIcon');
-    const statusTitle = document.getElementById('statusTitle');
-    const statusDesc = document.getElementById('statusDesc');
-    
-    const step1 = document.getElementById('step1');
-    const step2 = document.getElementById('step2');
-    const step3 = document.getElementById('step3');
-
-    const sonidoNotificacion = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
-    
-    let estadoAnterior = null; 
-    let sonidoHabilitado = false;
-    let notificacionesHabilitadas = false;
-
-    async function habilitarAlertas() {
-        sonidoNotificacion.play().then(() => {
-            sonidoNotificacion.pause(); sonidoNotificacion.currentTime = 0;
-            sonidoHabilitado = true;
-        }).catch(e => console.log("Audio bloqueado", e));
-
-        if ("Notification" in window) {
-            Notification.requestPermission().then(permiso => {
-                if (permiso === "granted") notificacionesHabilitadas = true;
-            });
-        }
-
-        if ('wakeLock' in navigator) {
-            try { await navigator.wakeLock.request('screen'); } 
-            catch (err) { console.log('Bloqueo de pantalla no permitido'); }
-        }
-
-        const btn = document.getElementById('btn-sonido');
-        btn.innerHTML = '🔔 Alertas Activadas (Dejá el celu en la mesa)';
-        btn.style.backgroundColor = 'rgba(25, 135, 84, 0.2)'; 
-        btn.style.borderColor = '#198754'; 
-        btn.style.color = '#198754';
-    }
-
-    async function revisarEstado() {
-        if (revisando || document.hidden) return;
-        revisando = true;
-        try {
-            if (confirmarPago && Date.now() >= proximaConsultaMp &&
-                (estadoAnterior === null || ['pendiente', 'pago_rechazado'].includes(estadoAnterior))) {
-                proximaConsultaMp = Date.now() + 15000;
-                try {
-                    await fetch(confirmarPago.action, {
-                        method: 'POST', body: new FormData(confirmarPago), cache: 'no-store',
-                        headers: {'X-Requested-With': 'XMLHttpRequest'}, signal: AbortSignal.timeout(16000)
-                    });
-                } catch { /* El seguimiento conserva el último estado confirmado. */ }
-            }
-            await fetch(`/api/pedido/${pedidoId}/estado/`, {cache: 'no-store', signal: AbortSignal.timeout(6000)})
-            .then(res => res.ok ? res.json() : null)
-            .then(data => {
-                if (data?.success) {
-                    if (estadoAnterior !== null && estadoAnterior !== data.estado) {
-                        let tituloPush = "{{ restaurant_name|escapejs }}";
-                        let mensajePush = "👨‍🍳 Actualización de tu pedido.";
-                        
-                        if (data.estado === 'listo') mensajePush = '✅ ¡Tu pedido está listo!';
-                        if (data.estado === 'demorado') mensajePush = '🔥 Mucha demanda. Tardará un poco más.';
-
-                        if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]); 
-                        if (notificacionesHabilitadas && Notification.permission === "granted") {
-                            try { new Notification(tituloPush, { body: mensajePush }); } catch(e) {}
-                        }
-                        if (sonidoHabilitado) sonidoNotificacion.play().catch(e => console.log(e)); 
-                    }
-                    estadoAnterior = data.estado;
-                    actualizarInterfaz(data.estado, data.tipo_entrega, data.tipo_pago); 
-                }
-            });
-        } catch {
-            // La próxima consulta recupera el estado al volver la conexión.
-        } finally {
-            revisando = false;
-        }
-    }
-
-    function actualizarInterfaz(estado, tipoEntrega, tipoPago) { 
-        statusCard.className = 'status-card ' + estado;
-        step1.className = 'step'; step2.className = 'step'; step3.className = 'step';
-        statusIcon.className = 'icon-container';
-        const whatsapp = document.getElementById('seguimiento-whatsapp');
-        if (whatsapp) whatsapp.hidden = estado !== 'pendiente_confirmacion';
-        const reintentar = document.getElementById('seguimiento-reintentar');
-        if (reintentar) reintentar.hidden = estado !== 'pendiente';
-        const wok = '<img src="{% static 'img/wok-seguimiento.gif' %}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
-
-        if (estado === 'pendiente_confirmacion') {
-            step1.classList.add('active');
-            statusIcon.innerHTML = wok;
-            statusTitle.textContent = 'Pedido pendiente de confirmación';
-            statusDesc.textContent = 'Recibimos tu solicitud. Estamos esperando que el buffet confirme tu pedido.';
-        } else if (estado === 'rechazado' || estado === 'cancelado' || estado === 'pago_rechazado') {
-            statusIcon.textContent = '✕';
-            if (estado === 'pago_rechazado') {
-                statusTitle.textContent = 'Pago no aprobado';
-                statusDesc.textContent = 'Mercado Pago no aprobó el pago. Tu pedido todavía no pasó a cocina.';
-            } else {
-                statusTitle.textContent = estado === 'rechazado' ? 'Pedido rechazado' : 'Pedido cancelado';
-                statusDesc.textContent = 'El buffet cerró esta solicitud.';
-            }
-        } else if (estado === 'pendiente') {
-            step1.classList.add('active');
-            if (tipoPago === 'efectivo') {
-                statusIcon.innerHTML = '<div style="font-size: 3.5rem;">💵</div>';
-                statusTitle.innerHTML = 'Pago Pendiente';
-                statusDesc.innerHTML = 'Acercate a pagar en el mostrador para empezar a preparar tu pedido.';
-            } else {
-                statusIcon.innerHTML = wok;
-                statusTitle.textContent = 'Verificando pago';
-                statusDesc.innerHTML = 'Esperando confirmación del pago online...';
-            }
-        } 
-        else if (estado === 'preparacion') {
-            step1.classList.add('done');
-            step2.classList.add('active');
-            statusIcon.className = 'icon-container pulse-preparacion';
-            
-            statusIcon.innerHTML = wok;
-            statusTitle.textContent = 'Estamos preparando tu pedido';
-            statusDesc.innerHTML = 'Marchando tu pedido a toda velocidad.';
-        } 
-        else if (estado === 'demorado') {
-            step1.classList.add('done');
-            step2.classList.add('active');
-            statusIcon.className = 'icon-container pulse-demorado';
-            statusIcon.innerHTML = '<div style="font-size: 4rem;">🔥</div>';
-            statusTitle.innerHTML = 'Alta Demanda';
-            statusDesc.innerHTML = 'Estamos a tope. Tu pedido tardará un poco más. ¡Gracias por la paciencia!';
-        }
-        else if (estado === 'listo' || estado === 'entregado') {
-            step1.classList.add('done'); step2.classList.add('done'); step3.classList.add('active');
-            statusIcon.className = 'icon-container';
-            statusIcon.innerHTML = '<div style="font-size: 4rem;">✅</div>';
-            statusTitle.innerHTML = (tipoEntrega === 'mesa') ? '¡Listo! En camino.' : '¡Tu pedido está listo!';
-            statusDesc.innerHTML = (tipoEntrega === 'mesa') ? 'Ya te lo estamos llevando a la mesa.' : 'Vení a retirarlo por la barra. ¡Que lo disfrutes!';
-        }
-    }
-
-    revisarEstado(); setInterval(revisarEstado, 5000);
-    document.addEventListener('visibilitychange', revisarEstado);
-</script>
 {% endblock %}

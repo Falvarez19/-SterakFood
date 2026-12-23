@@ -10,6 +10,10 @@ Base para restaurantes, cafeterías y buffets. La web usa Django con PostgreSQL.
 
 ## Cambios recientes
 
+- `#rendimiento-maqueta` La carta carga el logo y el fondo en WebP liviano, conserva las imágenes originales y usa una versión del logo según el tema. Con un mostrador abierto entra directamente a la carta; con varios permite elegir. El contador y el total del carrito se consultan juntos.
+- `#pedidos-online-salon` El Salón recibe y administra los pedidos del celular con aviso visual y sonoro. La pantalla de seguimiento es adaptable y utiliza la animación propia de SterakFood.
+- `#reconexion-automatica` Los sincronizadores de Desktop vuelven a consultar después de una interrupción y conservan la última información disponible.
+- `#validacion-entrada` Se validan los parámetros de los mostradores, pedidos, cobros y operaciones del POS antes de guardar. Los errores de entrada tienen respuestas controladas.
 - `#cobro-cruzado-salon` Las cuentas compartidas de Salón pueden cobrarse completas desde la web cuando la caja de origen está vinculada y tiene **Cobros online** activos.
 - `#anulacion-directa-salon` El atajo `//` + Enter en Cantidad y el botón **Anular cuenta** anulan directamente las cuentas abiertas sin cobro ni trámite fiscal. El ticket común impreso permite seguir usando ambos accesos.
 - `#anulado-salon-resumen` **Anulado Salón** muestra la cantidad y el importe de las anulaciones debajo de las ventas del día en el panel y en Salón POS.

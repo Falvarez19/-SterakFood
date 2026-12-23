@@ -132,6 +132,9 @@
                     aria-haspopup="dialog" aria-controls="salon-cuentas-dialog"
                     title="Abrir cuentas sin salir del Salón"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Cuentas</span></button>
             <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="mozos"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg><span>Mozos</span></button>
+            <button type="button" id="salon-pedidos-online-abrir" class="salon-pos__atajo salon-pedidos-online__boton" aria-haspopup="dialog" aria-controls="salon-pedidos-online-dialog" title="Pedidos realizados desde el celular">
+                {% include 'sterak_ui/icono.html' with icono='shopping-bag' %}<span>Pedidos web</span><span id="salon-pedidos-online-cantidad" class="salon-pedidos-online__cantidad" hidden>0</span>
+            </button>
             <a class="salon-pos__atajo sf-r17-quick" data-sf-admin-modal="menu" href="{% url 'pedidos:panel_menu_ventana' %}"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h8m4 1 4-4 2 2-4 4-3 1z"/></svg><span>Menú y precios</span></a>
             <button type="button" class="salon-pos__atajo sf-r17-quick" data-salon-tool-open="producto"><svg class="sf-r173-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/></svg><span>Agregar producto</span></button>
         </div>
@@ -174,6 +177,31 @@
             </div>
         </details>
     </nav>
+    <!-- #SF_PEDIDOS_ONLINE_SALON -->
+    <aside id="salon-pedidos-online-alerta" class="salon-pedidos-online__alerta" hidden role="status" aria-live="polite">
+        <div class="salon-pedidos-online__alerta-icono">{% include 'sterak_ui/icono.html' with icono='bell' %}</div>
+        <div class="salon-pedidos-online__alerta-texto"><strong id="salon-pedidos-online-alerta-titulo">Nuevo pedido web</strong><span id="salon-pedidos-online-alerta-detalle"></span>
+            <button type="button" class="sui-button salon-pedidos-online__principal" data-online-open>Ver pedidos</button>
+        </div>
+        <button type="button" class="salon-pedidos-online__cerrar" data-online-dismiss aria-label="Cerrar aviso">×</button>
+    </aside>
+    <dialog id="salon-pedidos-online-dialog" class="salon-pedidos-online" role="dialog" aria-labelledby="salon-pedidos-online-titulo"
+            {% if sm_local_mode %}data-web-salon-url="{% url 'desktop6c:panel_web' %}?vista=salon"{% endif %}
+            data-list-url="{% url 'pedidos:salon_pedidos_online' %}" data-action-url="{% url 'pedidos:salon_accion_online' 0 'accion' %}">
+        <header class="salon-pedidos-online__header">
+            <div><h2 id="salon-pedidos-online-titulo">Pedidos del celular · Buffet</h2><p id="salon-pedidos-online-conexion" role="status">Consultando pedidos…</p></div>
+            <button type="button" class="salon-pedidos-online__cerrar" data-online-close aria-label="Cerrar pedidos" autofocus>×</button>
+        </header>
+        <div class="salon-pedidos-online__tools">
+            {% include 'pedidos/sonido_pedidos.html' with clase='salon-pedidos-online__sonido' only %}
+            <button type="button" class="sui-button" data-online-refresh>Actualizar</button>
+        </div>
+        <p id="salon-pedidos-online-mensaje" class="salon-pedidos-online__mensaje" role="status"></p>
+        <div id="salon-pedidos-online-lista" class="salon-pedidos-online__lista" aria-label="Pedidos activos">
+            <p class="salon-pedidos-online__vacio">Consultando pedidos web…</p>
+        </div>
+    </dialog>
+
     <!-- Cuentas dentro de Salon, sin abrir otra pestaña ni cargar todo el dashboard. -->
     <div id="salon-cuentas-dialog" class="sc-dialog" hidden aria-hidden="true">
       <button class="sc-dialog__backdrop" type="button" data-sc-cerrar tabindex="-1" aria-label="Cerrar Cuentas"></button>
@@ -436,7 +464,7 @@
          ===================================================== -->
 
     {{ plano_inicial|json_script:"sf-salon-plano-inicial" }}
-    <script src="{% static 'script/salon_grilla.js' %}?v=20261219grillacuenta" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
+    <script src="{% static 'script/salon_grilla.js' %}?v=3be462ea62ae" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
     <div
 
         id="salon-modal-overlay"

@@ -506,7 +506,7 @@
                 <div class="config-fila config-fila--con-campo">
                     <span><strong>Descuento en efectivo</strong><small>Se aplica cuando el switch está activo.</small></span>
                     <div class="config-control-doble">
-                        <input class="config-input" type="number" min="0" max="100" value="{{ configuracion.descuento_efectivo_porcentaje }}" data-config-campo="descuento_efectivo_porcentaje">
+                        <input class="config-input" type="number" min="0" max="99" value="{{ configuracion.descuento_efectivo_porcentaje }}" data-config-campo="descuento_efectivo_porcentaje">
                         <span>%</span>
                         <label class="config-switch-label" title="Activar descuento en efectivo">
                             <input type="checkbox" data-config-campo="descuento_efectivo_activo" {% if configuracion.descuento_efectivo_activo %}checked{% endif %}>
