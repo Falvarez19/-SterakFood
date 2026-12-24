@@ -1,6 +1,6 @@
 {% load static %}
-<!doctype html><html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ restaurant_name }} Desktop | Vincular caja</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=78ce7db0cfbf"><link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361"></head>
-<body {% include 'sterak_ui/atributos.html' %}><main class="sf-wrap narrow"><header class="sf-head"><div><div class="sf-mark">{{ restaurant_name }} <span>DESKTOP</span></div>
+<!doctype html><html lang="es" data-sf-r162="{{ sf_tema|default:'clasico' }}" {% include 'sterak_ui/modo_atributos.html' %}><head>{% include 'sterak_ui/modo_script.html' %}<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ restaurant_name }} Desktop | Vincular caja</title><link rel="stylesheet" href="{% static 'desktop6c/desktop.css' %}?v=78ce7db0cfbf"><link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=20261223pos"></head>
+<body {% include 'sterak_ui/atributos.html' %}>{% if sf_modo_interno %}<script>window.sfAplicarModoInterno?.();</script>{% endif %}<main class="sf-wrap narrow"><header class="sf-head">{% include 'sterak_ui/modo_control.html' %}<div><div class="sf-mark">{{ restaurant_name }} <span>DESKTOP</span></div>
 <h1>{% if renovar %}Renovar vínculo{% else %}Vincular computadora{% endif %}</h1>
 <p>{% if renovar %}Usá un código nuevo del mismo restaurante para recuperar la sincronización.{% else %}Ingresá un código temporal del restaurante.{% endif %}</p>
 </div></header>

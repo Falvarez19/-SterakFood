@@ -85,6 +85,23 @@ for group, rows in (
             if foto.exists():
                 product.imagen.save(foto.name, ContentFile(foto.read_bytes()))
 
+# Datos exclusivamente del perfil temporal de la prueba de densidad POS.
+if os.getenv('STERAK_QA_POS_REDISENO') == '1':
+    from pedidos.models import DistribucionSalon
+    MarcaNegocio.objects.filter(pk=1).update(nombre='SterakFood', nombre_corto='SterakFood',
+        logo_png=None, colores_personalizados=False, tema_sistema='clasico')
+    category, _ = Categoria.objects.get_or_create(nombre='Salon')
+    nombres = ['Freddy', 'Andrea', 'Comisión', 'Vasco', 'Cavassa', 'Pila', 'Boutique', 'Marcelo']
+    ids = list(range(1, 109))
+    posiciones = {'__config__': {'cantidad': len(ids), 'visibles': ids, 'modo': 'cuadros'}}
+    for numero, nombre in enumerate(nombres, 101):
+        posiciones[str(numero)] = {'etiqueta': nombre, 'numero_visible': numero, 'x': 5, 'y': 5, 'forma': 'redonda'}
+    DistribucionSalon.objects.update_or_create(pk=1, defaults={'modo': 'cuadros', 'mesas': posiciones})
+    for numero in range(1, 23):
+        Producto.objects.get_or_create(codigo_rapido=str(800 + numero), defaults={
+            'nombre': f'Producto de ensayo {numero:02d}', 'categoria': category, 'precio': 1000 + numero * 100, 'disponible': True,
+        })
+
 if not desktop:
     WifiInvitados.objects.get_or_create(pk=1, defaults={"habilitado": True, "ssid": "Red de ensayo", "clave": "ensayo1234"})
 account, _ = CuentaCorriente.objects.get_or_create(nombre="Cliente de ensayo")
@@ -103,7 +120,7 @@ def crear_sesion_ensayo():
     session = SessionStore()
     session["dashboard_auth"] = True
     session[SESSION_KEY] = str(owner.pk)
-    session[BACKEND_SESSION_KEY] = "django.contrib.auth.backends.ModelBackend"
+    session[BACKEND_SESSION_KEY] = settings.AUTHENTICATION_BACKENDS[0]
     session[HASH_SESSION_KEY] = owner.get_session_auth_hash()
     session.save()
     return session.session_key

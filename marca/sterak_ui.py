@@ -65,10 +65,20 @@ def validar_apariencia(datos, *, estricto=False):
     return resultado
 
 
-def apariencia_desde_formulario(post):
-    return validar_apariencia({
-        clave: post.get(f'ui_{clave}', '') for clave in (*CAMPOS, *(f'color_{c}' for c in COLORES))
-    }, estricto=True)
+def apariencia_desde_formulario(post, anterior=None):
+    """Actualiza solo campos enviados, incluso cuando se desmarca un ajuste."""
+    claves = (*CAMPOS, *(f'color_{c}' for c in COLORES))
+    enviados = {clave: post.get(f'ui_{clave}', '') for clave in claves if f'ui_{clave}' in post}
+    cambios = validar_apariencia(enviados, estricto=True)
+    resultado = dict(anterior) if isinstance(anterior, dict) else {}
+    for clave in enviados:
+        resultado.pop(clave, None)
+        if clave in ('tema_admin', 'densidad_admin'):
+            prefijo = clave.split('_')[0]
+            for modulo in MODULOS_ANTERIORES:
+                resultado.pop(f'{prefijo}_{modulo}', None)
+    resultado.update(cambios)
+    return resultado
 
 
 def campos_formulario(preferencias):

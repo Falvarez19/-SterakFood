@@ -80,7 +80,6 @@
                 {% endif %}
             </div>
 
-            <p>Elegí una mesa y administrá la cuenta como en un POS clásico.</p>
             {% if sm_local_mode %}
             <p id="estado-sincronizacion-ventas" data-url="{% url 'desktop6c:estado_ventas' %}" role="status">Consultando ventas guardadas en esta caja.</p>
             {% endif %}
@@ -341,16 +340,27 @@
 
     <section class="salon-pos__card salon-pos__mesas-panel">
 
-        <div class="salon-pos__section-header">
+<div class="sf-salon-mesas-tools" aria-label="Estado y filtros de mesas">
+  <h2>Mesas</h2>
+  <div class="sf-salon-mesas-stats" aria-label="Resumen del salón">
+    <span><strong id="sf-salon-total-mesas">{{ cantidad_mesas_inicial }}</strong> mesas</span>
+    <span class="sf-salon-separador" aria-hidden="true">·</span>
+    <span><strong id="sf-salon-mesas-ocupadas">0</strong> ocupadas</span>
+    <span class="sf-salon-separador" aria-hidden="true">·</span>
+    <span><strong id="sf-salon-mesas-libres">{{ cantidad_mesas_inicial }}</strong> libres</span>
+  </div>
+        <div class="sf-vistas-mesa" role="group" aria-label="Vista de las mesas">
+            <button type="button" data-sf-vista="cuadros" aria-pressed="true">▦ Cuadros</button>
+            <button type="button" data-sf-vista="plano" aria-pressed="false">◉ Plano</button>
 
-            <div>
-
-                <h2>Mesas</h2>
-
-                <p>Presioná Enter para ir a Mesa rápida. Escribí un número o un nombre y presioná Enter para abrir.</p>
-
-            </div>
-
+        </div>
+  <div class="sf-salon-mesas-filtros" role="group" aria-label="Mostrar mesas">
+    <button type="button" data-sf-filtro-mesa="todas" aria-pressed="true">Todas</button>
+    <button type="button" data-sf-filtro-mesa="ocupadas" aria-pressed="false">Ocupadas</button>
+    <button type="button" data-sf-filtro-mesa="libres" aria-pressed="false">Libres</button>
+    <button type="button" data-sf-filtro-mesa="cuenta" aria-pressed="false" title="Mostrar mesas con nombre">Cuenta</button>
+  </div>
+  <a class="btn-nav-ghost" href="{% url 'pedidos:configuracion_operativa' %}#editor-salon">Editar mesas</a>
             <div class="salon-pos__mesa-rapida">
 
                 <label for="input-mesa-rapida">
@@ -387,33 +397,10 @@
 
             </div>
 
-        </div>
-
-        <div class="sf-vistas-mesa" role="group" aria-label="Vista de las mesas">
-            <span class="sf-vistas-mesa__kicker">Visualización</span>
-            <button type="button" data-sf-vista="cuadros" aria-pressed="true">▦ Cuadros numerados</button>
-            <button type="button" data-sf-vista="plano" aria-pressed="false">◉ Plano visual</button>
-            <a href="{% url 'pedidos:configuracion_operativa' %}#editor-salon" title="Editar posiciones, formas y cantidad de mesas">⚙ Editar plano</a>
-        </div>
-        <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Anular cuenta · <kbd>**</kbd> Fiscal manual · <kbd>F2</kbd> Dividir</p>
-
-<div class="sf-salon-mesas-tools" aria-label="Estado y filtros de mesas">
-  <div class="sf-salon-mesas-stats" aria-label="Resumen del salón">
-    <span><strong id="sf-salon-total-mesas">{{ cantidad_mesas_inicial }}</strong> mesas</span>
-    <span class="sf-salon-separador" aria-hidden="true">·</span>
-    <span><strong id="sf-salon-mesas-ocupadas">0</strong> ocupadas</span>
-    <span class="sf-salon-separador" aria-hidden="true">·</span>
-    <span><strong id="sf-salon-mesas-libres">{{ cantidad_mesas_inicial }}</strong> libres</span>
-  </div>
-  <div class="sf-salon-mesas-filtros" role="group" aria-label="Mostrar mesas">
-    <button type="button" data-sf-filtro-mesa="todas" aria-pressed="true">Todas</button>
-    <button type="button" data-sf-filtro-mesa="ocupadas" aria-pressed="false">Ocupadas</button>
-    <button type="button" data-sf-filtro-mesa="libres" aria-pressed="false">Libres</button>
-    <button type="button" data-sf-filtro-mesa="cuenta" aria-pressed="false" title="Mostrar mesas con nombre">Cuenta</button>
-  </div>
-  <a class="btn-nav-ghost" href="{% url 'pedidos:configuracion_operativa' %}#editor-salon">Editar mesas</a>
 </div>
-<p class="sf-salon-resultado" id="sf-salon-mesas-visibles" role="status" aria-live="polite">Mostrando {{ cantidad_mesas_inicial }} mesas</p>
+<div class="sf-salon-info-linea">        <p class="sf-salon-atajos" aria-label="Atajos de carga de comanda">Atajos en Cantidad: <kbd>..</kbd> Ticket · <kbd>//</kbd> Anular cuenta · <kbd>**</kbd> Fiscal manual · <kbd>F2</kbd> Dividir</p>
+
+<p class="sf-salon-resultado" id="sf-salon-mesas-visibles" role="status" aria-live="polite">Mostrando {{ cantidad_mesas_inicial }} mesas</p></div>
 <p class="sf-salon-sin-resultados" id="sf-salon-sin-resultados" hidden>No hay mesas con este estado.</p>
 
         <div id="sf-salon-grillas">
@@ -449,10 +436,6 @@
 
             {% endfor %}
           </div>
-          <section id="sf-salon-nombradas" aria-labelledby="sf-salon-nombradas-titulo" hidden>
-            <h3 id="sf-salon-nombradas-titulo">Mesas con nombre</h3>
-            <div id="sf-salon-grilla-nombradas"></div>
-          </section>
         </div>
 
     </section>
@@ -464,7 +447,7 @@
          ===================================================== -->
 
     {{ plano_inicial|json_script:"sf-salon-plano-inicial" }}
-    <script src="{% static 'script/salon_grilla.js' %}?v=3be462ea62ae" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
+    <script src="{% static 'script/salon_grilla.js' %}?v=20261223pos" onerror="document.documentElement.classList.remove('sf-salon-iniciando')"></script>
     <div
 
         id="salon-modal-overlay"
@@ -490,7 +473,7 @@
         role="dialog"
 
         aria-modal="true"
-
+        aria-hidden="true"
         aria-labelledby="titulo-mesa"
 
     >
@@ -563,6 +546,7 @@
 
             </div>
 
+            {% include 'sterak_ui/modo_control.html' %}
             <button
 
                 type="button"
@@ -714,7 +698,7 @@
             <div class="salon-pos__tabla-wrap">
 
                 <div class="salon-pos__lista-head" aria-label="Columnas de la comanda">
-                    <span>CANT.</span><span>CÓD.</span><span>DESCRIPCIÓN</span><span class="col-unitario">UNITARIO</span><span class="col-total">TOTAL</span>
+                    <span aria-label="Seleccionar"></span><span>CANT.</span><span>CÓD.</span><span>DESCRIPCIÓN</span><span class="col-unitario">UNITARIO</span><span class="col-total">TOTAL</span>
                 </div>
                 <div id="lista-comanda" class="salon-pos__lista-comanda"></div>
 
@@ -801,7 +785,7 @@
 
                 >
 
-                    ✕ Cerrar
+                    ✕ Cerrar ventana
 
                 </button>
 
@@ -820,7 +804,7 @@
                 </button>
 
                 <button type="button" id="sui-whatsapp-mesa" class="salon-pos__btn sui-button">
-                    {% include 'sterak_ui/icono.html' with icono='message-circle' %} Enviar por WhatsApp
+                    {% include 'sterak_ui/icono.html' with icono='message-circle' %} WhatsApp
                 </button>
                 <button type="button" id="btn-traspasar-mesa" class="salon-pos__btn" disabled>
                     Traspasar

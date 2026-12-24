@@ -98,7 +98,7 @@ def configurar(request):
             from .visual_6a import cambios_visuales
             visual_6a = cambios_visuales(request, registro)
             if request.POST.get('ui_ajustes') == '1':
-                visual_6a['apariencia_ui'] = apariencia_desde_formulario(request.POST)
+                visual_6a['apariencia_ui'] = apariencia_desde_formulario(request.POST, registro.apariencia_ui)
             registro.nombre = nombre
             registro.nombre_corto = nombre_corto
             registro.subtitulo = subtitulo

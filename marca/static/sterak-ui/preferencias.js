@@ -4,7 +4,6 @@
   if (!panel) return;
   const form = panel.closest('form');
   const shortcuts = form.parentElement.querySelector('.sf-brand__accesos');
-  const narrow = window.matchMedia('(max-width: 680px)');
   const moduleSelect = panel.querySelector('[data-sui-preview-module]');
   const menu = document.getElementById('sf-r25b-menu');
   const pos = document.getElementById('sf-preview');
@@ -17,9 +16,7 @@
   const value = (field) => panel.querySelector(`[name="ui_${field}"]`)?.value || '';
   let menuModule = 'buffet';
 
-  const updateShortcuts = () => { shortcuts.open = !narrow.matches; };
-  narrow.addEventListener('change', updateShortcuts);
-  updateShortcuts();
+  if (shortcuts) shortcuts.open = false;
 
   function applyTheme(preview, section, density) {
     const theme = value('tema_' + section);

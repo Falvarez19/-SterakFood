@@ -1,14 +1,15 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" {% include 'sterak_ui/modo_atributos.html' %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ restaurant_name }}{% endblock %}</title>
+    {% include 'sterak_ui/modo_script.html' %}
 
     
     <link rel="icon" href="{{ logo_nav_url }}" type="image/webp">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=20261223maqueta2">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=20261223pos">
     {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
@@ -23,10 +24,10 @@
     {% block extra_css %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<link rel="stylesheet" href="{% static 'css/wifi_clientes.css' %}?v=dadf5078a082">{% endif %}
     {% if not sui_carta %}
-    <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=69595e1dffb0">
+    <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=20261223pos">
     {% endif %}
 
-    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=d404f7dd71d5">
+    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=20261223pos">
     {% if sf_tema_publico %}{% include 'sterak_ui/pwa_meta.html' %}{% endif %}
 
     <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}?v=a1173e56fd47">
@@ -36,17 +37,19 @@
 </head>
 
 <!-- STERAK_R16_APARIENCIA -->
-<body{% if sui_carta %} class="sf-menu-qr-premium"{% endif %} {% include 'sterak_ui/atributos.html' %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
+<body{% if sui_carta %} class="sf-menu-qr-premium"{% endif %} {% include 'sterak_ui/atributos.html' %}{% if sf_shell %} data-sf-shell="{{ sf_shell }}"{% endif %}{% if request.GET.embed == "1" or request.GET.sf_modal == "1" %} data-sf-embed="1"{% endif %} data-theme="{{ sf_tema_base|default:'dark' }}" data-sf-theme="{{ sf_tema|default:'clasico' }}" data-sf-scope="{{ sf_tema_publico|yesno:'publico,interno' }}"{% if sf_menu_diseno %} data-sf-menu-design="{{ sf_menu_diseno }}" data-sf-menu-motion="{{ marca.menu_animaciones|yesno:'1,0' }}" data-sf-menu-palette="{{ marca.menu_paleta_diseno|yesno:'preset,existing' }}"{% endif %}>
+{% if sf_modo_interno %}<script>window.sfAplicarModoInterno?.();</script>{% endif %}
 <div id="sf-qr-tema-meta" data-tema="{{ tema_menu_publico|default:'oscuro' }}" data-pedidos="{{ buffet_habilitado|yesno:'1,0' }}" hidden></div>
     <a class="sui-skip" href="#sui-main">Ir al contenido</a>
     <nav class="navbar">
         <div class="nav-container">
             <a {% if sm_local_mode and not sf_tema_publico %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:bienvenida' %}"{% endif %} class="marca">
-                <img src="{{ logo_nav_url }}" alt="" class="nav-logo" width="52" height="46" decoding="async">
+                <img src="{{ logo_nav_url }}" alt="" class="nav-logo" width="52" height="46" decoding="async"{% if sf_modo_interno %} data-sf-logo-claro="{{ logo_nav_claro }}" data-sf-logo-oscuro="{{ logo_nav_oscuro }}"{% endif %}>
                 <span class="logo-texto">{{ restaurant_name }}</span>
             </a>
             
             <div class="nav-acciones">
+                {% include 'sterak_ui/modo_control.html' %}
                 {% if wifi_en_navbar and wifi_clientes %}
                 <a class="sf-wifi-trigger" href="{% url 'marca:wifi_publico' %}" data-wifi-open aria-label="Wi-Fi de invitados" title="Wi-Fi de invitados">
                     {% include 'sterak_ui/icono.html' with icono='wifi' %}
@@ -74,6 +77,7 @@
             </div>
         </div>
     </nav>
+    {% if sf_shell %}{% include 'pedidos/navegacion_interna.html' %}{% endif %}
     {% if wifi_en_navbar and wifi_clientes %}
     <dialog class="sf-wifi-dialog" id="sf-wifi-dialog" aria-labelledby="sf-wifi-titulo">
         <div class="sf-wifi-cabecera">
@@ -126,10 +130,10 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sui_carta or request.resolver_match.url_name == 'seguimiento_pedido' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=20261223maqueta2"></script>
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=20261223pos"></script>
     {% else %}
     <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=20261223maqueta2"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=20261223pos"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}

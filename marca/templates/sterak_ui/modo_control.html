@@ -1,0 +1,4 @@
+{% if sf_modo_interno %}<div class="sf-modo-control" role="group" aria-label="Apariencia de esta computadora">
+  <button type="button" data-sf-modo="light" aria-pressed="{% if sf_modo_interno == 'light' %}true{% else %}false{% endif %}" title="Modo claro"><span aria-hidden="true">☀</span><span>Claro</span></button>
+  <button type="button" data-sf-modo="dark" aria-pressed="{% if sf_modo_interno == 'dark' %}true{% else %}false{% endif %}" title="Modo oscuro"><span aria-hidden="true">☾</span><span>Oscuro</span></button>
+</div>{% endif %}

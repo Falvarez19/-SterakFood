@@ -1,26 +1,26 @@
 {% load static %}
 <!doctype html>
-<html lang="es-AR">
-<head>
+<html lang="es-AR" {% include 'sterak_ui/modo_atributos.html' %}>
+<head>{% include 'sterak_ui/modo_script.html' %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block titulo %}Inicio{% endblock %} · {{ gestion_nombre }}</title>
   {% include 'sterak_ui/pwa_meta.html' %}
   <link rel="icon" type="image/png" href="{% url 'marca:icono_pwa' 192 'any' %}">
-  <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
+  <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=20261223pos">
   {% if marca.colores_personalizados %}<link rel="stylesheet" href="{% url 'marca:tema_css' %}">{% endif %}
   <link rel="stylesheet" href="{% static 'sterak-ui/gestion.css' %}?v=5d9bd0fa6aa8">
   <script src="{% static 'sterak-ui/gestion.js' %}?v=944d0b32e237" defer></script>
 </head>
-<body {% include 'sterak_ui/atributos.html' %}>
+<body {% include 'sterak_ui/atributos.html' %}>{% if sf_modo_interno %}<script>window.sfAplicarModoInterno?.();</script>{% endif %}
   <a class="sui-skip" href="#gestion-contenido">Ir al contenido</a>
   <header class="gestion-cabecera">
     <div class="gestion-cabecera__interior">
       <a href="{% url 'gestion:inicio' %}">
-        <img src="{% if sf_tema_base == 'light' %}{% url 'marca:logo_claro' %}{% else %}{% url 'marca:logo' %}{% endif %}" width="28" height="36" alt="">
+        <img src="{{ logo_nav_url }}" data-sf-logo-claro="{{ logo_nav_claro }}" data-sf-logo-oscuro="{{ logo_nav_oscuro }}" width="28" height="36" alt="">
         {{ gestion_nombre }}
       </a>
-      <span class="gestion-cabecera__usuario">{{ request.user.get_username }}</span>
+      {% include 'sterak_ui/modo_control.html' %}<span class="gestion-cabecera__usuario">{{ request.user.get_username }}</span>
     </div>
   </header>
   <main id="gestion-contenido" class="sui-stack gestion-contenido">

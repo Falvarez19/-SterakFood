@@ -3101,7 +3101,7 @@ function eliminarOpinion(opinionId, url) {
     var fondoInerteComanda = [];
     function bloquearFondoComanda() {
         fondoInerteComanda = [];
-        Array.prototype.forEach.call(root.children, function (elemento) {
+        Array.from(root.children).concat(Array.from(document.querySelectorAll('body > .navbar, body > .sf-internal-sidebar'))).forEach(function (elemento) {
             if (elemento === modalComanda || elemento === modalOverlay) return;
             fondoInerteComanda.push({elemento: elemento, anterior: elemento.inert});
             elemento.inert = true;
@@ -3195,6 +3195,7 @@ function eliminarOpinion(opinionId, url) {
         }
         if (!yaAbierta) bloquearFondoComanda();
         document.body.style.overflow = "hidden";
+        actualizarMesas();
         // Al abrir: iniciar en Cantidad; Enter pasa a Código.
         if (inputCant) inputCant.value = '1';
         prepararFocoInicialCantidad();
@@ -3263,7 +3264,7 @@ function eliminarOpinion(opinionId, url) {
         filaTeclado = 0;
         limpiarSeleccion(cuenta);
         actualizarTituloMesa();
-        estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
+        estadoMesa.textContent = cuenta.items.length ? "CON CONSUMOS" : "LIBRE";
         actualizarSelectorMozo(cuenta);
         mensajeSeleccionar.hidden = true;
         mensajeSeleccionar.classList.add("is-hidden");
@@ -3284,12 +3285,12 @@ function eliminarOpinion(opinionId, url) {
             cuenta.mozo_nombre = mozo.nombre;
         }
         guardar();
-        estadoMesa.textContent = cuenta.mozo_nombre ? "MESA " + mesaActual + " \u00B7 " + cuenta.mozo_nombre : "MESA " + mesaActual;
+        estadoMesa.textContent = cuenta.items.length ? "CON CONSUMOS" : "LIBRE";
         actualizarMesas();
     }
     function actualizarTituloMesa() {
         tituloMesa.textContent = window.sfSalonEtiquetaMesa ? window.sfSalonEtiquetaMesa(mesaActual) : "Mesa " + mesaActual;
-        var tarjeta = root.querySelector('#sf-salon-nombradas [data-mesa="' + mesaActual + '"]');
+        var tarjeta = root.querySelector('[data-sf-nombre-mesa="1"][data-mesa="' + mesaActual + '"]');
         tituloMesa.classList.toggle('sf-salon-titulo-nombre', Boolean(tarjeta));
     }
 
@@ -3779,7 +3780,7 @@ function eliminarOpinion(opinionId, url) {
             items.forEach(function (item) {
                 total += Number(item.precio || 0) * Number(item.cantidad || 0);
             });
-            var seleccionada = ocupada && modalEstaAbierto() && numero === String(mesaActual || "");
+            var seleccionada = modalEstaAbierto() && numero === String(mesaActual || "");
             boton.classList.toggle("mesa-ocupada", ocupada);
             boton.classList.toggle("is-ocupada", ocupada);
             boton.classList.toggle("mesa-seleccionada", seleccionada);
@@ -4042,6 +4043,7 @@ function eliminarOpinion(opinionId, url) {
             return;
         }
         recalcular(cuenta);
+        estadoMesa.textContent = cuenta.items.length ? "CON CONSUMOS" : "LIBRE";
         if (btnTraspasar) btnTraspasar.disabled = !cuenta.items.length;
         if (!cuenta.items.length) {
             listaComanda.innerHTML = "";
@@ -4059,6 +4061,7 @@ function eliminarOpinion(opinionId, url) {
                     clase += " is-teclado";
                 }
                 html += "<div class=\"salon-pos__fila-pos" + clase + "\" data-index=\"" + index + "\">";
+                html += '<button type="button" class="salon-pos__fila-selector" role="checkbox" aria-checked="' + Boolean(item.seleccionado) + '" aria-label="Seleccionar renglón ' + (index + 1) + '" data-action="seleccionar" data-index="' + index + '"' + (modoParcial ? '' : ' disabled') + '>' + (item.seleccionado ? '✓' : '') + '</button>';
                 if (item.origen === 'web') {
                     html += "<div class=\"salon-pos__fila-cant\" data-no-toggle=\"1\"><strong>" + item.cantidad + "</strong></div>";
                 } else {
@@ -5000,6 +5003,10 @@ function eliminarOpinion(opinionId, url) {
                 event.stopPropagation();
                 var index = Number(boton.getAttribute("data-index"));
                 var accion = boton.getAttribute("data-action");
+                if (accion === "seleccionar" && modoParcial) {
+                    filaTeclado = index;
+                    toggleSeleccion(index);
+                }
                 if (accion === "sumar") {
                     cambiarCantidad(index, 1);
                 }
@@ -6390,21 +6397,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     };
 
-    function ocultarCabeceraComandaSM() {
-        var modal = document.getElementById('salon-comanda-modal') || document;
-
-        modal.querySelectorAll(
-            '#comanda-header-nuevo, .comanda-header-nuevo, ' +
-            '.salon-pos__lista-head, .salon-pos__lista-head--fix, ' +
-            '.salon-pos__lista-head--real, .salon-pos__lista-head--columnas-fijas, ' +
-            '.salon-pos__tabla thead, #salon-comanda-modal thead'
-        ).forEach(function (el) {
-            if (el && el.parentNode) {
-                el.parentNode.removeChild(el);
-            }
-        });
-    }
-
     function productoCoincidePuesto(producto, puestoActivo) {
         if (!puestoActivo || puestoActivo === 'todos') return true;
 
@@ -6497,7 +6489,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function iniciarSistemaSMFinal() {
         // El catálogo público no necesita observar mutaciones ni filtros del POS.
         if (document.body?.dataset.sfScope === 'publico') return;
-        ocultarCabeceraComandaSM();
         aplicarFiltroMenuSM();
 
         document.querySelectorAll('.config-sistema [data-config-campo]').forEach(function (campo) {
@@ -6522,18 +6513,6 @@ document.addEventListener('DOMContentLoaded', function () {
             input.addEventListener('change', aplicarFiltroMenuSM);
         }
 
-        var modal = document.getElementById('salon-comanda-modal') || document.body;
-        if (modal && modal.dataset.sinCabeceraComandaSMFinal !== '1') {
-            modal.dataset.sinCabeceraComandaSMFinal = '1';
-            new MutationObserver(function () {
-                window.requestAnimationFrame(ocultarCabeceraComandaSM);
-                window.setTimeout(ocultarCabeceraComandaSM, 80);
-            }).observe(modal, {
-                childList: true,
-                subtree: true,
-                characterData: true
-            });
-        }
     }
 
     if (document.readyState === 'loading') {
@@ -8510,7 +8489,6 @@ window.addEventListener('message', function(event){
   var salon = document.getElementById('salon-pos');
   var grillas = document.getElementById('sf-salon-grillas');
   var grilla = document.getElementById('grilla-mesas');
-  var nombradas = document.getElementById('sf-salon-nombradas');
   if (!salon || !grillas) return;
 
   var filtros = Array.prototype.slice.call(salon.querySelectorAll('[data-sf-filtro-mesa]'));
@@ -8532,14 +8510,13 @@ window.addEventListener('message', function(event){
     var mesas = grillas.querySelectorAll('button[data-mesa]');
     var totalOcupadas = 0;
     var totalVisibles = 0;
-    var totalNombradas = 0;
     var totalConfiguradas = 0;
     Array.prototype.forEach.call(mesas, function (mesa) {
       var ocupada = estaOcupada(mesa);
       var habilitada = mesa.dataset.sfFueraConfiguracion !== '1' || ocupada;
       if (habilitada) totalConfiguradas += 1;
       if (habilitada && ocupada) totalOcupadas += 1;
-      var conNombre = nombradas.contains(mesa);
+      var conNombre = mesa.dataset.sfNombreMesa === '1';
       var mostrar = habilitada && (filtroActual === 'todas' ||
         (filtroActual === 'cuenta' && conNombre) ||
         (filtroActual === 'ocupadas' && ocupada) ||
@@ -8548,16 +8525,35 @@ window.addEventListener('message', function(event){
       mesa.hidden = !mostrar;
       if (mostrar) {
         totalVisibles += 1;
-        if (conNombre) totalNombradas += 1;
       }
     });
-    grilla.hidden = totalVisibles === totalNombradas;
-    nombradas.hidden = totalNombradas === 0;
+    grilla.hidden = totalVisibles === 0;
+    ajustarGrilla(totalVisibles);
     if (total) total.textContent = String(totalConfiguradas);
     if (ocupadas) ocupadas.textContent = String(totalOcupadas);
     if (libres) libres.textContent = String(totalConfiguradas - totalOcupadas);
     if (visibles) visibles.textContent = 'Mostrando ' + totalVisibles + ' de ' + totalConfiguradas + ' mesas';
     if (sinResultados) sinResultados.hidden = totalVisibles !== 0;
+  }
+
+  // Ajusta la densidad al espacio útil. El mínimo legible permite scroll real
+  // en pantallas pequeñas o configuraciones extraordinariamente grandes.
+  function ajustarGrilla(cantidad) {
+    if (!cantidad || grilla.classList.contains('sf-salon-plano')) return;
+    var ancho = grilla.clientWidth;
+    var alto = Math.max(0, window.innerHeight - grilla.getBoundingClientRect().top - window.scrollY - 36);
+    if (!ancho) return;
+    var minimo = salon.dataset.tamanoNumeradas === 'grande' ? 126 : salon.dataset.tamanoNumeradas === 'mediano' ? 96 : 78;
+    var maxColumnas = Math.max(1, Math.floor((ancho + 5) / (minimo + 5)));
+    var columnas = Math.min(cantidad, maxColumnas, Math.max(1, Math.floor(ancho / (minimo + 20))));
+    var filas = Math.ceil(cantidad / columnas);
+    while (columnas < Math.min(cantidad, maxColumnas) && filas * 52 + (filas - 1) * 5 > alto) {
+      columnas += 1;
+      filas = Math.ceil(cantidad / columnas);
+    }
+    var altura = Math.max(52, Math.min(84, Math.floor((alto - (filas - 1) * 5) / filas)));
+    grilla.style.setProperty('--sf-mesas-columnas', columnas);
+    grilla.style.setProperty('--sf-mesas-alto', altura + 'px');
   }
 
   function programarVista() {
@@ -8590,6 +8586,16 @@ window.addEventListener('message', function(event){
     });
   }
   document.addEventListener('sf:salon-layout-actualizado', programarVista);
+  window.addEventListener('resize', programarVista);
+  if (window.ResizeObserver) {
+    var anchoAnterior = 0;
+    new ResizeObserver(function () {
+      if (grilla.clientWidth !== anchoAnterior) {
+        anchoAnterior = grilla.clientWidth;
+        programarVista();
+      }
+    }).observe(grilla);
+  }
   actualizarVista();
 })();
 
@@ -8769,7 +8775,17 @@ window.addEventListener('message', function(event){
     function abrirMenu() {
         menu.hidden = false;
         toggle.setAttribute('aria-expanded', 'true');
+        ajustarMenu();
     }
+
+    function ajustarMenu() {
+        if (menu.hidden) return;
+        menu.style.marginLeft = '0';
+        var rect = menu.getBoundingClientRect();
+        var ajuste = Math.max(0, 8 - rect.left) - Math.max(0, rect.right - window.innerWidth + 8);
+        menu.style.marginLeft = ajuste + 'px';
+    }
+    window.addEventListener('resize', ajustarMenu);
 
     function existeTab(nombre) {
         var tab = document.getElementById('tab-' + nombre);
@@ -8785,7 +8801,7 @@ window.addEventListener('message', function(event){
             tab.style.display = tab.id === 'tab-' + nombre ? 'block' : 'none';
         });
         nav.querySelectorAll('.panel-tab-btn, .sf-panel-nav__subitem').forEach(function (item) {
-            var activa = item.id === 'btn-tab-' + nombre;
+            var activa = item.id === 'btn-tab-' + (nombre === 'cuentas' ? 'caja' : nombre);
             item.classList.toggle('active', activa);
             if (item.tagName === 'BUTTON') item.setAttribute('aria-current', activa ? 'page' : 'false');
         });
@@ -10616,26 +10632,6 @@ window.addEventListener('message', function(event){
 (function(){
  'use strict';
  function start(){
-  const grid=document.getElementById('grilla-mesas');
-  if(grid){
-   let scheduled=false;
-   function fit(){
-    scheduled=false;
-    if(grid.classList.contains('sf-salon-plano')){grid.classList.remove('sf-r17-fit');return;}
-    const width=grid.clientWidth, height=window.innerHeight-grid.getBoundingClientRect().top-18;
-    if(width<620||height<180){grid.classList.remove('sf-r17-fit');return;}
-    const count=[...grid.querySelectorAll('.salon-pos__mesa')].filter(b=>!b.hidden&&getComputedStyle(b).display!=='none').length;
-    if(!count)return;
-    const maxCols=Math.max(1,Math.floor((width+4)/76));
-    let cols=Math.min(maxCols,Math.max(1,Math.ceil(Math.sqrt(count*width/Math.max(height,1)*.7))));
-    while(cols<maxCols&&Math.floor((height-4*(Math.ceil(count/cols)-1))/Math.ceil(count/cols))<48)cols++;
-    const rows=Math.ceil(count/cols), h=Math.max(42,Math.min(76,Math.floor((height-4*(rows-1))/rows)));
-    if(!grid.classList.contains('sf-r17-fit'))grid.classList.add('sf-r17-fit');grid.style.setProperty('--sf-r17-cols',cols);grid.style.setProperty('--sf-r17-row',h+'px');
-   }
-   function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(fit);}}
-   new MutationObserver(schedule).observe(grid,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','data-sf-fuera-configuracion']});
-   window.addEventListener('resize',schedule);schedule();
-  }
   const menu=document.querySelector('.menu-principal-moderno');if(!menu)return;
   const meta=document.getElementById('sf-qr-tema-meta');
   const header=document.querySelector('.navbar');if(header&&window.ResizeObserver){const size=()=>document.body.style.setProperty('--sf-r17-nav-height',Math.ceil(header.getBoundingClientRect().height)+'px');new ResizeObserver(size).observe(header);size();}

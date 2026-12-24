@@ -998,6 +998,8 @@ def panel_control(request):
         'welcome_image_url': bienvenida_popup_url(),
         'welcome_images': bienvenida_popup_urls(),
         'ventas_hoy_total': ventas_hoy_total,
+        'ventas_hoy_recaudado': ventas_hoy['recaudado'],
+        'ventas_hoy_a_cuenta': ventas_hoy_total - ventas_hoy['recaudado'],
         'anulado_salon_hoy': resumen_anulaciones(hoy),
         'dia_resumen': hoy,
         'cobros_por_medio': ventas_hoy['medios'],

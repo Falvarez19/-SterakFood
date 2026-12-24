@@ -1,0 +1,49 @@
+{% if request.resolver_match.url_name == 'panel_control' %}
+<aside class="sf-internal-sidebar" aria-label="Navegación principal">
+  <a class="sf-internal-brand" href="{% url 'pedidos:panel_control' %}?tab=inicio"><img src="{{ logo_nav_oscuro }}" width="40" height="40" alt=""><strong>{{ restaurant_name }}</strong></a>
+  <nav id="sf-panel-nav" class="sf-internal-nav" aria-label="Navegación del panel">
+    <span class="sf-internal-nav-label">Operación</span>
+    <button type="button" class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">{% include 'sterak_ui/icono.html' with icono='layout-grid' %}<span>Inicio</span></button>
+    {% if salon_habilitado %}<a href="{% url 'pedidos:salon' %}" class="panel-tab-btn">{% include 'sterak_ui/icono.html' with icono='table-2' %}<span>Salón POS</span></a>{% endif %}
+    <button type="button" class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">{% include 'sterak_ui/icono.html' with icono='shopping-bag' %}<span>Pedidos</span>{% if pedidos_pendientes_count %}<span class="sf-panel-nav__count" aria-label="{{ pedidos_pendientes_count }} pendientes">{{ pedidos_pendientes_count }}</span>{% endif %}</button>
+    <button type="button" class="panel-tab-btn" onclick="abrirTab('caja', this)" id="btn-tab-caja">{% include 'sterak_ui/icono.html' with icono='wallet' %}<span>Caja y cuentas</span></button>
+    <span class="sf-internal-nav-label">Administración</span>
+    <button type="button" class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Productos y precios</span></button>
+    <button type="button" class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">{% include 'sterak_ui/icono.html' with icono='settings' %}<span>Configuración</span></button>
+    <div class="sf-panel-nav__more sf-internal-secondary" id="sf-panel-nav-more">
+      <button type="button" class="sf-panel-nav__more-trigger" id="sf-panel-nav-toggle" aria-expanded="false" aria-controls="sf-panel-nav-menu">{% include 'sterak_ui/icono.html' with icono='ellipsis' %}<span>Más opciones</span>{% if opiniones_no_leidas %}<span class="sf-panel-nav__count">{{ opiniones_no_leidas }}</span>{% endif %}</button>
+      <div class="sf-panel-nav__more-menu" id="sf-panel-nav-menu" hidden>
+        <button type="button" class="sf-panel-nav__subitem" id="btn-tab-mostradores" onclick="abrirTab('mostradores', this)">Mostradores</button>
+        <button type="button" class="sf-panel-nav__subitem" id="btn-tab-opiniones" onclick="abrirTab('opiniones', this)">Opiniones{% if opiniones_no_leidas %} ({{ opiniones_no_leidas }}){% endif %}</button>
+        <a class="sf-panel-nav__subitem" href="{% url 'pedidos:contingencia' %}">Modo contingencia</a>
+      </div>
+    </div>
+    <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>
+    {% if not sf_local_interno %}<a class="sf-internal-owner" href="{% url 'gestion:inicio' %}">{% include 'sterak_ui/icono.html' with icono='smartphone' %}<span>Gestión del propietario</span></a>{% endif %}
+  </nav>
+</aside>
+{% else %}
+<aside class="sf-internal-sidebar" aria-label="Navegación principal">
+  <a class="sf-internal-brand" href="{% url 'pedidos:panel_control' %}?tab=inicio"><img src="{{ logo_nav_oscuro }}" width="40" height="40" alt=""><strong>{{ restaurant_name }}</strong></a>
+  <nav class="sf-internal-nav" aria-label="Navegación del panel">
+    <span class="sf-internal-nav-label">Operación</span>
+    <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=inicio" title="Inicio">{% include 'sterak_ui/icono.html' with icono='layout-grid' %}<span>Inicio</span></a>
+    {% if salon_habilitado != False %}<a class="panel-tab-btn{% if sf_shell == 'salon' %} active{% endif %}" href="{% url 'pedidos:salon' %}" title="Salón POS"{% if sf_shell == 'salon' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='table-2' %}<span>Salón POS</span></a>{% endif %}
+    <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=pedidos" title="Pedidos">{% include 'sterak_ui/icono.html' with icono='shopping-bag' %}<span>Pedidos</span></a>
+    <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=caja" title="Caja y cuentas">{% include 'sterak_ui/icono.html' with icono='wallet' %}<span>Caja y cuentas</span></a>
+    <span class="sf-internal-nav-label">Administración</span>
+    <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=menu" title="Productos y precios">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Productos y precios</span></a>
+    <a class="panel-tab-btn{% if request.resolver_match.namespace == 'marca' or request.resolver_match.url_name == 'configuracion_operativa' %} active{% endif %}" href="{% url 'pedidos:panel_control' %}?tab=config" title="Configuración">{% include 'sterak_ui/icono.html' with icono='settings' %}<span>Configuración</span></a>
+    <details class="sf-internal-secondary sf-internal-more">
+      <summary title="Más opciones">{% include 'sterak_ui/icono.html' with icono='ellipsis' %}<span>Más opciones</span></summary>
+      <div class="sf-panel-nav__more-menu">
+        <a href="{% url 'pedidos:panel_control' %}?tab=mostradores">Mostradores</a>
+        <a href="{% url 'pedidos:panel_control' %}?tab=opiniones">Opiniones</a>
+        <a href="{% url 'pedidos:contingencia' %}">Modo contingencia</a>
+      </div>
+    </details>
+    <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio" title="Mi negocio">{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>
+    {% if not sf_local_interno %}<a class="sf-internal-owner" href="{% url 'gestion:inicio' %}" title="Gestión del propietario">{% include 'sterak_ui/icono.html' with icono='smartphone' %}<span>Gestión del propietario</span></a>{% endif %}
+  </nav>
+</aside>
+{% endif %}

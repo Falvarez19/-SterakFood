@@ -21,7 +21,7 @@
   </header>
   {% for message in messages %}<p class="sf-brand__message" role="status">{{ message }}</p>{% endfor %}
 
-  <details class="sf-brand__accesos" open>
+  <details class="sf-brand__accesos">
     <summary>Datos y accesos del negocio</summary>
     <div class="sf-brand__5f-summary" aria-label="Resumen del negocio">
       <div class="sf-brand__5f-tile"><strong>{{ marca_actual.nombre }}</strong><small>Nombre comercial</small></div>
@@ -31,8 +31,8 @@
       <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
       <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}"><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>
     </div>
+    {% include "pedidos/cajas_mostradores.html" with volver_cajas="negocio" %}
   </details>
-  {% include "pedidos/cajas_mostradores.html" with volver_cajas="negocio" %}
   <form method="post" enctype="multipart/form-data" id="sf-marca-form">
     {% csrf_token %}
     <nav class="sf-brand__5f-tabs" aria-label="Apartados de Mi negocio" role="tablist">
@@ -43,6 +43,10 @@
       <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-multimedia" aria-controls="sf5f-panel-multimedia" aria-selected="false" data-sf5f-target="multimedia">Multimedia</button>
     </nav>
     <button type="button" class="sf-brand__5f-tab sf-brand__5f-preview-toggle" aria-controls="sf5f-preview" aria-expanded="false">Vista previa</button>
+    <div class="sf-brand__footer">
+      <span>Estos cambios son solo para este restaurante.</span>
+      <button type="submit" class="sf-brand__save">Guardar cambios</button>
+    </div>
     <div class="sf-brand__layout">
       <div class="sf-brand__settings">
         <section class="sf-brand__section" data-sf5f-section="datos" role="tabpanel" aria-labelledby="sf5f-tab-datos" id="sf5f-panel-datos">
@@ -233,11 +237,7 @@
         </section>
       </aside>
     </div>
-    <div class="sf-brand__footer">
-      <span>Estos cambios son solo para este restaurante.</span>
-      <button type="submit" class="sf-brand__save">Guardar cambios</button>
-    </div>
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=dfebe7e86ad4" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=7eeeddfe5d8f" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=20261223pos" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=7eeeddfe5d8f" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}

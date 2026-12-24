@@ -3991,8 +3991,7 @@ main > .panel-wrapper {
     margin: 0 auto !important;
 }
 
-body:has(.panel-titulo-principal) main,
-body:has(#tab-inicio) main {
+body:has(.panel-titulo-principal) main {
     padding-top: 64px !important;
 }
 
@@ -12077,34 +12076,10 @@ body:has(#salon-pos.salon-pos--inspiracion) .navbar .logo-texto {
   #salon-pos.salon-pos--inspiracion #salon-comanda-modal .salon-pos__actionbar--pos .salon-pos__btn--principal {grid-column:1/-1!important;}
 }
 /* Los filtros de mesa se basan en [hidden]; nunca volver a mostrar una mesa filtrada. */
-#salon-pos #sf-salon-grillas :is(#grilla-mesas, #sf-salon-nombradas, .salon-pos__mesa)[hidden] {
+#salon-pos #sf-salon-grillas :is(#grilla-mesas, .salon-pos__mesa)[hidden] {
   display: none !important;
 }
 
-#salon-pos #sf-salon-nombradas {
-  --sf-nombradas-acento: #a486d2;
-  margin-top: 20px;
-  padding-top: 14px;
-  border-top: 1px solid var(--borde);
-}
-#salon-pos #sf-salon-nombradas-titulo {
-  margin: 0 0 10px;
-  color: var(--text-color);
-  font-size: 1rem;
-}
-#salon-pos #sf-salon-grilla-nombradas {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
-  gap: 8px;
-}
-#salon-pos #sf-salon-grilla-nombradas .salon-pos__mesa {
-  min-height: 62px;
-  border-inline-start: 4px solid var(--sf-nombradas-acento) !important;
-  overflow-wrap: anywhere;
-}
-#salon-pos #sf-salon-grilla-nombradas .salon-pos__mesa:not(.is-ocupada):not(.sf12-desktop) {
-  background: color-mix(in srgb, var(--card-bg) 86%, var(--sf-nombradas-acento)) !important;
-}
 #salon-pos .sf-salon-codigo-mesa {
   color: var(--texto-mutado);
   font-size: .75rem;
@@ -13176,133 +13151,10 @@ body[data-theme="light"] #tab-cuentas{--cuenta-deuda:#aa333b;--cuenta-favor:#086
 }
 
 
-/* #SM_TAMANO_GRILLA: grillas estables por tamaño elegido y ancho disponible. */
-html:has(#salon-pos) {
-  scrollbar-gutter: stable;
-}
-#salon-pos.salon-pos--inspiracion {
-  width: 100% !important;
-  min-width: 0 !important;
-  box-sizing: border-box !important;
-  margin-inline: 0 !important;
-}
-#salon-pos {
-  --mesa-num-ancho: clamp(76px, 5vw, 104px);
-  --mesa-num-alto: 78px;
-  --mesa-num-texto: clamp(1.12rem, 1.2vw, 1.4rem);
-  --mesa-nombre-texto: clamp(.78rem, .78vw, .9rem);
-}
-#salon-pos[data-tamano-numeradas="compacto"], #sf-operacion .sf-grilla-ejemplo[data-tamano="compacto"] { --mesa-num-ancho:76px; --mesa-num-alto:68px; --mesa-num-texto:1.1rem; --mesa-nombre-texto:.78rem; }
-#salon-pos[data-tamano-numeradas="mediano"], #sf-operacion .sf-grilla-ejemplo[data-tamano="mediano"] { --mesa-num-ancho:104px; --mesa-num-alto:78px; --mesa-num-texto:1.32rem; --mesa-nombre-texto:.94rem; }
-#salon-pos[data-tamano-numeradas="grande"], #sf-operacion .sf-grilla-ejemplo[data-tamano="grande"] { --mesa-num-ancho:144px; --mesa-num-alto:94px; --mesa-num-texto:1.5rem; --mesa-nombre-texto:1.12rem; }
-
-#salon-pos.salon-pos--inspiracion #grilla-mesas.salon-pos__grilla-mesas:not(.sf-salon-plano) {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mesa-num-ancho)), 1fr)) !important;
-  grid-auto-rows: var(--mesa-num-alto) !important;
-  gap: 5px !important;
-  align-content: start !important;
-  max-height: none !important;
-  height: auto !important;
-  overflow: visible !important;
-}
-#salon-pos.salon-pos--inspiracion .salon-pos__mesas-panel:has(#grilla-mesas:not(.sf-salon-plano)) {
-  max-height: none !important;
-  min-height: 0 !important;
-  height: auto !important;
-  overflow: visible !important;
-}
-#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas {
-  box-sizing: border-box;
-  width: 100%;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mesa-num-ancho)), 1fr));
-  grid-auto-rows: var(--mesa-num-alto);
-  align-content: start;
-  gap: 5px;
-  padding: 3px 4px 9px 2px;
-}
-#salon-pos #grilla-mesas[hidden] + #sf-salon-nombradas {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-#salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas) .salon-pos__mesa {
-  box-sizing: border-box !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  max-width: 100% !important;
-  max-height: none !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 2px !important;
-  padding: 3px 4px !important;
-  overflow: hidden !important;
-}
-#salon-pos.salon-pos--inspiracion #grilla-mesas:not(.sf-salon-plano) .salon-pos__mesa-numero {
-  font-size: var(--mesa-num-texto) !important;
-  line-height: 1.05 !important;
-  white-space: nowrap !important;
-}
-#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .salon-pos__mesa-numero {
-  font-size: var(--mesa-nombre-texto) !important;
-  line-height: 1.1 !important;
-  white-space: normal !important;
-  overflow-wrap: anywhere !important;
-  max-width: 100%;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-#salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas)
-  :is(.salon-pos__mesa-numero, .salon-pos__mesa-libre, .salon-pos__mesa-total, .salon-pos__mesa-mozo, .salon-pos__mesa-items, .salon-pos__mesa-ticket, .sf-salon-codigo-mesa, .sf-salon-anulacion-pendiente) {
-  flex: 0 0 auto;
-  min-width: 0;
-  max-width: 100% !important;
-}
-#salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas)
-  :is(.salon-pos__mesa-libre, .salon-pos__mesa-total, .salon-pos__mesa-mozo, .salon-pos__mesa-items, .salon-pos__mesa-ticket, .sf-salon-codigo-mesa) {
-  font-size: .65rem !important;
-  line-height: 1.1 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis;
-}
-#salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas) .salon-pos__mesa-total {
-  font-size: .73rem !important;
-}
-#salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas)
-  .salon-pos__mesa:is(.ticket-impreso, .ticket-en-cola) .salon-pos__mesa-items {
-  display: none !important;
-}
-#salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas)
-  .salon-pos__mesa.sf-anulacion-pendiente :is(.salon-pos__mesa-items, .salon-pos__mesa-mozo, .salon-pos__mesa-ticket) {
-  display: none !important;
-}
-#salon-pos.salon-pos--inspiracion :is(#grilla-mesas:not(.sf-salon-plano), #sf-salon-grilla-nombradas) .sf-salon-anulacion-pendiente {
-  padding: 1px 3px;
-  font-size: .61rem;
-  line-height: 1.05;
-}
-/* Los nombres pueden ocupar dos líneas; importe y código siempre tienen espacio.
-   El detalle accesible de la tarjeta conserva mozo, productos y estado completo. */
-#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .salon-pos__mesa-items,
-#salon-pos.salon-pos--inspiracion:not([data-tamano-numeradas="grande"]) #sf-salon-grilla-nombradas .salon-pos__mesa-mozo,
-#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .salon-pos__mesa:is(.ticket-impreso, .ticket-en-cola) .salon-pos__mesa-mozo {
-  display: none !important;
-}
-#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .salon-pos__mesa:is(.sf-anulacion-pendiente, .ticket-impreso, .ticket-en-cola) .salon-pos__mesa-numero {
-  -webkit-line-clamp: 1;
-}
-#salon-pos.salon-pos--inspiracion #sf-salon-grilla-nombradas .sf-salon-anulacion-pendiente {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+/* #SM_TAMANO_GRILLA — los tamaños de la vista previa de configuración. */
+#sf-operacion .sf-grilla-ejemplo[data-tamano="compacto"] { --mesa-num-ancho:76px; --mesa-num-alto:68px; --mesa-num-texto:1.1rem; }
+#sf-operacion .sf-grilla-ejemplo[data-tamano="mediano"] { --mesa-num-ancho:104px; --mesa-num-alto:78px; --mesa-num-texto:1.32rem; }
+#sf-operacion .sf-grilla-ejemplo[data-tamano="grande"] { --mesa-num-ancho:144px; --mesa-num-alto:94px; --mesa-num-texto:1.5rem; }
 
 #sf-operacion .sf-grilla-tamanos {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:12px 0;padding:12px;border:1px solid var(--borde);border-radius:8px;}
 #sf-operacion .sf-grilla-tamanos label {display:grid;grid-template-rows:auto auto;align-content:start;justify-items:start;gap:7px;font-weight:650;font-size:.85rem;}

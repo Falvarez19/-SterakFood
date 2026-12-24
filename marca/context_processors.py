@@ -1,4 +1,6 @@
 """Identidad por instalación; los valores predeterminados conservan la estética original."""
+from hashlib import sha256
+from django.conf import settings
 from django.db.utils import OperationalError, ProgrammingError
 from django.db.models import Exists
 from django.templatetags.static import static
@@ -122,4 +124,19 @@ def marca_context(request):
         logo_hero_url=url_logo_web(marca),
         logo_nav_url=url_logo_web(marca, claro=contexto['sf_tema_base'] == 'light'),
     )
+    # #apariencia-interna: la elección de esta PC nunca modifica la carta ni la marca.
+    if not publico:
+        perfil_local = getattr(settings, 'DATA_DIR', None) if getattr(settings, 'STERAK_DESKTOP_MODE', False) else None
+        perfil_web = getattr(settings, 'STERAK_SITE_PROFILE', {}) or {}
+        identidad = str(perfil_local or perfil_web.get('slug') or request.get_host())
+        contexto.update(
+            sf_modo_interno=contexto['sf_tema_base'],
+            sf_modo_clave=sha256(identidad.encode('utf-8')).hexdigest()[:24],
+            sf_local_interno=bool(getattr(settings, 'STERAK_DESKTOP_MODE', False)),
+            logo_nav_claro=url_logo_web(marca, claro=True),
+            logo_nav_oscuro=url_logo_web(marca),
+        )
+        if (getattr(request, 'session', {}).get('dashboard_auth') and request.GET.get('sf_modal') != '1'
+                and request.GET.get('embed') != '1'):
+            contexto['sf_shell'] = 'salon' if match and match.url_name == 'salon' else 'panel'
     return contexto

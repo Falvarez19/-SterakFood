@@ -6,7 +6,6 @@
     const grilla = document.getElementById('grilla-mesas');
     if (!root || !grilla) return;
     const botones = Array.from(grilla.querySelectorAll('button.salon-pos__mesa[data-mesa]'));
-    const nombradas = document.getElementById('sf-salon-grilla-nombradas');
     const controles = Array.from(root.querySelectorAll('[data-sf-vista]'));
     let posiciones = {};
     const configuradas = botones.filter(boton => boton.dataset.sfFueraConfiguracion !== '1');
@@ -50,7 +49,7 @@
           const codigo = p.numero_visible || n;
           b.dataset.sfCodigoMesa = codigo;
           b.setAttribute('aria-label', 'Abrir ' + texto + ' (código ' + codigo + ')');
-          nombradas.append(b);
+          b.dataset.sfNombreMesa = '1';
         } else if (texto !== 'Mesa ' + n) {
           b.setAttribute('aria-label', 'Abrir ' + texto + ' (mesa ' + n + ')');
         }

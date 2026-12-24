@@ -183,13 +183,15 @@ try {
           await disparador.click();
           await expect(menu).toBeHidden();
           await disparador.click();
-          await page.getByRole('heading', { level: 1 }).click();
+          await page.locator('.navbar').click({position:{x:3,y:3}});
           await expect(menu).toBeHidden();
         }
         await disparador.click();
-        await menu.getByRole('button', { name: 'Herramientas' }).press('Enter');
+        await menu.getByRole('button', { name: 'Mostradores' }).press('Enter');
         await expect(menu).toBeHidden();
         await expect(disparador, 'La selección con teclado devuelve el foco a Más opciones').toBeFocused();
+        await page.locator('#btn-tab-config').click();
+        await expect(page.locator('#tab-config')).toBeVisible();
       } finally {
         await c.close();
       }
@@ -198,14 +200,22 @@ try {
   if (modo === 'web' && motor === 'chromium') {
     await caso('Historial filtra por fecha y estado fiscal sin escribir ventas', async () => {
       const c = await contexto({viewport:{width:1440,height:900}});
-      await c.route('**/salon/api/historial-ventas-6f12f/', route => route.fulfill({json:{
-        status:'ok',fecha_hoy:'2026-12-06',ventas:[
+      const ventasEnsayo = [
           {id:1,fecha:'06/12/2026 12:10',fecha_iso:'2026-12-06',mesa:'17',mozo:'Mozo de ensayo',medio:'efectivo',total:'8400',estado_fiscal:'autorizada'},
           {id:2,fecha:'05/12/2026 17:30',fecha_iso:'2026-12-05',mesa:'51',mozo:'Mozo de ensayo',medio:'debito',total:'1700',estado_fiscal:'sin_factura'},
-        ],
-      }}));
+      ];
+      await c.route(/\/salon\/api\/historial-ventas-6f12f\//, route => {
+        const todas = new URL(route.request().url()).searchParams.get('fecha') === 'todas';
+        const ventas = todas ? ventasEnsayo : ventasEnsayo.slice(0,1);
+        return route.fulfill({json:{status:'ok',fecha_hoy:'2026-12-06',ventas,
+          resumen_periodo:{fecha:todas?'':'2026-12-06',cantidad_cobros:ventas.length,cobrado:todas?'10100':'8400',
+            a_cuenta:'0',facturado:'8400',cantidad_facturas:1,anuladas:{cantidad:0,importe:'0'}},
+          anulaciones:[],pagina_anuladas:1,hay_mas_anuladas:false}});
+      });
       const page = await sesion(c,'salon');
       await page.locator('#sf12f-ver-historial').click();
+      await expect(page.locator('[data-sf12f-ticket]')).toHaveCount(1);
+      await page.locator('#sui-hist-todas').click();
       await expect(page.locator('[data-sf12f-ticket]')).toHaveCount(2);
       await page.screenshot({path:join(salida,'historial.png')});
       await page.locator('#sui-hist-hoy').click();

@@ -1,6 +1,6 @@
 {% if cajas_mostradores %}
-  <section class="sf-cajas-mostrador" aria-labelledby="sf-cajas-titulo">
-    <h3 id="sf-cajas-titulo">Cajas por mostrador</h3>
+  <section class="sf-cajas-mostrador" aria-labelledby="{{ cajas_id|default:'sf-cajas-titulo' }}">
+    <h3 id="{{ cajas_id|default:'sf-cajas-titulo' }}">Cajas por mostrador</h3>
     <ul class="sf-cajas-mostrador__lista">
       {% for caja in cajas_mostradores %}
         <li class="sf-cajas-mostrador__cuadro" data-caja="{{ caja.slug }}">

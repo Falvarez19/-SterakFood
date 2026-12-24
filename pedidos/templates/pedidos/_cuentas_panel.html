@@ -1,5 +1,6 @@
     <!-- # TAB CUENTAS CORRIENTES -->
     <div id="tab-cuentas" class="tab-content">
+        {% if desde_panel %}<nav class="sf-caja-subnav" aria-label="Caja y cuentas"><button type="button" onclick="abrirTab('caja', document.getElementById('btn-tab-caja'))">Ventas y cierre</button><button type="button" aria-current="page">Cuentas corrientes</button></nav>{% endif %}
         <section class="cuentas-panel">
             <div class="cuentas-panel__header">
                 <div>

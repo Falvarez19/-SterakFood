@@ -1,12 +1,12 @@
 {% load static %}
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="es" {% include 'sterak_ui/modo_atributos.html' %}><head>{% include 'sterak_ui/modo_script.html' %}<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% if gestion_nombre %}Ingresar a {{ gestion_nombre }}{% else %}Acceso de propietario | {{ restaurant_name }}{% endif %}</title>
 <link rel="stylesheet" href="{% static 'css/accesos_compactos.css' %}?v=fd141d48a222">
-<link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=bb0e85db6361">
+<link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=20261223pos">
 <script src="{% static 'sterak-ui/acceso.js' %}?v=7ec35b16b413" defer></script>
 {% if gestion_nombre %}{% include 'sterak_ui/pwa_meta.html' %}{% endif %}
-</head><body {% include 'sterak_ui/atributos.html' %} class="sf-access-page{% if sf_modal %} sf-access-embedded{% endif %}{% if gestion_nombre %} sf-gestion-acceso{% endif %}">
+</head><body {% include 'sterak_ui/atributos.html' %} class="sf-access-page{% if sf_modal %} sf-access-embedded{% endif %}{% if gestion_nombre %} sf-gestion-acceso{% endif %}">{% if sf_modo_interno %}<script>window.sfAplicarModoInterno?.();</script>{% endif %}
 <main class="sf-access-window sui-login" data-sf-access-window="owner" aria-labelledby="sf-owner-title">
 <header class="sf-access-titlebar" id="sf-owner-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>{% if gestion_nombre %}Ingresar a {{ gestion_nombre }}{% else %}Acceso de propietario{% endif %}</header>
 <div class="sf-access-body"><div class="sf-access-brand"><img src="{% url 'marca:logo' %}" alt="" width="42" height="52"> <span>{{ restaurant_name }}</span></div>

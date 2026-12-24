@@ -69,20 +69,19 @@ try {
   await pagina.getByRole('link', { name: 'Ir a Salón' }).click();
   const salon = pagina.locator('#sf-salon-grillas');
   const numeradas = salon.locator('#grilla-mesas');
-  const nombradas = salon.locator('#sf-salon-nombradas');
-  const mesaFreddy = nombradas.locator('[data-mesa="34"]');
+  const mesaFreddy = numeradas.locator('[data-mesa="34"][data-sf-nombre-mesa="1"]');
   await expect(salon.locator('button[data-mesa]:visible')).toHaveCount(90);
-  await expect(numeradas.locator('[data-mesa="34"]')).toHaveCount(0);
-  await expect(nombradas.getByRole('heading', { name: 'Mesas con nombre' })).toBeVisible();
+  await expect(numeradas.locator('[data-mesa="34"]')).toHaveCount(1);
+  await expect(numeradas.locator('button[data-mesa]:visible').first()).toHaveAttribute('data-mesa', '34');
   await expect(mesaFreddy).toContainText('Freddy');
   await expect(mesaFreddy).toContainText('Código 234');
-  await expect(mesaFreddy).toHaveCSS('border-inline-start-width', '4px');
+  await expect(mesaFreddy).toHaveAttribute('title', /Código 234/);
   await expect(salon.locator('[data-mesa="43"]')).toBeHidden();
   await expect(salon.locator('[data-mesa="44"]')).toBeVisible();
   await pagina.getByRole('button', { name: 'Ocupadas', exact: true }).click();
-  await expect(nombradas).toBeHidden();
+  await expect(mesaFreddy).toBeHidden();
   await pagina.getByRole('button', { name: 'Todas', exact: true }).click();
-  await expect(nombradas).toBeVisible();
+  await expect(mesaFreddy).toBeVisible();
   await expect(salon.locator('[data-mesa="110"]')).toBeVisible();
   await expect(salon.locator('[data-mesa="199"]')).toBeVisible();
 
@@ -152,7 +151,8 @@ try {
   await pagina.locator('#sf-admin-flotante').getByRole('button', { name: 'Cerrar', exact: true }).click();
   await pagina.reload();
   await expect(numeradas).not.toHaveClass(/sf-salon-plano/);
-  await expect(numeradas.locator('button[data-mesa]:visible').first()).toHaveAttribute('data-mesa', '31');
+  await expect(numeradas.locator('button[data-mesa]:visible').first()).toHaveAttribute('data-mesa', '34');
+  await expect(numeradas.locator('button[data-mesa]:visible').nth(1)).toHaveAttribute('data-mesa', '31');
   await expect(mesaFreddy).toBeVisible();
   await pagina.getByRole('link', { name: 'Editar mesas', exact: true }).click();
   const reorganizar = pagina.getByRole('button', { name: 'Reorganizar mesas', exact: true });

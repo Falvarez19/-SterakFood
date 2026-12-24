@@ -26,37 +26,6 @@
     class="container dash-container sf-dash-panel sf175c-dashboard"
 >
 
-    <h1 class="panel-titulo-principal">
-        Panel de control
-    </h1>
-
-    {# Navegación {{ restaurant_name }}. Los IDs siguen iguales: otras pantallas y scripts los usan. #}
-    <nav class="panel-tabs panel-tabs--moderno sf-panel-nav" id="sf-panel-nav" aria-label="Navegación del panel">
-        <button type="button" class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">Inicio</button>
-        <button type="button" class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">Pedidos{% if pedidos_pendientes_count %}<span class="sf-panel-nav__count" aria-label="{{ pedidos_pendientes_count }} pendientes">{{ pedidos_pendientes_count }}</span>{% endif %}</button>
-        {% if salon_habilitado %}
-        <a href="{% url 'pedidos:salon' %}" class="panel-tab-btn sf-panel-nav__salon">Salón / Para llevar</a>
-        {% endif %}
-        <button type="button" class="panel-tab-btn" onclick="abrirTab('cuentas', this)" id="btn-tab-cuentas">Cuentas</button>
-        <button type="button" class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">Menú</button>
-
-        {# Lo administrativo no desaparece: se agrupa para liberar el acceso diario. #}
-        <div class="sf-panel-nav__more" id="sf-panel-nav-more">
-            <button type="button" class="sf-panel-nav__more-trigger" id="sf-panel-nav-toggle"
-                    aria-expanded="false" aria-controls="sf-panel-nav-menu">
-                Más opciones <span aria-hidden="true">▾</span>
-                {% if opiniones_no_leidas %}<span class="sf-panel-nav__count" aria-label="{{ opiniones_no_leidas }} opiniones sin leer">{{ opiniones_no_leidas }}</span>{% endif %}
-            </button>
-            <div class="sf-panel-nav__more-menu" id="sf-panel-nav-menu" hidden>
-                <button type="button" class="sf-panel-nav__subitem" id="btn-tab-mostradores" onclick="abrirTab('mostradores', this)">Mostradores</button>
-                <button type="button" class="sf-panel-nav__subitem" id="btn-tab-opiniones" onclick="abrirTab('opiniones', this)">Opiniones{% if opiniones_no_leidas %} ({{ opiniones_no_leidas }}){% endif %}</button>
-                <button type="button" class="sf-panel-nav__subitem" id="btn-tab-config" onclick="abrirTab('config', this)">Herramientas</button>
-                <a class="sf-panel-nav__subitem" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
-                {% if not sm_local_mode %}<a class="sf-panel-nav__subitem" href="{% url 'gestion:inicio' %}">Gestión móvil</a>{% endif %}
-            </div>
-        </div>
-    </nav>
-
     {# Módulo local QR retirado: web exclusivamente en Render. #}
 
     <div id="tab-inicio" class="tab-content">
@@ -64,7 +33,7 @@
             <header class="sf-dash-home__head">
                 <div class="sf-dash-home__heading">
                     <span class="sf-dash-home__eyebrow">RESUMEN OPERATIVO</span>
-                    <h2 id="sf-dash-titulo">Hoy <small>{{ dia_resumen|date:"d/m/Y" }}</small></h2>
+                    <h2 id="sf-dash-titulo">Hoy en tu restaurante <small>{{ dia_resumen|date:"d/m/Y" }}</small></h2>
                 </div>
                 {% if sm_local_mode %}
                     <div class="sf-dash-home__connection" role="status">POS local <span class="sf-dash-home__connection-detail" id="smqr-home-sync">Pedidos QR: esperando sincronización</span></div>
@@ -80,7 +49,7 @@
                 <div class="sf-dash-home__metric">
                     <span>Ventas registradas hoy</span>
                     <strong>${{ ventas_hoy_total|floatformat:0 }}</strong>
-                    <span id="sf-dash-anulado-salon">Anulado Salón · {{ anulado_salon_hoy.cantidad }} cuenta{{ anulado_salon_hoy.cantidad|pluralize }} · $&nbsp;{{ anulado_salon_hoy.importe|floatformat:"-2g" }}</span>
+                    <small>Recaudado $ {{ ventas_hoy_recaudado|floatformat:"2g" }}</small><span id="sf-dash-anulado-salon">Anulado Salón · {{ anulado_salon_hoy.cantidad }} cuenta{{ anulado_salon_hoy.cantidad|pluralize }} · $&nbsp;{{ anulado_salon_hoy.importe|floatformat:"-2g" }}</span>
                 </div>
                 <div class="sf-dash-home__metric {% if pedidos_pendientes_count %}has-pending{% endif %}">
                     <span>Pedidos pendientes</span>
@@ -91,14 +60,14 @@
                     <strong>{{ pedidos_preparacion_count }}</strong>
                 </div>
                 <div class="sf-dash-home__metric">
-                    <span>Productos disponibles</span>
-                    <strong>{{ productos_activos_count }}</strong>
-                    <small>{{ productos_pausados_count }} pausados</small>
+                    <span>Pedidos listos</span>
+                    <strong>{{ pedidos_listos_count }}</strong>
+                    <small>{{ productos_activos_count }} productos disponibles · {{ productos_pausados_count }} pausados</small>
                 </div>
             </div>
 
             {% for message in messages %}<p class="sui-notice" role="status">{{ message }}</p>{% endfor %}
-            {% include 'pedidos/cajas_mostradores.html' with volver_cajas='panel' %}
+            {% include 'pedidos/cajas_mostradores.html' with volver_cajas='panel' cajas_id='sf-cajas-inicio' %}
 
             {% if cobros_por_medio %}
             <section class="sf-dash-home__section sui-chart" aria-labelledby="sui-dash-cobros">
@@ -283,53 +252,59 @@
     </div>
 
 
-    {% include 'pedidos/_cuentas_panel.html' %}
+    <div id="tab-caja" class="tab-content">
+      <header class="sf-internal-pagehead"><div><h1>Caja y cuentas</h1><p>{{ dia_resumen|date:"d/m/Y" }}</p></div><button type="button" onclick="abrirCierreCaja()">Cierre de caja</button></header>
+      <nav class="sf-caja-subnav" aria-label="Caja y cuentas"><button type="button" aria-current="page">Ventas y cierre</button><button type="button" id="btn-tab-cuentas" onclick="abrirTab('cuentas', this)">Cuentas corrientes</button></nav>
+      <div class="sf-dash-home__numbers">
+        <div class="sf-dash-home__metric"><span>Total vendido</span><strong>$ {{ ventas_hoy_total|floatformat:"2g" }}</strong></div>
+        <div class="sf-dash-home__metric"><span>Recaudado</span><strong>$ {{ ventas_hoy_recaudado|floatformat:"2g" }}</strong></div>
+        <div class="sf-dash-home__metric"><span>Ventas a cuenta</span><strong>$ {{ ventas_hoy_a_cuenta|floatformat:"2g" }}</strong></div>
+        <div class="sf-dash-home__metric"><span>Anuladas · Salón ({{ anulado_salon_hoy.cantidad }})</span><strong>$ {{ anulado_salon_hoy.importe|floatformat:"2g" }}</strong></div>
+      </div>
+      {% include 'pedidos/cajas_mostradores.html' with volver_cajas='panel' %}
+      <section class="sf-dash-home__section"><h3>Ventas por medio de pago</h3>
+        {% for cobro in cobros_por_medio %}<div class="sui-chart-row"><span>{{ cobro.nombre }}</span><meter min="0" max="100" value="{{ cobro.porcentaje|floatformat:'0u' }}"></meter><strong>$ {{ cobro.total|floatformat:"2g" }}</strong></div>{% empty %}<p>Sin ventas registradas hoy.</p>{% endfor %}
+      </section>
+      <section class="sf-dash-home__section"><h3>Cuentas corrientes</h3><p>Deuda total $ {{ cuentas_total_deuda|floatformat:"2g" }} · A favor $ {{ cuentas_total_favor|floatformat:"2g" }}</p><button type="button" onclick="abrirTab('cuentas', document.getElementById('btn-tab-cuentas'))">Consultar cuentas</button></section>
+    </div>
+    {% include 'pedidos/_cuentas_panel.html' with desde_panel=True %}
 
     <!-- # TAB HERRAMIENTAS: mantiene ID tab-config por compatibilidad -->
     <div id="tab-config" class="tab-content sf175c-config" data-sf68-listo="1">
         <section id="sm-herramientas-central" class="sm-herramientas-central" aria-labelledby="sm-herramientas-title">
-            <div class="sm-herramientas-central__titulo">
-                <div>
-                    <h2 id="sm-herramientas-title">Herramientas</h2>
-                    <p>Administrá tu negocio desde un solo lugar.</p>
-                </div>
-                <a class="sm-herramientas-central__volver" href="{% url 'pedidos:salon' %}">← Volver a Mesas</a>
-            </div>
-            <div class="sm-herramientas-central__grid">
-                <a href="{% url 'pedidos:contingencia' %}">
-                    <b><span class="sf175c-icon">{% include 'sterak_ui/icono.html' with icono='circle-alert' %}</span><span>Modo contingencia</span></b><small>Consultar y compartir cuentas</small>
-                </a>
-                <button type="button" data-salon-tool-open="catalogo" aria-controls="salon-tool-dialog-catalogo" aria-haspopup="dialog">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H6" transform="translate(0 -1) scale(1 .9)"/></svg></span><span>Precios del salón</span></b><small>Buscar códigos, actualizar precios y productos</small>
-                </button>
-                <button type="button" data-salon-tool-open="mozos" aria-controls="salon-tool-dialog-mozos" aria-haspopup="dialog">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2"/></svg></span><span>Mozos</span></b><small>Agregar y administrar personal del turno</small>
-                </button>
-                <button type="button" data-salon-tool-open="importar" aria-controls="salon-tool-dialog-importar" aria-haspopup="dialog">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span>Importar códigos</span></b><small>Importar catálogo CSV del POS anterior</small>
-                </button>
-                {# SF_6F12B_MENU_EQUIPOS #}{% if not sm_local_mode %}<a href="{% url 'desktop6c:equipos' %}"><b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></svg></span><span>Computadoras</span></b><small>Agregar cajas con código temporal</small></a>{% endif %}
-                <a id="sm-impresoras-panel" href="{% url 'pedidos:impresoras_unificadas' %}">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3M7 14h10v7H7zM18 11h.01"/></svg></span><span>Impresoras</span></b><small>Destinos, conexiones y pruebas</small>
-                </a>
-                <a href="{% url 'pedidos:panel_control' %}?tab=menu#tab-menu">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg></span><span>Menú web</span></b><small>Precios y productos del menú QR</small>
-                </a>
-                <a href="{% url 'pedidos:fiscal_preparacion' %}">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l2 2 2-2 3 2 3-2 2 2 2-2v18l-2-2-2 2-3-2-3 2-2-2-2 2zM8 9h8M8 13h8M8 17h4"/></svg></span><span>Preparación fiscal</span></b><small>Solo borradores, sin emitir comprobantes</small>
-                </a>
-                {# Paso 4A: configuración rápida del funcionamiento por cliente. #}
-                <a href="{% url 'pedidos:configuracion_operativa' %}">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span>Operación del restaurante</span></b><small>Mesas visibles y mozos</small>
-                </a>
-                <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l2-6h14l2 6v10H3zM3 10h18M9 20v-6h6v6"/></svg></span><span>Mi negocio</span></b><small>Cambiar nombre, logos y paleta de colores</small>
-                </a>
-                <a href="#sm-ajustes-sistema">
-                    <b><span class="sf175c-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg></span><span>Ajustes del sistema</span></b><small>Pedidos online, descuentos y funciones activas</small>
-                </a>
-            </div>
-            <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
+          <header class="sf-internal-pagehead"><div><h1 id="sm-herramientas-title">Configuración</h1><p>Administrá tu negocio desde un solo lugar.</p></div></header>
+          <div class="sf-config-grupos">
+            <section><h3>{% include 'sterak_ui/icono.html' with icono='store' %} Mi negocio</h3>
+              <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Información, logos, apariencia y multimedia <span>→</span></a>
+              <a href="{% url 'pedidos:panel_control' %}?tab=mostradores">Mostradores <span>→</span></a>
+            </section>
+            <section><h3>{% include 'sterak_ui/icono.html' with icono='layout-grid' %} Operación</h3>
+              <a href="{% url 'pedidos:configuracion_operativa' %}">Mesas y personal <span>→</span></a>
+              <button type="button" data-salon-tool-open="mozos" aria-controls="salon-tool-dialog-mozos">Mozos <span>→</span></button>
+              <button type="button" data-salon-tool-open="catalogo" aria-controls="salon-tool-dialog-catalogo">Precios del salón <span>→</span></button>
+              <button type="button" data-salon-tool-open="importar" aria-controls="salon-tool-dialog-importar">Importar códigos <span>→</span></button>
+              <a href="{% url 'pedidos:panel_control' %}?tab=menu">Menú web <span>→</span></a>
+              <a href="#sm-ajustes-sistema">Funciones del sistema <span>→</span></a>
+              <a href="{% url 'pedidos:contingencia' %}">Modo contingencia <span>→</span></a>
+            </section>
+            <section><h3>{% include 'sterak_ui/icono.html' with icono='printer' %} Impresoras y equipos</h3>
+              <a id="sm-impresoras-panel" href="{% url 'pedidos:impresoras_unificadas' %}">Impresoras <span>→</span></a>
+              {% if not sm_local_mode %}<a href="{% url 'desktop6c:equipos' %}">Computadoras <span>→</span></a>{% endif %}
+            </section>
+            <section><h3>{% include 'sterak_ui/icono.html' with icono='wallet' %} Pagos y facturación</h3>
+              <a href="{% url 'pedidos:r25_pagos_configurar' %}">Medios de pago <span>→</span></a>
+              <a href="{% url 'marca:arca_propietario' %}">Facturación ARCA · propietario <span>→</span></a>
+              <a href="{% url 'pedidos:fiscal_preparacion' %}">Preparación fiscal <span>→</span></a>
+            </section>
+            <section><h3>{% include 'sterak_ui/icono.html' with icono='wifi' %} Contacto y Wi-Fi</h3>
+              <a href="{% url 'pedidos:whatsapp_configurar' %}">Contacto y comprobantes digitales <span>→</span></a>
+              <a href="{% url 'marca:wifi_configurar' %}">Wi-Fi de invitados <span>→</span></a>
+            </section>
+            <section><h3>{% include 'sterak_ui/icono.html' with icono='download' %} Copias de seguridad</h3>
+              <a href="{% url 'pedidos:descargar_backup' %}">Descargar backup <span>↓</span></a>
+            </section>
+          </div>
+          <form id="salon-csrf-form" hidden>{% csrf_token %}</form>
         </section>
         <section class="sm-herramientas-operaciones" aria-label="Operaciones administrativas">
             <h3>Operaciones del negocio</h3>

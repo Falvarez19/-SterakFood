@@ -63,3 +63,16 @@ class SterakUITests(TestCase):
                 self.assertContains(self.client.get(ruta), 'data-sf-ui-tema="dark-luxury"')
         self.assertContains(self.client.get('/menu/?puesto=menu'), 'data-sf-ui-tema="editorial"')
         self.assertEqual(validar_apariencia({'tema_salon': 'crema'}), {'tema_admin': 'crema'})
+
+    def test_actualizacion_parcial_no_borra_otros_ambitos(self):
+        from .sterak_ui import apariencia_desde_formulario
+        anterior = {'tema_buffet': 'editorial', 'lista_foodtruck': 'bento',
+                    'tema_admin': 'crema', 'densidad_admin': 'compacta',
+                    'preferencia_futura': 'conservar'}
+        self.assertEqual(
+            apariencia_desde_formulario({'ui_tema_admin': 'clasico'}, anterior),
+            {**anterior, 'tema_admin': 'clasico'},
+        )
+        self.assertNotIn('tema_admin', apariencia_desde_formulario({'ui_tema_admin': ''}, anterior))
+        self.assertEqual(anterior['tema_admin'], 'crema')
+        self.assertNotContains(self.client.get('/menu/?puesto=menu'), 'data-sf-modo-interno')
