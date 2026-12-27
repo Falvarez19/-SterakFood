@@ -8,7 +8,7 @@
 <div class="seguimiento-wrapper" id="seguimiento-pedido"
      data-estado="{{ pedido.estado }}" data-entrega="{{ pedido.tipo_entrega }}" data-pago="{{ pedido.tipo_pago }}"
      data-puesto="{{ pedido.punto_venta.slug|default:'menu' }}" data-puesto-nombre="{{ pedido.punto_venta.nombre|default:'Buffet' }}"
-     data-estado-url="{% url 'pedidos:api_estado_pedido' pedido.pk %}" data-animacion="{% static 'img/wok-seguimiento.gif' %}"
+     data-estado-url="{% url 'pedidos:api_estado_pedido' pedido.pk %}" data-carga="{{ multimedia_carta.urls.carga }}" data-cocina="{{ multimedia_carta.urls.cocina }}"
      data-sonido="{% static 'sterak-ui/timbre.wav' %}">
     <header class="order-header">
         <span class="seguimiento-kicker">{{ pedido.punto_venta.nombre|default:'Buffet / Menú' }}{% if pedido.tipo_entrega == 'mesa' and pedido.numero_mesa %} · Mesa {{ pedido.numero_mesa }}{% endif %}</span>
@@ -22,7 +22,7 @@
     <section id="statusCard" class="status-card {{ pedido.estado }}" aria-live="polite">
         <div id="statusIcon" class="icon-container" aria-hidden="true">
             {% if pedido.estado == 'pendiente_confirmacion' or pedido.estado == 'preparacion' %}
-                <img src="{% static 'img/wok-seguimiento.gif' %}" alt="" width="140" height="140">
+                <img src="{% if pedido.estado == 'preparacion' %}{{ multimedia_carta.urls.cocina }}{% else %}{{ multimedia_carta.urls.carga }}{% endif %}" alt="" width="140" height="140">
             {% elif pedido.estado == 'pendiente' %}
                 <div class="loader-modern"></div>
             {% endif %}

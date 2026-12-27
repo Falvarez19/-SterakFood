@@ -349,7 +349,7 @@ function validarYEnviar(event) {
     Swal.fire({
         target: '#modal-entrega',
         title: 'Guardando tu pedido…',
-        imageUrl: '/static/img/wok-seguimiento.gif',
+        imageUrl: document.getElementById('sf-menu-visual-config')?.dataset.carga || '/static/img/wok-seguimiento.gif',
         imageWidth: 120,
         showConfirmButton: false,
         allowOutsideClick: false,
@@ -4189,6 +4189,8 @@ window.addEventListener('message', function(event){
   const pedidoCeliaco = $('pl-celiaco-pedido');
   const categorias = $('pl-categorias');
   const buscador = $('pl-buscar');
+  const unidadesPedido = $('pl-cantidad');
+  const pago = $('pl-pago');
   const limpiarBusqueda = $('pl-buscar-limpiar');
   const contadorBusqueda = $('pl-resultados');
   let categoriaActual = 'Todas';
@@ -4201,7 +4203,7 @@ window.addEventListener('message', function(event){
     $('pl-tab-historial').classList.toggle('is-active', historia);
     $('pl-tab-nuevo').setAttribute('aria-pressed', String(!historia));
     $('pl-tab-historial').setAttribute('aria-pressed', String(historia));
-    if (!historia) $('pl-buscar').focus();
+    if (!historia) enfocarCarga();
   }
   const csrf = () => document.querySelector('#salon-csrf-form input[name=csrfmiddlewaretoken]')?.value || '';
   const NOMBRES = [
@@ -4254,6 +4256,20 @@ window.addEventListener('message', function(event){
   function tieneOpciones(p) {
     return NOMBRES.some(([clave]) => (p.opciones?.[clave] || []).length);
   }
+  // Mostradores: cantidad → código → detalle. El cobro requiere su propia acción.
+  function enfocarCarga() {
+    const campo = unidadesPedido || buscador;
+    campo.focus();
+    campo.select();
+  }
+  function cantidadValida() {
+    if (!unidadesPedido) return 1;
+    const valor = unidadesPedido.value.trim();
+    if (/^[1-9][0-9]?$/.test(valor)) return Number(valor);
+    notify('Ingresá una cantidad del 1 al 99.', true);
+    enfocarCarga();
+    return 0;
+  }
   function renderCategorias() {
     const lista = ['Todas', ...new Set(productos.map(p => p.categoria || 'Menú'))];
     if (!lista.includes(categoriaActual)) categoriaActual = 'Todas';
@@ -4273,6 +4289,9 @@ window.addEventListener('message', function(event){
   function renderCatalogo() {
     const q = lower(buscador.value.trim());
     const lista = productosFiltrados();
+    if (foodtruck && q) {
+      lista.sort((a,b) => Number(lower(b.codigo) === q) - Number(lower(a.codigo) === q));
+    }
     catalogo.replaceChildren();
     if (contadorBusqueda) contadorBusqueda.textContent = lista.length + (lista.length===1 ? ' resultado' : ' resultados')
       + ' · ' + productos.length + ' productos en el menú' + (lista.length > 200 ? ' · mostrando los primeros 200' : '');
@@ -4296,16 +4315,19 @@ window.addEventListener('message', function(event){
       }
       const info = el('span',undefined,'pl-producto-info');
       info.append(el('strong',p.nombre),el('small',`${p.categoria || 'Menú'} · ${tieneOpciones(p) ? 'Elegir variante' : 'Agregar directo'}`));
+      if (foodtruck) info.prepend(el('span', p.codigo, 'pl-codigo'));
       btn.append(info);
       const accion=el('span',undefined,'pl-producto-accion');
       accion.append(el('span',money(Number(p.precio)),'pl-precio-producto'),el('span',tieneOpciones(p)?'Elegir ›':'+ Agregar','pl-boton-sumar'));
       btn.append(accion);
-      btn.onclick = () => {
-        if (tieneOpciones(p)) mostrarConfigurador(p);
-        else agregarItem(p,Object.fromEntries(NOMBRES.map(([clave])=>[clave, clave==='adicional'?[]:''])),false);
-      };
+      btn.onclick = () => elegirProducto(p);
       catalogo.append(btn);
     }
+  }
+  function elegirProducto(p) {
+    if (busy || !cantidadValida()) return;
+    if (tieneOpciones(p)) return mostrarConfigurador(p);
+    agregarItem(p, Object.fromEntries(NOMBRES.map(([clave]) => [clave, clave === 'adicional' ? [] : ''])));
   }
   function cerrarConfigurador() {
     configurador.hidden = true; elegido = null;
@@ -4350,15 +4372,27 @@ window.addEventListener('message', function(event){
       grupos.append(grupo);
     }
     actualizarPrecioConfiguracion();
-    $('pl-config-cancelar').focus();
+    (foodtruck && grupos.querySelector('input') || $('pl-config-cancelar')).focus();
   }
   function agregarItem(producto, opciones, avisoCeliaco=false) {
     // Una misma milanesa puede salir normal y otra con alerta de celiaquía.
     const clave = JSON.stringify([producto.id, NOMBRES.map(([c])=>opciones[c] || (c==='adicional'?[]:'')), avisoCeliaco]);
     const item = cart.get(clave) || {producto, opciones, avisoCeliaco, cantidad:0};
-    if (item.cantidad >= 99) return notify('Máximo 99 unidades por combinación.',true);
-    item.cantidad += 1; cart.set(clave,item);
-    cerrarConfigurador();renderCart();notify('✓ Producto agregado al pedido.');
+    const cantidad = cantidadValida();
+    if (!cantidad || busy) return;
+    if (item.cantidad + cantidad > 99) return notify('Máximo 99 unidades por combinación.',true);
+    item.cantidad += cantidad;
+    cart.set(clave,item);
+    cerrarConfigurador();
+    renderCart();
+    if (foodtruck) {
+      unidadesPedido.value = '1';
+      buscador.value = '';
+      renderCatalogo();
+      carrito.lastElementChild?.scrollIntoView({block:'nearest'});
+      enfocarCarga();
+    }
+    notify(foodtruck ? cantidad + ' × ' + producto.nombre + ' · ' + totalElemento.textContent : '✓ Producto agregado al pedido.');
   }
   function detalles(item) {
     return NOMBRES.flatMap(([clave]) => clave==='adicional' ? (item.opciones[clave]||[]) : (item.opciones[clave] ? [item.opciones[clave]] : []));
@@ -4383,6 +4417,7 @@ window.addEventListener('message', function(event){
       total += subtotal;unidades += item.cantidad;
       const fila=el('div',undefined,'pl-item');
       const info=el('div',undefined,'pl-item-info');info.append(el('strong',item.producto.nombre));
+      if (foodtruck) info.prepend(el('span', item.producto.codigo, 'pl-codigo'));
       if (detalles(item).length) info.append(el('small',detalles(item).join(' · '),'pl-item-opciones'));
       const alertaBtn=el('button',item.avisoCeliaco?'⚠️ Celíaco: sí':'⚠️ Marcar celíaco','pl-alergia-item');
       alertaBtn.type='button';alertaBtn.setAttribute('aria-pressed',String(!!item.avisoCeliaco));
@@ -4394,6 +4429,7 @@ window.addEventListener('message', function(event){
       const ctr=el('div',undefined,'pl-controles');
       const menos=el('button','−'),cantidad=el('span',item.cantidad),mas=el('button','+'),quitar=el('button','✕');
       [menos,mas,quitar].forEach(b=>b.type='button');
+      [menos,mas,quitar].forEach((b, i) => b.setAttribute('aria-label', ['Restar ', 'Sumar ', 'Quitar '][i] + item.producto.nombre));
       menos.onclick=()=>{if(item.cantidad===1)cart.delete(clave);else item.cantidad--;renderCart();};
       mas.onclick=()=>{if(item.cantidad<99)item.cantidad++;renderCart();};
       quitar.onclick=()=>{cart.delete(clave);renderCart();};
@@ -4505,14 +4541,26 @@ window.addEventListener('message', function(event){
       }
     }
   }
-  function open(){focoAnterior=document.activeElement;panel.hidden=false;panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';categoriaActual='Todas';$('pl-buscar').value='';cambiarVista('nuevo');catalogo.replaceChildren(el('p','Cargando menú…'));renderCart();loadHistory();}
+  function open(){
+    focoAnterior=document.activeElement;
+    panel.hidden=false;
+    panel.setAttribute('aria-hidden','false');
+    document.body.style.overflow='hidden';
+    categoriaActual='Todas';
+    buscador.value='';
+    if (unidadesPedido) unidadesPedido.value='1';
+    cambiarVista('nuevo');
+    catalogo.replaceChildren(el('p','Cargando menú…'));
+    renderCart();
+    loadHistory();
+  }
   $('pl-tab-nuevo').addEventListener('click',()=>cambiarVista('nuevo'));
   $('pl-tab-historial').addEventListener('click',()=>{cambiarVista('historial');loadHistory();});
   function close(){panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';cerrarConfigurador();focoAnterior?.focus?.();}
   abrir.addEventListener('click',open);
   panel.querySelectorAll('[data-pl-close]').forEach(b=>b.addEventListener('click',close));
   document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape'){
-    if (!configurador.hidden) cerrarConfigurador();
+    if (!configurador.hidden) { cerrarConfigurador(); if (foodtruck) buscador.focus(); }
     else if (document.activeElement===buscador && buscador.value) {buscador.value='';renderCatalogo();}
     else close();
   }});
@@ -4529,15 +4577,63 @@ window.addEventListener('message', function(event){
   if (limpiarBusqueda) limpiarBusqueda.addEventListener('click', (event) => {
     event.preventDefault(); buscador.value=''; renderCatalogo(); buscador.focus();
   });
-  buscador.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.isComposing || !configurador.hidden) return;
-    // Enter agrega directamente solo si no hay ninguna ambigüedad.
-    const coincidencias = productosFiltrados();
-    if (buscador.value.trim() && coincidencias.length === 1) {
+  if (foodtruck) {
+    unidadesPedido.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
       event.preventDefault();
-      const producto = catalogo.querySelector('button.pl-producto');
-      if (producto) producto.click();
+      if (cantidadValida()) buscador.focus();
+    });
+    pago.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing || event.repeat || !cart.size) return;
+      event.preventDefault();
+      submit.focus();
+    });
+    catalogo.addEventListener('keydown', event => {
+      const actual = event.target.closest('.pl-producto');
+      if (!actual) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        (event.key === 'ArrowDown' ? actual.nextElementSibling : actual.previousElementSibling || buscador)?.focus();
+      }
+      if (event.key === 'Enter' && event.repeat) event.preventDefault();
+    });
+    grupos.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
+      event.preventDefault();
+      if (event.target.matches('input[type=radio]')) event.target.click();
+      const pendiente = [...grupos.querySelectorAll('fieldset')].find(g => g.querySelector('input[type=radio]') && !g.querySelector(':checked'));
+      (pendiente?.querySelector('input') || $('pl-config-agregar')).focus();
+    });
+  }
+  buscador.addEventListener('keydown', event => {
+    if (event.isComposing || !configurador.hidden || busy) return;
+    const botones = catalogo.querySelectorAll('button.pl-producto');
+    if (foodtruck && event.key === 'ArrowDown') {
+      event.preventDefault();
+      botones[0]?.focus();
+      return;
     }
+    if (event.key !== 'Enter' || event.repeat) return;
+    event.preventDefault();
+    const consulta = lower(buscador.value.trim());
+    if (!consulta) {
+      if (foodtruck && cart.size) pago.focus();
+      return;
+    }
+    const coincidencias = productosFiltrados();
+    if (!foodtruck) {
+      if (coincidencias.length === 1) botones[0]?.click();
+      return;
+    }
+    // Priorizar el código exacto, incluso si hay otros códigos que lo contienen.
+    const exactos = coincidencias.filter(p => lower(p.codigo) === consulta);
+    const elegibles = exactos.length ? exactos : coincidencias;
+    if (elegibles.length === 1) {
+      elegirProducto(elegibles[0]);
+    } else if (elegibles.length > 1) {
+      notify('Hay varias coincidencias. Elegí un producto con las flechas y Enter.');
+      botones[0]?.focus();
+    } else notify('No encontramos ese producto en este mostrador.', true);
   });
   document.addEventListener('keydown', (event) => {
     if (panel.hidden || vistaNueva.hidden || !configurador.hidden) return;
@@ -4547,7 +4643,7 @@ window.addEventListener('message', function(event){
     event.preventDefault(); buscador.focus(); buscador.select();
   });
   $('pl-actualizar').addEventListener('click',loadHistory);
-  $('pl-config-cancelar').addEventListener('click',cerrarConfigurador);
+  $('pl-config-cancelar').addEventListener('click',()=>{cerrarConfigurador(); if(foodtruck) buscador.focus();});
   $('pl-config-agregar').addEventListener('click',()=>{
     if(!elegido)return;
     const {seleccion,faltante}=opcionesElegidas();
@@ -4555,6 +4651,7 @@ window.addEventListener('message', function(event){
     if(precioFinal(elegido,seleccion)<=0)return notify('El precio del producto no es válido.',true);
     agregarItem(elegido,seleccion,$('pl-aviso-celiaco').checked);
   });
+  submit.addEventListener('keydown', event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); });
   submit.addEventListener('click',async()=>{
     if(busy||!cart.size)return;
     if(!foodtruck&&!panel.querySelector('input[name="pl-modalidad"]:checked'))return notify('Elegí si retira o recibe a domicilio.',true);
@@ -4574,6 +4671,7 @@ window.addEventListener('message', function(event){
       notify(`Pedido ${result.numero_mostrador ?? '#' + result.pedido_id} guardado. ${result.duplicado?'Sin duplicar.':mensaje}`);
       cart.clear();$('pl-cliente').value='';if ($('pl-telefono')) $('pl-telefono').value='';if (!foodtruck) window.sfR25ResetPosDelivery?.();$('pl-notas').value='';$('pl-pago').value='pendiente';pedidoCeliaco.checked=false;
       renderCart();cambiarVista('historial');
+      if (foodtruck) $('pl-tab-nuevo').focus();
       if (foodtruck) window.dispatchEvent(new Event('foodtruck-pedido-guardado'));
       await loadHistory();
     } catch(e){notify(e.message+' Podés reintentar sin duplicar el pedido.',true);}
@@ -6953,7 +7051,7 @@ document.addEventListener('DOMContentLoaded', function(){
     icono.replaceChildren();
     if (valor === 'preparando') {
       const img = document.createElement('img');
-      img.src = root.dataset.animacion;
+      img.src = card.classList.contains('preparacion') ? root.dataset.cocina : root.dataset.carga;
       img.alt = '';
       img.width = img.height = 140;
       icono.append(img);

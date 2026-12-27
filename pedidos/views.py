@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.core.cache import cache
 from .forms import ProductoForm
 from .validacion_entrada import entero, objeto_json, texto
+from .publicaciones import multimedia_mostrador
 from .models import (Producto, Pedido, DetallePedido, PuntoVenta, Categoria, Configuracion, OpinionCliente, Mozo, CuentaCorriente, MovimientoCuentaCorriente, ComprobanteCuentaCorriente, ImpresionComprobanteCuenta)
 from .mostrador import FOODTRUCK
 from django.contrib.staticfiles import finders
@@ -343,6 +344,7 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None):
             'puesto_activo':
                 puesto_activo,
             'imagenes_mostrador': imagenes_mostrador,
+            'multimedia_carta': multimedia_mostrador(puesto_activo, imagenes_mostrador),
             'productos':
                 productos,
             'categorias_lista': agrupar_productos(productos, puesto_activo),
@@ -782,7 +784,9 @@ def webhook_nave(request):
     return JsonResponse({"error": "Método no permitido"}, status=405)
 def pago_exitoso_nave(request, pedido_id):
     pedido = _pedido_visible(request, pedido_id)
-    return render(request, 'pedidos/seguimiento.html', {'pedido': pedido})
+    return render(request, 'pedidos/seguimiento.html', {
+        'multimedia_carta': multimedia_mostrador(pedido.punto_venta), 'pedido': pedido,
+    })
 # ==========================================================================
 # MÓDULO 4: PANEL DE CONTROL DE ADMINISTRACIÓN
 # ==========================================================================
@@ -1715,6 +1719,7 @@ def seguimiento_pedido(request, pedido_id, retorno_mp=False):
     meta = getattr(pedido, 'checkout_online', None)
     whatsapp = datos_whatsapp(pedido, meta.whatsapp) if meta and pedido.estado == 'pendiente_confirmacion' else {}
     return render(request, 'pedidos/seguimiento.html', {
+        'multimedia_carta': multimedia_mostrador(pedido.punto_venta),
         'pedido': pedido, 'consultar_pago_mp': consultar, 'verificar_al_volver': consultar and retorno_mp,
         'checkout_para_reintentar': bool(meta and pedido.tipo_pago == 'mercadopago' and pedido.estado == 'pendiente'),
         **whatsapp,

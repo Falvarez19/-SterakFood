@@ -71,6 +71,8 @@ def _marca_destino(request, nombre):
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def configurar(request):
+    from django.db import transaction
+    from pedidos.publicaciones import guardar_multimedia, multimedia_configuracion
     if not autorizado(request):
         return _marca_destino(request, 'marca:acceso')
     registro, _ = MarcaNegocio.objects.get_or_create(pk=1)
@@ -108,7 +110,9 @@ def configurar(request):
                 campos[k].upper() != DEFAULTS[k].upper()
                 for k in ('color_principal', 'color_secundario', 'color_acento')
             )
-            registro.save()
+            with transaction.atomic():
+                guardar_multimedia(request)
+                registro.save()
             messages.success(request, 'Personalización guardada. Recargá el panel para ver los cambios.')
             return _marca_destino(request, 'marca:configurar')
         except ValueError as exc:
@@ -118,6 +122,7 @@ def configurar(request):
 
     return render(request, 'marca/configurar.html', {
         'marca_actual': registro,
+        'multimedia': multimedia_configuracion(),
         'cajas_mostradores': resumen_cajas()['cajas'].values(),
         'salon_habilitado': Configuracion.objects.filter(pk=1).values_list(
             'salon_habilitado', flat=True).first() is not False,

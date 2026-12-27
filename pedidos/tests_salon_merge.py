@@ -75,6 +75,6 @@ class IntegracionSalonSterakTests(TestCase):
         respuesta = self.client.get(reverse('pedidos:panel_control'))
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.content.decode('utf-8')
-        for texto in ('sm-herramientas-central', 'sm-herramientas-central__grid',
+        for texto in ('sm-herramientas-central', 'sf-config-grupos', 'sf-panel-nav-toggle',
                       'sm-impresoras-panel', 'btn-tab-menu'):
             self.assertIn(texto, html)

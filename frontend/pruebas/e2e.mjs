@@ -230,8 +230,13 @@ try {
       const c=await contexto({viewport:{width:1366,height:900}});
       const page=await sesion(c,'caja-foodtruck');
       await page.getByRole('button',{name:'Nuevo pedido'}).click();
+      await page.locator('#pl-cantidad').fill('2');
+      await page.locator('#pl-cantidad').press('Enter');
+      await expect(page.locator('#pl-buscar')).toBeFocused();
       await page.locator('#pl-buscar').fill('Limonada');
-      await page.locator('#pl-catalogo').getByText('Limonada',{exact:true}).click();
+      await page.locator('#pl-buscar').press('Enter');
+      await expect(page.locator('#pl-total')).toContainText('7.800');
+      await expect(page.locator('#pl-cantidad')).toBeFocused();
       await expect(page.locator('#pl-carrito')).toContainText('Limonada');
       await page.locator('#pl-cliente').fill('Prueba offline');
       await page.locator('#pl-enviar').click();

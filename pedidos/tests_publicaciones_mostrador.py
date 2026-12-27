@@ -55,7 +55,7 @@ class PublicacionesMostradorTests(TestCase):
         contenido = BytesIO()
         Image.new('RGB', (32, 24), 'green').save(contenido, 'PNG')
         archivos = {tipo: SimpleUploadedFile('ejemplo.png', contenido.getvalue(), content_type='image/png')
-                    for tipo in ImagenMostrador.Tipo.values}
+                    for tipo in ('tarjeta', 'cabecera', 'portada')}
         self.assertEqual(self.client.post(url, archivos).status_code, 302)
         self.assertEqual(ImagenMostrador.objects.filter(puesto=self.truck).count(), 3)
         imagen = reverse('pedidos:imagen_mostrador', args=[self.truck.slug, 'cabecera'])

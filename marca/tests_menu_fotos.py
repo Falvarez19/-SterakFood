@@ -50,3 +50,38 @@ class MenuFotosTests(TestCase):
         self.assertRedirects(self.client.post(url, {**datos,'menu_mostrar_fotos':'on'}), url, fetch_redirect_response=False)
         self.marca.refresh_from_db()
         self.assertTrue(self.marca.menu_mostrar_fotos)
+
+    def test_multimedia_aislada_y_guardado_atomico(self):
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        from pedidos.publicaciones import multimedia_mostrador
+
+        self.client.force_login(get_user_model().objects.create_superuser(username='owner-media'))
+        puesto = self.producto.puntos_venta.get()
+        otro = PuntoVenta.objects.create(nombre='Otro', slug='otro', telefono='')
+        prefijo = f'mostrador_{puesto.pk}_'
+        datos = {'nombre': 'Buffet', 'nombre_corto': 'Buffet', 'color_principal': '#FF6600',
+                 'color_secundario': '#FF6600', 'color_acento': '#FF8533',
+                 'multimedia_mostradores': '1', prefijo + 'titulo': 'Mi carta'}
+        url = reverse('marca:configurar')
+        imagen = BytesIO()
+        Image.new('RGB', (100, 40), 'green').save(imagen, 'PNG')
+        gif = BytesIO()
+        Image.new('RGB', (20, 20), 'blue').save(gif, 'GIF')
+        archivos = {
+            prefijo + 'cabecera': SimpleUploadedFile('foto.png', imagen.getvalue()),
+            prefijo + 'carga': SimpleUploadedFile('carga.gif', gif.getvalue()),
+            prefijo + 'cocina': SimpleUploadedFile('cocina.gif', gif.getvalue()),
+        }
+        self.assertEqual(self.client.post(url, {**datos, **archivos}).status_code, 302)
+        urls = multimedia_mostrador(puesto)['urls']
+        for tipo in ('cabecera', 'carga', 'cocina'):
+            self.assertNotEqual(urls[tipo], multimedia_mostrador(otro)['urls'][tipo])
+            self.assertEqual(self.client.get(urls[tipo]).status_code, 200)
+        self.assertContains(self.client.get(reverse('pedidos:inicio'), {'puesto': puesto.slug}), 'Mi carta')
+        invalido = SimpleUploadedFile('cocina.gif', imagen.getvalue())
+        self.client.post(url, {**datos, prefijo + 'titulo': 'Otro título', prefijo + 'cocina': invalido})
+        puesto.refresh_from_db()
+        self.assertEqual(puesto.titulo_cabecera, 'Mi carta')
+        self.assertEqual(puesto.imagenes_carta.get(tipo='cocina').mime, 'image/gif')

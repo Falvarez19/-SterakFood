@@ -8,7 +8,7 @@
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
-<span id="sf-menu-visual-config" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{{ logo_hero_url }}" data-puesto="{{ puesto_activo.slug|default:'' }}" hidden></span>
+<span id="sf-menu-visual-config" data-carga="{{ multimedia_carta.urls.carga }}" data-portada="{% url 'marca:menu_portada_6a' %}" data-logo="{{ logo_hero_url }}" data-puesto="{{ puesto_activo.slug|default:'' }}" hidden></span>
 
     {% if welcome_modal_enabled and bienvenida_popup_urls %}
     <!-- # MODAL DE BIENVENIDA DEL MENÚ -->
@@ -79,7 +79,7 @@
         <div class="hero-content">
             <div class="hero-texto">
                 <h1>
-                    {{ puesto_activo.nombre }}
+                    {% firstof puesto_activo.titulo_cabecera puesto_activo.nombre restaurant_name %}
                 </h1>
             </div>
             <div class="hero-logo-side">

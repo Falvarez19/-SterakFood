@@ -7,6 +7,7 @@ from django.conf import settings
 # MODELO: PUNTO DE VENTA (Mostradores físicos)
 # ==========================================
 class PuntoVenta(models.Model):
+    titulo_cabecera = models.CharField(max_length=80, blank=True, db_default='')
     nombre = models.CharField(max_length=50) # Ej: "Parrilla Cancha"
     slug = models.SlugField(max_length=50, unique=True) # ID amigable para la URL
     telefono = models.CharField(max_length=20, help_text="1169544042") # Teléfono para WhatsApp
@@ -27,6 +28,8 @@ class ImagenMostrador(models.Model):
     class Tipo(models.TextChoices):
         TARJETA = 'tarjeta', 'Foto de la tarjeta'
         CABECERA = 'cabecera', 'Foto de la cabecera'
+        CARGA = 'carga', 'GIF de carga y espera'
+        COCINA = 'cocina', 'GIF de preparación'
         PORTADA = 'portada', 'Portada de la carta'
 
     puesto = models.ForeignKey(PuntoVenta, on_delete=models.CASCADE, related_name='imagenes_carta')

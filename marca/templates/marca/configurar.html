@@ -1,8 +1,8 @@
 {% extends 'pedidos/base.html' %}
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
-{% block nav_acciones %}<form method="post" action="{% url 'marca:cerrar_propietario' %}">{% csrf_token %}<input type="hidden" name="volver" value="panel"><button type="submit" class="btn-nav-ghost">Volver al panel</button></form>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=50b8e739634e"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
+{% block nav_acciones %}<form method="post" action="{% url 'marca:cerrar_propietario' %}">{% csrf_token %}<input type="hidden" name="volver" value="panel"><button type="submit" class="btn-nav-ghost sf-volver-panel">← Volver al panel</button></form>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=1b7162cfecea"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
 {% block content %}
 <div class="sf-brand sf-brand--5f">
   <header class="sf-brand__header">
@@ -95,7 +95,7 @@
           <div class="sf-brand__section-head"><h2>Apariencia</h2><p>Elegí la pantalla y su tema. La vista previa se actualiza antes de guardar.</p></div>
           {% include 'sterak_ui/preferencias.html' %}
           <details class="sf-brand__appearance-group" id="sf5f-panel-colores">
-            <summary>Colores de marca</summary>
+            <summary>Colores de marca · todo el negocio</summary>
           <input type="hidden" name="tema_sistema" id="sf-tema-sistema" value="{{ marca_actual.tema_sistema }}">
           <input type="hidden" name="tema_publico_modo" id="sf-tema-publico-modo" value="{{ marca_actual.tema_unificado|yesno:'general,personalizado' }}">
           <input type="hidden" name="tema_publico" id="sf-tema-publico" value="{{ marca_actual.tema_publico }}">
@@ -151,7 +151,7 @@
           <fieldset class="sf-r25b4-settings">
             <legend>Forma de los productos</legend>
             <label class="sf6a-check"><input type="checkbox" name="menu_formas_auto" {% if marca_actual.menu_formas_auto %}checked{% endif %}> Usar formas y botones propios del diseño</label>
-            <small>Desactivá esta opción si querés ajustar bordes, sombras y botones. La distribución del diseño se conserva.</small>
+            <small>Al elegir un formato de botón o un borde se activa el ajuste manual.</small>
             <input type="hidden" name="menu_formas_ajustes" value="1">
             <div class="sf6a-group"><label for="sf-r25b4-photo">Forma de las fotos</label><select name="menu_forma_foto" id="sf-r25b4-photo">
               <option value="auto" {% if marca_actual.menu_forma_foto == 'auto' %}selected{% endif %}>Automática según diseño</option>
@@ -169,24 +169,63 @@
           </div>
           <input type="hidden" name="menu_ajustes_6a" value="1">
           <input type="hidden" name="menu_fotos_ajustes" value="1">
-          <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_fotos" {% if marca_actual.menu_mostrar_fotos %}checked{% endif %}> Mostrar fotos de productos en el menú público</label>
-          <p class="sf6a-hint">Si lo desactivás, las fotos quedan guardadas y el menú muestra solo texto, precios y opciones.</p>
+          <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_fotos" {% if marca_actual.menu_mostrar_fotos %}checked{% endif %}> Mostrar fotos de productos en ambas cartas</label>
+          <p class="sf6a-hint">Desactivá esta opción para ocultar las fotos sin borrarlas.</p>
           <label class="sf6a-check"><input type="checkbox" name="menu_tarjetas_iguales" {% if marca_actual.menu_tarjetas_iguales %}checked{% endif %}> Alinear tarjetas, imágenes, precios y botones (menú Original)</label>
           <label class="sf6a-check"><input type="checkbox" name="menu_sombra_tarjetas" {% if marca_actual.menu_sombra_tarjetas %}checked{% endif %}> Mostrar sombras suaves en las tarjetas</label>
           </details>
         </section>
 
         <section class="sf-brand__section" data-sf5f-section="multimedia" role="tabpanel" aria-labelledby="sf5f-tab-multimedia" id="sf5f-panel-multimedia">
-          <div class="sf-brand__section-head"><h2>Fondo y GIF del menú</h2><p>Cambiá el fondo que ya tiene el menú y la imagen animada de portada desde acá.</p></div>
+          <div class="sf-brand__section-head"><h2>Cabecera y animaciones</h2><p>Elegí el mostrador para cambiar la foto ancha, el texto y los GIF del pedido.</p></div>
+          {% if multimedia %}
+          <input type="hidden" name="multimedia_mostradores" value="1">
+          <label for="sf-media-puesto">Mostrador</label>
+          <select id="sf-media-puesto">
+            {% for m in multimedia %}<option value="{{ m.puesto.pk }}">{{ m.puesto.nombre }}</option>{% endfor %}
+          </select>
+          {% for m in multimedia %}
+          <div class="sf6a-controls" data-media-puesto="{{ m.puesto.pk }}" data-slug="{{ m.puesto.slug }}" data-hero="{{ m.urls.cabecera }}"
+               data-original="{% static 'img/fondo-buffet-menu.webp' %}">
+            <div class="sf6a-group">
+              <label for="titulo-{{ m.puesto.pk }}">Título de la cabecera</label>
+              <input id="titulo-{{ m.puesto.pk }}" name="mostrador_{{ m.puesto.pk }}_titulo" maxlength="80" value="{{ m.puesto.titulo_cabecera }}" placeholder="{{ m.puesto.nombre }}">
+              <small>Si queda vacío, se muestra el nombre del mostrador.</small>
+            </div>
+            <div class="sf6a-file-zone">
+              <label for="cabecera-{{ m.puesto.pk }}">Foto de la cabecera</label>
+              <input type="file" id="cabecera-{{ m.puesto.pk }}" name="mostrador_{{ m.puesto.pk }}_cabecera" accept="image/png,image/jpeg,image/webp">
+              <small>Foto horizontal · JPG, PNG o WebP · hasta 5 MB</small>
+              {% if 'cabecera' in m.tipos %}<label class="sf6a-check"><input type="checkbox" name="borrar_mostrador_{{ m.puesto.pk }}_cabecera" value="1"> Restaurar foto original</label>{% endif %}
+            </div>
+            <div class="sf6a-file-zone">
+              <label for="carga-{{ m.puesto.pk }}">GIF de carga y espera</label>
+              <input type="file" id="carga-{{ m.puesto.pk }}" name="mostrador_{{ m.puesto.pk }}_carga" accept="image/gif">
+              <small>Al enviar el pedido y mientras espera confirmación.</small>
+              <img class="sf-media-gif" src="{{ m.urls.carga }}" data-original="{% static 'img/wok.gif' %}" alt="GIF de carga y espera">
+              {% if 'carga' in m.tipos %}<label class="sf6a-check"><input type="checkbox" name="borrar_mostrador_{{ m.puesto.pk }}_carga" value="1"> Restaurar GIF original</label>{% endif %}
+            </div>
+            <div class="sf6a-file-zone">
+              <label for="cocina-{{ m.puesto.pk }}">GIF de preparación</label>
+              <input type="file" id="cocina-{{ m.puesto.pk }}" name="mostrador_{{ m.puesto.pk }}_cocina" accept="image/gif">
+              <small>Cuando el pedido está en cocina.</small>
+              <img class="sf-media-gif" src="{{ m.urls.cocina }}" data-original="{% static 'img/wok.gif' %}" alt="GIF de preparación">
+              {% if 'cocina' in m.tipos %}<label class="sf6a-check"><input type="checkbox" name="borrar_mostrador_{{ m.puesto.pk }}_cocina" value="1"> Restaurar GIF original</label>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+          <p class="sf6a-hint">Cada GIF admite hasta 3 MB y 80 cuadros.</p>
+          {% endif %}
+          <h3>Fondo y portada general</h3>
           <div class="sf6a-controls">
-            <div class="sf6a-file-zone"><label for="sf6a-bg">Fondo del menú (imagen)</label><input id="sf6a-bg" type="file" name="archivo_fondo_menu" accept="image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_fondo_archivo %}Fondo personalizado cargado{% else %}Se conserva el fondo original{% endif %}</span>
+            <div class="sf6a-file-zone"><label for="sf6a-bg">Fondo de la página (imagen)</label><input id="sf6a-bg" type="file" name="archivo_fondo_menu" accept="image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_fondo_archivo %}Fondo personalizado cargado{% else %}Se conserva el fondo original{% endif %}</span>
               {% if marca_actual.menu_fondo_archivo %}<label class="sf6a-check"><input type="checkbox" name="borrar_archivo_fondo_menu" value="1"> Restaurar fondo original</label>{% endif %}</div>
-            <div class="sf6a-file-zone"><label for="sf6a-hero">Imagen o GIF de portada</label><input id="sf6a-hero" type="file" name="archivo_portada_menu" accept="image/gif,image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_portada_archivo %}Portada personalizada cargada{% else %}Se conserva la portada original{% endif %}</span>
+            <div class="sf6a-file-zone"><label for="sf6a-hero">Portada adicional debajo de la cabecera (imagen o GIF)</label><input id="sf6a-hero" type="file" name="archivo_portada_menu" accept="image/gif,image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_portada_archivo %}Portada personalizada cargada{% else %}Se conserva la portada original{% endif %}</span>
               {% if marca_actual.menu_portada_archivo %}<label class="sf6a-check"><input type="checkbox" name="borrar_archivo_portada_menu" value="1"> Restaurar portada original</label>{% endif %}</div>
-            <div class="sf6a-group"><label for="sf6a-overlay">Oscurecer imagen de fondo</label><div class="sf6a-inline"><input type="range" id="sf6a-overlay" name="menu_oscurecer" min="0" max="85" value="{{ marca_actual.menu_oscurecer }}" data-sf6a-output="sf6a-overlay-val"><output id="sf6a-overlay-val">{{ marca_actual.menu_oscurecer }}%</output></div></div>
+            <div class="sf6a-group"><label for="sf6a-overlay">Oscurecer fondo y cabecera</label><div class="sf6a-inline"><input type="range" id="sf6a-overlay" name="menu_oscurecer" min="0" max="85" value="{{ marca_actual.menu_oscurecer }}" data-sf6a-output="sf6a-overlay-val"><output id="sf6a-overlay-val">{{ marca_actual.menu_oscurecer }}%</output></div></div>
             <div class="sf6a-group"><label for="sf6a-bgcolor">Color de fondo sin imagen</label><input type="color" id="sf6a-bgcolor" name="menu_color_fondo" value="{{ marca_actual.menu_color_fondo }}"></div>
           </div>
-          <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_portada" {% if marca_actual.menu_mostrar_portada %}checked{% endif %}> Mostrar la imagen / GIF de portada elegido</label>
+          <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_portada" {% if marca_actual.menu_mostrar_portada %}checked{% endif %}> Mostrar la portada adicional</label>
           <p class="sf6a-hint">Fondo fijo PNG/JPG/WebP hasta 5 MB; imagen o GIF de portada hasta 3 MB y 80 cuadros. Se guardan en la base de datos, no en el disco temporal de Render.</p>
         </section>
       </div>
@@ -215,12 +254,13 @@
 
           <div id="sf-r25b-menu" class="sf-r25b-menu" hidden data-sui-preview data-layout="{{ marca_actual.menu_diseno }}" data-logo="{% url 'marca:logo' %}" data-light="{% url 'marca:logo_claro' %}" data-default-logo="{% static 'img/logo.png' %}" data-has-light="{{ marca_actual.logo_claro_png|yesno:'1,0' }}" data-sample="{% static 'img/r25b_sample0.jpg' %}" data-cover-mime="{{ marca_actual.menu_portada_mime }}" {% if marca_actual.menu_fondo_archivo %}data-background="{% url 'marca:menu_fondo_6a' %}"{% endif %} {% if marca_actual.menu_portada_archivo %}data-cover-url="{% url 'marca:menu_portada_6a' %}"{% endif %}>
             <div class="sf-r25b-menu__brand"><img id="sf-r25b-logo" src="{% url 'marca:logo' %}" alt=""><strong id="sf-r25b-name">{{ marca_actual.nombre }}</strong></div>
-            <div class="sf-r25b-menu__hero"><div><strong>Nuestro menú</strong><small>Elegí tu plato favorito</small></div><img id="sf-r25b-cover" src="{% static 'img/r25b_sample0.jpg' %}" alt="Portada de ejemplo"></div>
+            <div class="sf-r25b-menu__hero"><strong id="sf-preview-titulo">Nuestro menú</strong><img id="sf-preview-escudo" alt=""></div>
+            <img id="sf-r25b-cover" alt="Portada adicional" hidden>
             <div class="sf-r25b-menu__categories" aria-label="Categorías de ejemplo"><span>Parrilla</span><span>Minutas</span><span>Bebidas</span></div>
             <div class="sf-r25b-menu__grid">
-              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample1.jpg' %}" alt="Choripán de ejemplo"><div><h3>Choripán completo</h3><p>Con chimichurri casero.</p><div class="sf-r25b-menu__price"><span>$6.500</span><i aria-hidden="true">+</i></div></div></article>
-              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample2.jpg' %}" alt="Milanesa de ejemplo"><div><h3>Milanesa napolitana</h3><p>Con papas fritas.</p><div class="sf-r25b-menu__price"><span>$7.800</span><i aria-hidden="true">+</i></div></div></article>
-              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample3.jpg' %}" alt="Hamburguesa de ejemplo"><div><h3>Hamburguesa doble</h3><p>Con queso y vegetales.</p><div class="sf-r25b-menu__price"><span>$8.200</span><i aria-hidden="true">+</i></div></div></article>
+              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample1.jpg' %}" alt="Choripán de ejemplo"><div><h3>Choripán completo</h3><p>Con chimichurri casero.</p><div class="sf-r25b-menu__price"><span>$6.500</span><i aria-hidden="true">+ Elegir</i></div></div></article>
+              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample2.jpg' %}" alt="Milanesa de ejemplo"><div><h3>Milanesa napolitana</h3><p>Con papas fritas.</p><div class="sf-r25b-menu__price"><span>$7.800</span><i aria-hidden="true">+ Elegir</i></div></div></article>
+              <article class="sf-r25b-menu__item"><img src="{% static 'img/r25b_sample3.jpg' %}" alt="Hamburguesa de ejemplo"><div><h3>Hamburguesa doble</h3><p>Con queso y vegetales.</p><div class="sf-r25b-menu__price"><span>$8.200</span><i aria-hidden="true">+ Elegir</i></div></div></article>
             </div>
             <div class="sf-r25b-menu__cart"><span>Tu pedido · $14.300</span><span>Ver carrito →</span></div>
           </div>
@@ -240,4 +280,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=20261223pos" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=7eeeddfe5d8f" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=20261223pos" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=cb7057384fa9" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}

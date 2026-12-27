@@ -235,15 +235,14 @@ def menu_tema_css(request):
         styles.append(f'{selector} {{ font-size:{int(px)}px !important; }}')
     if not row.sf_has_fondo and HEX6.fullmatch(row.menu_color_fondo) and row.menu_color_fondo.upper() != '#121212':
         styles.append(f'body[data-sf-scope="publico"][data-sf-theme][data-theme] {{ background-color:{row.menu_color_fondo} !important; background-image:none !important; }}')
+    styles.append(f'#sf-r25-menu-hero {{ --sf-hero-sombra: {max(0.45, row.menu_oscurecer / 100):.2f}; }}')
     if row.sf_has_fondo:
         opacity = min(85, max(0, int(row.menu_oscurecer))) / 100
         fondo_url = reverse('marca:menu_fondo_6a')
-        # El encabezado usa Fondo, no la portada ni una foto del catálogo.
-        styles.append(f'#sf-r25-menu-hero {{ --sf-hero-fondo: url("{fondo_url}"); --sf-hero-sombra: {max(0.45, opacity):.2f}; }}')
         # Solo se carga este CSS en inicio.html: no modifica el POS ni el panel.
         styles.append(
             'body[data-sf-scope="publico"][data-sf-theme][data-theme] { '
-            f'background-image:linear-gradient(rgba(0,0,0,{opacity:.2f}),rgba(0,0,0,{opacity:.2f})),var(--sf-menu-fondo,url("{fondo_url}")) !important; '
+            f'background-image:linear-gradient(rgba(0,0,0,{opacity:.2f}),rgba(0,0,0,{opacity:.2f})),url("{fondo_url}") !important; '
             f'background-color:{row.menu_color_fondo if HEX6.fullmatch(row.menu_color_fondo) else "#121212"} !important; '
             'background-position:center top !important; background-repeat:no-repeat !important; '
             'background-size:cover !important; background-attachment:fixed !important; }'

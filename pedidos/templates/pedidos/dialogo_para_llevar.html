@@ -24,14 +24,21 @@
         <div class="pl-content" id="pl-contenido-nuevo">
           <section class="pl-editor" aria-label="Catálogo del menú público">
             <div class="pl-seccion-titulo">
-              <div><h3>1. Elegí productos</h3><p>El mismo menú que ven tus clientes.</p></div>
+              <div><h3>1. Elegí productos</h3><p>{% if puesto_foodtruck or mostrador_directo %}Ingresá la cantidad y el código o nombre del producto.{% else %}El mismo menú que ven tus clientes.{% endif %}</p></div>
             </div>
+            <div class="pl-entrada">
+              {% if puesto_foodtruck or mostrador_directo %}
+                <label for="pl-cantidad">Cantidad
+                  <input id="pl-cantidad" type="text" inputmode="numeric" maxlength="2" value="1" autocomplete="off" aria-describedby="pl-atajos">
+                </label>
+              {% endif %}
             <label class="pl-busqueda" for="pl-buscar">
               <span aria-hidden="true">⌕</span>
               <input id="pl-buscar" type="search" placeholder="Buscar milanesa, café, código…" autocomplete="off" aria-label="Buscar productos del menú" aria-describedby="pl-resultados">
               <button type="button" id="pl-buscar-limpiar" class="pl-buscar-limpiar" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" hidden>×</button>
             </label>
-            <div class="pl-busqueda-meta"><span id="pl-resultados" role="status" aria-live="polite">Cargando productos…</span><span class="pl-atajo-busqueda">/ buscar · Enter elegir si hay uno</span></div>
+            </div>
+            <div class="pl-busqueda-meta"><span id="pl-resultados" role="status" aria-live="polite">Cargando productos…</span><span id="pl-atajos" class="pl-atajo-busqueda">{% if puesto_foodtruck or mostrador_directo %}Enter para avanzar · ↓ para elegir · Búsqueda vacía + Enter para cobrar{% else %}/ buscar · Enter elegir si hay uno{% endif %}</span></div>
             <div id="pl-categorias" class="pl-categorias" aria-label="Filtrar productos por categoría"></div>
             <div id="pl-catalogo" class="pl-catalogo" aria-label="Productos disponibles del menú"></div>
           </section>
@@ -78,7 +85,7 @@
             </div>
             <footer class="pl-checkout-footer">
               {% load entregas_r25 %}{% sf_delivery_fee as delivery_fee %}<small id="pl-envio-importe" data-fee="{{ delivery_fee }}" hidden></small><div class="pl-total"><span>Total del pedido</span><strong id="pl-total">$ 0</strong></div>
-              <button type="button" id="pl-enviar" class="pl-enviar">{% if puesto_foodtruck or mostrador_directo %}Guardar pedido{% else %}🖨 Enviar a cocina{% endif %}</button>
+              <button type="button" id="pl-enviar" class="pl-enviar" disabled>{% if puesto_foodtruck or mostrador_directo %}Guardar pedido{% else %}🖨 Enviar a cocina{% endif %}</button>
               {% if not puesto_foodtruck and not mostrador_directo %}<p id="pl-aviso" class="pl-aviso" role="status" aria-live="polite"></p>{% endif %}
             </footer>
           </section>

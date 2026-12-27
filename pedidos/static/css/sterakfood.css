@@ -13230,3 +13230,62 @@ body[data-theme="light"] #tab-cuentas{--cuenta-deuda:#aa333b;--cuenta-favor:#086
  .salon-pedidos-online__lista{padding:7px 12px 14px;}
  .salon-pedidos-online__mensaje{padding-inline:12px;}
 }
+
+/* #mostrador-carga-rapida · Sólo ventas directas, incluido Foodtruck. */
+#pl-dialog[data-foodtruck] .pl-entrada {
+  display:grid; grid-template-columns:92px minmax(0,1fr); align-items:end; gap:10px;
+}
+#pl-dialog[data-foodtruck] .pl-entrada label { margin:0 0 6px; }
+#pl-dialog[data-foodtruck] #pl-cantidad {
+  height:40px; min-height:40px; text-align:center; font-weight:700; font-size:18px; padding:4px;
+}
+#pl-dialog[data-foodtruck] .pl-entrada .pl-busqueda:focus-within {
+  outline:2px solid var(--sf-in-accent, #e56614); outline-offset:1px;
+}
+#pl-dialog[data-foodtruck] .pl-codigo {
+  display:inline-block; padding:2px 5px; border-radius:4px; margin-right:6px;
+  background:var(--sf-in-raised); color:var(--sf-in-text); font-weight:700; font-size:12px;
+  max-width:100%; overflow-wrap:anywhere;
+}
+#pl-dialog[data-foodtruck] .pl-item-info strong { display:inline; }
+#pl-dialog[data-foodtruck] .pl-item-info small { display:block; }
+#pl-dialog[data-foodtruck] .pl-datos .pl-fields { grid-template-columns:1fr; }
+#pl-dialog[data-foodtruck] .pl-aviso--foodtruck { padding:5px 12px; margin:0; }
+#pl-dialog[data-foodtruck] .pl-producto:focus-visible { outline:3px solid #e56614; outline-offset:-3px; }
+@media (min-width:901px) {
+  #pl-dialog[data-foodtruck] .pl-content { grid-template-columns:minmax(0,1.45fr) minmax(390px,1fr)!important; }
+  #pl-dialog[data-foodtruck] .pl-checkout .pl-carrito { flex:1 1 0; max-height:none; min-height:100px; }
+  #pl-dialog[data-foodtruck] .pl-datos { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; }
+  #pl-dialog[data-foodtruck] .pl-datos :is(.pl-extras,.pl-alerta-pedido) { grid-column:1/-1; }
+  #pl-dialog[data-foodtruck] .pl-datos .pl-alerta-pedido { margin:0!important; }
+  #pl-dialog[data-foodtruck] .pl-checkout-footer { padding:8px 0; }
+  #pl-dialog[data-foodtruck] .pl-checkout-head p { display:none; }
+  #pl-dialog[data-foodtruck] .pl-editor .pl-producto {
+    grid-template-columns:48px minmax(0,1fr)!important; min-height:90px!important; gap:5px 8px;
+  }
+  #pl-dialog[data-foodtruck] .pl-editor .pl-miniatura { width:48px!important; height:48px!important; }
+}
+
+#pl-dialog[data-foodtruck] .pl-atajo-busqueda {white-space:normal;}
+
+/* #navegacion-interna */
+html[data-sf-modo-interno] body[data-sf-shell] .sf-internal-nav .sf-internal-secondary {margin:0;width:100%;min-width:0}
+html[data-sf-modo-interno] body[data-sf-shell] .sf-internal-nav :is(.sf-panel-nav__more-trigger,.sf-internal-more summary) {
+  display:flex!important;align-items:center;justify-content:flex-start!important;gap:9px;min-height:38px;
+  padding:8px 9px!important;font:600 13px/1.25 system-ui,sans-serif!important;text-align:left!important;
+}
+html[data-sf-modo-interno] body[data-sf-shell] .sf-internal-nav .sf-panel-nav__more-menu {
+  left:calc(100% + 4px);right:auto;top:0;max-height:50vh;overflow:auto;box-sizing:border-box;
+}
+html[data-sf-modo-interno] body[data-sf-shell] .sf-internal-nav .sf-panel-nav__more-menu :is(a,button) {box-sizing:border-box;text-align:left;white-space:normal}
+html[data-sf-modo-interno] body[data-sf-shell]>.navbar button.sf-volver-panel {
+  appearance:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  border:1px solid var(--sf-in-line)!important;color:var(--sf-in-text)!important;background:var(--sf-in-panel)!important;
+  box-shadow:none!important;border-radius:7px!important;font:600 12px/1.25 system-ui,sans-serif!important;
+}
+html[data-sf-modo-interno] body[data-sf-shell]>.navbar button.sf-volver-panel:hover {background:var(--sf-in-raised)!important}
+@media(max-width:900px) {
+  html[data-sf-modo-interno] body[data-sf-shell] .sf-internal-nav .sf-internal-secondary {width:auto}
+  html[data-sf-modo-interno] body[data-sf-shell] .sf-internal-nav .sf-internal-secondary {position:static}
+  html[data-sf-modo-interno] body[data-sf-shell] .sf-internal-nav .sf-internal-secondary .sf-panel-nav__more-menu {left:8px;right:auto;top:100%;max-width:calc(100vw - 20px)}
+}

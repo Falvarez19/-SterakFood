@@ -171,7 +171,7 @@ class CompactAccessTests(TestCase):
         self.assertEqual(self.client.session['carrito'], {'test': {'cantidad': 2}})
         self.assertEqual(self.client.post(url).status_code, 405)
 
-    def test_cabecera_menu_usa_fondo_y_no_portada(self):
+    def test_cabecera_menu_independiente_del_fondo_y_portada(self):
         from marca.models import MarcaNegocio
         marca, _ = MarcaNegocio.objects.get_or_create(pk=1)
         marca.menu_fondo_archivo = b'background-test'
@@ -185,7 +185,7 @@ class CompactAccessTests(TestCase):
                 self.assertContains(response, 'id="sf-r25-menu-hero"')
                 self.assertNotContains(response, 'class="sf-r25-hero-photo"')
                 css = self.client.get(reverse('marca:menu_tema_css_6a'))
-                self.assertContains(css, '--sf-hero-fondo: url("' + reverse('marca:menu_fondo_6a') + '")')
+                self.assertNotContains(css, '--sf-hero-fondo')
         marca.menu_fondo_archivo = None
         marca.save()
         css = self.client.get(reverse('marca:menu_tema_css_6a'))
@@ -213,7 +213,7 @@ class CompactAccessTests(TestCase):
         with CaptureQueriesContext(connection) as queries:
             response = menu_tema_css(request)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'--sf-hero-fondo:', response.content)
+        self.assertIn(b'--sf-hero-sombra:', response.content)
         self.assertEqual(len(queries), 1)
         sql = queries[0]['sql'].lower()
         self.assertNotIn('menu_portada_archivo', sql)
