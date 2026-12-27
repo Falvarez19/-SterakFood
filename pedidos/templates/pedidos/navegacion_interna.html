@@ -33,7 +33,7 @@
     <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=caja" title="Caja y cuentas">{% include 'sterak_ui/icono.html' with icono='wallet' %}<span>Caja y cuentas</span></a>
     <span class="sf-internal-nav-label">Administración</span>
     <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=menu" title="Productos y precios">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Productos y precios</span></a>
-    <a class="panel-tab-btn{% if request.resolver_match.namespace == 'marca' or request.resolver_match.url_name == 'configuracion_operativa' %} active{% endif %}" href="{% url 'pedidos:panel_control' %}?tab=config" title="Configuración">{% include 'sterak_ui/icono.html' with icono='settings' %}<span>Configuración</span></a>
+    <a class="panel-tab-btn{% if request.resolver_match.namespace == 'marca' and request.resolver_match.url_name != 'configurar' or request.resolver_match.url_name == 'configuracion_operativa' %} active{% endif %}" href="{% url 'pedidos:panel_control' %}?tab=config" title="Configuración">{% include 'sterak_ui/icono.html' with icono='settings' %}<span>Configuración</span></a>
     <details class="sf-internal-secondary sf-internal-more">
       <summary title="Más opciones">{% include 'sterak_ui/icono.html' with icono='ellipsis' %}<span>Más opciones</span></summary>
       <div class="sf-panel-nav__more-menu">
@@ -42,7 +42,7 @@
         <a href="{% url 'pedidos:contingencia' %}">Modo contingencia</a>
       </div>
     </details>
-    <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio" title="Mi negocio">{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>
+    <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio" title="Mi negocio"{% if request.resolver_match.view_name == "marca:configurar" %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>
     {% if not sf_local_interno %}<a class="sf-internal-owner" href="{% url 'gestion:inicio' %}" title="Gestión del propietario">{% include 'sterak_ui/icono.html' with icono='smartphone' %}<span>Gestión del propietario</span></a>{% endif %}
   </nav>
 </aside>

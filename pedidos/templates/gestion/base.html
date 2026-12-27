@@ -7,9 +7,9 @@
   <title>{% block titulo %}Inicio{% endblock %} · {{ gestion_nombre }}</title>
   {% include 'sterak_ui/pwa_meta.html' %}
   <link rel="icon" type="image/png" href="{% url 'marca:icono_pwa' 192 'any' %}">
-  <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=20261223pos">
+  <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=d5f6173f2260">
   {% if marca.colores_personalizados %}<link rel="stylesheet" href="{% url 'marca:tema_css' %}">{% endif %}
-  <link rel="stylesheet" href="{% static 'sterak-ui/gestion.css' %}?v=5d9bd0fa6aa8">
+  <link rel="stylesheet" href="{% static 'sterak-ui/gestion.css' %}?v=4f26be56fff4">
   <script src="{% static 'sterak-ui/gestion.js' %}?v=944d0b32e237" defer></script>
 </head>
 <body {% include 'sterak_ui/atributos.html' %}>{% if sf_modo_interno %}<script>window.sfAplicarModoInterno?.();</script>{% endif %}

@@ -22,6 +22,8 @@
     document.body.dataset.theme = modo;
     document.body.dataset.sfTheme = tema;
     document.body.dataset.sfUiTema = tema;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = getComputedStyle(raiz).getPropertyValue('--sf-in-panel').trim() || meta.content;
     for (const boton of document.querySelectorAll('[data-sf-modo]')) {
       boton.setAttribute('aria-pressed', String(boton.dataset.sfModo === modo));
     }
