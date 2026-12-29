@@ -2,57 +2,36 @@
 {% load static %}
 {% block title %}Mi negocio | {{ marca.nombre }}{% endblock %}
 {% block nav_acciones %}<form method="post" action="{% url 'marca:cerrar_propietario' %}">{% csrf_token %}<input type="hidden" name="volver" value="panel"><button type="submit" class="btn-nav-ghost sf-volver-panel">← Volver al panel</button></form>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=1b7162cfecea"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/mi_negocio_r25b.css' %}?v=3a1a052b0605"><link rel="stylesheet" href="{% static 'css/configuracion_temas.css' %}?v=faacf6d39ad7">{% endblock %}
 {% block content %}
-<div class="sf-brand sf-brand--5f">
+<div class="sf-brand sf-brand--5f sf-brand--simple">
+  <!-- #MI_NEGOCIO_SIMPLE -->
   <header class="sf-brand__header">
-    <div>
-      <h1>Mi negocio</h1>
-      <p>Identidad, menú, pagos, Wi-Fi y facturación.</p>
-    </div>
-    {% if puede_vincular_equipos %}
-      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'desktop6c:equipos' %}" target="_top">
-        <strong>Vincular computadora</strong>
-        <small>Generá un código temporal para Desktop</small>
-      </a>
-    {% else %}
-      <span class="sf-brand__owner">Configuración del propietario</span>
-    {% endif %}
+    <h1>Mi negocio</h1>
   </header>
   {% for message in messages %}<p class="sf-brand__message" role="status">{{ message }}</p>{% endfor %}
 
-  <details class="sf-brand__accesos">
-    <summary>Datos y accesos del negocio</summary>
-    <div class="sf-brand__5f-summary" aria-label="Resumen del negocio">
-      <div class="sf-brand__5f-tile"><strong>{{ marca_actual.nombre }}</strong><small>Nombre comercial</small></div>
-      <div class="sf-brand__5f-tile"><strong>{{ marca_actual.nombre_corto }}</strong><small>Nombre corto</small></div>
-      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:whatsapp_configurar' %}"><strong>Contacto y comprobantes digitales</strong><small>Botón de la carta y destinatarios</small></a>
-      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><strong>Wi-Fi de invitados</strong><small>Red, contraseña y QR</small></a>
-      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><strong>Facturación ARCA</strong><small>Certificados, diagnóstico y activación</small></a>
-      <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}"><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>
-    </div>
-    {% include "pedidos/cajas_mostradores.html" with volver_cajas="negocio" %}
-  </details>
   <form method="post" enctype="multipart/form-data" id="sf-marca-form">
     {% csrf_token %}
-    <nav class="sf-brand__5f-tabs" aria-label="Apartados de Mi negocio" role="tablist">
-      <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-datos" aria-controls="sf5f-panel-datos" aria-selected="true" data-sf5f-target="datos">Información</button>
-      <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-logos" aria-controls="sf5f-panel-logos" aria-selected="false" data-sf5f-target="logos">Logos</button>
-      <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-apariencia" aria-controls="sf5f-panel-apariencia" aria-selected="false" data-sf5f-target="apariencia">Apariencia</button>
-
-      <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-multimedia" aria-controls="sf5f-panel-multimedia" aria-selected="false" data-sf5f-target="multimedia">Multimedia</button>
-    </nav>
-    <button type="button" class="sf-brand__5f-tab sf-brand__5f-preview-toggle" aria-controls="sf5f-preview" aria-expanded="false">Vista previa</button>
-    <div class="sf-brand__footer">
-      <span>Estos cambios son solo para este restaurante.</span>
-      <button type="submit" class="sf-brand__save">Guardar cambios</button>
+    <input type="hidden" name="seccion_negocio" value="{{ seccion_negocio }}">
+    <div class="sf-brand__toolbar">
+      <nav class="sf-brand__5f-tabs" aria-label="Apartados de Mi negocio" role="tablist">
+        <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-datos" aria-controls="sf5f-panel-datos" aria-selected="true" data-sf5f-target="datos">Datos y logos</button>
+        <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-multimedia" aria-controls="sf5f-panel-multimedia" aria-selected="false" data-sf5f-target="multimedia">Fotos y GIF</button>
+        <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-apariencia" aria-controls="sf5f-panel-apariencia" aria-selected="false" data-sf5f-target="apariencia">Apariencia</button>
+        <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-accesos" aria-controls="sf5f-panel-accesos" aria-selected="false" data-sf5f-target="accesos">Pagos y accesos</button>
+      </nav>
+      <div class="sf-brand__footer">
+        <button type="button" class="sf-brand__5f-tab sf-brand__5f-preview-toggle" aria-controls="sf5f-preview" aria-expanded="false">Vista previa</button>
+        <button type="submit" class="sf-brand__save">Guardar cambios</button>
+      </div>
     </div>
     <div class="sf-brand__layout">
       <div class="sf-brand__settings">
         <section class="sf-brand__section" data-sf5f-section="datos" role="tabpanel" aria-labelledby="sf5f-tab-datos" id="sf5f-panel-datos">
           <div class="sf-brand__section-head">
-            <h2 id="sf-nombre-titulo">Información del restaurante</h2>
-            <p>Se muestra en el menú, los pedidos y el panel.</p>
+            <h2 id="sf-nombre-titulo">Datos del negocio</h2>
+            <p>El nombre corto se usa en la app.</p>
           </div>
           <div class="sf-brand__fields">
             <label for="sf-nombre">Nombre comercial
@@ -65,37 +44,31 @@
               <input name="subtitulo" id="sf-subtitulo" maxlength="160" value="{{ marca_actual.subtitulo }}" placeholder="Una frase sobre tu restaurante (opcional)">
             </label>
           </div>
-        </section>
-
-        <section class="sf-brand__section" data-sf5f-section="logos" role="tabpanel" aria-labelledby="sf5f-tab-logos" id="sf5f-panel-logos">
-          <div class="sf-brand__section-head">
-            <h2 id="sf-logos-titulo">Logos</h2>
-            <p>Elegí los archivos que querés mostrar. Si no cambiás nada, se mantienen los actuales.</p>
-          </div>
-          <div class="sf-brand__logo-row">
-            <div class="sf-brand__logo-frame sf-brand__logo-frame--dark"><img src="{% url 'marca:logo' %}" alt="Logo para fondo oscuro"></div>
-            <div class="sf-brand__logo-controls">
-              <label for="sf-logo-archivo">Logo principal</label>
-              <input type="file" name="logo" id="sf-logo-archivo" accept="image/png,image/jpeg,image/webp">
-              {% if marca_actual.logo_png %}<label class="sf-brand__check"><input type="checkbox" name="borrar_logo" value="1"> Usar el logo predeterminado</label>{% endif %}
+          <details class="sf-brand__appearance-group" id="sf5f-panel-logos">
+            <summary>Cambiar logos</summary>
+            <div class="sf-brand__logo-row">
+              <div class="sf-brand__logo-frame sf-brand__logo-frame--dark"><img src="{% url 'marca:logo' %}" alt="Logo para fondo oscuro"></div>
+              <div class="sf-brand__logo-controls">
+                <label for="sf-logo-archivo">Logo principal</label>
+                <input type="file" name="logo" id="sf-logo-archivo" accept="image/png,image/jpeg,image/webp">
+                {% if marca_actual.logo_png %}<label class="sf-brand__check"><input type="checkbox" name="borrar_logo" value="1"> Usar el logo predeterminado</label>{% endif %}
+              </div>
             </div>
-          </div>
-          <div class="sf-brand__logo-row">
-            <div class="sf-brand__logo-frame sf-brand__logo-frame--light"><img src="{% url 'marca:logo_claro' %}" alt="Logo para fondo claro"></div>
-            <div class="sf-brand__logo-controls">
-              <label for="sf-logo-claro">Logo para fondo claro</label>
-              <input type="file" name="logo_claro" id="sf-logo-claro" accept="image/png,image/jpeg,image/webp">
-              {% if marca_actual.logo_claro_png %}<label class="sf-brand__check"><input type="checkbox" name="borrar_logo_claro" value="1"> Usar el logo principal</label>{% endif %}
+            <div class="sf-brand__logo-row">
+              <div class="sf-brand__logo-frame sf-brand__logo-frame--light"><img src="{% url 'marca:logo_claro' %}" alt="Logo para fondo claro"></div>
+              <div class="sf-brand__logo-controls">
+                <label for="sf-logo-claro">Logo para fondo claro</label>
+                <input type="file" name="logo_claro" id="sf-logo-claro" accept="image/png,image/jpeg,image/webp">
+                {% if marca_actual.logo_claro_png %}<label class="sf-brand__check"><input type="checkbox" name="borrar_logo_claro" value="1"> Usar el logo principal</label>{% endif %}
+              </div>
             </div>
-          </div>
-          <p class="sf-brand__hint">Formatos PNG, JPG o WebP. Hasta 2 MB cada uno.</p>
+          </details>
         </section>
 
         <section class="sf-brand__section" data-sf5f-section="apariencia" role="tabpanel" aria-labelledby="sf5f-tab-apariencia" id="sf5f-panel-apariencia" hidden>
-          <div class="sf-brand__section-head"><h2>Apariencia</h2><p>Elegí la pantalla y su tema. La vista previa se actualiza antes de guardar.</p></div>
           {% include 'sterak_ui/preferencias.html' %}
           <details class="sf-brand__appearance-group" id="sf5f-panel-colores">
-            <summary>Colores de marca · todo el negocio</summary>
+            <summary>Colores de marca</summary>
           <input type="hidden" name="tema_sistema" id="sf-tema-sistema" value="{{ marca_actual.tema_sistema }}">
           <input type="hidden" name="tema_publico_modo" id="sf-tema-publico-modo" value="{{ marca_actual.tema_unificado|yesno:'general,personalizado' }}">
           <input type="hidden" name="tema_publico" id="sf-tema-publico" value="{{ marca_actual.tema_publico }}">
@@ -107,7 +80,7 @@
           <button type="button" class="sf-brand__restore" data-sf-palette="#FF6600,#FF6600,#FF8533">Restaurar colores predeterminados</button>
           </details>
           <details class="sf-brand__appearance-group" data-sui-cartas>
-            <summary>Diseño base de las cartas</summary>
+            <summary>Diseño de las cartas</summary>
           <fieldset class="sf-r25-design">
             <legend>Estilo compartido</legend>
             <div class="sf6a-group"><label for="sf-r25-diseno">Estilo y estructura</label>
@@ -120,8 +93,8 @@
               </select><small>Cambia las formas, imágenes y distribución sin modificar el POS.</small>
             </div>
             <input type="hidden" name="menu_diseno_ajustes" value="1">
-            <label class="sf6a-check"><input type="checkbox" name="menu_paleta_diseno" {% if marca_actual.menu_paleta_diseno %}checked{% endif %}> Usar colores propios del diseño (desmarcá para conservar la paleta general)</label>
-            <label class="sf6a-check"><input type="checkbox" name="menu_animaciones" {% if marca_actual.menu_animaciones %}checked{% endif %}> Animaciones suaves (respeta la preferencia del dispositivo)</label>
+            <label class="sf6a-check"><input type="checkbox" name="menu_paleta_diseno" {% if marca_actual.menu_paleta_diseno %}checked{% endif %}> Usar los colores del diseño</label>
+            <label class="sf6a-check"><input type="checkbox" name="menu_animaciones" {% if marca_actual.menu_animaciones %}checked{% endif %}> Animaciones suaves</label>
           </fieldset>
           </details>
           <details class="sf-brand__appearance-group" id="sf5f-panel-tipografia" data-sui-cartas>
@@ -147,7 +120,7 @@
           <p class="sf6a-hint">La fuente cursiva depende de las letras disponibles en el dispositivo; si no están, se usa una alternativa del sistema.</p>
           </details>
           <details class="sf-brand__appearance-group" id="sf5f-panel-tarjetas" data-sui-cartas>
-            <summary>Forma de las tarjetas y botones</summary>
+            <summary>Tarjetas y botones</summary>
           <fieldset class="sf-r25b4-settings">
             <legend>Forma de los productos</legend>
             <label class="sf6a-check"><input type="checkbox" name="menu_formas_auto" {% if marca_actual.menu_formas_auto %}checked{% endif %}> Usar formas y botones propios del diseño</label>
@@ -170,39 +143,37 @@
           <input type="hidden" name="menu_ajustes_6a" value="1">
           <input type="hidden" name="menu_fotos_ajustes" value="1">
           <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_fotos" {% if marca_actual.menu_mostrar_fotos %}checked{% endif %}> Mostrar fotos de productos en ambas cartas</label>
-          <p class="sf6a-hint">Desactivá esta opción para ocultar las fotos sin borrarlas.</p>
-          <label class="sf6a-check"><input type="checkbox" name="menu_tarjetas_iguales" {% if marca_actual.menu_tarjetas_iguales %}checked{% endif %}> Alinear tarjetas, imágenes, precios y botones (menú Original)</label>
-          <label class="sf6a-check"><input type="checkbox" name="menu_sombra_tarjetas" {% if marca_actual.menu_sombra_tarjetas %}checked{% endif %}> Mostrar sombras suaves en las tarjetas</label>
+          <label class="sf6a-check"><input type="checkbox" name="menu_tarjetas_iguales" {% if marca_actual.menu_tarjetas_iguales %}checked{% endif %}> Alinear tarjetas (diseño Original)</label>
+          <label class="sf6a-check"><input type="checkbox" name="menu_sombra_tarjetas" {% if marca_actual.menu_sombra_tarjetas %}checked{% endif %}> Sombras en las tarjetas</label>
           </details>
         </section>
 
         <section class="sf-brand__section" data-sf5f-section="multimedia" role="tabpanel" aria-labelledby="sf5f-tab-multimedia" id="sf5f-panel-multimedia">
-          <div class="sf-brand__section-head"><h2>Cabecera y animaciones</h2><p>Elegí el mostrador para cambiar la foto ancha, el texto y los GIF del pedido.</p></div>
           {% if multimedia %}
           <input type="hidden" name="multimedia_mostradores" value="1">
           <label for="sf-media-puesto">Mostrador</label>
-          <select id="sf-media-puesto">
-            {% for m in multimedia %}<option value="{{ m.puesto.pk }}">{{ m.puesto.nombre }}</option>{% endfor %}
+          <select id="sf-media-puesto" name="mostrador_negocio">
+            {% for m in multimedia %}<option value="{{ m.puesto.pk }}"{% if m.puesto.pk|stringformat:"s" == mostrador_negocio %} selected{% endif %}>{{ m.puesto.nombre }}</option>{% endfor %}
           </select>
           {% for m in multimedia %}
           <div class="sf6a-controls" data-media-puesto="{{ m.puesto.pk }}" data-slug="{{ m.puesto.slug }}" data-hero="{{ m.urls.cabecera }}"
                data-original="{% static 'img/fondo-buffet-menu.webp' %}">
             <div class="sf6a-group">
-              <label for="titulo-{{ m.puesto.pk }}">Título de la cabecera</label>
+              <label for="titulo-{{ m.puesto.pk }}">Título de la carta</label>
               <input id="titulo-{{ m.puesto.pk }}" name="mostrador_{{ m.puesto.pk }}_titulo" maxlength="80" value="{{ m.puesto.titulo_cabecera }}" placeholder="{{ m.puesto.nombre }}">
               <small>Si queda vacío, se muestra el nombre del mostrador.</small>
             </div>
             <div class="sf6a-file-zone">
-              <label for="cabecera-{{ m.puesto.pk }}">Foto de la cabecera</label>
+              <label for="cabecera-{{ m.puesto.pk }}">Foto de cabecera</label>
               <input type="file" id="cabecera-{{ m.puesto.pk }}" name="mostrador_{{ m.puesto.pk }}_cabecera" accept="image/png,image/jpeg,image/webp">
-              <small>Foto horizontal · JPG, PNG o WebP · hasta 5 MB</small>
+              <small>Imagen horizontal detrás del título · JPG, PNG o WebP · hasta 5 MB</small>
               {% if 'cabecera' in m.tipos %}<label class="sf6a-check"><input type="checkbox" name="borrar_mostrador_{{ m.puesto.pk }}_cabecera" value="1"> Restaurar foto original</label>{% endif %}
             </div>
             <div class="sf6a-file-zone">
-              <label for="carga-{{ m.puesto.pk }}">GIF de carga y espera</label>
+              <label for="carga-{{ m.puesto.pk }}">GIF de espera</label>
               <input type="file" id="carga-{{ m.puesto.pk }}" name="mostrador_{{ m.puesto.pk }}_carga" accept="image/gif">
-              <small>Al enviar el pedido y mientras espera confirmación.</small>
-              <img class="sf-media-gif" src="{{ m.urls.carga }}" data-original="{% static 'img/wok.gif' %}" alt="GIF de carga y espera">
+              <small>Hasta que se confirma el pedido.</small>
+              <img class="sf-media-gif" src="{{ m.urls.carga }}" data-original="{% static 'img/wok.gif' %}" alt="GIF de espera">
               {% if 'carga' in m.tipos %}<label class="sf6a-check"><input type="checkbox" name="borrar_mostrador_{{ m.puesto.pk }}_carga" value="1"> Restaurar GIF original</label>{% endif %}
             </div>
             <div class="sf6a-file-zone">
@@ -214,19 +185,35 @@
             </div>
           </div>
           {% endfor %}
-          <p class="sf6a-hint">Cada GIF admite hasta 3 MB y 80 cuadros.</p>
+          <p class="sf6a-hint">Hasta 3 MB y 80 cuadros por GIF.</p>
           {% endif %}
-          <h3>Fondo y portada general</h3>
-          <div class="sf6a-controls">
-            <div class="sf6a-file-zone"><label for="sf6a-bg">Fondo de la página (imagen)</label><input id="sf6a-bg" type="file" name="archivo_fondo_menu" accept="image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_fondo_archivo %}Fondo personalizado cargado{% else %}Se conserva el fondo original{% endif %}</span>
-              {% if marca_actual.menu_fondo_archivo %}<label class="sf6a-check"><input type="checkbox" name="borrar_archivo_fondo_menu" value="1"> Restaurar fondo original</label>{% endif %}</div>
-            <div class="sf6a-file-zone"><label for="sf6a-hero">Portada adicional debajo de la cabecera (imagen o GIF)</label><input id="sf6a-hero" type="file" name="archivo_portada_menu" accept="image/gif,image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_portada_archivo %}Portada personalizada cargada{% else %}Se conserva la portada original{% endif %}</span>
-              {% if marca_actual.menu_portada_archivo %}<label class="sf6a-check"><input type="checkbox" name="borrar_archivo_portada_menu" value="1"> Restaurar portada original</label>{% endif %}</div>
-            <div class="sf6a-group"><label for="sf6a-overlay">Oscurecer fondo y cabecera</label><div class="sf6a-inline"><input type="range" id="sf6a-overlay" name="menu_oscurecer" min="0" max="85" value="{{ marca_actual.menu_oscurecer }}" data-sf6a-output="sf6a-overlay-val"><output id="sf6a-overlay-val">{{ marca_actual.menu_oscurecer }}%</output></div></div>
-            <div class="sf6a-group"><label for="sf6a-bgcolor">Color de fondo sin imagen</label><input type="color" id="sf6a-bgcolor" name="menu_color_fondo" value="{{ marca_actual.menu_color_fondo }}"></div>
+          <details class="sf-brand__appearance-group"><summary>Fondo y portada adicional</summary>
+            <div class="sf6a-controls">
+              <div class="sf6a-file-zone"><label for="sf6a-bg">Fondo de la página (imagen)</label><input id="sf6a-bg" type="file" name="archivo_fondo_menu" accept="image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_fondo_archivo %}Fondo personalizado cargado{% else %}Se conserva el fondo original{% endif %}</span>
+                {% if marca_actual.menu_fondo_archivo %}<label class="sf6a-check"><input type="checkbox" name="borrar_archivo_fondo_menu" value="1"> Restaurar fondo original</label>{% endif %}</div>
+              <div class="sf6a-file-zone"><label for="sf6a-hero">Portada debajo de la cabecera</label><input id="sf6a-hero" type="file" name="archivo_portada_menu" accept="image/gif,image/png,image/jpeg,image/webp"><span class="sf6a-file-status">{% if marca_actual.menu_portada_archivo %}Portada personalizada cargada{% else %}Se conserva la portada original{% endif %}</span>
+                {% if marca_actual.menu_portada_archivo %}<label class="sf6a-check"><input type="checkbox" name="borrar_archivo_portada_menu" value="1"> Restaurar portada original</label>{% endif %}</div>
+              <div class="sf6a-group"><label for="sf6a-overlay">Oscurecer fondo y cabecera</label><div class="sf6a-inline"><input type="range" id="sf6a-overlay" name="menu_oscurecer" min="0" max="85" value="{{ marca_actual.menu_oscurecer }}" data-sf6a-output="sf6a-overlay-val"><output id="sf6a-overlay-val">{{ marca_actual.menu_oscurecer }}%</output></div></div>
+              <div class="sf6a-group"><label for="sf6a-bgcolor">Color de fondo sin imagen</label><input type="color" id="sf6a-bgcolor" name="menu_color_fondo" value="{{ marca_actual.menu_color_fondo }}"></div>
+            </div>
+            <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_portada" {% if marca_actual.menu_mostrar_portada %}checked{% endif %}> Mostrar la portada adicional</label>
+            <p class="sf6a-hint">Fondo hasta 5 MB. Portada hasta 3 MB y 80 cuadros.</p>
+          </details>
+        </section>
+        <section class="sf-brand__section" data-sf5f-section="accesos" role="tabpanel" aria-labelledby="sf5f-tab-accesos" id="sf5f-panel-accesos">
+          <div class="sf-brand__5f-summary">
+            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:whatsapp_configurar' %}"><strong>Contacto y comprobantes</strong><small>WhatsApp, llamada y alias</small></a>
+            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><strong>Wi-Fi de invitados</strong><small>Red y contraseña</small></a>
+            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><strong>Facturación ARCA</strong><small>Certificados y activación</small></a>
+            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}"><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>
+            {% if puede_vincular_equipos %}
+            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'desktop6c:equipos' %}" target="_top">
+              <strong>Vincular computadora</strong>
+              <small>Código para el escritorio</small>
+            </a>
+            {% endif %}
           </div>
-          <label class="sf6a-check"><input type="checkbox" name="menu_mostrar_portada" {% if marca_actual.menu_mostrar_portada %}checked{% endif %}> Mostrar la portada adicional</label>
-          <p class="sf6a-hint">Fondo fijo PNG/JPG/WebP hasta 5 MB; imagen o GIF de portada hasta 3 MB y 80 cuadros. Se guardan en la base de datos, no en el disco temporal de Render.</p>
+          {% include "pedidos/cajas_mostradores.html" with volver_cajas="negocio" %}
         </section>
       </div>
 
@@ -280,4 +267,4 @@
   </form>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=20261223pos" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=cb7057384fa9" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'sterak-ui/preferencias.js' %}?v=b06f69fc2175" defer></script><script src="{% static 'script/mi_negocio_r25b.js' %}?v=f6e1e8a95a3a" defer></script><script src="{% static 'script/vista_previa_temas.js' %}?v=464d45305a9a"></script>{% endblock %}

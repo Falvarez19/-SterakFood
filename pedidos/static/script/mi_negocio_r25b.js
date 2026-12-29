@@ -12,8 +12,6 @@ for(const [id,label] of Object.entries(labels)){const b=make('button','sf-r25b-o
 if(group){group.after(choices);group.hidden=true;}
 // The native select remains in the form; visible buttons update it. Without JS the original select remains available.
 const oldNote=q('.sf-r25-design>small');if(oldNote)oldNote.textContent='Elegí una tarjeta y mirá el ejemplo a la derecha. Para aplicar los cambios, pulsá Guardar cambios.';
-const setText=(s,t)=>{const e=q(s);if(e)e.textContent=t;};
-setText('#sf5f-panel-logos .sf-brand__section-head p','Cargá tus logos. Vas a poder ver cómo quedan antes de guardar.');
 const helps=[['sf-logo-archivo','Se usa sobre fondos oscuros. PNG, JPG o WebP · hasta 2 MB.'],['sf-logo-claro','Para fondos claros. Si no cargás otro, usamos el principal. Hasta 2 MB.'],['sf6a-bg','Imagen detrás del menú. PNG, JPG o WebP · hasta 5 MB.'],['sf6a-hero','Imagen adicional debajo de la cabecera. Hasta 3 MB y 80 cuadros.']];
 for(const [id,help] of helps){const input=get(id);if(!input)continue;const h=make('small','sf-r25b-help',help);h.id=id+'-r25b-help';input.before(h);input.setAttribute('aria-describedby',[input.getAttribute('aria-describedby'),h.id].filter(Boolean).join(' '));const status=make('span','sf-r25b-help');status.setAttribute('role','status');input.after(status);input.addEventListener('change',()=>{status.textContent=input.files?.[0]?'Archivo elegido: '+input.files[0].name+' · falta guardar.':'';});}
 const media=get('sf5f-panel-multimedia');if(media){
@@ -27,12 +25,6 @@ const limits={logo:2*1024*1024,logo_claro:2*1024*1024,archivo_fondo_menu:5*1024*
 const mediaSelect=get('sf-media-puesto');
 const mediaGroups=form.querySelectorAll('[data-media-puesto]');
 const screen=form.querySelector('[data-sui-preview-module]');
-function selectCounter(){
-  const selected=[...mediaGroups].find(g=>g.dataset.slug===(screen.value==='buffet'?'menu':screen.value));
-  if(selected) mediaSelect.value=selected.dataset.mediaPuesto;
-}
-screen?.addEventListener('change',selectCounter);
-selectCounter();
 for (const group of mediaGroups) {
   for (const input of group.querySelectorAll('input[type=file]')) {
     limits[input.name] = input.name.endsWith('_cabecera') ? 5*1024*1024 : 3*1024*1024;
@@ -101,10 +93,13 @@ const main=local('logo')||(!field('borrar_logo')?.checked?urls.logo:menu.dataset
  menu.querySelectorAll('.sf-r25b-menu__price i').forEach(button => {
    button.textContent=menu.dataset.buttonShape==='circular'?'+':'+ Elegir';
  });
+ const editingAppearance = get('sf5f-tab-apariencia').getAttribute('aria-selected') === 'true';
+ const slug = screen?.value === 'buffet' ? 'menu' : screen?.value;
+ const previewGroup = editingAppearance && [...mediaGroups].find(group => group.dataset.slug === slug);
  for(const group of mediaGroups) {
    group.hidden=group.dataset.mediaPuesto!==mediaSelect.value;
-   if(group.hidden)continue;
-   const prefix='mostrador_'+mediaSelect.value+'_';
+   if (previewGroup ? group !== previewGroup : group.hidden) continue;
+   const prefix='mostrador_'+group.dataset.mediaPuesto+'_';
    const title=field(prefix+'titulo');
    get('sf-preview-titulo').textContent=title.value.trim()||title.placeholder;
    const hero=local(prefix+'cabecera')||(field('borrar_'+prefix+'cabecera')?.checked?group.dataset.original:group.dataset.hero);
@@ -128,5 +123,38 @@ for (const id of ['sf5f-panel-tipografia', 'sf5f-panel-tarjetas']) {
 }
 get('sf5f-tab-multimedia')?.addEventListener('click',()=>view('menu'));
 form.addEventListener('input',render);form.addEventListener('change',render);reduced.addEventListener?.('change',render);form.addEventListener('click',e=>{if(e.target.closest('[data-sf-palette]')){if(select.value!=='original')paletteBox.checked=false;queueMicrotask(render);}});window.addEventListener('pagehide',e=>{if(!e.persisted)for(const v of temp.values())URL.revokeObjectURL(v.url);});
+// #MI_NEGOCIO_SIMPLE — conservar la sección al guardar y volver al campo editado.
+const sectionInput = field('seccion_negocio');
+const previewToggle = q('.sf-brand__5f-preview-toggle');
+const preview = get('sf5f-preview');
+const tabs = q('.sf-brand__5f-tabs');
+if (sectionInput && tabs && previewToggle && preview) {
+  const selected = () => q('[role="tab"][aria-selected="true"]');
+  let previousFocus;
+  const syncSection = () => {
+    const target = selected()?.dataset.sf5fTarget;
+    previousFocus = null;
+    if (target && target !== 'accesos') sectionInput.value = target;
+    preview.classList.remove('sf-brand__5f-preview-open');
+    previewToggle.setAttribute('aria-expanded', 'false');
+    previewToggle.textContent = 'Vista previa';
+    render();
+  };
+  tabs.addEventListener('click', syncSection);
+  tabs.addEventListener('keydown', event => {
+    if (event.defaultPrevented) syncSection();
+  });
+  form.addEventListener('invalid', syncSection, true);
+  form.addEventListener('focusin', event => {
+    if (event.target.closest('.sf-brand__settings')) previousFocus = event.target;
+  });
+  previewToggle.addEventListener('click', () => {
+    const opened = previewToggle.getAttribute('aria-expanded') === 'true';
+    previewToggle.textContent = opened ? 'Volver a editar' : 'Vista previa';
+    if (!opened) (previousFocus || selected())?.focus();
+  });
+  const initial = get('sf5f-tab-' + sectionInput.value);
+  if (initial && initial !== selected()) initial.click();
+}
 root.classList.add('sf-r25b-ready');get('sf-r25b-view-tabs').hidden=false;view('menu');render();
 })();

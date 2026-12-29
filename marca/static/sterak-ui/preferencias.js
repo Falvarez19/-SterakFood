@@ -3,7 +3,6 @@
   const panel = document.querySelector('[data-sui-preferencias]');
   if (!panel) return;
   const form = panel.closest('form');
-  const shortcuts = form.parentElement.querySelector('.sf-brand__accesos');
   const moduleSelect = panel.querySelector('[data-sui-preview-module]');
   const menu = document.getElementById('sf-r25b-menu');
   const pos = document.getElementById('sf-preview');
@@ -16,7 +15,6 @@
   const value = (field) => panel.querySelector(`[name="ui_${field}"]`)?.value || '';
   let menuModule = 'buffet';
 
-  if (shortcuts) shortcuts.open = false;
 
   function applyTheme(preview, section, density) {
     const theme = value('tema_' + section);
@@ -71,7 +69,7 @@
   });
   form.addEventListener('invalid', (event) => {
     const details = event.target.closest('details');
-    if (details?.closest('#sf5f-panel-apariencia')) details.open = true;
+    if (details) details.open = true;
   }, true);
   panel.querySelector('[data-sui-restore]').addEventListener('click', () => {
     panel.querySelectorAll('select[name^="ui_"],input[name^="ui_color_"]').forEach((input) => {

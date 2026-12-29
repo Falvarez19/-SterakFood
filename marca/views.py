@@ -76,6 +76,13 @@ def configurar(request):
     if not autorizado(request):
         return _marca_destino(request, 'marca:acceso')
     registro, _ = MarcaNegocio.objects.get_or_create(pk=1)
+    # MI_NEGOCIO_SIMPLE
+    seccion = request.POST.get('seccion_negocio') or request.GET.get('seccion')
+    mostrador = request.POST.get('mostrador_negocio') or request.GET.get('mostrador', '')
+    if not (mostrador.isascii() and mostrador.isdecimal() and len(mostrador) <= 18):
+        mostrador = ''
+    if seccion not in ('datos', 'multimedia', 'apariencia'):
+        seccion = 'datos'
     if request.method == 'POST':
         try:
             nombre = (request.POST.get('nombre') or '').strip()
@@ -113,14 +120,22 @@ def configurar(request):
             with transaction.atomic():
                 guardar_multimedia(request)
                 registro.save()
-            messages.success(request, 'Personalización guardada. Recargá el panel para ver los cambios.')
-            return _marca_destino(request, 'marca:configurar')
+            messages.success(request, 'Cambios guardados.')
+            destino = _marca_destino(request, 'marca:configurar')
+            if request.POST.get('seccion_negocio'):
+                separador = '&' if request.GET.get('sf_modal') == '1' else '?'
+                destino['Location'] += f'{separador}seccion={seccion}'
+                if mostrador and seccion == 'multimedia':
+                    destino['Location'] += f'&mostrador={mostrador}'
+            return destino
         except ValueError as exc:
             messages.error(request, str(exc))
     from pedidos.models import Configuracion
     from pedidos.ventas_jornada import resumen_cajas
 
     return render(request, 'marca/configurar.html', {
+        'seccion_negocio': seccion,
+        'mostrador_negocio': mostrador,
         'marca_actual': registro,
         'multimedia': multimedia_configuracion(),
         'cajas_mostradores': resumen_cajas()['cajas'].values(),
