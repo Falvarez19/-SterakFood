@@ -1,0 +1,41 @@
+/* #MI_PLAN */
+.sf-plan {
+  box-sizing: border-box;
+  max-width: 1024px;
+  margin: 0 auto;
+  padding: 20px 16px;
+  color: var(--sf-in-text);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+.sf-plan header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sf-plan h1 { font-size: 1.75rem; margin: 0; }
+.sf-plan h2 { font-size: 1.25rem; margin: 16px 0 10px; }
+.sf-plan h3 { font-size: 1.05rem; margin: 10px 0 6px; }
+.sf-plan p { color: var(--sf-in-muted); margin: 6px 0; }
+.sf-plan section {
+  background: var(--sf-in-panel);
+  border: 1px solid var(--sf-in-line);
+  border-radius: 12px;
+  padding: 18px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.sf-plan section h2 { margin: 2px 0 6px; }
+.sf-plan small { color: var(--sf-in-muted); font-weight: 600; }
+.sf-plan-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 12px; }
+.sf-plan-options section { display: flex; flex-direction: column; margin: 0; }
+.sf-plan-options strong { margin-top: auto; padding-top: 16px; }
+.sf-plan a { display: inline-block; color: var(--sf-in-accent); padding: 8px 0; margin-right: 12px; }
+.sf-plan button {
+  width: 100%;
+  padding: 12px;
+  min-height: 46px;
+  margin-top: 12px;
+  background: var(--sf-in-action);
+  color: var(--sf-in-action-ink);
+  border: 0;
+  border-radius: 8px;
+  font: 650 1rem system-ui, sans-serif;
+  cursor: pointer;
+}
+.sf-plan [role=alert] { color: var(--sf-in-danger); }

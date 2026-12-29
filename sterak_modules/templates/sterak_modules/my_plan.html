@@ -1,0 +1,60 @@
+{% extends "pedidos/base.html" %}
+{% load static %}
+{% block title %}Mi plan | {{ restaurant_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'sterak_modules/my_plan.css' %}?v=1a8c308d52c0">{% endblock %}
+{% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'marca:configurar' %}">Mi negocio</a>{% endblock %}
+{% block content %}
+<div class="sf-plan">
+  <header><h1>Mi plan</h1><a href="{% url 'gestion:inicio' %}">Volver a Gestión</a></header>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if catalog %}
+  <section>
+    <small>Plan actual</small>
+    <h2>{{ catalog.plan|default:"Sin plan contratado" }}</h2>
+    {% if catalog.plan %}<p>$ {{ catalog.price|floatformat:"2g" }} por mes</p>{% endif %}
+    {% if catalog.ends %}<p>Vigente hasta {{ catalog.ends|date:"d/m/Y" }}</p>{% endif %}
+    <h3>Módulos activos</h3>
+    <p>{{ catalog.active|join:", "|default:"Sin módulos activos" }}</p>
+  </section>
+  {% if catalog.last %}
+  <section>
+    <small>Última compra</small>
+    <h2>{{ catalog.last.name }} · $ {{ catalog.last.amount|floatformat:"2g" }}</h2>
+    {% if catalog.last.state == "paid" %}<p>Pago confirmado.</p>
+    {% elif catalog.last.state == "review" %}<p>El pago está en revisión. Consultá con Soporte antes de volver a pagar.</p>
+    {% elif catalog.last.state == "pending" %}
+      <p>Esperando confirmación de Mercado Pago.</p>
+      {% if catalog.last.checkout %}<a href="{{ catalog.last.checkout }}">Continuar en Mercado Pago</a>{% endif %}
+      <a href="{% url 'sterak_modules:my_plan' %}?compra={{ catalog.last.id }}">Actualizar estado</a>
+    {% else %}<p>La propuesta venció.</p>{% endif %}
+  </section>
+  {% endif %}
+  <h2>Planes y módulos disponibles</h2>
+  {% if not catalog.available %}<p>El pago online todavía no está disponible. Consultá con Soporte.</p>{% endif %}
+  <div class="sf-plan-options">
+    {% for item in catalog.offers %}
+    <section>
+      <small>{% if item.kind == 'plan' %}Plan{% else %}Módulo{% endif %}</small>
+      <h3>{{ item.name }}</h3>
+      {% if item.kind == 'plan' %}<p>Incluye {{ item.included|join:", " }}</p>{% endif %}
+      <p>$ {{ item.monthly|floatformat:"2g" }} por mes</p>
+      {% if item.until %}
+        {% if item.kind == 'plan' %}<p>Crédito del plan actual · $ {{ item.credit|floatformat:"2g" }} por mes</p>{% endif %}
+        <p>Importe proporcional hasta {{ item.until|date:"d/m/Y" }}</p>
+      {% else %}<p>Un mes desde la confirmación del pago</p>{% endif %}
+      <strong>A pagar hoy · $ {{ item.amount|floatformat:"2g" }} ARS</strong>
+      {% if catalog.available and catalog.last.state != "pending" and catalog.last.state != "review" %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="kind" value="{{ item.kind }}">
+        <input type="hidden" name="id" value="{{ item.id }}">
+        <input type="hidden" name="amount" value="{{ item.amount }}">
+        <button type="submit">Pagar con Mercado Pago</button>
+      </form>
+      {% endif %}
+    </section>
+    {% empty %}<p>Por ahora no hay opciones de compra para tu negocio.</p>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

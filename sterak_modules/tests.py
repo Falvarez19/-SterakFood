@@ -92,6 +92,23 @@ class ModuleTests(TestCase):
         with self.settings(STERAK_DESKTOP_MODE=True):
             self.assertEqual(self.client.get(endpoint).status_code, 403)
 
+    @patch("sterak_modules.views.manage_request")
+    def test_my_plan_is_owner_only(self, send):
+        from django.contrib.auth import get_user_model
+        endpoint = reverse('sterak_modules:my_plan')
+        self.assertEqual(self.client.get(endpoint).status_code, 302)
+        self.assertEqual(self.client.post(endpoint, {'kind': 'plan', 'id': '3', 'amount': '1'}).status_code, 403)
+        send.assert_not_called()
+        self.client.force_login(get_user_model().objects.create_superuser('owner-plan', 'owner@example.test', 'test-only'))
+        send.return_value = (200, {'available': False, 'offers': [], 'active': []})
+        self.assertContains(self.client.get(endpoint), 'Mi plan')
+        self.assertNotContains(self.client.get(endpoint), 'Pagar con Mercado Pago')
+        send.return_value = (200, {'checkout': 'https://www.mercadopago.com.ar/checkout/test'})
+        reply = self.client.post(endpoint, {'kind': 'module', 'id': '3', 'amount': '1000.00'})
+        self.assertEqual(reply.status_code, 302)
+        self.assertEqual(reply.url, 'https://www.mercadopago.com.ar/checkout/test')
+        send.assert_called_with('POST', 'billing/', body={'kind': 'module', 'id': 3, 'amount': '1000.00'})
+
     def test_backend_permissions_and_disabling_keeps_data(self):
         url = reverse('sterak_modules:stock')
         for tab in ('inventory','movements','suppliers','purchases','payments','alerts'):

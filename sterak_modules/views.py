@@ -20,13 +20,56 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 
 from pedidos.models import Producto
 from pedidos.checkout_online import actor_panel
-from .authorization import allowed, desktop, manage_request, permissions
+from .authorization import allowed, desktop, manage_request, permissions, refresh_web
 from .models import Article, CancellationReview, Movement, ProductLink, Purchase, StockEvent, StockState, Supplier, SupplierPrice, WhatsAppTable, WhatsAppEvent, WhatsAppReply
 from .stock import import_articles, record, product_key, SUPPLIER_OPERATIONS
 from .whatsapp import create_table, PendingPOS
 
 TABS = (('inventory', 'Inventario'), ('movements', 'Movimientos'), ('suppliers', 'Proveedores'),
         ('purchases', 'Compras'), ('payments', 'Pagos pendientes'), ('alerts', 'Alertas'))
+
+
+# MI_PLAN
+@never_cache
+@require_http_methods(["GET", "POST"])
+def my_plan(request):
+    from marca.views import autorizado
+
+    if desktop():
+        raise Http404
+    if not autorizado(request):
+        if request.method == 'POST':
+            return HttpResponseForbidden('La compra requiere acceso de propietario.')
+        return redirect('gestion:acceso')
+    context = {}
+    try:
+        if request.method == 'POST':
+            choice = {'kind': request.POST.get('kind'), 'id': int(request.POST.get('id', '')),
+                      'amount': request.POST.get('amount')}
+            status, result = manage_request('POST', 'billing/', body=choice)
+            if status == 200:
+                from urllib.parse import urlsplit
+                url = urlsplit(result['checkout'])
+                if url.scheme == 'https' and url.netloc in ('www.mercadopago.com.ar', 'www.mercadopago.com'):
+                    return redirect(result['checkout'])
+                raise ValueError
+            context['error'] = result.get('error', 'No se pudo iniciar el pago.')
+        status, result = manage_request('GET', 'billing/')
+        if status != 200 or not isinstance(result, dict):
+            raise ValueError
+        from django.utils.dateparse import parse_datetime
+        if result.get('ends'):
+            result['ends'] = parse_datetime(result['ends'])
+        for offer in result['offers']:
+            if offer.get('until'):
+                offer['until'] = parse_datetime(offer['until'])
+        context['catalog'] = result
+        last = result.get('last') or {}
+        if last.get('state') == 'paid' and last.get('id') == request.GET.get('compra'):
+            refresh_web(force=True)
+    except (requests.RequestException, ValueError, TypeError, KeyError):
+        context['error'] = 'No pudimos consultar tu plan. Volvé a intentar en unos minutos.'
+    return render(request, 'sterak_modules/my_plan.html', context)
 
 
 # CHAT_DE_SOPORTE

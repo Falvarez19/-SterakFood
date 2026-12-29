@@ -22,6 +22,7 @@
       </div>
     </div>
     <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>
+    {% if not sf_local_interno %}<a class="sf-internal-owner" href="{% url 'sterak_modules:my_plan' %}" title="Mi plan">{% include 'sterak_ui/icono.html' with icono='wallet' %}<span>Mi plan</span></a>{% endif %}
     {% if not sf_local_interno %}<a class="sf-internal-owner" href="{% url 'gestion:inicio' %}">{% include 'sterak_ui/icono.html' with icono='smartphone' %}<span>Gestión del propietario</span></a>{% endif %}
   </nav>
 </aside>
@@ -49,6 +50,7 @@
       </div>
     </details>
     <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio" title="Mi negocio"{% if request.resolver_match.view_name == "marca:configurar" %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>
+    {% if not sf_local_interno %}<a class="sf-internal-owner" href="{% url 'sterak_modules:my_plan' %}" title="Mi plan">{% include 'sterak_ui/icono.html' with icono='wallet' %}<span>Mi plan</span></a>{% endif %}
     {% if not sf_local_interno %}<a class="sf-internal-owner" href="{% url 'gestion:inicio' %}" title="Gestión del propietario">{% include 'sterak_ui/icono.html' with icono='smartphone' %}<span>Gestión del propietario</span></a>{% endif %}
   </nav>
 </aside>
