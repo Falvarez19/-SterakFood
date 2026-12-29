@@ -1397,6 +1397,7 @@ def cambiar_estado_pedido_operativo(pedido_id, nuevo_estado, actor, pedidos=None
             if mensaje := impedimento_entrega(pedido):
                 return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=409)
         if pedido.estado != nuevo_estado:
+            estado_anterior = pedido.estado
             campos = ['estado']
             pedido.estado = nuevo_estado
             if nuevo_estado == 'preparacion':
@@ -1404,6 +1405,17 @@ def cambiar_estado_pedido_operativo(pedido_id, nuevo_estado, actor, pedidos=None
                 campos.append('impreso_caja')
                 cache.delete(f'solo_cuenta_{pedido.id}')
             pedido.save(update_fields=campos)
+            if nuevo_estado == 'cancelado' and estado_anterior in ('preparacion', 'listo'):
+                from sterak_modules.authorization import allowed
+                from sterak_modules.stock import register_cancellation, sale_identity
+                if allowed('stock.write'):
+                    register_cancellation(f'Anulación pedido {pedido.pk}', uuid.uuid5(sale_identity(), f'pedido:{pedido.pk}'),
+                                          pedido.items.values_list('producto_id', 'cantidad'), order_id=pedido.pk)
+            if (pedido.tipo_pago == 'efectivo' and not hasattr(pedido, 'para_llevar')
+                    and ((pedido.tipo_entrega != 'mesa' and nuevo_estado == 'listo')
+                         or (nuevo_estado == 'entregado' and (estado_anterior != 'listo' or pedido.tipo_entrega == 'mesa')))):
+                from sterak_modules.stock import register_sale
+                register_sale(pedido)
     return JsonResponse({'status': 'ok', 'estado': nuevo_estado})
 
 
@@ -2649,6 +2661,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                     subtotal += precio*cantidad
                 pedido_pos.total=subtotal
                 pedido_pos.save(update_fields=['total'])
+                from sterak_modules.stock import register_sale
+                register_sale(pedido_pos)
                 total_cobrado += subtotal
                 if fiscal:
                     cache.set(f'fiscal_{pedido_pos.pk}',True,timeout=300)
@@ -2679,6 +2693,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                     if es_cuenta_corriente:
                         pedido_web.impreso_caja = True
                     pedido_web.save(update_fields=['estado','tipo_pago','mozo','impreso_caja'] if es_cuenta_corriente else ['estado','tipo_pago','mozo'])
+                    from sterak_modules.stock import register_sale
+                    register_sale(pedido_web)
                     cerrados.append(pid)
                     if fiscal:
                         cache.set(f'fiscal_{pid}',True,timeout=300)
@@ -2709,6 +2725,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                             detalle.save(update_fields=['cantidad'])
                     pedido_web.total = sum((d.precio_unitario*d.cantidad for d in pedido_web.items.all()),Decimal('0.00'))
                     pedido_web.save(update_fields=['total'])
+                    from sterak_modules.stock import register_sale
+                    register_sale(pagado)
                     cerrados.append(pagado.pk)
                     if fiscal:
                         cache.set(f'fiscal_{pagado.pk}',True,timeout=300)

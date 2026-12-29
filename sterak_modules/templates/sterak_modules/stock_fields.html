@@ -1,0 +1,5 @@
+{% load l10n %}{% if kind == 'articles' %}
+<option value="">Elegir artículo</option>{% for article in active_articles %}<option value="{{ article.pk }}" data-quantity="{{ article.quantity|unlocalize }}">{{ article.code }} · {{ article.name }} ({{ article.quantity }} {{ article.unit }})</option>{% endfor %}
+{% elif kind == 'suppliers' %}
+<option value="">Elegir proveedor</option>{% for supplier in suppliers %}{% if supplier.active %}<option value="{{ supplier.pk }}">{{ supplier.name }}</option>{% endif %}{% endfor %}
+{% endif %}

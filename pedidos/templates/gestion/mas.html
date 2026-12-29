@@ -24,6 +24,7 @@
     <h2 id="gestion-panel">Dashboard</h2>
     <ul class="gestion-opciones">
       {% include 'gestion/opcion.html' with destino='pedidos:salon' icono='table-2' nombre='Salón POS y mozos' only %}
+      {% if sterak_stock_enabled %}{% include 'gestion/opcion.html' with destino='sterak_modules:stock' icono='clipboard-list' nombre='Stock y proveedores' only %}{% endif %}
       {% include 'gestion/opcion.html' with destino='pedidos:panel_menu_ventana' icono='clipboard-list' nombre='Productos y precios' only %}
       {% include 'gestion/opcion.html' with destino='pedidos:impresoras_unificadas' icono='printer' nombre='Impresoras' only %}
       {% include 'gestion/opcion.html' with destino='pedidos:panel_control' consulta='?tab=config' icono='settings' nombre='Herramientas' only %}

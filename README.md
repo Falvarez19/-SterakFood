@@ -10,6 +10,8 @@ Base para restaurantes, cafeterías y buffets. La web usa Django con PostgreSQL.
 
 ## Cambios recientes
 
+- `#STERAK_STOCK` El panel y Salón POS muestran Stock cuando Manage lo habilita para ese negocio. Inventario, proveedores, compras y pagos se guardan en la base del negocio. [Guía](docs/stock-whatsapp-manage.md).
+
 - `#MI_NEGOCIO_SIMPLE` En **Mi negocio** se agrupan los ajustes en **Datos y logos**, **Fotos y GIF**, **Apariencia** y **Pagos y accesos**. La foto de cabecera y el título se eligen por mostrador. Al guardar, se conserva la sección y el mostrador de la carta. En el celular, **Vista previa** alterna entre la carta y el editor. Los accesos a caja, pagos, equipos y facturación conservan sus permisos.
 - `#redisenio-interno-pos` Panel lateral, configuración por tareas, grilla única adaptativa y comanda superpuesta de escritorio. Selector local Claro/Oscuro compartido entre pantallas internas. [Guía, mediciones, pruebas y capturas](docs/REDISENO_POS_PC.md).
 - `#rendimiento-maqueta` La carta carga el logo y el fondo en WebP liviano, conserva las imágenes originales y usa una versión del logo según el tema. Con un mostrador abierto entra directamente a la carta; con varios permite elegir. El contador y el total del carrito se consultan juntos.

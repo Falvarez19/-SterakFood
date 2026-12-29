@@ -249,6 +249,9 @@ def _operar(datos, operador, registro=None, equipo=None, *, verificar_items=True
     fecha = timezone.now()
     corte = _corte()
     turno = f'{timezone.localdate(fecha).isoformat()} / {corte.pk if corte else "inicio"}'
+    from sterak_modules.stock import register_cancellation
+    register_cancellation(f'Anulación mesa {mesa}', cuenta_id,
+                          [(item['producto_id'], item['cantidad']) for item in items])
     fila = AnulacionSalon.objects.create(
         cuenta_id=cuenta_id, mesa=mesa, total=sum(Decimal(i['precio']) * i['cantidad'] for i in items), items=items,
         pedidos=ids, fecha=fecha, turno=turno, operador=operador, mozo=str(cuenta.get('mozo_nombre') or '')[:100],

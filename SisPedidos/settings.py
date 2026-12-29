@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'pedidos',
     'marca',
+    'sterak_modules',
 ]
 
 MIDDLEWARE = [
@@ -76,6 +77,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'pedidos.context_processors.branding',
                 'marca.context_processors.marca_context',
+                'sterak_modules.authorization.permissions',
             ],
         },
     },

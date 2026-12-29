@@ -278,6 +278,9 @@ def pedidos_para_llevar(request):
                 )
                 for linea in lineas.values()
             ])
+            if pago != SIN_COBRAR:
+                from sterak_modules.stock import register_sale
+                register_sale(pedido)
             if getattr(settings, 'STERAK_DESKTOP_MODE', False):
                 from desktop6d.ruteo_r175b import crear_trabajos
                 crear_trabajos(pedido)
@@ -316,6 +319,8 @@ def cobrar_para_llevar(request, pedido_id):
             return JsonResponse({'status': 'error', 'mensaje': 'El pedido ya está cobrado.'}, status=409)
         pedido.tipo_pago = medio
         pedido.save(update_fields=['tipo_pago'])
+        from sterak_modules.stock import register_sale
+        register_sale(pedido)
         PedidoParaLlevar.objects.filter(pedido=pedido).update(fecha_cobro=timezone.now())
     # Registrar el cobro no vuelve a imprimir la comanda ni emite un CAE.
     return JsonResponse({'status': 'ok', 'mensaje': 'Cobro registrado. No se emitió factura automáticamente.'})

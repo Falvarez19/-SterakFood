@@ -344,6 +344,8 @@ def _acreditar_pedido(pedido_id, payment_id, amount):
         pedido.estado = 'preparacion'
         pedido.mercado_pago_id = payment_id
         pedido.save(update_fields=['estado','mercado_pago_id'])
+        from sterak_modules.stock import register_sale
+        register_sale(pedido)
         from .gestion.push import registrar_aviso
 
         registrar_aviso('pedido', pedido.pk)

@@ -45,6 +45,11 @@ class Command(BaseCommand):
                 run_agenda()
             except Exception as exc:
                 self.stderr.write('Agenda pendiente: ' + type(exc).__name__)
+            try:
+                from sterak_modules.stock_sync import sync_desktop
+                sync_desktop()
+            except Exception as exc:
+                self.stderr.write('Stock pendiente: ' + type(exc).__name__)
             close_old_connections()
             vinculado = DesktopLink.objects.exists()
             time.sleep(reintento.intervalo(correcto or not vinculado, 120 if vinculado else 5))

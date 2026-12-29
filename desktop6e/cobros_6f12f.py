@@ -294,6 +294,8 @@ def _cobrar(data, instalacion, equipo):
                           precio_unitario=precio)
             for pid, _, qty, precio in lineas
         ])
+        from sterak_modules.stock import register_sale
+        register_sale(pedido)
         # Cierre total de la mesa. La siguiente sincronización 6F.12E la libera
         # en Desktop; si hubo edición simultánea, su merge disparará conflicto.
         nuevo_estado = dict(snapshot)

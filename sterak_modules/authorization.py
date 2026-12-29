@@ -1,0 +1,168 @@
+"""Permisos firmados por Manage y cacheados en la base propia de cada instalación."""
+import logging
+import os
+import time
+from urllib.parse import urlsplit
+
+import requests
+from django.conf import settings
+from django.core.cache import cache
+from django.db import transaction
+
+from sterak_entitlements_client import InvalidAuthorization, verify
+from .models import ModuleAuthorization, StockState
+
+LOG = logging.getLogger(__name__)
+STOCK = 'sterak-stock'
+WHATSAPP = 'whatsapp'
+
+
+def config():
+    return (os.environ.get('STERAK_MODULE_PROJECT_ID', ''), os.environ.get('STERAK_MODULE_PUBLIC_KEY', ''),
+            os.environ.get('STERAK_MODULE_MANAGE_URL', ''), os.environ.get('STERAK_MODULE_PROJECT_CREDENTIAL', ''))
+
+
+def desktop():
+    return bool(getattr(settings, 'STERAK_DESKTOP_MODE', False))
+
+
+def cached():
+    if desktop():
+        from desktop6c.models import DesktopLink
+        link = DesktopLink.objects.first()
+        state = StockState.objects.filter(pk=1).first()
+        if not link or not state or state.installation != link.web_instance_id:
+            return None
+    else:
+        project, public, _, _ = config()
+        if not project or not public:
+            return None
+    record = ModuleAuthorization.objects.filter(pk=1).first()
+    if record and not desktop() and (record.project != project or record.public_key != public):
+        return None
+    return record
+
+
+def allowed(permission, *, now=None):
+    record = cached()
+    if not record:
+        return False
+    now = int(time.time()) if now is None else int(now)
+    module = STOCK if permission.startswith('stock.') else WHATSAPP if permission.startswith('whatsapp.') else 'salon-pos'
+    if module == WHATSAPP and (desktop() or not record.online):
+        return False
+    try:
+        payload = verify(record.document, record.public_key, record.project, now)
+        rights = payload['modules'][module]
+        deadline = rights['online_until'] if module == WHATSAPP else rights['offline_until']
+        return payload['issued_at'] <= now < deadline and rights['enabled'] and permission in rights['permissions']
+    except (InvalidAuthorization, KeyError, TypeError):
+        return False
+
+
+def permissions(request):
+    if not request.session.get('dashboard_auth'):
+        return {}
+    # #STERAK_STOCK — refrescar al entrar al panel, fuera del circuito de caja.
+    match = request.resolver_match
+    if not desktop() and match and match.url_name in ('panel_control', 'mas', 'stock') and all(config()):
+        if cache.add('sterak-modules-dashboard-refresh', 1, timeout=30):
+            refresh_web(force=True)
+    remote_whatsapp = False
+    if desktop():
+        record = cached()
+        if record:
+            try:
+                rights = verify(record.document, record.public_key, record.project)['modules'][WHATSAPP]
+                remote_whatsapp = rights['enabled'] and 'whatsapp.send' in rights['permissions'] and int(time.time()) < rights['online_until']
+            except (InvalidAuthorization, KeyError, TypeError):
+                pass
+    return {'sterak_stock_enabled': allowed('stock.read'), 'sterak_whatsapp_enabled': allowed('whatsapp.send'),
+            'sterak_whatsapp_web_link': remote_whatsapp}
+
+
+def manage_request(method, path, *, body=None, key=None):
+    project, public, base, credential = config()
+    parsed = urlsplit(base)
+    if not (project and public and credential and parsed.scheme == 'https' and parsed.hostname
+            and not parsed.username and not parsed.password and parsed.path in ('', '/') and not parsed.query and not parsed.fragment):
+        raise ValueError('Configuración de Manage incompleta.')
+    headers = {'Authorization': 'Bearer ' + credential, 'Accept': 'application/json'}
+    if key:
+        headers['Idempotency-Key'] = key
+    with requests.request(method, base.rstrip('/') + '/api/sterak/v1/' + path, json=body,
+                          headers=headers, timeout=(2, 4), allow_redirects=False, stream=True) as response:
+        data = bytearray()
+        for chunk in response.iter_content(16384):
+            data.extend(chunk)
+            if len(data) > 1024 * 1024:
+                raise ValueError('Respuesta de Manage demasiado grande.')
+        import json
+        try:
+            document = json.loads(data.decode('utf-8'))
+        except (ValueError, UnicodeError):
+            if response.status_code in (200, 202):
+                raise
+            document = {}
+        return response.status_code, document
+
+
+@transaction.atomic
+def save_snapshot(project, public, document, *, online):
+    if document:
+        payload = verify(document, public, project)
+        current = ModuleAuthorization.objects.select_for_update().filter(pk=1).first()
+        if current and current.project == project and current.public_key == public and current.document:
+            try:
+                old = verify(current.document, public, project)
+            except InvalidAuthorization:
+                old = None
+            if old and payload['issued_at'] < old['issued_at']:
+                raise InvalidAuthorization('Autorización anterior a la guardada.')
+    ModuleAuthorization.objects.update_or_create(pk=1, defaults={'project': project, 'public_key': public,
+                                                                  'document': document, 'online': online})
+
+
+def refresh_web(*, force=False):
+    if desktop():
+        return
+    project, public, base, credential = config()
+    if not all((project, public, base, credential)):
+        return
+    prior = cached()
+    if not force and prior and prior.online:
+        try:
+            if verify(prior.document, public, project)['refresh_after'] > int(time.time()):
+                return
+        except InvalidAuthorization:
+            pass
+    try:
+        status, document = manage_request('GET', 'modules/')
+        if status in (401, 403):
+            save_snapshot(project, public, {}, online=False)
+        elif status == 200:
+            save_snapshot(project, public, document, online=True)
+        else:
+            ModuleAuthorization.objects.filter(pk=1).update(online=False)
+    except (requests.RequestException, ValueError):
+        ModuleAuthorization.objects.filter(pk=1).update(online=False)
+        LOG.info('Autorizaciones comerciales pendientes de sincronización.')
+
+
+def apply_desktop_snapshot(data, link):
+    from .stock import lock_state
+    from uuid import UUID
+    with transaction.atomic():
+        state = lock_state()
+        if UUID(data['installation']) != link.web_instance_id or (state.installation and state.installation != link.web_instance_id):
+            raise ValueError('El inventario pertenece a otra instalación.')
+        state.installation = link.web_instance_id
+        state.save(update_fields=['installation'])
+        project, public = data['project'], data['public_key']
+        previous = ModuleAuthorization.objects.filter(pk=1).first()
+        if previous and previous.project and (previous.project != project or previous.public_key != public):
+            raise ValueError('Cambió la identidad de autorización. Revisá el vínculo.')
+        if project and public:
+            save_snapshot(project, public, data['document'], online=False)
+        else:
+            ModuleAuthorization.objects.filter(pk=1).update(document={}, online=False)
