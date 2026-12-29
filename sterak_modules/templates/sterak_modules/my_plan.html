@@ -1,7 +1,7 @@
 {% extends "pedidos/base.html" %}
 {% load static %}
 {% block title %}Mi plan | {{ restaurant_name }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'sterak_modules/my_plan.css' %}?v=1a8c308d52c0">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'sterak_modules/my_plan.css' %}?v=suscripciones-1">{% endblock %}
 {% block nav_acciones %}<a class="btn-nav-ghost" href="{% url 'marca:configurar' %}">Mi negocio</a>{% endblock %}
 {% block content %}
 <div class="sf-plan">
@@ -16,6 +16,27 @@
     <h3>Módulos activos</h3>
     <p>{{ catalog.active|join:", "|default:"Sin módulos activos" }}</p>
   </section>
+  {% if catalog.subscriptions %}
+  <h2>Débitos mensuales · $ {{ catalog.monthly_total|floatformat:"2g" }} ARS</h2>
+  <div class="sf-plan-options">
+    {% for sub in catalog.subscriptions %}
+    <section>
+      <h3>{{ sub.name }} · $ {{ sub.monthly|floatformat:"2g" }} por mes</h3>
+      {% if sub.state == 'pending' %}<p>Esperando autorización.</p>
+        {% if sub.checkout %}<a href="{{ sub.checkout }}">Continuar en Mercado Pago</a>{% endif %}
+      {% elif sub.state == 'authorized' %}<p>Autorizada. El servicio se activa al confirmarse el pago.</p>
+        {% if sub.next %}<p>Próximo débito · {{ sub.next|date:"d/m/Y" }}</p>{% endif %}
+      {% else %}<p>Suscripción pausada en Mercado Pago.</p>{% endif %}
+      {% if sub.can_cancel %}
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" name="cancel" value="{{ sub.id }}">Cancelar renovación</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
   {% if catalog.last %}
   <section>
     <small>Última compra</small>
@@ -29,6 +50,18 @@
     {% else %}<p>La propuesta venció.</p>{% endif %}
   </section>
   {% endif %}
+  {% if catalog.available and catalog.renewals %}
+  <h2>Activar renovación automática</h2>
+  <div class="sf-plan-options">
+    {% for item in catalog.renewals %}
+    <section>
+      <h3>{{ item.name }}</h3>
+      <p>$ {{ item.monthly|floatformat:"2g" }} por mes desde el {{ item.until|date:"d/m/Y" }}</p>
+      {% include "sterak_modules/subscribe.html" %}
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
   <h2>Planes y módulos disponibles</h2>
   {% if not catalog.available %}<p>El pago online todavía no está disponible. Consultá con Soporte.</p>{% endif %}
   <div class="sf-plan-options">
@@ -41,16 +74,21 @@
       {% if item.until %}
         {% if item.kind == 'plan' %}<p>Crédito del plan actual · $ {{ item.credit|floatformat:"2g" }} por mes</p>{% endif %}
         <p>Importe proporcional hasta {{ item.until|date:"d/m/Y" }}</p>
-      {% else %}<p>Un mes desde la confirmación del pago</p>{% endif %}
-      <strong>A pagar hoy · $ {{ item.amount|floatformat:"2g" }} ARS</strong>
+      {% else %}<p>Débito mensual hasta que canceles la renovación.</p>{% endif %}
+      {% if item.until %}<strong>A pagar hoy · $ {{ item.amount|floatformat:"2g" }} ARS</strong>{% endif %}
       {% if catalog.available and catalog.last.state != "pending" and catalog.last.state != "review" %}
+      {% if item.until %}
+      <p>Después de pagar la diferencia, podés autorizar la renovación mensual.</p>
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="kind" value="{{ item.kind }}">
         <input type="hidden" name="id" value="{{ item.id }}">
         <input type="hidden" name="amount" value="{{ item.amount }}">
-        <button type="submit">Pagar con Mercado Pago</button>
+        <button type="submit">Pagar diferencia con Mercado Pago</button>
       </form>
+      {% else %}
+        {% include "sterak_modules/subscribe.html" %}
+      {% endif %}
       {% endif %}
     </section>
     {% empty %}<p>Por ahora no hay opciones de compra para tu negocio.</p>{% endfor %}

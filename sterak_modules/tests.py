@@ -109,6 +109,23 @@ class ModuleTests(TestCase):
         self.assertEqual(reply.url, 'https://www.mercadopago.com.ar/checkout/test')
         send.assert_called_with('POST', 'billing/', body={'kind': 'module', 'id': 3, 'amount': '1000.00'})
 
+    @patch('sterak_modules.views.manage_request')
+    def test_owner_can_authorize_or_cancel_subscription(self, send):
+        from django.contrib.auth import get_user_model
+        endpoint = reverse('sterak_modules:my_plan')
+        self.client.force_login(get_user_model().objects.create_superuser('monthly', 'owner@example.test', 'test-only'))
+        item = {'id': 4, 'name': 'Stock', 'kind': 'module', 'monthly': '5000.00', 'until': None}
+        send.return_value = (200, {'available': True, 'offers': [item], 'active': []})
+        self.assertContains(self.client.get(endpoint), 'Autorizar débito mensual')
+        send.return_value = (200, {'checkout': 'https://www.mercadopago.com.ar/subscriptions/test'})
+        self.assertEqual(self.client.post(endpoint, {'id': '4', 'kind': 'module', 'monthly': '5000.00',
+                                                    'subscribe': '1', 'email': 'buyer@example.test'}).status_code, 302)
+        send.assert_called_with('POST', 'billing/', body={'kind': 'module', 'id': 4, 'monthly': '5000.00',
+                                                          'email': 'buyer@example.test', 'until': ''})
+        send.return_value = (200, {'cancelled': True})
+        self.assertEqual(self.client.post(endpoint, {'cancel': 'test-id'}).status_code, 302)
+        send.assert_called_with('POST', 'billing/', body={'cancel': 'test-id'})
+
     def test_backend_permissions_and_disabling_keeps_data(self):
         url = reverse('sterak_modules:stock')
         for tab in ('inventory','movements','suppliers','purchases','payments','alerts'):

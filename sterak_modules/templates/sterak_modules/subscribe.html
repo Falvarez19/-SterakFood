@@ -1,0 +1,11 @@
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="kind" value="{{ item.kind }}">
+  <input type="hidden" name="id" value="{{ item.id }}">
+  <input type="hidden" name="monthly" value="{{ item.monthly }}">
+  <input type="hidden" name="until" value="{{ item.until_raw|default:'' }}">
+  <label>Correo de Mercado Pago
+    <input type="email" name="email" autocomplete="email" maxlength="254" required>
+  </label>
+  <button type="submit" name="subscribe" value="1">Autorizar débito mensual</button>
+</form>

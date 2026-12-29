@@ -44,10 +44,20 @@ def my_plan(request):
     context = {}
     try:
         if request.method == 'POST':
-            choice = {'kind': request.POST.get('kind'), 'id': int(request.POST.get('id', '')),
-                      'amount': request.POST.get('amount')}
+            if request.POST.get('cancel'):
+                choice = {'cancel': request.POST['cancel']}
+            else:
+                choice = {'kind': request.POST.get('kind'), 'id': int(request.POST.get('id', ''))}
+                if request.POST.get('subscribe'):
+                    choice.update(monthly=request.POST.get('monthly'), until=request.POST.get('until', ''),
+                                  email=request.POST.get('email'))
+                else:
+                    choice['amount'] = request.POST.get('amount')
             status, result = manage_request('POST', 'billing/', body=choice)
             if status == 200:
+                if result.get('cancelled'):
+                    messages.success(request, 'Suscripción cancelada. Conservás el período ya pagado.')
+                    return redirect('sterak_modules:my_plan')
                 from urllib.parse import urlsplit
                 url = urlsplit(result['checkout'])
                 if url.scheme == 'https' and url.netloc in ('www.mercadopago.com.ar', 'www.mercadopago.com'):
@@ -60,12 +70,17 @@ def my_plan(request):
         from django.utils.dateparse import parse_datetime
         if result.get('ends'):
             result['ends'] = parse_datetime(result['ends'])
-        for offer in result['offers']:
+        for subscription in result.get('subscriptions', []):
+            if subscription.get('next'):
+                subscription['next'] = parse_datetime(subscription['next'])
+        for offer in result['offers'] + result.get('renewals', []):
             if offer.get('until'):
+                offer['until_raw'] = offer['until']
                 offer['until'] = parse_datetime(offer['until'])
         context['catalog'] = result
         last = result.get('last') or {}
-        if last.get('state') == 'paid' and last.get('id') == request.GET.get('compra'):
+        if ((last.get('state') == 'paid' and last.get('id') == request.GET.get('compra'))
+                or any(row['state'] == 'authorized' for row in result.get('subscriptions', []))):
             refresh_web(force=True)
     except (requests.RequestException, ValueError, TypeError, KeyError):
         context['error'] = 'No pudimos consultar tu plan. Volvé a intentar en unos minutos.'

@@ -39,3 +39,7 @@
   cursor: pointer;
 }
 .sf-plan [role=alert] { color: var(--sf-in-danger); }
+
+/* SUSCRIPCIONES_MP */
+.sf-plan label { display: grid; gap: 6px; margin: 12px 0; }
+.sf-plan input[type=email] { width: 100%; min-width: 0; padding: 10px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; }
