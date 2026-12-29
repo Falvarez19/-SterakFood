@@ -20,7 +20,8 @@
         <img src="{{ logo_nav_url }}" data-sf-logo-claro="{{ logo_nav_claro }}" data-sf-logo-oscuro="{{ logo_nav_oscuro }}" width="28" height="36" alt="">
         {{ gestion_nombre }}
       </a>
-      {% include 'sterak_ui/modo_control.html' %}<span class="gestion-cabecera__usuario">{{ request.user.get_username }}</span>
+      {% include 'sterak_ui/modo_control.html' %}
+      {% include 'sterak_modules/support.html' %}<span class="gestion-cabecera__usuario">{{ request.user.get_username }}</span>
     </div>
   </header>
   <main id="gestion-contenido" class="sui-stack gestion-contenido">

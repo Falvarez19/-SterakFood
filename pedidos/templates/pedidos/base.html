@@ -50,6 +50,7 @@
             
             <div class="nav-acciones">
                 {% include 'sterak_ui/modo_control.html' %}
+                {% include 'sterak_modules/support.html' %}
                 {% if wifi_en_navbar and wifi_clientes %}
                 <a class="sf-wifi-trigger" href="{% url 'marca:wifi_publico' %}" data-wifi-open aria-label="Wi-Fi de invitados" title="Wi-Fi de invitados">
                     {% include 'sterak_ui/icono.html' with icono='wifi' %}

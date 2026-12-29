@@ -1,0 +1,21 @@
+{% load static %}
+{% if sterak_support_enabled %}
+<link rel="stylesheet" href="{% static 'sterak_modules/support.css' %}?v=664c7ebc2343">
+<script defer src="{% static 'sterak_modules/support.js' %}?v=1527d87c250b"></script>
+<button class="sf-support-open" type="button" aria-haspopup="dialog" aria-controls="sf-support" aria-label="Chat de soporte">
+  {% include 'sterak_ui/icono.html' with icono='message-circle' %}<span>Soporte</span>
+</button>
+<dialog id="sf-support" aria-labelledby="sf-support-title">
+  <header>
+    <div><h2 id="sf-support-title">Chat de soporte</h2><small>Sterak Manage · {{ restaurant_name }}</small></div>
+    <button type="button" aria-label="Cerrar chat" data-close>×</button>
+  </header>
+  <ol aria-label="Conversación" aria-live="polite" aria-relevant="additions"></ol>
+  <form method="post" action="{% url 'sterak_modules:support' %}">
+    {% csrf_token %}
+    <p role="status"></p>
+    <textarea name="text" rows="2" maxlength="2000" aria-label="Mensaje para soporte" placeholder="Contanos tu duda o qué falló…" required></textarea>
+    <button type="submit">Enviar</button>
+  </form>
+</dialog>
+{% endif %}

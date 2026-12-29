@@ -2,6 +2,7 @@
 import base64
 import csv
 import io
+import requests
 import os
 import re
 from uuid import UUID
@@ -11,7 +12,7 @@ from django.contrib import messages
 from django.db import IntegrityError
 from django.db.models import Exists, F, OuterRef, Sum
 from django.db.models.functions import Coalesce
-from django.http import Http404, HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -19,13 +20,43 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 
 from pedidos.models import Producto
 from pedidos.checkout_online import actor_panel
-from .authorization import allowed, desktop, permissions
+from .authorization import allowed, desktop, manage_request, permissions
 from .models import Article, CancellationReview, Movement, ProductLink, Purchase, StockEvent, StockState, Supplier, SupplierPrice, WhatsAppTable, WhatsAppEvent, WhatsAppReply
 from .stock import import_articles, record, product_key, SUPPLIER_OPERATIONS
 from .whatsapp import create_table, PendingPOS
 
 TABS = (('inventory', 'Inventario'), ('movements', 'Movimientos'), ('suppliers', 'Proveedores'),
         ('purchases', 'Compras'), ('payments', 'Pagos pendientes'), ('alerts', 'Alertas'))
+
+
+# CHAT_DE_SOPORTE
+@never_cache
+@require_http_methods(["GET", "POST"])
+def support_chat(request):
+    from marca.views import autorizado
+
+    if desktop() or not (request.session.get('dashboard_auth') or autorizado(request)):
+        return JsonResponse({'error': 'Volvé a iniciar sesión para abrir el chat.'}, status=403)
+    body = None
+    key = None
+    if request.method == 'POST':
+        text = request.POST.get('text', '').strip()
+        try:
+            key = str(UUID(request.headers.get('Idempotency-Key', '')))
+        except ValueError:
+            return JsonResponse({'error': 'Volvé a intentar el envío.'}, status=400)
+        if not text or len(text) > 2000 or '\x00' in text:
+            return JsonResponse({'error': 'Escribí un mensaje de hasta 2000 caracteres.'}, status=400)
+        body = {'text': text}
+    try:
+        status, data = manage_request(request.method, 'support/', body=body, key=key)
+    except (requests.RequestException, ValueError):
+        status, data = 503, {}
+    if status == 200 and isinstance(data, dict) and isinstance(data.get('messages'), list):
+        return JsonResponse({'messages': data['messages']})
+    if status == 429:
+        return JsonResponse({'error': 'Esperá un minuto antes de volver a enviar.'}, status=429)
+    return JsonResponse({'error': 'Soporte no está disponible en este momento. Volvé a intentar.'}, status=503)
 
 
 def access(request, permission):

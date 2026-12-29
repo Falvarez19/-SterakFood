@@ -3,6 +3,7 @@ from . import views, stock_sync
 
 app_name = 'sterak_modules'
 urlpatterns = [
+    path('dashboard/soporte/', views.support_chat, name='support'),
     path('dashboard/stock/', views.stock, name='stock'),
     path('dashboard/stock/action/', views.stock_action, name='stock_action'),
     path('dashboard/stock/export/', views.export_csv, name='stock_export'),

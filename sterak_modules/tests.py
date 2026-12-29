@@ -71,6 +71,27 @@ class ModuleTests(TestCase):
     def authorize(self, enabled=True, permissions=None):
         save_snapshot(self.project, self.public, self.document(enabled, permissions), online=True)
 
+    @patch("sterak_modules.views.manage_request")
+    def test_dashboard_support_uses_server_credentials_and_csrf(self, send):
+        from django.test import Client
+        endpoint = reverse('sterak_modules:support')
+        self.assertEqual(Client().get(endpoint).status_code, 403)
+        self.assertEqual(Client().post(endpoint, {'text': 'Hola'}).status_code, 403)
+        self.client.handler.enforce_csrf_checks = True
+        self.assertEqual(self.client.post(endpoint, {'text': 'Hola'}).status_code, 403)
+        send.assert_not_called()
+        self.client.handler.enforce_csrf_checks = False
+        self.authorize(enabled=False)
+        send.return_value = (200, {'messages': []})
+        self.assertEqual(self.client.get(endpoint).json(), {'messages': []})
+        key = str(uuid4())
+        result = self.client.post(endpoint, {'text': ' Ayuda ', 'client': 'otro'}, HTTP_IDEMPOTENCY_KEY=key)
+        self.assertEqual(result.status_code, 200)
+        send.assert_called_with('POST', 'support/', body={'text': 'Ayuda'}, key=key)
+        self.assertEqual(self.client.post(endpoint, {'text': 'Hola'}).status_code, 400)
+        with self.settings(STERAK_DESKTOP_MODE=True):
+            self.assertEqual(self.client.get(endpoint).status_code, 403)
+
     def test_backend_permissions_and_disabling_keeps_data(self):
         url = reverse('sterak_modules:stock')
         for tab in ('inventory','movements','suppliers','purchases','payments','alerts'):

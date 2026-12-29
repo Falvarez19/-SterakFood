@@ -61,10 +61,14 @@ def allowed(permission, *, now=None):
 
 
 def permissions(request):
-    if not request.session.get('dashboard_auth'):
-        return {}
-    # #STERAK_STOCK — refrescar al entrar al panel, fuera del circuito de caja.
     match = request.resolver_match
+    dashboard = request.session.get('dashboard_auth')
+    internal = match and match.url_name in ('panel_control', 'salon', 'caja_foodtruck', 'caja_mostrador')
+    owner = match and match.namespace == 'gestion' and request.user.is_authenticated and request.user.is_superuser
+    support = bool(not desktop() and (owner or (dashboard and internal)) and all(config()))
+    if not dashboard:
+        return {'sterak_support_enabled': support}
+    # #STERAK_STOCK — refrescar al entrar al panel, fuera del circuito de caja.
     if not desktop() and match and match.url_name in ('panel_control', 'mas', 'stock') and all(config()):
         if cache.add('sterak-modules-dashboard-refresh', 1, timeout=30):
             refresh_web(force=True)
@@ -77,7 +81,7 @@ def permissions(request):
                 remote_whatsapp = rights['enabled'] and 'whatsapp.send' in rights['permissions'] and int(time.time()) < rights['online_until']
             except (InvalidAuthorization, KeyError, TypeError):
                 pass
-    return {'sterak_stock_enabled': allowed('stock.read'), 'sterak_whatsapp_enabled': allowed('whatsapp.send'),
+    return {'sterak_support_enabled': support, 'sterak_stock_enabled': allowed('stock.read'), 'sterak_whatsapp_enabled': allowed('whatsapp.send'),
             'sterak_whatsapp_web_link': remote_whatsapp}
 
 

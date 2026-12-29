@@ -10,6 +10,7 @@ Base para restaurantes, cafeterías y buffets. La web usa Django con PostgreSQL.
 
 ## Cambios recientes
 
+- `#CHAT_DE_SOPORTE` El botón **Soporte** conecta a cada negocio con **Chat y soporte** de Sterak Manage. Requiere credencial de proyecto con permiso `support:chat`.
 - `#STERAK_STOCK` El panel y Salón POS muestran Stock cuando Manage lo habilita para ese negocio. Inventario, proveedores, compras y pagos se guardan en la base del negocio. [Guía](docs/stock-whatsapp-manage.md).
 
 - `#MI_NEGOCIO_SIMPLE` En **Mi negocio** se agrupan los ajustes en **Datos y logos**, **Fotos y GIF**, **Apariencia** y **Pagos y accesos**. La foto de cabecera y el título se eligen por mostrador. Al guardar, se conserva la sección y el mostrador de la carta. En el celular, **Vista previa** alterna entre la carta y el editor. Los accesos a caja, pagos, equipos y facturación conservan sus permisos.
