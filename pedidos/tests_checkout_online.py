@@ -86,6 +86,9 @@ class CheckoutOnlineTests(TestCase):
         codigo = MesaQR.objects.get(numero=52)
         url = reverse('sterak_modules:qr_mesa', args=[codigo.pk])
         self.assertContains(self.panel.get(imprimir), url)
+        with override_settings(ALLOWED_HOSTS=['testserver', 'club.example.test']), patch.dict(
+                'os.environ', {'STERAK_QR_PUBLIC_HOST': 'club.example.test'}):
+            self.assertContains(self.panel.get(imprimir), 'https://club.example.test' + url)
         self.assertNotContains(self.client.get(url), 'form-checkout')
         permiso.return_value = True
         self.assertNotContains(self.client.get(url), 'form-checkout')

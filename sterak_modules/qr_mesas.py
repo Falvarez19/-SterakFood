@@ -2,9 +2,11 @@
 import base64
 from decimal import Decimal
 from io import BytesIO
+import os
 from uuid import UUID
 
 import qrcode
+from django.conf import settings
 from django.utils.crypto import salted_hmac
 from django.db import transaction
 from django.http import Http404
@@ -44,12 +46,16 @@ def imprimir(request):
     seleccionado = request.GET.get('mesa')
     if seleccionado and seleccionado not in {str(n) for n in numeros}:
         raise Http404
+    host = os.environ.get('STERAK_QR_PUBLIC_HOST', '').strip().lower()
+    if host and host not in settings.ALLOWED_HOSTS:
+        raise Http404('El dominio de los QR todavía no está habilitado.')
     codigos = []
     for numero in numeros:
         if seleccionado and str(numero) != seleccionado:
             continue
         mesa, _ = MesaQR.objects.get_or_create(numero=numero)
-        link = request.build_absolute_uri(reverse('sterak_modules:qr_mesa', args=[mesa.pk]))
+        ruta = reverse('sterak_modules:qr_mesa', args=[mesa.pk])
+        link = f'https://{host}{ruta}' if host else request.build_absolute_uri(ruta)
         imagen = BytesIO()
         qrcode.make(link, box_size=6, border=4).save(imagen, format='PNG')
         codigos.append({'numero': numero, 'nombre': etiqueta(plano, numero), 'url': link,
