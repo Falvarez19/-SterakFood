@@ -4,7 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=9793924e738b">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=visor-20261230">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=carta-movil-20261230">
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
@@ -74,7 +74,7 @@
         {% else %} · Podés consultar la carta.{% endif %}
     </div>
     {% elif not web_por_plan and not carta_preview %}
-    <div class="sf-carta-consulta">Carta de consulta · Hacé tu pedido en el mostrador.</div>
+    <div class="sf-carta-consulta">Pedí en el mostrador</div>
     {% elif sin_modalidades and not carta_preview %}
     <div class="sf-carta-consulta">Por ahora podés consultar la carta de este mostrador.</div>
     {% elif not buffet_habilitado and not carta_preview %}
