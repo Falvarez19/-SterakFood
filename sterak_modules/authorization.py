@@ -74,8 +74,14 @@ def operational_access(request):
     controlled = managed
     salon = carta = not managed
     if managed:
-        if not desktop() and cache.add('sterak-modules-dashboard-refresh', 1, timeout=30):
-            refresh_web()
+        if not desktop():
+            # #PLAN_EN_VIVO ? el plazo firmado conserva su funci?n offline.
+            # Una visita al panel comprueba cambios incluso con una copia v?lida.
+            interactive = request.session.get('dashboard_auth') or request.user.is_authenticated
+            interval = 2 if interactive else 30
+            key = 'sterak-modules-dashboard-refresh' if interactive else 'sterak-modules-public-refresh'
+            if cache.add(key, 1, timeout=interval):
+                refresh_web(max_age=interval)
         record = cached()
         if record:
             try:
@@ -93,7 +99,7 @@ def operational_access(request):
 def permissions(request):
     match = request.resolver_match
     dashboard = request.session.get('dashboard_auth')
-    internal = match and match.url_name in ('panel_control', 'salon', 'caja_foodtruck', 'caja_mostrador')
+    internal = match and match.url_name in ('panel_control', 'plan_revision', 'salon', 'caja_foodtruck', 'caja_mostrador')
     owner = match and match.namespace == 'gestion' and request.user.is_authenticated and request.user.is_superuser
     support = bool(not desktop() and (owner or (dashboard and internal)) and all(config()))
     owner = owner or bool(match and match.namespace == 'marca' and request.user.is_authenticated and request.user.is_superuser)
@@ -111,9 +117,14 @@ def permissions(request):
                 remote_whatsapp = rights['enabled'] and 'whatsapp.send' in rights['permissions'] and int(time.time()) < rights['online_until']
             except (InvalidAuthorization, KeyError, TypeError):
                 pass
-    return {**access, 'sterak_support_enabled': support, 'sterak_stock_enabled': allowed('stock.read'),
-            'sterak_suppliers_enabled': allowed('suppliers.use') or allowed('stock.suppliers'), 'sterak_whatsapp_enabled': allowed('whatsapp.send'),
-            'sterak_whatsapp_web_link': remote_whatsapp}
+    result = {**access, 'sterak_support_enabled': support, 'sterak_stock_enabled': allowed('stock.read'),
+              'sterak_suppliers_enabled': allowed('suppliers.use') or allowed('stock.suppliers'),
+              'sterak_whatsapp_enabled': allowed('whatsapp.send'), 'sterak_whatsapp_web_link': remote_whatsapp}
+    if not desktop() and all(config()):
+        keys = ('sterak_plan_controlled', 'sterak_salon', 'sterak_carta', 'sterak_qr',
+                'sterak_stock_enabled', 'sterak_suppliers_enabled', 'sterak_whatsapp_enabled')
+        result['sterak_plan_revision'] = ''.join('1' if result[key] else '0' for key in keys)
+    return result
 
 
 def manage_request(method, path, *, body=None, key=None):
@@ -158,7 +169,7 @@ def save_snapshot(project, public, document, *, online):
                                                                   'document': document, 'online': online})
 
 
-def refresh_web(*, force=False):
+def refresh_web(*, force=False, max_age=None):
     if desktop():
         return
     project, public, base, credential = config()
@@ -167,7 +178,11 @@ def refresh_web(*, force=False):
     prior = cached()
     if not force and prior and prior.online:
         try:
-            if verify(prior.document, public, project)['refresh_after'] > int(time.time()):
+            payload = verify(prior.document, public, project)
+            deadline = payload['refresh_after']
+            if max_age is not None:
+                deadline = min(deadline, payload['issued_at'] + max_age)
+            if deadline > int(time.time()):
                 return
         except InvalidAuthorization:
             pass

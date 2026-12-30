@@ -29,6 +29,15 @@ TABS = (('inventory', 'Inventario'), ('movements', 'Movimientos'), ('suppliers',
         ('purchases', 'Compras'), ('payments', 'Pagos pendientes'), ('alerts', 'Alertas'))
 
 
+# PLAN_EN_VIVO
+@never_cache
+@require_GET
+def plan_revision(request):
+    if desktop() or not request.session.get('dashboard_auth'):
+        return HttpResponseForbidden()
+    return JsonResponse({'revision': permissions(request).get('sterak_plan_revision', '')})
+
+
 # MI_PLAN
 @never_cache
 @require_http_methods(["GET", "POST"])

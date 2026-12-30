@@ -6217,6 +6217,38 @@ function configurarSonidoPedidos(sonido, aviso, claveSonido, activoInicial = fal
   window.setInterval(refrescarPedidos, 12000);
 })();
 
+// #PLAN_EN_VIVO ? actualizar la navegaci?n sin interrumpir una edici?n.
+(function () {
+    const notice = document.getElementById('sf-plan-live');
+    if (!notice) return;
+    let pending = false;
+    let editing = false;
+    document.addEventListener('input', () => { editing = true; });
+    async function checkPlan() {
+        if (pending || document.hidden || !notice.hidden) return;
+        pending = true;
+        try {
+            const response = await fetch(notice.dataset.url, {cache: 'no-store', credentials: 'same-origin'});
+            if (!response.ok || response.redirected) return;
+            const {revision} = await response.json();
+            if (!revision || revision === notice.dataset.revision) return;
+            const busy = editing || document.querySelector('dialog[open], .swal2-container, iframe, [aria-modal="true"]');
+            if (!busy && document.getElementById('btn-tab-inicio')?.classList.contains('active')) {
+                location.reload();
+            } else {
+                notice.hidden = false;
+            }
+        } catch (error) {
+            // Reintentar al recuperar la conexi?n.
+        } finally {
+            pending = false;
+        }
+    }
+    window.setInterval(checkPlan, 5000);
+    document.addEventListener('visibilitychange', checkPlan);
+    window.addEventListener('online', checkPlan);
+})();
+
 // # MODAL DE BIENVENIDA DEL MENÚ PÚBLICO
 // ==========================================================================
 

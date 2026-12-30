@@ -16,6 +16,11 @@
     </a>
 {% endblock %}
 {% block content %}
+{% if sterak_plan_revision %}
+<div id="sf-plan-live" data-revision="{{ sterak_plan_revision }}" data-url="{% url 'sterak_modules:plan_revision' %}" hidden>
+    <button class="btn-panel" type="button" onclick="location.reload()">Cambi? tu plan. Actualizar panel</button>
+</div>
+{% endif %}
 <!-- # SONIDO DE NUEVO PEDIDO -->
 <audio
     id="audio-beep"

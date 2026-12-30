@@ -137,6 +137,29 @@ class ModuleTests(TestCase):
         signature = base64.urlsafe_b64encode(self.key.sign(canonical_json(payload))).decode()
         save_snapshot(self.project, self.public, {'payload': payload, 'signature': signature}, online=True)
 
+    def test_panel_refreshes_before_signed_expiry(self):
+        from django.core.cache import cache
+        from django.test import Client
+        from .models import ModuleAuthorization
+
+        endpoint = reverse('sterak_modules:plan_revision')
+        self.assertEqual(Client().get(endpoint).status_code, 403)
+        self.plan('carta')
+        carta = ModuleAuthorization.objects.get(pk=1).document
+        self.plan('carta', 'salon-pos')
+        full = ModuleAuthorization.objects.get(pk=1).document
+        before = self.client.get(endpoint).json()['revision']
+        self.assertTrue(before)
+        self.assertEqual(self.client.get(reverse('pedidos:panel_control')).context['sterak_plan_revision'], before)
+        with patch('sterak_modules.authorization.manage_request', return_value=(200, carta)) as send:
+            cache.delete('sterak-modules-dashboard-refresh')
+            with patch('sterak_modules.authorization.time.time', return_value=full['payload']['issued_at'] + 4):
+                current = self.client.get(endpoint)
+                self.assertNotEqual(current.json()['revision'], before)
+                self.assertEqual(self.client.get(reverse('pedidos:salon')).status_code, 403)
+                send.assert_called_once_with('GET', 'modules/')
+        self.assertIn('no-store', current['Cache-Control'])
+
     def test_carta_blocks_salon_and_allows_direct_sale(self):
         self.plan('carta')
         panel = self.client.get(reverse('pedidos:panel_control'))

@@ -5,6 +5,7 @@ app_name = 'sterak_modules'
 urlpatterns = [
     path('mesa/<uuid:codigo>/', qr_mesas.abrir, name='qr_mesa'),
     path('dashboard/mesas/qr/', qr_mesas.imprimir, name='qr_mesas'),
+    path('dashboard/plan/estado/', views.plan_revision, name='plan_revision'),
     path('dashboard/mi-plan/', views.my_plan, name='my_plan'),
     path('dashboard/soporte/', views.support_chat, name='support'),
     path('dashboard/stock/', views.stock, name='stock'),
