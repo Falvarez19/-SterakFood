@@ -160,6 +160,26 @@ class ModuleTests(TestCase):
                 send.assert_called_once_with('GET', 'modules/')
         self.assertIn('no-store', current['Cache-Control'])
 
+    def test_carta_solo_consulta_y_pedidos_pausados(self):
+        config, _ = Configuracion.objects.get_or_create(pk=1)
+        config.buffet_habilitado = True
+        config.save()
+        self.plan('carta')
+        url = reverse('pedidos:inicio') + '?puesto=menu'
+        add = reverse('pedidos:agregar_al_carrito', args=[self.product.pk]) + '?puesto=menu'
+        response = self.client.get(url)
+        self.assertFalse(response.context['buffet_habilitado'])
+        self.assertNotContains(response, 'class="btn-agregar"')
+        self.assertEqual(self.client.post(add).status_code, 403)
+        self.plan('carta', 'salon-pos')
+        self.assertTrue(self.client.get(url).context['buffet_habilitado'])
+        config.buffet_habilitado = False
+        config.save()
+        response = self.client.get(url)
+        self.assertFalse(response.context['buffet_habilitado'])
+        self.assertNotContains(response, 'class="btn-agregar"')
+        self.assertNotContains(response, 'id="carrito-sidebar"')
+
     def test_carta_blocks_salon_and_allows_direct_sale(self):
         self.plan('carta')
         panel = self.client.get(reverse('pedidos:panel_control'))

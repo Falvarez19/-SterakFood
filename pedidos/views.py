@@ -76,6 +76,13 @@ def cierre_automatico_en_curso(config):
 
 
 
+# #CARTA_CONSULTA · La venta por mostrador se autoriza por separado.
+def pedidos_web_por_plan(request):
+    from sterak_modules.authorization import operational_access
+    access = operational_access(request)
+    return access['sterak_carta'] and access['sterak_salon']
+
+
 def pedidos_online_habilitados(config):
     """Leer unicamente el interruptor explicitamente configurado en Render."""
     return bool(config.buffet_habilitado)
@@ -219,7 +226,8 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
     from sterak_modules.authorization import operational_access
     access = operational_access(request)
     config = config if config is not None else obtener_configuracion()
-    buffet_habilitado = not carta_preview and pedidos_online_habilitados(config) and access['sterak_carta']
+    web_por_plan = pedidos_web_por_plan(request)
+    buffet_habilitado = not carta_preview and pedidos_online_habilitados(config) and web_por_plan
     descuento_activo = descuento_efectivo_vigente(config)
     if not carta_preview and not qr_mesa and request.session.pop('qr_mesa', None):
         request.session['carrito'] = {}
@@ -363,6 +371,7 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
             'buffet_habilitado':
                 buffet_habilitado and mostrador_recibe_pedidos,
             'mostrador_recibe_pedidos': mostrador_recibe_pedidos,
+            'web_por_plan': web_por_plan,
             'qr_mesa': qr_mesa,
             'permitir_mesa': access['sterak_salon'] and (not access['sterak_plan_controlled'] or config.salon_habilitado),
             'solo_mesa_qr': not qr_mesa and buffet_habilitado and qr_por_mesa_activo,
@@ -404,6 +413,8 @@ def obtener_carrito_seguro(request):
 def agregar_al_carrito(request, producto_id):
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    if not pedidos_web_por_plan(request):
+        return JsonResponse({'status': 'error', 'mensaje': 'Esta carta es solo para consulta.'}, status=403)
     config = Configuracion.objects.first()
     if config and not config.buffet_habilitado:
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están desactivados temporalmente.'})
@@ -523,6 +534,10 @@ def ver_carrito(request):
 def sumar_carrito(request, llave):
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
+    if not pedidos_online_habilitados(obtener_configuracion()):
+        return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están pausados.'}, status=409)
+    if not pedidos_web_por_plan(request):
+        return JsonResponse({'status': 'error', 'mensaje': 'Esta carta es solo para consulta.'}, status=403)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
         if carrito[llave]['cantidad'] >= 99:
@@ -648,9 +663,7 @@ def _crear_checkout_online(request, carrito, clave, sesion):
     if exceso_pedidos(sesion, contacto):
         logging.getLogger(__name__).warning('Límite de pedidos online: sesión=%s', sesion[:12])
         return JsonResponse({'status': 'error', 'mensaje': 'Ya enviaste varios pedidos. Esperá unos minutos.'}, status=429)
-    from sterak_modules.authorization import operational_access
-    access = operational_access(request)
-    if not access['sterak_carta'] or (tipo_entrega == 'mesa' and not access['sterak_salon']):
+    if not pedidos_web_por_plan(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Esta modalidad no está habilitada.'}, status=403)
     if tipo_entrega == 'mesa':
         try:

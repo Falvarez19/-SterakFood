@@ -527,6 +527,8 @@ document.addEventListener(
                     contenedor,
                     indiceContenedor
                 ) => {
+                    // #CARTA_CONSULTA · Mostrar opciones sin controles de selección.
+                    const consulta = document.getElementById('sf-qr-tema-meta')?.dataset.pedidos === '0';
                     const atributos = [
                         {
                             nombre:
@@ -682,9 +684,9 @@ document.addEventListener(
                                 grupo.innerHTML =
                                     '<div class="opciones-titulo">'
                                     +
-                                    'Elegí '
-                                    +
-                                    attr.nombre
+                                    (consulta ? 'Ver ' + (attr.clave === 'variante' ? 'variantes' :
+                                        attr.clave === 'adicional' ? 'adicionales' : attr.nombre.toLowerCase())
+                                        : 'Elegí ' + attr.nombre)
                                     +
                                     txtOpcional
                                     +
@@ -695,6 +697,13 @@ document.addEventListener(
                                     .split(',')
                                     .forEach(
                                         opcion => {
+                                            if (consulta) {
+                                                const texto = document.createElement('div');
+                                                texto.className = 'sf-opcion-consulta';
+                                                texto.textContent = opcion.trim();
+                                                grupo.appendChild(texto);
+                                                return;
+                                            }
                                             const label =
                                                 document.createElement(
                                                     'label'
@@ -812,7 +821,7 @@ document.addEventListener(
                         btnToggle.className =
                             'btn-toggle-opciones';
                         btnToggle.innerHTML =
-                            'Personalizar '
+                            (consulta ? 'Ver opciones ' : 'Personalizar ')
                             +
                             '<span class="icono-toggle">▼</span>';
                         btnToggle.addEventListener(
@@ -838,7 +847,7 @@ document.addEventListener(
                                     wrapper.style.display =
                                         'none';
                                     btnToggle.innerHTML =
-                                        'Personalizar '
+                                        (consulta ? 'Ver opciones ' : 'Personalizar ')
                                         +
                                         '<span class="icono-toggle">▼</span>';
                                     btnToggle
@@ -10778,7 +10787,8 @@ window.addEventListener('message', function(event){
    const puedeAgregar=pedidosActivos&&add&&!add.disabled;
    const toggle=cont?.querySelector('.btn-toggle-opciones');
    if(!wrapper||(!puedeAgregar&&!toggle)||!window.HTMLDialogElement)return;
-   const sheet=document.createElement('dialog');sheet.className='sf-r17-product-dialog';sheet.setAttribute('aria-label','Personalizar '+(card.querySelector('h3')?.textContent.trim()||'producto'));
+   const sheet=document.createElement('dialog');sheet.className='sf-r17-product-dialog';
+   sheet.setAttribute('aria-label',(puedeAgregar ? 'Personalizar ' : 'Opciones de ')+(card.querySelector('h3')?.textContent.trim()||'producto'));
    const head=document.createElement('div');head.className='sf-r17-mod-head';
    const title=document.createElement('h2');title.textContent=card.querySelector('h3')?.textContent.trim()||'Personalizar producto';
    const close=document.createElement('button');close.type='button';close.className='sf-r17-mod-close';close.textContent='Cerrar \u00d7';head.append(title,close);
@@ -10797,7 +10807,10 @@ window.addEventListener('message', function(event){
     trigger.removeAttribute('onclick');
     trigger.setAttribute('aria-haspopup','dialog');
     trigger.classList.add('sf-r17-preview-trigger');
-    trigger.textContent='Ver opciones';
+    const grupos = wrapper.querySelectorAll('.opciones-grupo');
+    const vista = grupos[0].dataset.clave;
+    trigger.textContent = vista === 'variante' ? 'Ver variantes' :
+      grupos.length === 1 && vista === 'adicional' ? 'Ver adicionales' : 'Ver opciones';
     toggle.replaceWith(trigger);
    }
    trigger.addEventListener('click',()=>{error.textContent='';wrapper.style.display='flex';sheet.showModal();});

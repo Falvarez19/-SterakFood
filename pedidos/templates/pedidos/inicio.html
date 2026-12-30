@@ -4,7 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=9793924e738b">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=temas-20261230b">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=consulta-20261230">
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
@@ -73,6 +73,8 @@
         {% elif qr_mesa.activo and not qr_mesa.cuenta %} · Pedile al mozo que abra la cuenta y escaneá de nuevo.
         {% else %} · Podés consultar la carta.{% endif %}
     </div>
+    {% elif not web_por_plan and not carta_preview %}
+    <div class="sf-carta-consulta">Carta de consulta · Hacé tu pedido en el mostrador.</div>
     {% elif not buffet_habilitado and not carta_preview %}
     <div class="aviso-pedidos-pausados">
         {% if not mostrador_recibe_pedidos %}Este mostrador está cerrado para pedidos. Podés consultar la carta.{% else %}Los pedidos por celular están pausados.{% endif %}
@@ -156,6 +158,7 @@
                                 🔥 PROMO
                             </span>
                             <img
+                                data-foto-grande="{{ producto.imagen|foto_800 }}"
                                 src="{{ producto.imagen|foto_320 }}"
                             srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
                             sizes="(max-width: 768px) 148px, 320px"
@@ -204,17 +207,6 @@
                                 >
                                     + Agregar
                                 </button>
-                            {% else %}
-                                <button
-                                    type="button"
-                                    class="
-                                        btn-agregar
-                                        btn-agregar--pausado
-                                    "
-                                    disabled
-                                >
-                                    Pausado
-                                </button>
                             {% endif %}
                         </div>
                     </article>
@@ -262,6 +254,7 @@
                     {% if marca.menu_mostrar_fotos and producto.imagen %}
                     <div class="tarjeta-imagen">
                         <img
+                            data-foto-grande="{{ producto.imagen|foto_800 }}"
                             src="{{ producto.imagen|foto_320 }}"
                             srcset="{{ producto.imagen|foto_320 }} 320w, {{ producto.imagen|foto_800 }} 800w"
                             sizes="(max-width: 768px) 148px, 320px"
@@ -299,17 +292,6 @@
                                 onclick="agregarConOpciones({{ producto.id }}, this)"
                             >
                                 + Agregar
-                            </button>
-                        {% else %}
-                            <button
-                                type="button"
-                                class="
-                                    btn-agregar
-                                    btn-agregar--pausado
-                                "
-                                disabled
-                            >
-                                Pausado
                             </button>
                         {% endif %}
                     </div>
@@ -494,4 +476,4 @@
     </script>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'script/menu_final_r25.js' %}?v=temas-20261230b" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'script/menu_final_r25.js' %}?v=consulta-20261230" defer></script>{% endblock %}

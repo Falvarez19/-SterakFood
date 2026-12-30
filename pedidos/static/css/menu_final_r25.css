@@ -166,3 +166,81 @@ body:has(.sf-qr-pedido-fijo:not([hidden])) .sf-carta-contacto {
   inset-block-end: calc(max(10px, env(safe-area-inset-bottom)) + 72px);
 }
 body:has(#carrito-sidebar.abierto, #modal-entrega.activo, dialog[open]) .sf-carta-contacto { display: none; }
+
+/* #CARTA_CONSULTA */
+.sf-carta-consulta {
+  padding: 10px 16px;
+  text-align: center;
+  color: var(--r254-ink, inherit);
+  background: var(--r254-surface, transparent);
+  border-bottom: 1px solid var(--r254-line, transparent);
+  font-weight: 600;
+}
+#sf-r25-menu-root .sf-opcion-consulta {
+  padding: 7px 4px;
+  color: var(--r254-ink);
+  overflow-wrap: anywhere;
+}
+#sf-r25-menu-root .sf-opcion-consulta + .sf-opcion-consulta {
+  border-top: 1px solid var(--r254-line);
+}
+/* #FOTO_PRODUCTO */
+#sf-r25-menu-root :is(.tarjeta-imagen,.sf-r25b4-detail) { position: relative; }
+#sf-r25-menu-root .sf-ampliar-foto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: zoom-in;
+}
+#sf-r25-menu-root .sf-r25b4-detail .sf-ampliar-foto {
+  grid-row: 1;
+  grid-column: 1;
+}
+#sf-r25-menu-root .sf-ampliar-foto:focus-visible {
+  outline: 3px solid var(--r254-action);
+  outline-offset: -4px;
+}
+#sf-r25-menu-root :is(.tarjeta-imagen,.sf-r25b4-detail):has(img[hidden]) .sf-ampliar-foto {
+  display: none;
+}
+dialog.sf-foto-producto {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(900px, 94vw);
+  max-height: 94dvh;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid var(--r254-line, #444);
+  border-radius: 16px;
+  background: var(--r254-surface, #16191c);
+  color: var(--r254-ink, #fff);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+dialog.sf-foto-producto[open] { display: grid; }
+dialog.sf-foto-producto::backdrop { background: rgb(0 0 0 / 78%); }
+.sf-foto-producto h2 { color: inherit; font-size: 1.1rem; margin: 0; overflow-wrap: anywhere; }
+.sf-foto-producto button {
+  min-height: 44px;
+  padding: 8px 14px;
+  color: inherit;
+  border: 1px solid var(--r254-line, #666);
+  background: transparent;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.sf-foto-producto img {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: min(75dvh, 800px);
+  object-fit: contain;
+  border-radius: 8px;
+}
+body:has(.sf-foto-producto[open]) { overflow: hidden; }
