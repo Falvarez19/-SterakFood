@@ -79,7 +79,7 @@ def stock_api(request):
         uid, date = validate_wire(data)
         if data['sequence'] is not None:
             raise ValueError('El servidor asigna la secuencia.')
-        if data['kind'] in SUPPLIER_OPERATIONS and not allowed('stock.suppliers'):
+        if data['kind'] in SUPPLIER_OPERATIONS and not (allowed('stock.suppliers') or allowed('suppliers.use')):
             return JsonResponse({'error': 'Proveedores deshabilitados.'}, status=403)
         if data['kind'] == 'link':
             from pedidos.models import Producto

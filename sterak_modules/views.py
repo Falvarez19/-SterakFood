@@ -139,22 +139,28 @@ def safe_id(value):
 @never_cache
 @require_GET
 def stock(request):
-    if not permissions(request).get('sterak_stock_enabled'):
+    access_map = permissions(request)
+    inventory = access_map.get('sterak_stock_enabled')
+    suppliers = access_map.get('sterak_suppliers_enabled')
+    if not inventory and not suppliers:
         return denied()
-    tab = request.GET.get('tab', 'inventory')
+    tab = request.GET.get('tab', 'inventory' if inventory else 'suppliers')
     if tab not in dict(TABS):
         tab = 'inventory'
-    suppliers = allowed('stock.suppliers')
-    if tab in ('suppliers', 'purchases', 'payments') and not suppliers:
+    supplier_tabs = ('suppliers', 'purchases', 'payments')
+    if not (suppliers if tab in supplier_tabs else inventory):
         return denied()
-    articles = list(Article.objects.annotate(automatic=Exists(ProductLink.objects.filter(article_id=OuterRef('pk'),active=True))).order_by('name'))
+    articles = list(Article.objects.annotate(automatic=Exists(
+        ProductLink.objects.filter(article_id=OuterRef('pk'), active=True))).order_by('name')) if inventory else []
     active = [article for article in articles if article.active]
-    context = {'tab': tab, 'tabs': [(k, label) for k, label in TABS if suppliers or k not in ('suppliers','purchases','payments')],
+    context = {'tab': tab, 'tabs': [(k, label) for k, label in TABS if (suppliers if k in supplier_tabs else inventory)],
         'articles': articles, 'active_articles': active, 'low': [article for article in active if article.low],
-        'value': sum(article.value for article in active), 'writable': allowed('stock.write'), 'desktop': desktop(),
+        'value': sum(article.value for article in active), 'writable': allowed('stock.write') or (tab in supplier_tabs and allowed('suppliers.use')),
+        'inventory': inventory, 'desktop': desktop(),
         'state': StockState.objects.filter(pk=1).first(), 'pending': StockEvent.objects.filter(status='pending').count(),
         'conflicts': StockEvent.objects.filter(status='conflict').order_by('-pk')[:100], 'units': Article._meta.get_field('unit').choices}
-    context['reviews'] = CancellationReview.objects.filter(quantity__gt=F('reviewed')).select_related('article').order_by('-created_at')[:100]
+    if inventory:
+        context['reviews'] = CancellationReview.objects.filter(quantity__gt=F('reviewed')).select_related('article').order_by('-created_at')[:100]
     if tab == 'inventory':
         query = request.GET.get('q', '').strip()[:100]
         category = request.GET.get('category', '').strip()[:100]
@@ -185,8 +191,9 @@ def stock(request):
             purchases = purchases.filter(total__gt=F('paid'))
         context['purchase_page'] = Paginator(purchases, 40).get_page(request.GET.get('page'))
         context['purchases'] = context['purchase_page']
-        context['price_page'] = Paginator(SupplierPrice.objects.select_related('supplier', 'article'), 60).get_page(request.GET.get('page'))
-        context['prices'] = context['price_page']
+        if inventory:
+            context['price_page'] = Paginator(SupplierPrice.objects.select_related('supplier', 'article'), 60).get_page(request.GET.get('page'))
+            context['prices'] = context['price_page']
         if tab == 'suppliers' and request.GET.get('edit'):
             context['edit_supplier'] = get_object_or_404(Supplier, pk=safe_id(request.GET['edit']))
     return render(request, 'sterak_modules/stock.html', context)
@@ -219,6 +226,8 @@ def payload_for(request, action):
         lines = [{'article': article, 'quantity': quantity, 'price': price} for article, quantity, price in
                  zip(p.getlist('article'), p.getlist('quantity'), p.getlist('price'), strict=True) if article]
         payload = {'id': str(UUID(p['request_id'])), 'supplier': p['supplier'], 'reference': p['reference'], 'lines': lines}
+        if not lines:
+            payload['total'] = p['total']
         file = request.FILES.get('attachment')
         if file:
             if file.size > 512*1024:
@@ -239,14 +248,19 @@ def payload_for(request, action):
 @never_cache
 @require_POST
 def stock_action(request):
-    if not access(request, 'stock.read') or not allowed('stock.write'):
-        return denied()
     action = request.POST.get('action')
+    if not request.session.get('dashboard_auth'):
+        return denied()
+    if action in SUPPLIER_OPERATIONS:
+        if not (allowed('suppliers.use') or (allowed('stock.write') and allowed('stock.suppliers'))):
+            return denied()
+        if (action in ('receive', 'price') or (action == 'purchase' and request.POST.getlist('article'))) and not allowed('stock.write'):
+            return denied()
+    elif not (allowed('stock.read') and allowed('stock.write')):
+        return denied()
     tab = request.POST.get('tab', 'inventory')
     if tab not in dict(TABS):
         tab = 'inventory'
-    if action in SUPPLIER_OPERATIONS and not allowed('stock.suppliers'):
-        return denied()
     try:
         uid = UUID(request.POST['request_id'])
         if action == 'import':
@@ -289,7 +303,7 @@ def export_csv(request):
 @never_cache
 @require_GET
 def purchase_attachment(request, purchase_id):
-    if not access(request, 'stock.read') or not allowed('stock.suppliers'):
+    if not (access(request, 'suppliers.use') or (access(request, 'stock.read') and allowed('stock.suppliers'))):
         return denied()
     purchase = get_object_or_404(Purchase, pk=purchase_id, attachment__isnull=False)
     from django.utils.http import content_disposition_header

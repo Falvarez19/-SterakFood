@@ -58,6 +58,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'pedidos.seguridad_r20.PrivacidadOperativaMiddleware',
     'pedidos.seguridad_r20.LimiteAccesoMiddleware',
+    'sterak_modules.plan_access.PlanAccessMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

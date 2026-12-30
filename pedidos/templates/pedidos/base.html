@@ -131,14 +131,14 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sui_carta or request.resolver_match.url_name == 'seguimiento_pedido' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=qr-mesa1"></script>
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=plan-comercial1"></script>
     {% else %}
-    <script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>
-    <script src="{% static 'script/sterakfood.js' %}?v=qr-mesa1"></script>
+    {% if sterak_salon != False %}<script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>{% endif %}
+    <script src="{% static 'script/sterakfood.js' %}?v=plan-comercial1"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}
 <!-- sf6f11-modal-impresoras -->
-<script src="{% static 'script/checkout_r25g3.js' %}?v=qr-mesa1"></script>
+<script src="{% static 'script/checkout_r25g3.js' %}?v=plan-comercial1"></script>
 </body>
 </html>

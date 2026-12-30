@@ -109,7 +109,7 @@
                onclick="cambiarEstadoAjax(event, this, true)">Cancelar pedido</a>
           {% endif %}
         {% elif pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
-        {% if pedido.estado != 'cancelado' %}
+        {% if sterak_salon and pedido.estado != 'cancelado' %}
           <form method="post" action="{% url 'pedidos:imprimir_mostrador' slug_caja pedido.pk %}"{% if not foodtruck_offline %} target="_blank" rel="noopener"{% endif %}>
             {% csrf_token %}
             <button class="caja-foodtruck__ticket" type="submit">Imprimir ticket</button>

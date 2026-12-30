@@ -4,6 +4,9 @@
     <header class="sf-pedidos__cabecera">
         <h2 class="sui-heading" id="sf-pedidos-titulo">Pedidos web y mostradores</h2>
         <div class="sf-pedidos__herramientas">
+            {% if sterak_plan_controlled and sterak_carta %}
+            <a class="sui-button" href="{% url 'pedidos:caja_mostrador' mostrador_pedidos|default:'menu' %}">Nuevo pedido para llevar</a>
+            {% endif %}
             {% include 'pedidos/sonido_pedidos.html' with clase='sf-pedidos__sonido' only %}
             <button type="button" id="sm-reiniciar-ventas-panel" class="sui-button sf-pedidos__reiniciar"
                     data-reset-url="{% url 'pedidos:reiniciar_historial_ventas' %}"{% if sm_local_mode %} data-solo-local{% endif %}>
@@ -121,7 +124,7 @@
                             {% include 'sterak_ui/icono.html' with icono='check' %} Marcar entregado
                         </a>
                     {% endif %}
-                    {% if pedido.estado != 'cancelado' %}
+                    {% if sterak_salon != False and pedido.estado != 'cancelado' %}
                         {% if pedido.punto_venta.slug == 'foodtruck' %}
                             <form method="post" action="{% url 'pedidos:imprimir_foodtruck' pedido.pk %}" target="_blank" rel="noopener">
                                 {% csrf_token %}

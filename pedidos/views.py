@@ -216,8 +216,10 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
     from .categorias_carta import agrupar_productos
     from .horarios_mostrador import acepta_pedidos
     started = perf_counter()
+    from sterak_modules.authorization import operational_access
+    access = operational_access(request)
     config = config if config is not None else obtener_configuracion()
-    buffet_habilitado = not carta_preview and pedidos_online_habilitados(config)
+    buffet_habilitado = not carta_preview and pedidos_online_habilitados(config) and access['sterak_carta']
     descuento_activo = descuento_efectivo_vigente(config)
     if not carta_preview and not qr_mesa and request.session.pop('qr_mesa', None):
         request.session['carrito'] = {}
@@ -362,6 +364,7 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
                 buffet_habilitado and mostrador_recibe_pedidos,
             'mostrador_recibe_pedidos': mostrador_recibe_pedidos,
             'qr_mesa': qr_mesa,
+            'permitir_mesa': access['sterak_salon'] and (not access['sterak_plan_controlled'] or config.salon_habilitado),
             'solo_mesa_qr': not qr_mesa and buffet_habilitado and qr_por_mesa_activo,
             'recibe_solo_retiro': bool(puesto_activo and puesto_activo.slug != 'menu'),
             'descuento_activo':
@@ -645,6 +648,10 @@ def _crear_checkout_online(request, carrito, clave, sesion):
     if exceso_pedidos(sesion, contacto):
         logging.getLogger(__name__).warning('Límite de pedidos online: sesión=%s', sesion[:12])
         return JsonResponse({'status': 'error', 'mensaje': 'Ya enviaste varios pedidos. Esperá unos minutos.'}, status=429)
+    from sterak_modules.authorization import operational_access
+    access = operational_access(request)
+    if not access['sterak_carta'] or (tipo_entrega == 'mesa' and not access['sterak_salon']):
+        return JsonResponse({'status': 'error', 'mensaje': 'Esta modalidad no está habilitada.'}, status=403)
     if tipo_entrega == 'mesa':
         try:
             numero_mesa = str(entero(numero_mesa, maximo=200))
@@ -974,12 +981,17 @@ def panel_control(request):
     if request.method == 'GET' and request.GET.get('fragmento') == 'pedidos':
         return render(request, 'pedidos/pedidos_panel.html', tablero)
 
-    Categoria.objects.get_or_create(nombre='Salon')
+    from sterak_modules.authorization import operational_access
+    salon_permitido = operational_access(request)['sterak_salon']
+    if salon_permitido:
+        Categoria.objects.get_or_create(nombre='Salon')
     config = obtener_configuracion()
     productos = (
         Producto.objects.select_related('categoria').prefetch_related('puntos_venta', 'categorias_mostrador')
         .order_by('categoria__nombre', 'orden', 'nombre')
     )
+    if not salon_permitido:
+        productos = productos.exclude(categoria__nombre='Salon')
     filtro_categoria = request.GET.get('categoria')
     filtro_puesto = request.GET.get('puesto')
     if filtro_categoria:
@@ -1421,7 +1433,7 @@ def cambiar_estado_pedido_operativo(pedido_id, nuevo_estado, actor, pedidos=None
                 and pedido.tipo_entrega == 'para_llevar' and hasattr(pedido, 'para_llevar')):
             from .para_llevar import impedimento_entrega
 
-            if mensaje := impedimento_entrega(pedido):
+            if mensaje := impedimento_entrega(pedido, request):
                 return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=409)
         if pedido.estado != nuevo_estado:
             estado_anterior = pedido.estado

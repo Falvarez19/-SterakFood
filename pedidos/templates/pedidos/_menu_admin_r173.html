@@ -196,9 +196,9 @@
                                     </select>
                                 </div>
                             </div>
-                            <div id="editor-aviso-salon" class="menu-editor-aviso-salon" hidden>
+                            {% if sterak_salon %}<div id="editor-aviso-salon" class="menu-editor-aviso-salon" hidden>
                                 🧾 Esta categoría es interna: el producto aparece en Salón POS pero no en el menú público.
-                            </div>
+                            </div>{% endif %}
                             <label class="menu-editor-campo menu-editor-campo--ancho">
                                 <span>Descripción</span>
                                 <textarea id="editor-descripcion" name="descripcion" rows="3"></textarea>

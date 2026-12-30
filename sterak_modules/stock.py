@@ -175,11 +175,15 @@ def _purchase(event, p):
     if Purchase.objects.filter(pk=key).exists():
         raise StockConflict('La compra ya existe.')
     supplier = row(Supplier, UUID(p['supplier']))
-    if not supplier.active or not isinstance(p['lines'], list) or not 1 <= len(p['lines']) <= 200:
+    if not supplier.active or not isinstance(p['lines'], list) or len(p['lines']) > 200:
         raise ValueError('Proveedor o renglones inválidos.')
     lines = []
     seen = set()
     total = Decimal(0)
+    if not p['lines']:
+        total = number(p.get('total'), places=2)
+        if total <= 0:
+            raise ValueError('Ingresá el total de la compra.')
     for line in p['lines']:
         article = row(Article, UUID(line['article']))
         quantity = number(line['quantity'])
@@ -201,6 +205,8 @@ def _purchase(event, p):
 
 def _receive(event, p):
     purchase = row(Purchase, UUID(p['purchase']))
+    if not purchase.lines.exists():
+        raise ValueError('Esta compra solo registra el importe del comprobante.')
     if purchase.received_at:
         raise StockConflict('La compra ya se recibió.')
     for index, line in enumerate(purchase.lines.select_related('article').order_by('article_id')):

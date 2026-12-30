@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .models import Configuracion, DetallePedido, Pedido, PedidoParaLlevar, Producto, PuntoVenta
+from sterak_modules.authorization import operational_access
 from .mostrador import tomar_numero
 from .fotos_r174 import foto_url
 from .validacion_entrada import entero, objeto_json, texto
@@ -118,7 +119,8 @@ def _autorizado(request):
     if not request.session.get('dashboard_auth'):
         return JsonResponse({'status': 'error', 'mensaje': 'Iniciá sesión en el POS.'}, status=403)
     config = Configuracion.objects.filter(pk=1).first()
-    if config and not config.salon_habilitado:
+    access = operational_access(request)
+    if not access['sterak_carta'] or (config and not config.salon_habilitado and not access['sterak_plan_controlled']):
         return JsonResponse({'status': 'error', 'mensaje': 'El POS está desactivado.'}, status=403)
     return None
 
@@ -295,7 +297,7 @@ def pedidos_para_llevar(request):
         raise
 
     return JsonResponse({'status': 'ok', 'pedido_id': pedido.id, 'numero_mostrador': pedido.numero_mostrador,
-                         'mensaje': 'Pedido enviado a la cola de impresión.', 'duplicado': False}, status=201)
+                         'mensaje': 'Pedido enviado a la cola de impresión.' if operational_access(request)['sterak_salon'] else 'Pedido registrado.', 'duplicado': False}, status=201)
 
 
 @require_http_methods(['POST'])
@@ -343,16 +345,19 @@ def estado_para_llevar(request, pedido_id):
             return JsonResponse({'status': 'error', 'mensaje': 'Pedido no encontrado.'}, status=404)
         if pedido.estado in ('cancelado', 'entregado'):
             return JsonResponse({'status': 'error', 'mensaje': 'Pedido cerrado.'}, status=409)
-        if estado == 'entregado' and (mensaje := impedimento_entrega(pedido)):
+        if estado == 'entregado' and (mensaje := impedimento_entrega(pedido, request)):
             return JsonResponse({'status': 'error', 'mensaje': mensaje}, status=409)
         pedido.estado = estado
         pedido.save(update_fields=['estado'])
     return JsonResponse({'status': 'ok', 'mensaje': 'Estado actualizado.'})
 
 
-def impedimento_entrega(pedido):
+def impedimento_entrega(pedido, request=None):
     if pedido.tipo_pago == SIN_COBRAR:
         return 'Primero registrá el cobro.'
+    if request is not None:
+        if not operational_access(request)['sterak_salon']:
+            return ''
     if not pedido.impreso_caja:
         return 'La comanda sigue pendiente de impresión.'
     return ''

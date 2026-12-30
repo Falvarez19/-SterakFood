@@ -4476,7 +4476,7 @@ window.addEventListener('message', function(event){
         const card=el('article',undefined,'pl-pedido');
         card.dataset.estado = p.estado;
         const etiqueta = p.numero_mostrador ? `Pedido ${p.numero_mostrador}` : `#${p.id}`;
-        card.append(el('h4',`${etiqueta} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${p.impreso?'Comanda impresa':'En cola de cocina'}`));
+        card.append(el('h4',`${etiqueta} · ${p.cliente}`),el('small',`${p.hora} · ${p.estado} · ${panel.dataset.sinImpresora==='true'?'Para llevar':p.impreso?'Comanda impresa':'En cola de cocina'}`));
         if (p.aviso_celiaco) card.append(el('strong','⚠️ Contiene plato con aviso de celiaquía','pl-celiaco-chip'));
         if (!foodtruck) {
           card.append(el('strong',p.modalidad==='domicilio'?'Envío a domicilio':'Retira en el local'));
@@ -4531,7 +4531,7 @@ window.addEventListener('message', function(event){
           };
           actions.append(fiscalBtn);
         }
-        if(p.estado==='listo'&&p.cobrado&&p.impreso){
+        if(p.estado==='listo'&&p.cobrado&&(p.impreso||panel.dataset.sinImpresora==='true')){
           const btn=el('button','Entregado');btn.type='button';
           btn.onclick=async()=>{btn.disabled=true;try{await api(panel.dataset.statusTemplate.replace('999999',p.id),{estado:'entregado'});await loadHistory();}catch(e){notify(e.message,true);btn.disabled=false;}};
           actions.append(btn);

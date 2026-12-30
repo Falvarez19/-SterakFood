@@ -8,7 +8,7 @@
     <ul class="gestion-opciones">
       {% include 'gestion/opcion.html' with destino='gestion:pedidos' icono='shopping-bag' nombre='Pedidos' detalle='Consultá los pedidos en curso' only %}
       {% include 'gestion/opcion.html' with destino='gestion:historial' icono='history' nombre='Historial de ventas' detalle='Buscá las ventas por fecha' only %}
-      {% include 'gestion/opcion.html' with destino='gestion:contingencia' icono='circle-alert' nombre='Modo contingencia' detalle='Revisá la última copia de las mesas' only %}
+      {% if sterak_salon %}{% include 'gestion/opcion.html' with destino='gestion:contingencia' icono='circle-alert' nombre='Modo contingencia' detalle='Revisá la última copia de las mesas' only %}{% endif %}
     </ul>
   </section>
   <section aria-labelledby="gestion-configuracion">
@@ -24,10 +24,11 @@
   <section aria-labelledby="gestion-panel">
     <h2 id="gestion-panel">Dashboard</h2>
     <ul class="gestion-opciones">
-      {% include 'gestion/opcion.html' with destino='pedidos:salon' icono='table-2' nombre='Salón POS y mozos' only %}
-      {% if sterak_stock_enabled %}{% include 'gestion/opcion.html' with destino='sterak_modules:stock' icono='clipboard-list' nombre='Stock y proveedores' only %}{% endif %}
+      {% if sterak_salon %}{% include 'gestion/opcion.html' with destino='pedidos:salon' icono='table-2' nombre='Salón POS y mozos' only %}{% endif %}
+      {% if sterak_suppliers_enabled %}{% include 'gestion/opcion.html' with destino='sterak_modules:stock' consulta='?tab=suppliers' icono='store' nombre='Proveedores' only %}{% endif %}
+      {% if sterak_stock_enabled %}{% include 'gestion/opcion.html' with destino='sterak_modules:stock' icono='clipboard-list' nombre='Stock' only %}{% endif %}
       {% include 'gestion/opcion.html' with destino='pedidos:panel_menu_ventana' icono='clipboard-list' nombre='Productos y precios' only %}
-      {% include 'gestion/opcion.html' with destino='pedidos:impresoras_unificadas' icono='printer' nombre='Impresoras' only %}
+      {% if sterak_salon %}{% include 'gestion/opcion.html' with destino='pedidos:impresoras_unificadas' icono='printer' nombre='Impresoras' only %}{% endif %}
       {% include 'gestion/opcion.html' with destino='pedidos:panel_control' consulta='?tab=config' icono='settings' nombre='Herramientas' only %}
     </ul>
   </section>

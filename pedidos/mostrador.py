@@ -25,7 +25,10 @@ def caja_mostrador(request, slug):
     if slug == FOODTRUCK:
         return redirect('pedidos:caja_foodtruck')
     if slug == 'menu':
-        return redirect('pedidos:salon')
+        from sterak_modules.authorization import operational_access
+        access = operational_access(request)
+        if access['sterak_salon'] and not access['sterak_plan_controlled']:
+            return redirect('pedidos:salon')
     return _caja(request, slug)
 
 

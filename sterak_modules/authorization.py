@@ -15,6 +15,10 @@ from .models import ModuleAuthorization, StockState
 LOG = logging.getLogger(__name__)
 STOCK = 'sterak-stock'
 WHATSAPP = 'whatsapp'
+POS = 'salon-pos'
+CARTA = 'carta'
+SUPPLIERS = 'proveedores'
+QR = 'qr-mesa'
 
 
 def config():
@@ -48,10 +52,9 @@ def allowed(permission, *, now=None):
     if not record:
         return False
     now = int(time.time()) if now is None else int(now)
-    module = STOCK if permission.startswith('stock.') else WHATSAPP if permission.startswith('whatsapp.') else 'salon-pos'
-    if permission == 'qr.mesa':
-        module = 'qr-mesa'
-    online = module in (WHATSAPP, 'qr-mesa')
+    module = {'stock': STOCK, 'whatsapp': WHATSAPP, 'qr': QR,
+              'carta': CARTA, 'suppliers': SUPPLIERS}.get(permission.split('.')[0], POS)
+    online = module in (WHATSAPP, QR)
     if online and (desktop() or not record.online):
         return False
     try:
@@ -63,18 +66,42 @@ def allowed(permission, *, now=None):
         return False
 
 
+def operational_access(request):
+    # #PLAN_COMERCIAL · una sola lectura firmada por solicitud.
+    if hasattr(request, '_sterak_access'):
+        return request._sterak_access
+    managed = bool(config()[0]) if not desktop() else ModuleAuthorization.objects.filter(pk=1).exclude(project='').exists()
+    controlled = managed
+    salon = carta = not managed
+    if managed:
+        if not desktop() and cache.add('sterak-modules-dashboard-refresh', 1, timeout=30):
+            refresh_web()
+        record = cached()
+        if record:
+            try:
+                payload = verify(record.document, record.public_key, record.project)
+                controlled = payload.get('plan_controlled', False)
+                salon = not controlled or allowed('salon.use')
+                carta = not controlled or allowed('carta.use')
+            except (InvalidAuthorization, KeyError, TypeError):
+                pass
+    request._sterak_access = {'sterak_plan_controlled': controlled, 'sterak_salon': salon,
+                              'sterak_carta': carta, 'sterak_qr': salon and allowed('qr.mesa')}
+    return request._sterak_access
+
+
 def permissions(request):
     match = request.resolver_match
     dashboard = request.session.get('dashboard_auth')
     internal = match and match.url_name in ('panel_control', 'salon', 'caja_foodtruck', 'caja_mostrador')
     owner = match and match.namespace == 'gestion' and request.user.is_authenticated and request.user.is_superuser
     support = bool(not desktop() and (owner or (dashboard and internal)) and all(config()))
-    if not dashboard:
+    owner = owner or bool(match and match.namespace == 'marca' and request.user.is_authenticated and request.user.is_superuser)
+    if not dashboard and not owner:
         return {'sterak_support_enabled': support}
-    # #STERAK_STOCK — refrescar al entrar al panel, fuera del circuito de caja.
-    if not desktop() and match and match.url_name in ('panel_control', 'mas', 'stock') and all(config()):
-        if cache.add('sterak-modules-dashboard-refresh', 1, timeout=30):
-            refresh_web(force=True)
+    access = operational_access(request)
+    if not dashboard:
+        return {**access, 'sterak_support_enabled': support}
     remote_whatsapp = False
     if desktop():
         record = cached()
@@ -84,7 +111,8 @@ def permissions(request):
                 remote_whatsapp = rights['enabled'] and 'whatsapp.send' in rights['permissions'] and int(time.time()) < rights['online_until']
             except (InvalidAuthorization, KeyError, TypeError):
                 pass
-    return {'sterak_support_enabled': support, 'sterak_stock_enabled': allowed('stock.read'), 'sterak_whatsapp_enabled': allowed('whatsapp.send'),
+    return {**access, 'sterak_support_enabled': support, 'sterak_stock_enabled': allowed('stock.read'),
+            'sterak_suppliers_enabled': allowed('suppliers.use') or allowed('stock.suppliers'), 'sterak_whatsapp_enabled': allowed('whatsapp.send'),
             'sterak_whatsapp_web_link': remote_whatsapp}
 
 

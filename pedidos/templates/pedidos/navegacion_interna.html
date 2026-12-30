@@ -4,9 +4,15 @@
   <nav id="sf-panel-nav" class="sf-internal-nav" aria-label="Navegación del panel">
     <span class="sf-internal-nav-label">Operación</span>
     <button type="button" class="panel-tab-btn" onclick="abrirTab('inicio', this)" id="btn-tab-inicio">{% include 'sterak_ui/icono.html' with icono='layout-grid' %}<span>Inicio</span></button>
-    {% if salon_habilitado %}<a href="{% url 'pedidos:salon' %}" class="panel-tab-btn">{% include 'sterak_ui/icono.html' with icono='table-2' %}<span>Salón POS</span></a>{% endif %}
+    {% if sterak_salon and salon_habilitado %}<a href="{% url 'pedidos:salon' %}" class="panel-tab-btn">{% include 'sterak_ui/icono.html' with icono='table-2' %}<span>Salón POS</span></a>{% endif %}
     <button type="button" class="panel-tab-btn" onclick="abrirTab('pedidos', this)" id="btn-tab-pedidos">{% include 'sterak_ui/icono.html' with icono='shopping-bag' %}<span>Pedidos</span>{% if pedidos_pendientes_count %}<span class="sf-panel-nav__count" aria-label="{{ pedidos_pendientes_count }} pendientes">{{ pedidos_pendientes_count }}</span>{% endif %}</button>
     <button type="button" class="panel-tab-btn" onclick="abrirTab('caja', this)" id="btn-tab-caja">{% include 'sterak_ui/icono.html' with icono='wallet' %}<span>Caja y cuentas</span></button>
+    {% if sterak_plan_controlled and sterak_carta %}
+    <a class="panel-tab-btn" href="{% url 'pedidos:caja_mostrador' 'menu' %}">{% include 'sterak_ui/icono.html' with icono='shopping-bag' %}<span>Para llevar</span></a>
+    {% endif %}
+    {% if sterak_suppliers_enabled %}
+    <a class="panel-tab-btn" href="{% url 'sterak_modules:stock' %}?tab=suppliers">{% include 'sterak_ui/icono.html' with icono='store' %}<span>Proveedores</span></a>
+    {% endif %}
     {% if sterak_stock_enabled %}
     <a class="panel-tab-btn" href="{% url 'sterak_modules:stock' %}" title="Stock"{% if request.resolver_match.namespace == 'sterak_modules' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Stock</span></a>
     {% endif %}
@@ -18,7 +24,7 @@
       <div class="sf-panel-nav__more-menu" id="sf-panel-nav-menu" hidden>
         <button type="button" class="sf-panel-nav__subitem" id="btn-tab-mostradores" onclick="abrirTab('mostradores', this)">Mostradores</button>
         <button type="button" class="sf-panel-nav__subitem" id="btn-tab-opiniones" onclick="abrirTab('opiniones', this)">Opiniones{% if opiniones_no_leidas %} ({{ opiniones_no_leidas }}){% endif %}</button>
-        <a class="sf-panel-nav__subitem" href="{% url 'pedidos:contingencia' %}">Modo contingencia</a>
+        {% if sterak_salon %}<a class="sf-panel-nav__subitem" href="{% url 'pedidos:contingencia' %}">Modo contingencia</a>{% endif %}
       </div>
     </div>
     <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>
@@ -32,9 +38,15 @@
   <nav class="sf-internal-nav" aria-label="Navegación del panel">
     <span class="sf-internal-nav-label">Operación</span>
     <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=inicio" title="Inicio">{% include 'sterak_ui/icono.html' with icono='layout-grid' %}<span>Inicio</span></a>
-    {% if salon_habilitado != False %}<a class="panel-tab-btn{% if sf_shell == 'salon' %} active{% endif %}" href="{% url 'pedidos:salon' %}" title="Salón POS"{% if sf_shell == 'salon' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='table-2' %}<span>Salón POS</span></a>{% endif %}
+    {% if sterak_salon and salon_habilitado != False %}<a class="panel-tab-btn{% if sf_shell == 'salon' %} active{% endif %}" href="{% url 'pedidos:salon' %}" title="Salón POS"{% if sf_shell == 'salon' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='table-2' %}<span>Salón POS</span></a>{% endif %}
     <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=pedidos" title="Pedidos">{% include 'sterak_ui/icono.html' with icono='shopping-bag' %}<span>Pedidos</span></a>
     <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=caja" title="Caja y cuentas">{% include 'sterak_ui/icono.html' with icono='wallet' %}<span>Caja y cuentas</span></a>
+    {% if sterak_plan_controlled and sterak_carta %}
+    <a class="panel-tab-btn" href="{% url 'pedidos:caja_mostrador' 'menu' %}">{% include 'sterak_ui/icono.html' with icono='shopping-bag' %}<span>Para llevar</span></a>
+    {% endif %}
+    {% if sterak_suppliers_enabled %}
+    <a class="panel-tab-btn" href="{% url 'sterak_modules:stock' %}?tab=suppliers">{% include 'sterak_ui/icono.html' with icono='store' %}<span>Proveedores</span></a>
+    {% endif %}
     {% if sterak_stock_enabled %}
     <a class="panel-tab-btn" href="{% url 'sterak_modules:stock' %}" title="Stock"{% if request.resolver_match.namespace == 'sterak_modules' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Stock</span></a>
     {% endif %}
@@ -46,7 +58,7 @@
       <div class="sf-panel-nav__more-menu">
         <a href="{% url 'pedidos:panel_control' %}?tab=mostradores">Mostradores</a>
         <a href="{% url 'pedidos:panel_control' %}?tab=opiniones">Opiniones</a>
-        <a href="{% url 'pedidos:contingencia' %}">Modo contingencia</a>
+        {% if sterak_salon %}<a href="{% url 'pedidos:contingencia' %}">Modo contingencia</a>{% endif %}
       </div>
     </details>
     <a class="sf-internal-owner" href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio" title="Mi negocio"{% if request.resolver_match.view_name == "marca:configurar" %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='store' %}<span>Mi negocio</span></a>

@@ -49,7 +49,7 @@
                 <div class="sf-dash-home__metric">
                     <span>Ventas registradas hoy</span>
                     <strong>${{ ventas_hoy_total|floatformat:0 }}</strong>
-                    <small>Recaudado $ {{ ventas_hoy_recaudado|floatformat:"2g" }}</small><span id="sf-dash-anulado-salon">Anulado Salón · {{ anulado_salon_hoy.cantidad }} cuenta{{ anulado_salon_hoy.cantidad|pluralize }} · $&nbsp;{{ anulado_salon_hoy.importe|floatformat:"-2g" }}</span>
+                    <small>Recaudado $ {{ ventas_hoy_recaudado|floatformat:"2g" }}</small>{% if sterak_salon %}<span id="sf-dash-anulado-salon">Anulado Salón · {{ anulado_salon_hoy.cantidad }} cuenta{{ anulado_salon_hoy.cantidad|pluralize }} · $&nbsp;{{ anulado_salon_hoy.importe|floatformat:"-2g" }}</span>{% endif %}
                 </div>
                 <div class="sf-dash-home__metric {% if pedidos_pendientes_count %}has-pending{% endif %}">
                     <span>Pedidos pendientes</span>
@@ -87,10 +87,12 @@
                     <span>Accesos de uso diario</span>
                 </div>
                 <div class="sf-dash-home__shortcuts">
+{% if sterak_salon %}
                     <a href="{% url 'pedidos:contingencia' %}" class="sf-dash-home__shortcut">
                       <strong>{% include 'sterak_ui/icono.html' with icono='circle-alert' %} Modo contingencia</strong><span>Mesas y comprobantes desde el celular</span>
                     </a>
-                    {% if salon_habilitado %}
+{% endif %}
+                    {% if sterak_salon and salon_habilitado %}
                     <a href="{% url 'pedidos:salon' %}" class="sf-dash-home__shortcut sf-dash-home__shortcut--main">
                         <strong>Salón</strong><span>Mesas, cobros y Para llevar</span><b aria-hidden="true">→</b>
                     </a>
@@ -180,7 +182,7 @@
                         {{ puesto.abierto|yesno:"Cerrar Mostrador,Abrir Mostrador" }}
                     </a>
                     {% if puesto.slug == 'foodtruck' %}
-                        <a href="{% url 'pedidos:caja_foodtruck' %}" class="btn-panel btn-azul">Abrir caja Foodtruck</a>
+                        {% if sterak_carta %}<a href="{% url 'pedidos:caja_foodtruck' %}" class="btn-panel btn-azul">Abrir caja Foodtruck</a>{% endif %}
                     {% endif %}
                 </div>
             {% endfor %}
@@ -259,7 +261,7 @@
         <div class="sf-dash-home__metric"><span>Total vendido</span><strong>$ {{ ventas_hoy_total|floatformat:"2g" }}</strong></div>
         <div class="sf-dash-home__metric"><span>Recaudado</span><strong>$ {{ ventas_hoy_recaudado|floatformat:"2g" }}</strong></div>
         <div class="sf-dash-home__metric"><span>Ventas a cuenta</span><strong>$ {{ ventas_hoy_a_cuenta|floatformat:"2g" }}</strong></div>
-        <div class="sf-dash-home__metric"><span>Anuladas · Salón ({{ anulado_salon_hoy.cantidad }})</span><strong>$ {{ anulado_salon_hoy.importe|floatformat:"2g" }}</strong></div>
+        {% if sterak_salon %}<div class="sf-dash-home__metric"><span>Anuladas · Salón ({{ anulado_salon_hoy.cantidad }})</span><strong>$ {{ anulado_salon_hoy.importe|floatformat:"2g" }}</strong></div>{% endif %}
       </div>
       {% include 'pedidos/cajas_mostradores.html' with volver_cajas='panel' %}
       <section class="sf-dash-home__section"><h3>Ventas por medio de pago</h3>
@@ -279,22 +281,26 @@
               <a href="{% url 'pedidos:panel_control' %}?tab=mostradores">Mostradores <span>→</span></a>
             </section>
             <section><h3>{% include 'sterak_ui/icono.html' with icono='layout-grid' %} Operación</h3>
+{% if sterak_salon %}
               <a href="{% url 'pedidos:configuracion_operativa' %}">Mesas y personal <span>→</span></a>
               <button type="button" data-salon-tool-open="mozos" aria-controls="salon-tool-dialog-mozos">Mozos <span>→</span></button>
               <button type="button" data-salon-tool-open="catalogo" aria-controls="salon-tool-dialog-catalogo">Precios del salón <span>→</span></button>
               <button type="button" data-salon-tool-open="importar" aria-controls="salon-tool-dialog-importar">Importar códigos <span>→</span></button>
+{% endif %}
               <a href="{% url 'pedidos:panel_control' %}?tab=menu">Menú web <span>→</span></a>
               <a href="#sm-ajustes-sistema">Funciones del sistema <span>→</span></a>
-              <a href="{% url 'pedidos:contingencia' %}">Modo contingencia <span>→</span></a>
+              {% if sterak_salon %}<a href="{% url 'pedidos:contingencia' %}">Modo contingencia <span>→</span></a>{% endif %}
             </section>
+{% if sterak_salon %}
             <section><h3>{% include 'sterak_ui/icono.html' with icono='printer' %} Impresoras y equipos</h3>
               <a id="sm-impresoras-panel" href="{% url 'pedidos:impresoras_unificadas' %}">Impresoras <span>→</span></a>
               {% if not sm_local_mode %}<a href="{% url 'desktop6c:equipos' %}">Computadoras <span>→</span></a>{% endif %}
             </section>
+{% endif %}
             <section><h3>{% include 'sterak_ui/icono.html' with icono='wallet' %} Pagos y facturación</h3>
               <a href="{% url 'pedidos:r25_pagos_configurar' %}">Medios de pago <span>→</span></a>
-              <a href="{% url 'marca:arca_propietario' %}">Facturación ARCA · propietario <span>→</span></a>
-              <a href="{% url 'pedidos:fiscal_preparacion' %}">Preparación fiscal <span>→</span></a>
+              {% if sterak_salon %}<a href="{% url 'marca:arca_propietario' %}">Facturación ARCA · propietario <span>→</span></a>{% endif %}
+              {% if sterak_salon %}<a href="{% url 'pedidos:fiscal_preparacion' %}">Preparación fiscal <span>→</span></a>{% endif %}
             </section>
             <section><h3>{% include 'sterak_ui/icono.html' with icono='wifi' %} Contacto y Wi-Fi</h3>
               <a href="{% url 'pedidos:whatsapp_configurar' %}">Contacto y comprobantes digitales <span>→</span></a>
@@ -315,7 +321,7 @@
                 </div>
 
                 <div class="panel-inicio-v4__herramientas-botones">
-                    {% if not sm_local_mode %}
+                    {% if not sm_local_mode and sterak_carta %}
                     <form method="post" action="{% url 'pedidos:cambiar_estado_global' %}" class="panel-accion-pedidos-manuales">
                         {% csrf_token %}
                         <button type="submit" id="btn-estado-global" class="{% if buffet_habilitado %}is-danger{% else %}is-success{% endif %}">
@@ -333,6 +339,7 @@
             </div>
         </section>
 
+{% if sterak_salon %}
     <div id="salon-tool-dialog-mozos" class="salon-pos__tool-overlay" data-salon-tool-dialog="mozos" aria-hidden="true" hidden>
       <button type="button" class="salon-pos__tool-fondo" data-salon-tool-close="mozos" tabindex="-1" aria-label="Cerrar"></button>
       <section class="salon-pos__tool-ventana salon-pos__tool-ventana--mozos" role="dialog" aria-modal="true" aria-labelledby="salon-tool-title-mozos" tabindex="-1">
@@ -440,6 +447,7 @@
     </div>
 
 
+{% endif %}
         <section id="sm-ajustes-sistema" class="config-sistema" data-config-url="{% url 'pedidos:actualizar_configuracion' %}">
             <form id="config-csrf-form" hidden>{% csrf_token %}</form>
             <div class="config-sistema__header">
@@ -601,6 +609,7 @@
                 </label>
             </div>
 
+{% if sterak_salon %}
             <div class="config-grupo">
                 <h3>Salón</h3>
                 <label class="config-fila">
@@ -609,6 +618,7 @@
                     <i class="config-switch" aria-hidden="true"></i>
                 </label>
             </div>
+{% endif %}
             </div>
         </section>
     </div>

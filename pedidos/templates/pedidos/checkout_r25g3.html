@@ -28,7 +28,7 @@
             <div class="sf-entrega-options">
               {% if solo_mesa_qr %}
               <p>Para pedir en la mesa, escaneá su QR.</p>
-              {% else %}
+              {% elif permitir_mesa != False %}
               <label class="opcion-card" id="label-mesa">
                 <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
                 <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">🍽</span><strong>Para la mesa</strong></span>

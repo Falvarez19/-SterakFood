@@ -10,11 +10,13 @@
             <span class="sf-cajas-mostrador__total">$&nbsp;{{ caja.total|floatformat:"2g" }}</span>
           </div>
           <div class="sf-cajas-mostrador__acciones">
-            {% if caja.slug == 'menu' and salon_habilitado %}
+            {% if caja.slug == 'menu' and sterak_salon and salon_habilitado %}
               <a href="{% url 'pedidos:salon' %}" target="_top">Abrir Salón</a>
-            {% elif caja.slug == 'foodtruck' %}
+            {% elif caja.slug == 'menu' and sterak_plan_controlled and sterak_carta %}
+              <a href="{% url 'pedidos:caja_mostrador' 'menu' %}" target="_top">Para llevar</a>
+            {% elif caja.slug == 'foodtruck' and sterak_carta %}
               <a href="{% url 'pedidos:caja_foodtruck' %}" target="_top">Abrir caja</a>
-            {% elif caja.puesto %}
+            {% elif caja.puesto and caja.slug != 'menu' and sterak_carta %}
               <a href="{% url 'pedidos:caja_mostrador' caja.slug %}" target="_top">Abrir caja</a>
             {% endif %}
             <a href="{% url 'pedidos:panel_control' %}?tab=pedidos{% if caja.puesto %}&amp;mostrador={{ caja.slug|urlencode }}{% endif %}" target="_top">Ver pedidos</a>

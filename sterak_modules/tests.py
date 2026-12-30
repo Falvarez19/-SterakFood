@@ -126,6 +126,67 @@ class ModuleTests(TestCase):
         self.assertEqual(self.client.post(endpoint, {'cancel': 'test-id'}).status_code, 302)
         send.assert_called_with('POST', 'billing/', body={'cancel': 'test-id'})
 
+    def plan(self, *slugs):
+        payload = self.document(enabled=False)['payload']
+        payload['plan_controlled'] = True
+        for key, permission in [('carta', 'carta.use'), ('salon-pos', 'salon.use'),
+                                ('proveedores', 'suppliers.use'), ('qr-mesa', 'qr.mesa')]:
+            payload['modules'][key] = {'enabled': key in slugs, 'permissions': [permission],
+                                      'online_until': payload['issued_at'] + 900,
+                                      'offline_until': payload['issued_at'] + 3600}
+        signature = base64.urlsafe_b64encode(self.key.sign(canonical_json(payload))).decode()
+        save_snapshot(self.project, self.public, {'payload': payload, 'signature': signature}, online=True)
+
+    def test_carta_blocks_salon_and_allows_direct_sale(self):
+        self.plan('carta')
+        panel = self.client.get(reverse('pedidos:panel_control'))
+        self.assertContains(panel, 'Para llevar')
+        self.assertNotContains(panel, 'Salón POS')
+        for name in ['pedidos:salon', 'pedidos:configuracion_operativa', 'sterak_modules:qr_mesas',
+                     'pedidos:impresoras_unificadas', 'pedidos:catalogo_salon_api']:
+            self.assertEqual(self.client.get(reverse(name)).status_code, 403, name)
+        self.assertContains(self.client.get(reverse('pedidos:caja_mostrador', args=['menu'])), 'Nuevo pedido para llevar')
+        endpoint = reverse('pedidos:pedidos_para_llevar') + '?puesto=menu'
+        data = {'solicitud_id': str(uuid4()), 'cliente': 'Prueba', 'pago': 'efectivo',
+                'items': [{'producto_id': self.product.pk, 'cantidad': 1}]}
+        result = self.client.post(endpoint, data, content_type='application/json')
+        self.assertEqual(result.status_code, 201, result.content)
+        order = Pedido.objects.get(pk=result.json()['pedido_id'])
+        self.assertEqual(order.punto_venta, self.point)
+        self.assertFalse(order.impreso_caja)
+        state = reverse('pedidos:estado_para_llevar', args=[order.pk])
+        for status in ('listo', 'entregado'):
+            self.assertEqual(self.client.post(state, {'estado': status}, content_type='application/json').status_code, 200)
+        self.plan('carta', 'salon-pos')
+        self.assertEqual(self.client.get(reverse('pedidos:salon')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('sterak_modules:qr_mesas')).status_code, 403)
+        self.plan('carta', 'salon-pos', 'qr-mesa')
+        self.assertEqual(self.client.get(reverse('sterak_modules:qr_mesas') + '?mesa=1').status_code, 200)
+        self.plan()
+        self.assertEqual(self.client.post(endpoint, data, content_type='application/json').status_code, 403)
+
+    def test_suppliers_without_inventory(self):
+        self.plan('carta', 'proveedores')
+        url = reverse('sterak_modules:stock')
+        self.assertEqual(self.client.get(url+'?tab=inventory').status_code, 403)
+        self.assertContains(self.client.get(url+'?tab=purchases'), 'Importe total')
+        action = reverse('sterak_modules:stock_action')
+        self.assertEqual(self.client.post(action, {'action': 'article'}).status_code, 403)
+        supplier = str(uuid4())
+        self.client.post(action, {'action': 'supplier', 'request_id': supplier, 'name': 'Prueba',
+                                  'active': 'on', 'tab': 'suppliers'})
+        purchase = str(uuid4())
+        self.client.post(action, {'action': 'purchase', 'request_id': purchase, 'supplier': supplier,
+                                  'reference': 'A-1', 'total': '1234.50', 'tab': 'purchases'})
+        self.client.post(action, {'action': 'payment', 'request_id': str(uuid4()), 'purchase': purchase,
+                                  'amount': '200.50', 'tab': 'payments'})
+        from .models import Purchase
+        self.assertEqual(Purchase.objects.get(pk=purchase).balance, Decimal('1034.00'))
+        self.assertEqual(self.client.post(action, {'action': 'receive', 'purchase': purchase}).status_code, 403)
+        self.plan('carta')
+        self.assertEqual(self.client.get(url+'?tab=suppliers').status_code, 403)
+        self.assertEqual(Purchase.objects.get(pk=purchase).balance, Decimal('1034.00'))
+
     def test_backend_permissions_and_disabling_keeps_data(self):
         url = reverse('sterak_modules:stock')
         for tab in ('inventory','movements','suppliers','purchases','payments','alerts'):
