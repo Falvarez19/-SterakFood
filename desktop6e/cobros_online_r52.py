@@ -73,7 +73,8 @@ def _filas(items):
         raise CobroR52Bloqueado('Mesa vacía o demasiados productos.')
     result = []
     for item in items:
-        if not isinstance(item, dict) or item.get('origen') == 'web' or item.get('detalle_id'):
+        if not isinstance(item, dict) or (item.get('qr_mesa') is not True and
+                                          (item.get('origen') == 'web' or item.get('detalle_id'))):
             raise CobroR52Bloqueado('Pedidos QR o parciales no habilitados en R5.2.')
         pid, qty = item.get('producto_id'), item.get('cantidad')
         if type(pid) is not int or pid <= 0 or type(qty) is not int or qty <= 0 or qty > 1000:

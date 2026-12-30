@@ -53,7 +53,8 @@ def _ocupadas(datos, producto_map=None, inverso=False):
             if (cantidad != cantidad.to_integral_value() or cantidad > 1000 or
                     not precio.is_finite() or precio < 0 or precio > 99999999.99):
                 raise ValueError('Precio/cantidad fuera de rango')
-            if str(item.get('origen') or '') == 'web':
+            qr = item.get('qr_mesa') is True
+            if str(item.get('origen') or '') == 'web' and not qr:
                 raise ConflictoSync('Mesa con pedido QR: no se fusiona automáticamente')
             pid = int(item.get('producto_id') or 0)
             if pid > 0 and producto_map is not None:
@@ -69,6 +70,11 @@ def _ocupadas(datos, producto_map=None, inverso=False):
                 'seleccionado': False,
                 'cant_pagar': 1,
             }
+            if qr:
+                if (item.get('origen') != 'web' or type(item.get('detalle_id')) is not int
+                        or type(item.get('pedido_id')) is not int or min(item['detalle_id'], item['pedido_id']) <= 0):
+                    raise ConflictoSync('Pedido QR sin referencia de origen.')
+                linea.update(origen='web', qr_mesa=True, pedido_id=item['pedido_id'], detalle_id=item['detalle_id'])
             if not linea['nombre']:
                 raise ValueError('Nombre de producto faltante')
             salientes.append(linea)

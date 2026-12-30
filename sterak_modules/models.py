@@ -221,3 +221,19 @@ class WhatsAppReply(models.Model):
         return {'pending':'Pendiente de enviar','queued':'En cola de Manage','sending':'Enviando',
                 'retry':'Reintento programado','sent':'Aceptado por Meta','delivered':'Entregado','read':'Leído',
                 'failed':'Error de envío','unknown':'Resultado incierto','cancelled':'Cancelado'}.get(self.state,self.state)
+
+
+# QR_POR_MESA
+class MesaQR(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    numero = models.PositiveSmallIntegerField(unique=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(numero__range=(1, 200)), name='qr_mesa_numero_valido'),
+        ]
+
+
+class PedidoMesaQR(models.Model):
+    pedido = models.OneToOneField('pedidos.Pedido', on_delete=models.PROTECT, related_name='mesa_qr')
+    cuenta = models.UUIDField(db_index=True)

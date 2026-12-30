@@ -344,7 +344,8 @@ function validarYEnviar(event) {
 
     // Reservar la pestaña durante el gesto del cliente. Si el navegador la bloquea,
     // el mismo enlace queda disponible en el seguimiento.
-    const whatsapp = tipoPago === 'efectivo' ? window.open('about:blank', '_blank') : null;
+    const qr = document.getElementById('form-checkout')?.dataset;
+    const whatsapp = tipoPago === 'efectivo' && !qr?.qrMesa ? window.open('about:blank', '_blank') : null;
     if (whatsapp) whatsapp.opener = null;
     Swal.fire({
         target: '#modal-entrega',
@@ -362,6 +363,10 @@ function validarYEnviar(event) {
     if (telefonoCliente) formData.append('telefono_cliente', telefonoCliente);
     formData.append('tipo_entrega', tipoEntrega);
     formData.append('numero_mesa', numeroMesa);
+    if (qr?.qrMesa) {
+        formData.append('qr_mesa', qr.qrMesa);
+        formData.append('qr_cuenta', qr.qrCuenta);
+    }
     formData.append('tipo_pago', tipoPago);
     formData.append('revision', document.getElementById('carrito-sidebar')?.dataset.revision || '');
     if (tipoEntrega === 'domicilio') {

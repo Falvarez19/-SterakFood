@@ -66,7 +66,14 @@
         </div>
     </div>
     {% endif %}
-    {% if not buffet_habilitado and not carta_preview %}
+    {% if qr_mesa %}
+    <div class="sf-qr-mesa-aviso" role="status">
+        <strong>{{ qr_mesa.nombre }}</strong>
+        {% if buffet_habilitado %} · Tu pedido se suma a la cuenta de la mesa.
+        {% elif qr_mesa.activo and not qr_mesa.cuenta %} · Pedile al mozo que abra la cuenta y escaneá de nuevo.
+        {% else %} · Podés consultar la carta.{% endif %}
+    </div>
+    {% elif not buffet_habilitado and not carta_preview %}
     <div class="aviso-pedidos-pausados">
         {% if not mostrador_recibe_pedidos %}Este mostrador está cerrado para pedidos. Podés consultar la carta.{% else %}Los pedidos por celular están pausados.{% endif %}
     </div>

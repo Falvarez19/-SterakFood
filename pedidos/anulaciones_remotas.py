@@ -205,6 +205,8 @@ def validar_cambio_cuentas(actuales, nuevas):
         except (ValueError, TypeError):
             continue
     from .cobros_remotos import validar_snapshot
+    from sterak_modules.qr_mesas import proteger
+    proteger(actuales, nuevas)
     validar_snapshot(actuales, nuevas)
     from .models import OperacionCobroSalon
     if OperacionCobroSalon.objects.filter(

@@ -114,7 +114,7 @@
                                onclick="cambiarEstadoAjax(event, this)">Marcar listo</a>
                         {% endif %}
                     {% endif %}
-                    {% if pedido.estado == 'listo' %}
+                    {% if pedido.estado == 'listo' and not pedido.mesa_qr %}
                         <a id="pedido-entrega-{{ pedido.pk }}" class="sui-button sf-pedido__principal"
                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'entregado' %}"
                            onclick="cambiarEstadoAjax(event, this)">
@@ -137,7 +137,7 @@
                         {% endif %}
                     {% endif %}
                     {% endif %}
-                    {% if not pedido.archivado_ventas and pedido.estado != 'cancelado' and pedido.estado != 'entregado' and not pedido.mercado_pago_id and pedido.estado != 'pendiente_confirmacion' and pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
+                    {% if not pedido.mesa_qr and not pedido.archivado_ventas and pedido.estado != 'cancelado' and pedido.estado != 'entregado' and not pedido.mercado_pago_id and pedido.estado != 'pendiente_confirmacion' and pedido.estado != 'rechazado' and pedido.estado != 'pago_rechazado' %}
                         <a id="pedido-cancelar-{{ pedido.pk }}" class="sui-button sf-pedido__cancelar"
                            href="{% url 'pedidos:cambiar_estado_pedido' pedido.id 'cancelado' %}"
                            onclick="cambiarEstadoAjax(event, this, true)">Cancelar pedido</a>

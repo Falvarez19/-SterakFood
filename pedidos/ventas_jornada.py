@@ -58,6 +58,7 @@ def ventas_registradas(dia=None, *, incluir_archivadas=False):
               .filter(Q(estado__in=('listo', 'entregado')) |
                       Q(tipo_entrega='para_llevar', checkout_online__isnull=True,
                         tipo_pago__in=('efectivo', 'debito', 'mercadopago')))
+              .exclude(estado='listo', mesa_qr__isnull=False)
               .exclude(estado='cancelado', tipo_entrega='para_llevar')
               .exclude(tipo_pago__in=('ticket_salon_temporal', 'pendiente_para_llevar')))
     return ventas if incluir_archivadas else ventas.filter(archivado_ventas=False)

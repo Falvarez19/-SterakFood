@@ -67,6 +67,86 @@ class CheckoutOnlineTests(TestCase):
         return {p['id']: p for p in self.panel.get(reverse('pedidos:api_pedidos_pendientes'),
                                                     **self.impresora).json()['pedidos']}
 
+    @patch('sterak_modules.qr_mesas.allowed', return_value=False)
+    @patch('desktop6e.web_shared_salon_6f12d.activo', return_value=True)
+    def test_qr_mesa_fijo_con_activacion_y_cierre(self, compartido, permiso):
+        from uuid import uuid4
+        from desktop6e.models import WebSharedSalon
+        from desktop6e.bidirectional_client_6f12e import _ocupadas
+        from desktop6e.web_shared_salon_6f12d import ConflictoWeb
+        from sterak_modules.models import MesaQR
+        from sterak_modules.qr_mesas import proteger
+        from desktop6e.cobros_6f12f import _cobrar
+        from desktop6e.tests_contrato_cobro_atomico import solicitud
+        from .ventas_jornada import ventas_registradas
+
+        imprimir = reverse('sterak_modules:qr_mesas') + '?mesa=52'
+        self.assertEqual(self.client.get(imprimir).status_code, 302)
+        self.assertContains(self.panel.get(imprimir), 'Mesa 52')
+        codigo = MesaQR.objects.get(numero=52)
+        url = reverse('sterak_modules:qr_mesa', args=[codigo.pk])
+        self.assertContains(self.panel.get(imprimir), url)
+        self.assertNotContains(self.client.get(url), 'form-checkout')
+        permiso.return_value = True
+        self.assertNotContains(self.client.get(url), 'form-checkout')
+        instalacion, equipo = uuid4(), uuid4()
+        cuenta = {'pos_id': str(uuid4()), '_sf12e_device': str(equipo),
+                  'items': [{'producto_id': self.tostado.pk, 'codigo': '1',
+                      'nombre': 'Tostado', 'cantidad': 1, 'precio': 1250}], 'total': 1250}
+        from desktop6e.models import Desktop6f12ManagedDevice
+        Desktop6f12ManagedDevice.objects.create(device_id=equipo, installation_id=instalacion,
+                                               activated=True, last_seen_at=timezone.now())
+        estado = WebSharedSalon.objects.create(pk=1, datos={'52': cuenta})
+        pagina = self.client.get(url)
+        self.assertContains(pagina, 'Mesa 52')
+        self.assertContains(pagina, 'data-qr-mesa')
+        self.assertNotContains(pagina, 'id="telefono_cliente"')
+        self.client.post(reverse('pedidos:agregar_al_carrito', args=[self.gaseosa.pk]), query_params={'puesto': 'menu'})
+        qr = self.client.session['qr_mesa']
+        datos = {'tipo_entrega': 'mesa', 'tipo_pago': 'efectivo', 'numero_mesa': '52', 'nombre_cliente': 'QR Mesa 52',
+                 'qr_mesa': qr['codigo'], 'qr_cuenta': qr['prueba'],
+                 'revision': self.client.get(reverse('pedidos:ver_carrito')).json()['revision']}
+        enviar = reverse('pedidos:procesar_pedido')
+        self.assertEqual(self.client.post(enviar, {**datos, 'numero_mesa': '53'}).status_code, 409)
+        permiso.return_value = False
+        self.assertEqual(self.client.post(enviar, datos).status_code, 409)
+        permiso.return_value = True
+        with patch.dict('os.environ', {'RESTAURANT_WHATSAPP': ''}):
+            r = self.client.post(enviar, datos)
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()['estado'], 'preparacion')
+            self.assertNotIn('whatsapp_url', r.json())
+            self.assertEqual(self.client.post(enviar, datos).json()['pedido_id'], r.json()['pedido_id'])
+        estado.refresh_from_db()
+        self.assertEqual(estado.datos['52']['total'], 1750)
+        self.assertEqual(len(estado.datos['52']['items']), 2)
+        self.assertEqual(estado.version, 1)
+        self.assertEqual(Pedido.objects.count(), 1)
+        self.assertEqual(self.panel.get(reverse('pedidos:salon_pedidos_web_api')).json()['items'], [])
+        with self.assertRaises(ConflictoWeb):
+            proteger(estado.datos, {'52': cuenta})
+        self.assertTrue(_ocupadas(estado.datos)['52']['items'][1]['qr_mesa'])
+        from desktop6e.cobros_online_r52 import _filas
+        self.assertEqual(len(_filas(estado.datos['52']['items'])), 2)
+        self.assertEqual(self.estado(r.json()['pedido_id'], 'listo').status_code, 200)
+        self.assertFalse(ventas_registradas().exists())
+        self.assertEqual(self.estado(r.json()['pedido_id'], 'entregado').status_code, 409)
+        cobro = solicitud(instalacion, equipo, total='1750.00', version=estado.version)
+        cobro['mesa'] = '52'
+        self.assertEqual(Decimal(_cobrar(cobro, instalacion, equipo)['total']), Decimal('1750'))
+        self.assertTrue(_cobrar(cobro, instalacion, equipo)['reintento'])
+        self.assertEqual(Pedido.objects.get(pk=r.json()['pedido_id']).estado, 'entregado')
+        self.assertEqual(ventas_registradas().count(), 1)
+        self.assertEqual(ventas_registradas().get().total, Decimal('1750'))
+        self.client.post(reverse('pedidos:agregar_al_carrito', args=[self.gaseosa.pk]), query_params={'puesto': 'menu'})
+        datos['revision'] = self.client.get(reverse('pedidos:ver_carrito')).json()['revision']
+        estado.datos = {'52': {**cuenta, 'pos_id': str(uuid4())}}
+        estado.save()
+        self.assertEqual(self.client.post(enviar, datos).status_code, 409)
+        self.assertEqual(Pedido.objects.count(), 2)
+        self.assertContains(self.client.get(url), 'data-qr-mesa')
+        self.assertNotEqual(self.client.session['qr_mesa']['prueba'], qr['prueba'])
+
     def test_contacto_publico_de_cada_mostrador(self):
         foodtruck = PuntoVenta.objects.create(slug='foodtruck', nombre='Foodtruck', telefono='+54 9 11 2345 6788')
         menu = reverse('pedidos:inicio')

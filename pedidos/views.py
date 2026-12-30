@@ -211,7 +211,7 @@ def bienvenida(request):
         'buffet_habilitado': buffet_habilitado
     })
 @never_cache
-def inicio(request, carta_preview=False, puesto_unico=None, config=None):
+def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa=None):
     from time import perf_counter
     from .categorias_carta import agrupar_productos
     from .horarios_mostrador import acepta_pedidos
@@ -219,6 +219,12 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None):
     config = config if config is not None else obtener_configuracion()
     buffet_habilitado = not carta_preview and pedidos_online_habilitados(config)
     descuento_activo = descuento_efectivo_vigente(config)
+    if not carta_preview and not qr_mesa and request.session.pop('qr_mesa', None):
+        request.session['carrito'] = {}
+        request.session.pop('revision_carrito', None)
+    if qr_mesa:
+        buffet_habilitado = bool(buffet_habilitado and qr_mesa['cuenta'] and config.salon_habilitado)
+        descuento_activo = False
     # ==========================================================
     # MOSTRADOR ACTUAL
     # ==========================================================
@@ -337,6 +343,8 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None):
     # ==========================================================
     # RENDER
     # ==========================================================
+    from sterak_modules.authorization import allowed
+    qr_por_mesa_activo = allowed('qr.mesa') if buffet_habilitado and not qr_mesa else False
     response = render(
         request,
         'pedidos/inicio.html',
@@ -353,6 +361,8 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None):
             'buffet_habilitado':
                 buffet_habilitado and mostrador_recibe_pedidos,
             'mostrador_recibe_pedidos': mostrador_recibe_pedidos,
+            'qr_mesa': qr_mesa,
+            'solo_mesa_qr': not qr_mesa and buffet_habilitado and qr_por_mesa_activo,
             'recibe_solo_retiro': bool(puesto_activo and puesto_activo.slug != 'menu'),
             'descuento_activo':
                 descuento_activo,
@@ -642,6 +652,13 @@ def _crear_checkout_online(request, carrito, clave, sesion):
             return JsonResponse({'status':'error','mensaje':'Número de mesa inválido.'}, status=400)
     else:
         numero_mesa = ''
+    from sterak_modules.qr_mesas import validar
+    try:
+        qr = validar(request, tipo_entrega, numero_mesa, pago)
+    except ValueError as error:
+        return JsonResponse({'status': 'error', 'mensaje': str(error)}, status=409)
+    if qr and (not config.salon_habilitado or puesto_slug != 'menu'):
+        return JsonResponse({'status': 'error', 'mensaje': 'La mesa no admite pedidos en este momento.'}, status=409)
     # R25G3_ENTREGAS - validate only delivery here, preserve legacy clients.
     info_entrega = None
     if tipo_entrega == 'domicilio':
@@ -654,7 +671,7 @@ def _crear_checkout_online(request, carrito, clave, sesion):
             return JsonResponse({'status':'error','mensaje':str(exc)}, status=400)
     # R25G4_PAGOS: only new public orders; current settings on the server.
     from entregas_r25.pagos import preferencias
-    if pago in ('mercadopago','efectivo') and not getattr(preferencias(),pago):
+    if not qr and pago in ('mercadopago','efectivo') and not getattr(preferencias(),pago):
         return JsonResponse({'status':'error','mensaje':'Este medio de pago no está disponible. Recargá el menú y elegí otro.'}, status=409)
     if pago == 'nave':
         return JsonResponse({'status':'error','mensaje':'Nave todavía no está habilitado para pagos online.'}, status=503)
@@ -681,7 +698,7 @@ def _crear_checkout_online(request, carrito, clave, sesion):
                 cantidad, campos, precio = validar_linea(producto, datos, puesto_slug)
                 filas.append((producto, cantidad, campos, precio))
                 total += precio * cantidad
-            if pago == 'efectivo' and descuento_efectivo_vigente(config):
+            if not qr and pago == 'efectivo' and descuento_efectivo_vigente(config):
                 porcentaje = Decimal(str(getattr(config, 'descuento_efectivo_porcentaje', 10) or 0))
                 if not porcentaje.is_finite() or not 0 <= porcentaje < 100:
                     raise ValueError
@@ -690,13 +707,14 @@ def _crear_checkout_online(request, carrito, clave, sesion):
                 total += info_entrega['envio']
             if not 0 < total <= MAX_TOTAL:
                 raise ValueError
-            numero_whatsapp = whatsapp_mostrador(punto_venta) if pago == 'efectivo' else ''
-            if pago == 'efectivo' and not numero_whatsapp:
+            numero_whatsapp = whatsapp_mostrador(punto_venta) if pago == 'efectivo' and not qr else ''
+            if pago == 'efectivo' and not qr and not numero_whatsapp:
                 return JsonResponse({'status': 'error', 'mensaje': 'El WhatsApp del local no está disponible. Elegí otro medio de pago.'}, status=503)
             from .mostrador import tomar_numero
             numero_mostrador, serie_mostrador = tomar_numero(punto_venta)
             pedido = Pedido.objects.create(
-                estado='pendiente_confirmacion' if pago == 'efectivo' else 'pendiente', total=total,
+                estado='preparacion' if qr else ('pendiente_confirmacion' if pago == 'efectivo' else 'pendiente'),
+                total=total,
                 nombre_cliente=nombre, telefono_cliente=telefono, tipo_entrega=tipo_entrega,
                 numero_mesa=numero_mesa, tipo_pago=pago, punto_venta=punto_venta,
                 numero_mostrador=numero_mostrador, serie_mostrador=serie_mostrador)
@@ -710,6 +728,13 @@ def _crear_checkout_online(request, carrito, clave, sesion):
             checkout = CheckoutPedido.objects.create(
                 pedido=pedido, clave=clave, sesion=sesion, contacto=contacto, whatsapp=numero_whatsapp,
             )
+            if qr:
+                from sterak_modules.models import PedidoMesaQR
+                from sterak_modules.qr_mesas import agregar_pedido
+                vinculo = PedidoMesaQR.objects.create(pedido=pedido, cuenta=qr['cuenta'])
+                if not agregar_pedido(pedido, vinculo):
+                    transaction.set_rollback(True)
+                    return JsonResponse({'status': 'error', 'mensaje': 'La cuenta cambió. Pedile ayuda al mozo.'}, status=409)
             if pago == 'efectivo':
                 from .gestion.push import registrar_aviso
 
@@ -1361,6 +1386,8 @@ def cambiar_estado_pedido_operativo(pedido_id, nuevo_estado, actor, pedidos=None
             return JsonResponse({'status': 'error', 'mensaje': 'Esta operación se gestiona desde Salón/POS.'}, status=409)
         if pedido.archivado_ventas and not entrega_de_archivado:
             return JsonResponse({'status': 'error', 'mensaje': 'La venta ya está archivada y su historial está protegido.'}, status=409)
+        if nuevo_estado in ('cancelado', 'entregado') and hasattr(pedido, 'mesa_qr'):
+            return JsonResponse({'status': 'error', 'mensaje': 'Gestioná el pedido desde la cuenta de la mesa.'}, status=409)
         if pedido.estado == 'pendiente_confirmacion' or nuevo_estado == 'rechazado':
             from .checkout_online import decidir_efectivo
 
@@ -2117,6 +2144,7 @@ def _salon_items_pedidos_web():
             pedido__tipo_entrega='mesa', pedido__tipo_pago='efectivo',
             cantidad__gt=0,
         )
+        .filter(pedido__mesa_qr__isnull=True)
         .exclude(pedido__numero_mesa__isnull=True)
         .exclude(pedido__numero_mesa__exact='')
         .exclude(pedido__estado__in=(*Pedido.ESTADOS_SIN_COCINA, 'entregado'))
@@ -2605,7 +2633,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                         or pedido.tipo_entrega != 'mesa' or pedido.tipo_pago != 'efectivo'
                         or pedido.estado in (*Pedido.ESTADOS_SIN_COCINA, 'entregado')
                         or (pedido.nombre_cliente or '').upper().startswith('POS SALON')
-                        or cant > d.cantidad):
+                        or cant > d.cantidad
+                        or (hasattr(pedido, 'mesa_qr') and pedido.mesa_qr.cuenta != cuenta_pos_id)):
                         raise ValueError('El pedido web fue modificado o ya se cobró. Actualizá el salón.')
                     web_por_pedido.setdefault(pid,[]).append((d,cant))
 
@@ -2686,6 +2715,8 @@ def cobrar_mesa_salon(request, *, solicitud_remota=None, version_remota=None):
                         'unitario': str(d.precio_unitario),
                         'subtotal': str(d.precio_unitario * cant),
                     })
+                if hasattr(pedido_web, 'mesa_qr') and not es_total:
+                    raise ValueError('Cobrá el pedido QR completo desde la mesa.')
                 if es_total:
                     pedido_web.estado='entregado'
                     pedido_web.tipo_pago=medio

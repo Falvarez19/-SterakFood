@@ -80,6 +80,7 @@ def marca_context(request):
     match = getattr(request, 'resolver_match', None)
     menu_publico = bool(match and match.namespace == 'pedidos' and match.url_name in (
         'bienvenida', 'inicio', 'carta_pos', 'seguimiento_pedido', 'pago_exitoso', 'pago_exitoso_nave'))
+    menu_publico = menu_publico or bool(match and match.namespace == 'sterak_modules' and match.url_name == 'qr_mesa')
     wifi_publico = bool(match and match.namespace == 'marca' and match.url_name == 'wifi_publico')
     publico = menu_publico or wifi_publico
     carta = publico and (match.url_name in ('inicio', 'carta_pos') or getattr(request, 'sterak_ui_carta', False))
@@ -95,7 +96,7 @@ def marca_context(request):
                 contexto['sf_menu_cover'] = MarcaNegocio.objects.filter(pk=1, menu_portada_archivo__isnull=False).exists()
             if marca.get('menu_paleta_diseno', True):
                 contexto['sf_tema_base'] = 'dark' if diseno == 'sterak_30' else 'light'
-    if menu_publico and match.url_name in ('bienvenida', 'inicio', 'carta_pos'):
+    if menu_publico and match.url_name in ('bienvenida', 'inicio', 'carta_pos', 'qr_mesa'):
         from .wifi_invitados import wifi_publica
         contexto['wifi_en_navbar'] = True
         try:

@@ -1,0 +1,25 @@
+﻿{% extends "pedidos/base.html" %}
+{% block title %}QR por mesa | {{ restaurant_name }}{% endblock %}
+{% block content %}
+<section class="sf-qr-mesas">
+  <header>
+    <a href="{% url 'pedidos:configuracion_operativa' %}">← Editar mesas</a>
+    <h1>QR por mesa</h1>
+    <p>Imprimí un código por mesa. El mismo QR abre la carta y permite pedir cuando el módulo está activo.</p>
+    <button type="button" onclick="window.print()">Imprimir {% if seleccionado %}mesa {{ seleccionado }}{% else %}todas las mesas{% endif %}</button>
+    {% if seleccionado %}<a href="{% url 'sterak_modules:qr_mesas' %}">Ver todas</a>{% endif %}
+  </header>
+  <div class="sf-qr-mesas__lista">
+    {% for mesa in codigos %}
+      <article>
+        <strong>{{ restaurant_name }}</strong>
+        <h2>{{ mesa.nombre }}</h2>
+        <img width="200" height="200" src="data:image/png;base64,{{ mesa.imagen }}" alt="QR de {{ mesa.nombre }}">
+        <p>Escaneá para ver la carta</p>
+        <a href="?mesa={{ mesa.numero }}">Imprimir esta mesa</a>
+        <a href="{{ mesa.url }}" target="_blank" rel="noopener noreferrer">Abrir carta</a>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

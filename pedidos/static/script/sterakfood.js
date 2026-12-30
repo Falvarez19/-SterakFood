@@ -2811,6 +2811,7 @@ function eliminarOpinion(opinionId, url) {
                 seleccionado: Boolean(item.seleccionado),
                 cant_pagar: cantPagar,
                 origen: String(item.origen || ''),
+                ...(item.qr_mesa === true ? {qr_mesa: true} : {}),
                 pedido_id: Number(item.pedido_id || 0),
                 detalle_id: Number(item.detalle_id || 0)
             };
@@ -2844,7 +2845,7 @@ function eliminarOpinion(opinionId, url) {
         Object.keys(cuentas).forEach(function (clave) {
             var cuenta = normalizarCuenta(clave);
             cuenta.items = cuenta.items.filter(function (item) {
-                return item.origen !== 'web' || pendientes.has(Number(item.detalle_id || 0));
+                return item.qr_mesa || item.origen !== 'web' || pendientes.has(Number(item.detalle_id || 0));
             });
             recalcular(cuenta);
         });
@@ -4141,6 +4142,7 @@ function eliminarOpinion(opinionId, url) {
                 precio: item.precio,
                 cantidad: cantidad,
                 origen: item.origen || '',
+                ...(item.qr_mesa === true ? {qr_mesa: true} : {}),
                 pedido_id: item.pedido_id || 0,
                 detalle_id: item.detalle_id || 0
             });

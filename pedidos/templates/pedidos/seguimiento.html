@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Pedido {{ pedido.numero_mostrador|default:pedido.pk }} | {{ restaurant_name }}{% endblock %}
-{% block nav_acciones %}<a href="{% url 'pedidos:inicio' %}?puesto={{ pedido.punto_venta.slug|default:'menu'|urlencode }}" class="btn-nav-ghost">Menú</a>{% endblock %}
+{% block nav_acciones %}<a href="{% if pedido.mesa_qr and request.session.qr_mesa.codigo %}{% url 'sterak_modules:qr_mesa' request.session.qr_mesa.codigo %}{% else %}{% url 'pedidos:inicio' %}?puesto={{ pedido.punto_venta.slug|default:'menu'|urlencode }}{% endif %}" class="btn-nav-ghost">Menú</a>{% endblock %}
 
 {% block content %}
 <div class="seguimiento-wrapper" id="seguimiento-pedido"

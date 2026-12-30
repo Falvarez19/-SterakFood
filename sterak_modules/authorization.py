@@ -49,12 +49,15 @@ def allowed(permission, *, now=None):
         return False
     now = int(time.time()) if now is None else int(now)
     module = STOCK if permission.startswith('stock.') else WHATSAPP if permission.startswith('whatsapp.') else 'salon-pos'
-    if module == WHATSAPP and (desktop() or not record.online):
+    if permission == 'qr.mesa':
+        module = 'qr-mesa'
+    online = module in (WHATSAPP, 'qr-mesa')
+    if online and (desktop() or not record.online):
         return False
     try:
         payload = verify(record.document, record.public_key, record.project, now)
         rights = payload['modules'][module]
-        deadline = rights['online_until'] if module == WHATSAPP else rights['offline_until']
+        deadline = rights['online_until'] if online else rights['offline_until']
         return payload['issued_at'] <= now < deadline and rights['enabled'] and permission in rights['permissions']
     except (InvalidAuthorization, KeyError, TypeError):
         return False

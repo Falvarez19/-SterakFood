@@ -9,7 +9,7 @@ const chosen=(root,name)=>root.querySelector(`input[name="${name}"]:checked`)?.v
 if(form&&modal&&$('sf-entrega-next')){
   let index=0,focusBefore=null,active=false,addressRequest=null,timer=null;
   const sections=[...form.querySelectorAll('[data-checkout-step]')];
-  const soloRetiro=form.dataset.soloRetiro==='true';
+  const soloRetiro=form.dataset.soloRetiro==='true' || Boolean(form.dataset.qrMesa);
   const pasos = soloRetiro ? ['pago'] : ['entrega', 'pago'];
   const progreso = $('sf-entrega-progress');
   const error=(message='')=>{$('sf-entrega-error').textContent=message;$('sf-entrega-error').hidden=!message;};

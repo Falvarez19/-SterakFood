@@ -36,3 +36,19 @@ body[data-sf-menu-design="sterak_40"] #modal-entrega .sf-entrega-sheet{--checkou
 /* El logotipo horizontal de Mercado Pago se muestra sobre fondo blanco. */
 .sf-pay-options .sf-pay-logo.sf-pay-mp{width:92px!important;padding:7px}
 .sf-pay-options .sf-pay-logo.sf-pay-mp img{max-width:none}
+/* #QR_POR_MESA */
+.sf-qr-mesas { max-width: 1100px; margin: 24px auto; padding: 16px; }
+.sf-qr-mesas header { margin-bottom: 20px; }
+.sf-qr-mesas a, .sf-qr-mesas button { display: inline-block; padding: 10px; margin: 4px; }
+.sf-qr-mesas__lista { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); }
+.sf-qr-mesas article { padding: 16px; text-align: center; color: #111; background: white; border-radius: 12px; break-inside: avoid; }
+.sf-qr-mesas article a { color: #103c8a; }
+.sf-qr-mesas article img { display: block; margin: auto; max-width: 100%; height: auto; }
+.sf-qr-mesa-aviso { text-align: center; padding: 12px; color: var(--text-color); background: var(--card-bg); }
+@media print {
+  body:has(.sf-qr-mesas) { margin: 0; background: white; }
+  body:has(.sf-qr-mesas) > :not(main), .sf-qr-mesas header, .sf-qr-mesas article a { display: none !important; }
+  .sf-qr-mesas { padding: 0; margin: 0; }
+  .sf-qr-mesas__lista { display: block; }
+  .sf-qr-mesas article { display: inline-block; width: 48%; border: 1px dashed #999; vertical-align: top; }
+}

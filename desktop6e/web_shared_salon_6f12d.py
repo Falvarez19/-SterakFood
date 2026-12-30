@@ -232,7 +232,7 @@ def _comprobar_cobro_cruzado(titular, cuenta, datos):
             or not getattr(settings, 'STERAK_6F12F_COBROS_SERVIDOR', False)
             or not getattr(settings, 'STERAK_6F12F_COBROS_DIRECTOS', False)):
         raise ConflictoWeb('El servidor de cobros compartidos aún no está disponible.')
-    if any(item.get('origen') == 'web' for item in cuenta.get('items', [])):
+    if any(item.get('origen') == 'web' and not item.get('qr_mesa') for item in cuenta.get('items', [])):
         raise ConflictoWeb('La mesa tiene un pedido QR pendiente de conciliación.')
     if (datos.get('parcial') is True or not cuenta.get('pos_id')
             or str(datos.get('cuenta_pos_id') or '') != cuenta['pos_id']):

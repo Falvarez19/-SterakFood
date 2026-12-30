@@ -4,10 +4,21 @@
 <div id="modal-entrega" class="modal-overlay" onclick="if(event.target === this) cerrarModalEntrega()">
   <div class="modal-content sf-entrega-sheet" role="dialog" aria-modal="true" aria-labelledby="sf-entrega-title">
     <header class="sf-entrega-head"><div><span class="sf-entrega-kicker">TU PEDIDO</span><h2 id="sf-entrega-title">Completá tu pedido</h2></div><button type="button" class="sf-entrega-close" onclick="cerrarModalEntrega()" aria-label="Cerrar">×</button></header>
-    <div class="sf-entrega-progress" id="sf-entrega-progress" aria-live="polite"{% if recibe_solo_retiro %} hidden{% endif %}></div>
-    <form id="form-checkout" onsubmit="validarYEnviar(event)" novalidate data-fee="{{ delivery_fee }}" data-direcciones="{% url 'pedidos:r25_direcciones' %}"{% if recibe_solo_retiro %} data-solo-retiro="true"{% endif %}>
+    <div class="sf-entrega-progress" id="sf-entrega-progress" aria-live="polite"{% if recibe_solo_retiro or qr_mesa %} hidden{% endif %}></div>
+    <form id="form-checkout" onsubmit="validarYEnviar(event)" novalidate data-fee="{{ delivery_fee }}"{% if qr_mesa %} data-qr-mesa="{{ qr_mesa.codigo }}" data-qr-cuenta="{{ qr_mesa.prueba }}"{% endif %} data-direcciones="{% url 'pedidos:r25_direcciones' %}"{% if recibe_solo_retiro %} data-solo-retiro="true"{% endif %}>
       {% csrf_token %}
       <div class="sf-entrega-body">
+        {% if qr_mesa %}
+        <section data-checkout-step="pago">
+          <h3>{{ qr_mesa.nombre }}</h3>
+          <p>Se suma a tu cuenta. Pagás al cerrar la mesa.</p>
+          <input type="radio" name="tipo_entrega" value="mesa" checked hidden>
+          <input type="radio" name="tipo_pago" value="efectivo" checked hidden>
+          <input type="hidden" id="numero_mesa" value="{{ qr_mesa.numero }}">
+          <input type="hidden" id="nombre_cliente" value="QR {{ qr_mesa.nombre }}">
+          <div id="resumen-pago"><span>Subtotal del pedido</span><strong id="modal-total-final">$0.00</strong></div>
+        </section>
+        {% else %}
         <section data-checkout-step="{% if recibe_solo_retiro %}pago{% else %}entrega{% endif %}">
           {% if recibe_solo_retiro %}
             <input type="radio" name="tipo_entrega" value="mostrador" checked hidden>
@@ -15,10 +26,14 @@
           {% else %}
             <h3>¿Cómo querés recibirlo?</h3>
             <div class="sf-entrega-options">
+              {% if solo_mesa_qr %}
+              <p>Para pedir en la mesa, escaneá su QR.</p>
+              {% else %}
               <label class="opcion-card" id="label-mesa">
                 <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
                 <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">🍽</span><strong>Para la mesa</strong></span>
               </label>
+              {% endif %}
               <label class="opcion-card">
                 <input type="radio" name="tipo_entrega" value="mostrador" onchange="toggleFormularioMesa()" checked>
                 <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">▣</span><strong>Retirar en {{ puesto_activo.nombre|default:restaurant_name }}</strong></span>
@@ -61,12 +76,13 @@
 {% if pagos_r25g4.mostrar_modo %}          <label class="opcion-card sf-pay-disabled"><input type="radio" name="tipo_pago" value="nave" disabled><span class="opcion-contenido"><span class="sf-pay-logo sf-pay-modo"><img src="{% static 'img/pago_modo.png' %}" alt="" hidden><span>MODO</span></span><span><strong>MODO</strong><small>No disponible</small></span></span></label>{% endif %}
 {% if pagos_r25g4.efectivo %}          <label class="opcion-card"><input type="radio" name="tipo_pago" value="efectivo" onchange="toggleFormularioMesa()" {% if not pagos_r25g4.mercadopago %}checked{% endif %}><span class="opcion-contenido"><span class="sf-pay-logo sf-pay-cash"><img src="{% static 'img/pago_efectivo.png' %}" alt="" hidden><span>$</span></span><strong>Efectivo</strong></span></label>{% endif %}
         </div>{% if not pagos_r25g4.mercadopago and not pagos_r25g4.efectivo %}<p role="status">No hay medios de pago disponibles por el momento.</p>{% endif %}<label for="comentarios_pedido">Comentarios (opcional)</label><input class="input-grande" id="comentarios_pedido" maxlength="90" placeholder="Ej.: Sin cebolla"><div id="resumen-pago" data-descuento-activo="{{ descuento_activo|yesno:'1,0' }}" data-descuento-porcentaje="{{ descuento_porcentaje|default:'10' }}"><span>Total a pagar</span><strong><s id="modal-total-original" style="display:none"></s> <span id="modal-total-final">$0.00</span></strong><small id="modal-descuento-aviso" style="display:none">Descuento en efectivo aplicado al pedido</small><small id="sf-envio-importe" hidden></small></div></section>
+        {% endif %}
       </div>
       <p id="sf-entrega-error" role="alert" hidden></p>
       <footer class="sf-entrega-actions">
         <button type="button" id="sf-entrega-back" hidden>Volver</button>
-        <button type="button" id="sf-entrega-next"{% if recibe_solo_retiro %} hidden{% endif %}>Ir al pago →</button>
-        <button type="submit" id="sf-entrega-submit" class="btn-pagar-block"{% if not recibe_solo_retiro %} hidden{% endif %}>Confirmar pedido</button>
+        <button type="button" id="sf-entrega-next"{% if recibe_solo_retiro or qr_mesa %} hidden{% endif %}>Ir al pago →</button>
+        <button type="submit" id="sf-entrega-submit" class="btn-pagar-block"{% if not recibe_solo_retiro and not qr_mesa %} hidden{% endif %}>Confirmar pedido</button>
       </footer>
     </form>
   </div>

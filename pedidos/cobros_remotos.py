@@ -150,7 +150,8 @@ def solicitar_si_necesario(datos, mesa, cuenta_id, operacion_id):
             return None  # Existing direct central payment already provides exclusivity.
         if registro.version != datos.get('web_shared_version') or cuenta.get('pos_id') != str(cuenta_id):
             raise ConflictoWeb('La mesa cambió. Actualizá antes de cobrar.')
-        if datos.get('parcial') or any(i.get('origen') == 'web' or i.get('pedido_id') or i.get('detalle_id') for i in cuenta['items']):
+        if datos.get('parcial') or any((i.get('origen') == 'web' or i.get('pedido_id') or i.get('detalle_id'))
+                                       and not i.get('qr_mesa') for i in cuenta['items']):
             raise ConflictoWeb('Para una mesa de otra caja, seleccioná el cobro completo de sus consumos.')
         if _lineas(datos['items']) != _lineas(cuenta['items']):
             raise ConflictoWeb('Los consumos cambiaron. Actualizá la cuenta.')

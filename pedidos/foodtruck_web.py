@@ -69,7 +69,7 @@ def _acciones_menu(pedido, verificar_mp):
         return []
     acciones = {'pendiente': ['preparacion'], 'preparacion': ['listo'], 'demorado': ['listo'],
                 'listo': ['entregado']}.get(pedido.estado, [])
-    if not pedido.mercado_pago_id:
+    if not pedido.mercado_pago_id and not hasattr(pedido, 'mesa_qr'):
         acciones.append('cancelado')
     return acciones
 

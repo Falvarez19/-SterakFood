@@ -10,6 +10,7 @@ Base para restaurantes, cafeterías y buffets. La web usa Django con PostgreSQL.
 
 ## Cambios recientes
 
+- `#QR_POR_MESA` En **Editar mesas → QR por mesa** se imprimen códigos fijos de las mesas visibles. El módulo de Manage `qr-mesa` habilita el envío a la cuenta compartida de Salón. Requiere PostgreSQL, `STERAK_WEB_MESAS_COMPARTIDAS=1`, pedidos habilitados y una cuenta abierta. El cliente paga al cerrar la mesa. Los pedidos directos y Para llevar mantienen su flujo.
 - `#MI_PLAN` El propietario consulta su plan y las opciones de compra en **Mi plan**. Los pagos requieren precios activos y la cuenta de Mercado Pago de Sterak configurada en Manage.
 - `#CHAT_DE_SOPORTE` El botón **Soporte** conecta a cada negocio con **Chat y soporte** de Sterak Manage. Requiere credencial de proyecto con permiso `support:chat`.
 - `#STERAK_STOCK` El panel y Salón POS muestran Stock cuando Manage lo habilita para ese negocio. Inventario, proveedores, compras y pagos se guardan en la base del negocio. [Guía](docs/stock-whatsapp-manage.md).

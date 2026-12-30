@@ -35,6 +35,7 @@
       <div class="sf-op__titulo">
         <h2 id="op-plano-titulo">Editar mesas del Salón</h2>
         <div class="sf-plano-config__acciones">
+          {% if not escritorio_desktop %}<a class="sf-op__btn" href="{% url 'sterak_modules:qr_mesas' %}">QR por mesa</a>{% endif %}
           <button type="button" id="sf-plano-reintentar" class="sf-op__btn" hidden>Reintentar conexión</button>
           <button type="button" id="sf-plano-reorganizar" class="sf-op__btn sf-op__btn--discreto"
                   title="Ordenar por número o código" disabled>Reorganizar mesas</button>

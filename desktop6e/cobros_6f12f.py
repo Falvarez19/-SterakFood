@@ -159,7 +159,8 @@ def _lineas_mesa(cuenta):
     lineas = []
     total = Decimal('0')
     for item in items:
-        if not isinstance(item, dict) or item.get('origen') == 'web' or item.get('detalle_id'):
+        if not isinstance(item, dict) or (item.get('qr_mesa') is not True and
+                                          (item.get('origen') == 'web' or item.get('detalle_id'))):
             raise RechazoCobro('Pedido QR o renglón inválido: requiere conciliación manual.')
         pid = item.get('producto_id')
         qty = item.get('cantidad')
@@ -273,7 +274,7 @@ def _cobrar(data, instalacion, equipo):
             codigo_web = str(producto.codigo_rapido or '')
             if codigo_web and codigo and codigo_web != codigo:
                 raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
-            if not codigo_web and codigo:
+            if not codigo_web and codigo and not item.get('qr_mesa'):
                 # Sin código en Neon, solo tolerar el fallback numérico local.
                 # El nombre protege frente a un mapeo de ID accidentalmente errado.
                 mismo_nombre = (str(item.get('nombre') or '').strip().casefold() ==
@@ -281,6 +282,11 @@ def _cobrar(data, instalacion, equipo):
                 if not (codigo.isascii() and codigo.isdecimal() and
                         str(int(codigo)) == codigo and mismo_nombre):
                     raise RechazoCobro('Catálogo desactualizado. Sincronizá los productos antes de cobrar.')
+        from sterak_modules.qr_mesas import cerrar_desde_escritorio
+        try:
+            cerrar_desde_escritorio(cuenta, mesa, medio, str(cuenta.get('mozo_nombre') or '')[:100])
+        except (ValueError, KeyError, TypeError) as exc:
+            raise RechazoCobro('Revisá los pedidos QR antes de cobrar.') from exc
         # Si una fila falla, no se crean ni Pedido ni acuse.
         op = OperacionCobroSalon.objects.create(
             operacion_id=str(op_id), mesa=mesa, tipo_pago=medio, firma=firma, cuenta_pos_id=cuenta_pos_id)
