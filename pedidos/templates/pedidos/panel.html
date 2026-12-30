@@ -7,6 +7,7 @@
 {% block title %}Panel | {{ restaurant_name }}{% endblock %}
 {% block nav_acciones %}
     {% if sm_local_mode %}<a href="{% url 'desktop6c:panel_web' %}" class="btn-nav-ghost">Panel web</a>{% endif %}
+    {% if sterak_carta %}
     <a
         {% if sm_local_mode %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}"{% endif %}
         class="btn-nav-ghost sf-dash-carta"
@@ -14,19 +15,22 @@
         <span class="sf-dash-carta__completa">← Ver menú público</span>
         <span class="sf-dash-carta__corta">Ver carta</span>
     </a>
+    {% endif %}
 {% endblock %}
 {% block content %}
 {% if sterak_plan_revision %}
 <div id="sf-plan-live" data-revision="{{ sterak_plan_revision }}" data-url="{% url 'sterak_modules:plan_revision' %}" hidden>
-    <button class="btn-panel" type="button" onclick="location.reload()">Cambi? tu plan. Actualizar panel</button>
+    <button class="btn-panel" type="button" onclick="location.reload()">Cambió tu plan. Actualizar panel</button>
 </div>
 {% endif %}
+{% if sterak_pedidos %}
 <!-- # SONIDO DE NUEVO PEDIDO -->
 <audio
     id="audio-beep"
     src="{% static 'sterak-ui/timbre.wav' %}"
     preload="none"
 ></audio>
+{% endif %}
 <div
     class="container dash-container sf-dash-panel sf175c-dashboard"
 >
@@ -35,6 +39,23 @@
 
     <div id="tab-inicio" class="tab-content">
         <section class="sf-dash-home" aria-labelledby="sf-dash-titulo">
+            {% if not sterak_pedidos %}
+            <header class="sf-dash-home__head">
+                <h2 id="sf-dash-titulo">{% if sterak_carta %}Carta digital{% else %}Mi plan{% endif %}</h2>
+            </header>
+            <div class="sf-dash-home__shortcuts">
+                {% if sterak_carta %}
+                <a class="sf-dash-home__shortcut sf-dash-home__shortcut--main" href="{% url 'pedidos:panel_menu_ventana' %}?modo=precios&amp;catalogo=publico">
+                    <strong>Cambiar precios de la carta</strong><span>Productos y precios</span><b aria-hidden="true">→</b>
+                </a>
+                <a class="sf-dash-home__shortcut" href="{% url 'pedidos:inicio' %}">
+                    <strong>Ver carta pública</strong><span>Consultá la carta de tu negocio</span><b aria-hidden="true">→</b>
+                </a>
+                {% else %}
+                <a class="sf-dash-home__shortcut" href="{% url 'sterak_modules:my_plan' %}"><strong>Ver planes y módulos</strong></a>
+                {% endif %}
+            </div>
+            {% else %}
             <header class="sf-dash-home__head">
                 <div class="sf-dash-home__heading">
                     <span class="sf-dash-home__eyebrow">RESUMEN OPERATIVO</span>
@@ -120,17 +141,20 @@
             <section class="sf-dash-home__section sf-dash-home__section--admin" aria-labelledby="sf-dash-admin">
                 <div class="sf-dash-home__section-heading"><h3 id="sf-dash-admin">Administración</h3></div>
                 <nav class="sf-dash-home__links" aria-label="Accesos administrativos">
+                    {% if sterak_carta %}<a href="{% url 'pedidos:panel_menu_ventana' %}?modo=precios&amp;catalogo=publico">Cambiar precios de la carta</a>{% endif %}
                     <button type="button" onclick="abrirTab('menu', document.getElementById('btn-tab-menu'))">Editar menú</button>
                     <button type="button" onclick="abrirTab('config', document.getElementById('btn-tab-config'))">Herramientas y ajustes</button>
                     <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Mi negocio</a>
                     <a {% if sm_local_mode %}href="{% url 'pedidos:carta_pos' %}" data-sf-admin-modal="carta"{% else %}href="{% url 'pedidos:inicio' %}"{% endif %}>Ver menú público</a>
                 </nav>
             </section>
+            {% endif %}
         </section>
     </div>
 
+    {% if sterak_carta %}{% include 'pedidos/_menu_admin_r173.html' %}{% endif %}
+    {% if sterak_pedidos %}
     {% include 'pedidos/pedidos_panel.html' %}
-    {% include 'pedidos/_menu_admin_r173.html' %}
 
     <!-- # TAB MOSTRADORES -->
     <div
@@ -187,7 +211,7 @@
                         {{ puesto.abierto|yesno:"Cerrar Mostrador,Abrir Mostrador" }}
                     </a>
                     {% if puesto.slug == 'foodtruck' %}
-                        {% if sterak_carta %}<a href="{% url 'pedidos:caja_foodtruck' %}" class="btn-panel btn-azul">Abrir caja Foodtruck</a>{% endif %}
+                        {% if sterak_pedidos %}<a href="{% url 'pedidos:caja_foodtruck' %}" class="btn-panel btn-azul">Abrir caja Foodtruck</a>{% endif %}
                     {% endif %}
                 </div>
             {% endfor %}
@@ -698,7 +722,9 @@
             </button>
         </div>
     </div>
+{% endif %}
 </div>
+{% if sterak_pedidos %}
 <script>
     // =========================================================
     // IMPRIMIR CUENTA
@@ -843,6 +869,7 @@
         }, 10000);
     });
 </script>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

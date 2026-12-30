@@ -33,8 +33,8 @@
   <nav class="gestion-barra" aria-label="Navegación de gestión">
     <a href="{% url 'gestion:inicio' %}"{% if tab == 'inicio' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='layout-grid' %}Inicio</a>
     {% if sterak_salon %}<a href="{% url 'gestion:mesas' %}"{% if tab == 'mesas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='table-2' %}Mesas</a>{% endif %}
-    <a href="{% url 'gestion:caja' %}"{% if tab == 'caja' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='wallet' %}Caja</a>
-    <a href="{% url 'gestion:cuentas' %}"{% if tab == 'cuentas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='receipt' %}Cuentas</a>
+{% if sterak_pedidos %}    <a href="{% url 'gestion:caja' %}"{% if tab == 'caja' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='wallet' %}Caja</a>{% endif %}
+{% if sterak_pedidos %}    <a href="{% url 'gestion:cuentas' %}"{% if tab == 'cuentas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='receipt' %}Cuentas</a>{% endif %}
     <a href="{% url 'gestion:mas' %}"{% if tab == 'mas' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='ellipsis' %}Más</a>
   </nav>
   {% block dialogos %}{% endblock %}

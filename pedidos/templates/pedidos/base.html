@@ -92,8 +92,10 @@
     {% if request.session.dashboard_auth or request.user.is_superuser %}
     <form id="sf-owner-session-form" method="post" action="{% url 'marca:cerrar_propietario' %}" hidden>{% csrf_token %}</form>
     {% endif %}
-    {% if request.session.dashboard_auth and request.resolver_match.url_name == 'salon' or request.session.dashboard_auth and request.resolver_match.url_name == 'panel_control' or request.resolver_match.url_name == 'contingencia' %}
+    {% if sterak_pedidos and request.session.dashboard_auth %}
+    {% if request.resolver_match.url_name == 'salon' or request.resolver_match.url_name == 'panel_control' or request.resolver_match.url_name == 'contingencia' %}
     {% include 'pedidos/whatsapp_dialogo.html' %}
+    {% endif %}
     {% endif %}
     <main id="sui-main">
         {% block content %}{% endblock %}
@@ -134,7 +136,7 @@
     <script src="{% static 'script/sterakfood_publico.js' %}?v=consulta-20261230"></script>
     {% else %}
     {% if sterak_salon != False %}<script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>{% endif %}
-    <script src="{% static 'script/sterakfood.js' %}?v=consulta-20261230"></script>
+    <script src="{% static 'script/sterakfood.js' %}?v=permisos-20261230"></script>
     {% endif %}
     {% block extra_js %}{% endblock %}
     {% if wifi_en_navbar and wifi_clientes %}<script src="{% static 'script/wifi_clientes.js' %}?v=6c081d0d6015" defer></script>{% endif %}

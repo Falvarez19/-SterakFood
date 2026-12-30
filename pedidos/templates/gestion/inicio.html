@@ -1,5 +1,18 @@
 {% extends 'gestion/base.html' %}
 {% block contenido %}
+{% if not sterak_pedidos %}
+<header class="gestion-titulo"><h1 class="sui-heading">{{ restaurant_name }}</h1></header>
+<div class="gestion-indicadores">
+  {% if sterak_carta %}
+  {% if request.session.dashboard_auth %}
+  <a class="gestion-indicador" href="{% url 'pedidos:panel_menu_ventana' %}?modo=precios&amp;catalogo=publico">Cambiar precios de la carta</a>
+  {% endif %}
+  <a class="gestion-indicador" href="{% url 'pedidos:inicio' %}">Ver carta pública</a>
+  {% endif %}
+  <a class="gestion-indicador" href="{% url 'sterak_modules:my_plan' %}">Mi plan</a>
+  <a class="gestion-indicador" href="{% url 'marca:configurar' %}">Mi negocio</a>
+</div>
+{% else %}
 <header class="gestion-titulo">
   <h1 class="sui-heading">Estado del negocio</h1>
   <p class="sui-muted">{% now "l j/m/Y" %}</p>
@@ -45,5 +58,6 @@
   </ul>
   <a class="sui-button gestion-historial" href="{% url 'gestion:historial' %}">Ver historial {% include 'sterak_ui/icono.html' with icono='chevron-right' %}</a>
 </section>
+{% endif %}
 {% endif %}
 {% endblock %}

@@ -17,6 +17,9 @@ function start(){
    close.textContent = 'Cerrar ×';
    const img = document.createElement('img');
    img.decoding = 'async';
+   img.addEventListener('load', () => {
+    if (img.naturalHeight) img.style.setProperty('--sf-foto-ratio', img.naturalWidth / img.naturalHeight);
+   });
    visor.append(title, close, img);
    document.body.append(visor);
    close.addEventListener('click', () => visor.close());
@@ -28,6 +31,7 @@ function start(){
   const img = visor.querySelector('img');
   visor.querySelector('h2').textContent = source.alt;
   img.alt = source.alt;
+  img.style.removeProperty('--sf-foto-ratio');
   img.onerror = () => {
    img.onerror = null;
    img.src = source.currentSrc || source.src;

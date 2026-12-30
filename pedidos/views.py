@@ -76,13 +76,6 @@ def cierre_automatico_en_curso(config):
 
 
 
-# #CARTA_CONSULTA · La venta por mostrador se autoriza por separado.
-def pedidos_web_por_plan(request):
-    from sterak_modules.authorization import operational_access
-    access = operational_access(request)
-    return access['sterak_carta'] and access['sterak_salon']
-
-
 def pedidos_online_habilitados(config):
     """Leer unicamente el interruptor explicitamente configurado en Render."""
     return bool(config.buffet_habilitado)
@@ -206,7 +199,8 @@ def bienvenida(request):
     from .models import ImagenMostrador
 
     config = obtener_configuracion()
-    buffet_habilitado = pedidos_online_habilitados(config)
+    from sterak_modules.authorization import operational_access
+    buffet_habilitado = pedidos_online_habilitados(config) and operational_access(request)['sterak_pedidos']
     puestos = list(PuntoVenta.objects.filter(abierto=True).annotate(
         tiene_tarjeta=Exists(ImagenMostrador.objects.filter(puesto=OuterRef('pk'), tipo='tarjeta')),
     ))
@@ -226,9 +220,9 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
     from sterak_modules.authorization import operational_access
     access = operational_access(request)
     config = config if config is not None else obtener_configuracion()
-    web_por_plan = pedidos_web_por_plan(request)
+    web_por_plan = access['sterak_pedidos']
     buffet_habilitado = not carta_preview and pedidos_online_habilitados(config) and web_por_plan
-    descuento_activo = descuento_efectivo_vigente(config)
+    descuento_activo = web_por_plan and descuento_efectivo_vigente(config)
     if not carta_preview and not qr_mesa and request.session.pop('qr_mesa', None):
         request.session['carrito'] = {}
         request.session.pop('revision_carrito', None)
@@ -413,7 +407,8 @@ def obtener_carrito_seguro(request):
 def agregar_al_carrito(request, producto_id):
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
-    if not pedidos_web_por_plan(request):
+    from sterak_modules.authorization import operational_access
+    if not operational_access(request)['sterak_pedidos']:
         return JsonResponse({'status': 'error', 'mensaje': 'Esta carta es solo para consulta.'}, status=403)
     config = Configuracion.objects.first()
     if config and not config.buffet_habilitado:
@@ -536,7 +531,8 @@ def sumar_carrito(request, llave):
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     if not pedidos_online_habilitados(obtener_configuracion()):
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están pausados.'}, status=409)
-    if not pedidos_web_por_plan(request):
+    from sterak_modules.authorization import operational_access
+    if not operational_access(request)['sterak_pedidos']:
         return JsonResponse({'status': 'error', 'mensaje': 'Esta carta es solo para consulta.'}, status=403)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
@@ -663,7 +659,8 @@ def _crear_checkout_online(request, carrito, clave, sesion):
     if exceso_pedidos(sesion, contacto):
         logging.getLogger(__name__).warning('Límite de pedidos online: sesión=%s', sesion[:12])
         return JsonResponse({'status': 'error', 'mensaje': 'Ya enviaste varios pedidos. Esperá unos minutos.'}, status=429)
-    if not pedidos_web_por_plan(request):
+    from sterak_modules.authorization import operational_access
+    if not operational_access(request)['sterak_pedidos']:
         return JsonResponse({'status': 'error', 'mensaje': 'Esta modalidad no está habilitada.'}, status=403)
     if tipo_entrega == 'mesa':
         try:
@@ -929,7 +926,9 @@ def panel_menu_ventana(request):
         return HttpResponse('Sesión vencida. Volvé al panel e iniciá sesión.', status=403)
     if request.method != 'GET':
         return HttpResponse(status=405)
-    catalogo = request.GET.get('catalogo', 'todos')
+    from sterak_modules.authorization import operational_access
+    salon_permitido = operational_access(request)['sterak_salon']
+    catalogo = request.GET.get('catalogo', 'todos') if salon_permitido else 'publico'
     if catalogo not in ('todos', 'publico', 'salon'):
         catalogo = 'todos'
     productos = Producto.objects.select_related('categoria').prefetch_related('puntos_venta', 'categorias_mostrador')
@@ -943,7 +942,8 @@ def panel_menu_ventana(request):
         'categorias': Categoria.objects.order_by('nombre', 'pk'),
         'form_categorias_menu': ProductoForm(auto_id='menu-editor-%s'),
         'catalogo': catalogo,
-        'opciones_catalogo': [('todos','Todos'), ('publico','Menú público'), ('salon','Solo Salón')],
+        'opciones_catalogo': [('todos','Todos'), ('publico','Menú público'), ('salon','Solo Salón')]
+        if salon_permitido else [('publico','Menú público')],
         'modo_precios': request.GET.get('modo') == 'precios',
     })
 
@@ -990,12 +990,24 @@ def _contexto_tablero_pedidos(request):
 def panel_control(request):
     if not request.session.get('dashboard_auth'):
         return redirect('pedidos:login_dashboard')
+    from sterak_modules.authorization import operational_access
+    access = operational_access(request)
+    if not access['sterak_pedidos']:
+        if request.GET.get('fragmento') == 'pedidos':
+            return HttpResponse(status=403)
+        productos = Producto.objects.exclude(categoria__nombre='Salon').select_related('categoria').prefetch_related(
+            'puntos_venta', 'categorias_mostrador').order_by('categoria__nombre', 'orden', 'nombre')
+        return render(request, 'pedidos/panel.html', {
+            'productos': productos if access['sterak_carta'] else (),
+            'categorias': Categoria.objects.exclude(nombre='Salon').order_by('nombre', 'pk'),
+            'puestos': PuntoVenta.objects.all(),
+            'form_categorias_menu': ProductoForm(auto_id='menu-editor-%s'),
+        })
     tablero, pedidos = _contexto_tablero_pedidos(request)
     if request.method == 'GET' and request.GET.get('fragmento') == 'pedidos':
         return render(request, 'pedidos/pedidos_panel.html', tablero)
 
-    from sterak_modules.authorization import operational_access
-    salon_permitido = operational_access(request)['sterak_salon']
+    salon_permitido = access['sterak_salon']
     if salon_permitido:
         Categoria.objects.get_or_create(nombre='Salon')
     config = obtener_configuracion()
@@ -1808,6 +1820,11 @@ def actualizar_configuracion(request):
         campo = str(payload.get('campo', '')).strip()
         valor = str(payload.get('valor', '')).strip()
 
+    from sterak_modules.authorization import operational_access
+    access = operational_access(request)
+    if ((campo in {'buffet_habilitado', 'descuento_efectivo_activo', 'descuento_efectivo_porcentaje'}
+         and not access['sterak_pedidos']) or (campo == 'salon_habilitado' and not access['sterak_salon'])):
+        return JsonResponse({'status': 'error', 'mensaje': 'Función no incluida en tu plan.'}, status=403)
     # El estado online se cambia SOLO desde el panel por decision manual.
     # No permitir reactivar el cierre programado mediante llamadas antiguas.
     if campo in {'cierre_automatico_activo', 'hora_cierre'}:

@@ -4,7 +4,7 @@
     <header class="sf-pedidos__cabecera">
         <h2 class="sui-heading" id="sf-pedidos-titulo">Pedidos web y mostradores</h2>
         <div class="sf-pedidos__herramientas">
-            {% if sterak_plan_controlled and sterak_carta %}
+            {% if sterak_plan_controlled and sterak_pedidos %}
             <a class="sui-button" href="{% url 'pedidos:caja_mostrador' mostrador_pedidos|default:'menu' %}">Nuevo pedido para llevar</a>
             {% endif %}
             {% include 'pedidos/sonido_pedidos.html' with clase='sf-pedidos__sonido' only %}

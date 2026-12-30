@@ -129,7 +129,7 @@ class ModuleTests(TestCase):
     def plan(self, *slugs):
         payload = self.document(enabled=False)['payload']
         payload['plan_controlled'] = True
-        for key, permission in [('carta', 'carta.use'), ('salon-pos', 'salon.use'),
+        for key, permission in [('carta', 'carta.use'), ('pedidos', 'pedidos.use'), ('salon-pos', 'salon.use'),
                                 ('proveedores', 'suppliers.use'), ('qr-mesa', 'qr.mesa')]:
             payload['modules'][key] = {'enabled': key in slugs, 'permissions': [permission],
                                       'online_until': payload['issued_at'] + 900,
@@ -144,10 +144,12 @@ class ModuleTests(TestCase):
 
         endpoint = reverse('sterak_modules:plan_revision')
         self.assertEqual(Client().get(endpoint).status_code, 403)
-        self.plan('carta')
-        carta = ModuleAuthorization.objects.get(pk=1).document
-        self.plan('carta', 'salon-pos')
-        full = ModuleAuthorization.objects.get(pk=1).document
+        # Ambas autorizaciones se emiten en el mismo segundo para evitar una baja obsoleta.
+        with patch('sterak_modules.authorization.time.time', return_value=int(time.time())):
+            self.plan('carta')
+            carta = ModuleAuthorization.objects.get(pk=1).document
+            self.plan('carta', 'salon-pos')
+            full = ModuleAuthorization.objects.get(pk=1).document
         before = self.client.get(endpoint).json()['revision']
         self.assertTrue(before)
         self.assertEqual(self.client.get(reverse('pedidos:panel_control')).context['sterak_plan_revision'], before)
@@ -180,10 +182,30 @@ class ModuleTests(TestCase):
         self.assertNotContains(response, 'class="btn-agregar"')
         self.assertNotContains(response, 'id="carrito-sidebar"')
 
-    def test_carta_blocks_salon_and_allows_direct_sale(self):
+    def test_carta_sola_oculta_operacion_y_bloquea_accesos(self):
         self.plan('carta')
+        url = reverse('pedidos:panel_control')
+        panel = self.client.get(url)
+        self.assertContains(panel, 'Cambiar precios de la carta')
+        for item in ('btn-tab-pedidos', 'btn-tab-caja', 'tab-pedidos', 'tab-caja', 'Para llevar',
+                     'Salón POS', 'Cajas por mostrador', 'Pedidos web pausados', 'Borrar historial'):
+            self.assertNotContains(panel, item)
+        self.assertEqual(self.client.get(url + '?fragmento=pedidos').status_code, 403)
+        prices = self.client.get(reverse('pedidos:panel_menu_ventana') + '?modo=precios')
+        self.assertContains(prices, 'Volver al panel')
+        self.assertNotContains(prices, 'Solo Salón')
+        self.assertEqual(self.client.get(reverse('pedidos:caja_mostrador', args=['menu'])).status_code, 403)
+        self.assertEqual(self.client.post(reverse('pedidos:pedidos_para_llevar')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('pedidos:panel_menu_ventana') + '?catalogo=salon').status_code, 403)
+        self.assertEqual(self.client.post(reverse('pedidos:actualizar_configuracion'),
+                                          {'campo': 'buffet_habilitado', 'valor': '1'}).status_code, 403)
+
+    def test_carta_y_pedidos_blocks_salon_and_allows_direct_sale(self):
+        self.plan('carta', 'pedidos')
         panel = self.client.get(reverse('pedidos:panel_control'))
         self.assertContains(panel, 'Para llevar')
+        self.assertContains(panel, 'btn-tab-pedidos')
+        self.assertContains(panel, 'Cambiar precios de la carta')
         self.assertNotContains(panel, 'Salón POS')
         for name in ['pedidos:salon', 'pedidos:configuracion_operativa', 'sterak_modules:qr_mesas',
                      'pedidos:impresoras_unificadas', 'pedidos:catalogo_salon_api']:

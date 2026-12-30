@@ -22,7 +22,7 @@ from .whatsapp_views import SALT
 class ComprobantesDigitalesTests(TestCase):
     def setUp(self):
         self.url = reverse('pedidos:whatsapp_comprobante')
-        MarcaNegocio.objects.create(nombre='Buffet Club San Martín')
+        MarcaNegocio.objects.update_or_create(pk=1, defaults={'nombre': 'Buffet Club San Martín'})
         self.cuenta = CuentaCorriente.objects.create(nombre='Cliente de prueba', telefono='+5491123456789')
         self.consumo = self.cuenta.movimientos.create(tipo='consumo', descripcion='Almuerzo', monto='-12000')
         self.pago = self.cuenta.movimientos.create(tipo='pago', descripcion='Transferencia', monto='2000')

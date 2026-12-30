@@ -120,7 +120,7 @@ def _autorizado(request):
         return JsonResponse({'status': 'error', 'mensaje': 'Iniciá sesión en el POS.'}, status=403)
     config = Configuracion.objects.filter(pk=1).first()
     access = operational_access(request)
-    if not access['sterak_carta'] or (config and not config.salon_habilitado and not access['sterak_plan_controlled']):
+    if not access['sterak_pedidos'] or (config and not config.salon_habilitado and not access['sterak_plan_controlled']):
         return JsonResponse({'status': 'error', 'mensaje': 'El POS está desactivado.'}, status=403)
     return None
 

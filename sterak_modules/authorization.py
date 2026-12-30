@@ -17,6 +17,7 @@ STOCK = 'sterak-stock'
 WHATSAPP = 'whatsapp'
 POS = 'salon-pos'
 CARTA = 'carta'
+PEDIDOS = 'pedidos'
 SUPPLIERS = 'proveedores'
 QR = 'qr-mesa'
 
@@ -53,8 +54,8 @@ def allowed(permission, *, now=None):
         return False
     now = int(time.time()) if now is None else int(now)
     module = {'stock': STOCK, 'whatsapp': WHATSAPP, 'qr': QR,
-              'carta': CARTA, 'suppliers': SUPPLIERS}.get(permission.split('.')[0], POS)
-    online = module in (WHATSAPP, QR)
+              'carta': CARTA, 'pedidos': PEDIDOS, 'suppliers': SUPPLIERS}.get(permission.split('.')[0], POS)
+    online = module in (WHATSAPP, QR, PEDIDOS)
     if online and (desktop() or not record.online):
         return False
     try:
@@ -91,7 +92,9 @@ def operational_access(request):
                 carta = not controlled or allowed('carta.use')
             except (InvalidAuthorization, KeyError, TypeError):
                 pass
-    request._sterak_access = {'sterak_plan_controlled': controlled, 'sterak_salon': salon,
+    # #PLAN_COMERCIAL · Salón incluye pedidos. Carta sola permite consultar y editar.
+    pedidos = carta and (salon or allowed('pedidos.use'))
+    request._sterak_access = {'sterak_plan_controlled': controlled, 'sterak_salon': salon, 'sterak_pedidos': pedidos,
                               'sterak_carta': carta, 'sterak_qr': salon and allowed('qr.mesa')}
     return request._sterak_access
 
@@ -123,7 +126,7 @@ def permissions(request):
               'sterak_suppliers_enabled': allowed('suppliers.use') or allowed('stock.suppliers'),
               'sterak_whatsapp_enabled': allowed('whatsapp.send'), 'sterak_whatsapp_web_link': remote_whatsapp}
     if not desktop() and all(config()):
-        keys = ('sterak_plan_controlled', 'sterak_salon', 'sterak_carta', 'sterak_qr',
+        keys = ('sterak_plan_controlled', 'sterak_salon', 'sterak_carta', 'sterak_pedidos', 'sterak_qr',
                 'sterak_stock_enabled', 'sterak_suppliers_enabled', 'sterak_whatsapp_enabled')
         result['sterak_plan_revision'] = ''.join('1' if result[key] else '0' for key in keys)
     return result

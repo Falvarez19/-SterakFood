@@ -55,7 +55,13 @@ def configurar(request):
         return redirect('marca:acceso')
     datos = ajustes()
     initial = {**datos, 'frecuentes': '\n'.join(f"{r['nombre']} | {r['numero']}" for r in datos['frecuentes'])}
-    form = WhatsAppForm(request.POST if request.method == 'POST' else None, initial=initial)
+    from sterak_modules.authorization import operational_access
+    pedidos = operational_access(request)['sterak_pedidos']
+    data = request.POST if request.method == 'POST' else None
+    if data is not None and not pedidos:
+        # La edición de contacto conserva la configuración de comprobantes.
+        data = {**initial, 'contacto_carta': data.get('contacto_carta'), 'telefono_negocio': data.get('telefono_negocio')}
+    form = WhatsAppForm(data, initial=initial)
     if request.method == 'POST' and form.is_valid():
         valores = form.cleaned_data
         if not valores['contacto_carta']:
@@ -63,7 +69,7 @@ def configurar(request):
         WhatsAppAjustes.objects.update_or_create(pk=1, defaults={'datos': valores})
         messages.success(request, 'Configuración guardada.')
         return redirect('pedidos:whatsapp_configurar')
-    historial = ComprobanteDigitalAccion.objects.all()[:30]
+    historial = ComprobanteDigitalAccion.objects.all()[:30] if pedidos else ()
     return render(request, 'pedidos/whatsapp_configurar.html', {'form': form, 'historial': historial})
 
 

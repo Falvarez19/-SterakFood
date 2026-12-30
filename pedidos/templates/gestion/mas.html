@@ -3,6 +3,7 @@
 {% block contenido %}
 <header class="gestion-titulo"><h1 class="sui-heading">Más opciones</h1></header>
 <div class="gestion-grupos">
+{% if sterak_pedidos %}
   <section aria-labelledby="gestion-operacion">
     <h2 id="gestion-operacion">Operación</h2>
     <ul class="gestion-opciones">
@@ -11,12 +12,13 @@
       {% if sterak_salon %}{% include 'gestion/opcion.html' with destino='gestion:contingencia' icono='circle-alert' nombre='Modo contingencia' detalle='Revisá la última copia de las mesas' only %}{% endif %}
     </ul>
   </section>
+{% endif %}
   <section aria-labelledby="gestion-configuracion">
     <h2 id="gestion-configuracion">Configuración</h2>
     <ul class="gestion-opciones">
       {% include 'gestion/opcion.html' with destino='sterak_modules:my_plan' icono='wallet' nombre='Mi plan' detalle='Plan, módulos y compras' only %}
       {% include 'gestion/opcion.html' with destino='marca:configurar' icono='store' nombre='Mi negocio' detalle='Identidad y preferencias del local' only %}
-      {% include 'gestion/opcion.html' with destino='pedidos:whatsapp_configurar' icono='message-circle' nombre='Contacto y comprobantes' detalle='Teléfono de la carta y opciones de WhatsApp' only %}
+      {% include 'gestion/opcion.html' with destino='pedidos:whatsapp_configurar' icono='message-circle' nombre='Contacto de la carta' detalle='Teléfono y opciones de WhatsApp' only %}
       {% include 'gestion/opcion.html' with destino='gestion:dispositivos' icono='bell' nombre='Dispositivos y notificaciones' detalle='Sesiones activas y avisos' only %}
     </ul>
   </section>
@@ -27,9 +29,9 @@
       {% if sterak_salon %}{% include 'gestion/opcion.html' with destino='pedidos:salon' icono='table-2' nombre='Salón POS y mozos' only %}{% endif %}
       {% if sterak_suppliers_enabled %}{% include 'gestion/opcion.html' with destino='sterak_modules:stock' consulta='?tab=suppliers' icono='store' nombre='Proveedores' only %}{% endif %}
       {% if sterak_stock_enabled %}{% include 'gestion/opcion.html' with destino='sterak_modules:stock' icono='clipboard-list' nombre='Stock' only %}{% endif %}
-      {% include 'gestion/opcion.html' with destino='pedidos:panel_menu_ventana' icono='clipboard-list' nombre='Productos y precios' only %}
+{% if sterak_carta %}      {% include 'gestion/opcion.html' with destino='pedidos:panel_menu_ventana' icono='clipboard-list' nombre='Productos y precios' only %}{% endif %}
       {% if sterak_salon %}{% include 'gestion/opcion.html' with destino='pedidos:impresoras_unificadas' icono='printer' nombre='Impresoras' only %}{% endif %}
-      {% include 'gestion/opcion.html' with destino='pedidos:panel_control' consulta='?tab=config' icono='settings' nombre='Herramientas' only %}
+{% if sterak_pedidos %}      {% include 'gestion/opcion.html' with destino='pedidos:panel_control' consulta='?tab=config' icono='settings' nombre='Herramientas' only %}{% endif %}
     </ul>
   </section>
   {% endif %}

@@ -19,7 +19,7 @@
         <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-datos" aria-controls="sf5f-panel-datos" aria-selected="true" data-sf5f-target="datos">Datos y logos</button>
         <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-multimedia" aria-controls="sf5f-panel-multimedia" aria-selected="false" data-sf5f-target="multimedia">Fotos y GIF</button>
         <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-apariencia" aria-controls="sf5f-panel-apariencia" aria-selected="false" data-sf5f-target="apariencia">Apariencia</button>
-        <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-accesos" aria-controls="sf5f-panel-accesos" aria-selected="false" data-sf5f-target="accesos">Pagos y accesos</button>
+        <button type="button" class="sf-brand__5f-tab" role="tab" id="sf5f-tab-accesos" aria-controls="sf5f-panel-accesos" aria-selected="false" data-sf5f-target="accesos">{% if sterak_pedidos %}Pagos y accesos{% else %}Accesos{% endif %}</button>
       </nav>
       <div class="sf-brand__footer">
         <button type="button" class="sf-brand__5f-tab sf-brand__5f-preview-toggle" aria-controls="sf5f-preview" aria-expanded="false">Vista previa</button>
@@ -202,19 +202,21 @@
         </section>
         <section class="sf-brand__section" data-sf5f-section="accesos" role="tabpanel" aria-labelledby="sf5f-tab-accesos" id="sf5f-panel-accesos">
           <div class="sf-brand__5f-summary">
-            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:whatsapp_configurar' %}"><strong>Contacto y comprobantes</strong><small>WhatsApp, llamada y alias</small></a>
+            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:whatsapp_configurar' %}"><strong>{% if sterak_pedidos %}Contacto y comprobantes{% else %}Contacto de la carta{% endif %}</strong><small>WhatsApp, llamada{% if sterak_pedidos %} y alias{% endif %}</small></a>
             <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:wifi_configurar' %}"><strong>Wi-Fi de invitados</strong><small>Red y contraseña</small></a>
             {% if sterak_salon != False %}<a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'marca:arca_propietario' %}"><strong>Facturación ARCA</strong><small>Certificados y activación</small></a>{% endif %}
-            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}"><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>
-            {% if puede_vincular_equipos and sterak_salon != False %}
+{% if sterak_pedidos %}            <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'pedidos:r25_pagos_configurar' %}{% if request.GET.sf_modal == '1' %}?sf_modal=1{% endif %}"><strong>Medios de pago</strong><small>Mercado Pago, MODO y efectivo</small></a>{% endif %}
+            {% if puede_vincular_equipos %}
             <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'sterak_modules:my_plan' %}" target="_top"><strong>Mi plan</strong><small>Planes y módulos de Sterak</small></a>
+            {% if sterak_salon %}
             <a class="sf-brand__5f-tile sf-brand__5f-tile--link" href="{% url 'desktop6c:equipos' %}" target="_top">
               <strong>Vincular computadora</strong>
               <small>Código para el escritorio</small>
             </a>
             {% endif %}
+            {% endif %}
           </div>
-          {% include "pedidos/cajas_mostradores.html" with volver_cajas="negocio" %}
+{% if sterak_pedidos %}          {% include "pedidos/cajas_mostradores.html" with volver_cajas="negocio" %}{% endif %}
         </section>
       </div>
 

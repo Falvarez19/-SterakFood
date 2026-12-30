@@ -73,7 +73,8 @@ def manifiesto(request):
 @require_GET
 def inicio(request):
     _sesion(request)
-    return _pagina(request, 'inicio', inicio_gestion())
+    from sterak_modules.authorization import operational_access
+    return _pagina(request, 'inicio', inicio_gestion() if operational_access(request)['sterak_pedidos'] else {})
 
 
 @propietario

@@ -6232,7 +6232,9 @@ function configurarSonidoPedidos(sonido, aviso, claveSonido, activoInicial = fal
     if (!notice) return;
     let pending = false;
     let editing = false;
-    document.addEventListener('input', () => { editing = true; });
+    document.addEventListener('input', event => {
+        if (event.target.closest('form') && !event.target.matches('[type=search]')) editing = true;
+    });
     async function checkPlan() {
         if (pending || document.hidden || !notice.hidden) return;
         pending = true;
@@ -6242,7 +6244,7 @@ function configurarSonidoPedidos(sonido, aviso, claveSonido, activoInicial = fal
             const {revision} = await response.json();
             if (!revision || revision === notice.dataset.revision) return;
             const busy = editing || document.querySelector('dialog[open], .swal2-container, iframe, [aria-modal="true"]');
-            if (!busy && document.getElementById('btn-tab-inicio')?.classList.contains('active')) {
+            if (!busy) {
                 location.reload();
             } else {
                 notice.hidden = false;
@@ -8913,6 +8915,7 @@ window.addEventListener('message', function(event){
     var STORAGE_KEY = 'tabDashboardActiva';  // Compatibilidad con enlaces de Salón.
 
     function cerrarMenu(devolverFoco) {
+        if (!menu || !toggle) return;
         menu.hidden = true;
         toggle.setAttribute('aria-expanded', 'false');
         if (devolverFoco) toggle.focus();
@@ -8953,30 +8956,32 @@ window.addEventListener('message', function(event){
         });
 
         var actual = document.getElementById('btn-tab-' + nombre);
-        toggle.classList.toggle('is-section-active', Boolean(actual && menu.contains(actual)));
-        cerrarMenu(menu.contains(document.activeElement));
+        toggle?.classList.toggle('is-section-active', Boolean(actual && menu.contains(actual)));
+        cerrarMenu(menu?.contains(document.activeElement));
         try { window.localStorage.setItem(STORAGE_KEY, nombre); }
         catch (error) { /* Navegar debe seguir funcionando con almacenamiento bloqueado. */ }
         return true;
     };
 
-    toggle.addEventListener('click', function () {
-        if (menu.hidden) abrirMenu();
-        else cerrarMenu(false);
-    });
+    if (toggle && menu && more) {
+        toggle.addEventListener('click', function () {
+            if (menu.hidden) abrirMenu();
+            else cerrarMenu(false);
+        });
 
-    menu.addEventListener('click', function (event) {
-        if (event.target.closest('a[href]')) cerrarMenu(false);
-    });
+        menu.addEventListener('click', function (event) {
+            if (event.target.closest('a[href]')) cerrarMenu(false);
+        });
 
-    document.addEventListener('click', function (event) {
-        if (!more.contains(event.target)) cerrarMenu(false);
-    });
-    document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && !menu.hidden) cerrarMenu(true);
-    });
+        document.addEventListener('click', function (event) {
+            if (!more.contains(event.target)) cerrarMenu(false);
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !menu.hidden) cerrarMenu(true);
+        });
 
-    // Prioridades: enlace ?tab= (desde Salón) > pestaña recordada > Inicio.
+        // Prioridades: enlace ?tab= (desde Salón) > pestaña recordada > Inicio.
+    }
     var urlTab = new URLSearchParams(window.location.search).get('tab');
     var recordada = null;
     try { recordada = window.localStorage.getItem(STORAGE_KEY); }
