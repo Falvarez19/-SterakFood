@@ -9,6 +9,42 @@ body[data-sf-scope="publico"]:has(#sf-r25-menu-root) {
  --r254-on:var(--s25-on,#111);
  --r254-radius:14px;--r254-sheet-radius:16px;--r254-ease:cubic-bezier(.22,.72,.24,1);
 }
+/* #TEMAS_CARTA · la carta y la vista previa comparten los colores de Sterak UI. */
+body.sf-menu-qr-premium[data-sf-ui-scope="carta"][data-sf-theme]:not([data-sf-menu-design]) {
+    --sf-qr-surface: var(--sui-surface);
+    --sf-qr-foreground: var(--sui-custom-text, var(--sui-text));
+    --sf-qr-muted: var(--sui-muted);
+    --sf-qr-border: var(--sui-line);
+    --sf-qr-acento: var(--sui-custom-button, var(--sui-button));
+    --r254-action: var(--sf-qr-acento);
+    --r254-on: var(--sui-button-text);
+    background-color: var(--sui-custom-bg, var(--sui-bg)) !important;
+    color: var(--sf-qr-foreground) !important;
+}
+body.sf-menu-qr-premium[data-sf-ui-scope="carta"][data-sf-theme]:not([data-sf-menu-design])
+    #sf-r25-menu-root .tarjeta-producto .tarjeta-pie > .precio {
+    color: var(--sui-custom-prices, var(--sf-qr-foreground)) !important;
+}
+body.sf-menu-qr-premium[data-sf-ui-scope="carta"][data-sf-theme]
+    #sf-r25-menu-root .tarjeta-producto .sf-r17-preview-trigger {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    color: var(--r254-ink) !important;
+    border-color: var(--r254-muted) !important;
+}
+body[data-sf-ui-scope="carta"] #sf-r25-menu-root .sf-r17-product-dialog .sf-r17-mod-close {
+    color: var(--r254-ink);
+    background: var(--r254-surface);
+    border-color: var(--r254-line);
+}
+body[data-sf-ui-scope="carta"] #sf-r25-menu-root .sf-r17-product-dialog .opciones-grupo label {
+    color: var(--r254-ink) !important;
+}
+body[data-sf-ui-scope="carta"] #sf-r25-menu-root .sf-r17-product-dialog .opciones-grupo input {
+    accent-color: var(--r254-action);
+}
 body[data-sf-scope="publico"][data-sf-menu-design="sterak_20"]:has(#sf-r25-menu-root){--r254-sheet-radius:14px;}
 body[data-sf-scope="publico"][data-sf-menu-design="sterak_25"]:has(#sf-r25-menu-root){--r254-sheet-radius:26px;}
 body[data-sf-scope="publico"][data-sf-menu-design="sterak_30"]:has(#sf-r25-menu-root){--r254-sheet-radius:20px;}

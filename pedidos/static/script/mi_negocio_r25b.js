@@ -56,7 +56,7 @@ function typographyR25B3(){
 }
 // R25B4: mirror the server geometry rules; never submit a form or change a price.
 function geometryR25B4(){
- const layout=select.value,auto=field('menu_formas_auto')?.checked!==false,manual=!auto||layout==='original';
+ const layout=menu.dataset.sfUiLayout?'original':select.value,auto=field('menu_formas_auto')?.checked!==false,manual=!auto||layout==='original';
  const photo=field('menu_forma_foto')?.value||'auto',style=field('menu_boton_estilo')?.value||'normal';
  menu.dataset.geometry=manual?'manual':'auto';menu.dataset.photoShape=['auto','square','rounded','circle'].includes(photo)?photo:'auto';
  menu.dataset.buttonShape=manual?style:'auto';
@@ -76,7 +76,7 @@ if(shapeSelect){const group=make('div','sf-r25b4-photo-options');group.id='sf-r2
 const settings4=get('sf5f-panel-tarjetas');if(settings4){const note=make('p','sf-r25b-help');note.id='sf-r25b4-mode-note';note.setAttribute('role','status');settings4.append(note);}
 const manualFields4=new Set(['menu_borde_px','menu_boton_estilo','menu_sombra_tarjetas','menu_color_boton']);
 for(const event of ['input','change'])form.addEventListener(event,e=>{if(manualFields4.has(e.target.name)){const auto=field('menu_formas_auto');if(auto)auto.checked=false;}},true);
-function render(){typographyR25B3();geometryR25B4();const d=Object.hasOwn(labels,select.value)?select.value:'original',moduleTheme=menu.dataset.sfUiTema,own=!moduleTheme&&field('menu_paleta_diseno')?.checked&&d!=='original',general=field('tema_sistema')?.value,theme=moduleTheme||(field('tema_publico_modo')?.value==='personalizado'?field('tema_publico')?.value:general);
+function render(){typographyR25B3();geometryR25B4();const d=menu.dataset.sfUiLayout?'original':(Object.hasOwn(labels,select.value)?select.value:'original'),moduleTheme=menu.dataset.sfUiTema,own=!moduleTheme&&field('menu_paleta_diseno')?.checked&&d!=='original',general=field('tema_sistema')?.value,theme=moduleTheme||(field('tema_publico_modo')?.value==='personalizado'?field('tema_publico')?.value:general);
 const p=moduleTheme?['var(--sui-bg)','var(--sui-surface)','var(--sui-text)','var(--sui-muted)','var(--sui-button)','var(--sui-button-text)','var(--sui-line)','var(--sui-surface)']:[...(own?palettes[d]:(existing[theme]||existing.azulado))];
 const custom=customPalette();if(!moduleTheme&&!own&&custom){p[4]=custom[0];p[5]=ink(custom[0]);p[6]=custom[2];p[7]=custom[1];}
 menu.style.setProperty("--pcart-ink",moduleTheme?"var(--sui-text)":own||!custom?"#fff":ink(custom[1]));menu.dataset.layout=d;menu.dataset.palette=own?"preset":"existing";paletteNote.textContent=moduleTheme?"La carta usa el tema elegido en Apariencia.":own?"Colores propios del diseño activos. Si elegís otro tema o modificás un color, pasás a tus colores.":"Usando el tema y los colores que elegiste abajo.";backgroundShortcut.hidden=d!=="sterak_30";choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.design===d)));['--pbg','--pc','--pt','--pm','--pa','--pon','--pline','--pcart'].forEach((k,i)=>menu.style.setProperty(k,p[i]));

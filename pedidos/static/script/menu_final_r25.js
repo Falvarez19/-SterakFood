@@ -13,11 +13,12 @@ function start(){
    if(!dialog.open||dialog.querySelector('.sf-r25b4-detail'))return;
    const source=card.querySelector(':scope > .tarjeta-imagen img'),desc=card.querySelector(':scope > .tarjeta-cuerpo .descripcion');
    const detail=document.createElement('div');detail.className='sf-r25b4-detail';
-   if(source){const img=document.createElement('img');img.alt='';img.decoding='async';const src=source.currentSrc||source.getAttribute('src');if(src){try{const url=new URL(src,location.href);if(url.origin===location.origin&&['http:','https:'].includes(url.protocol)){img.src=url.href;detail.append(img);}}catch(_){/* Missing image: show description only. */}}}
-   if(desc&&!desc.hidden&&desc.textContent.trim()){const p=document.createElement('p');p.textContent=desc.textContent.trim();detail.append(p);}
+   if(source&&source.getClientRects().length){const img=document.createElement('img');img.alt='';img.decoding='async';const src=source.currentSrc||source.getAttribute('src');if(src){try{const url=new URL(src,location.href);if(url.origin===location.origin&&['http:','https:'].includes(url.protocol)){img.src=url.href;detail.append(img);}}catch(_){/* Missing image: show description only. */}}}
+   if(desc&&!desc.hidden&&desc.getClientRects().length&&desc.textContent.trim()){const p=document.createElement('p');p.textContent=desc.textContent.trim();detail.append(p);}
    if(detail.children.length)head.after(detail);
   };
-  add?.addEventListener('click',build);if(dialog.open)build();
+  const trigger=card.querySelector('.sf-r17-preview-trigger')||add;
+  trigger?.addEventListener('click',build);if(dialog.open)build();
  }
  root.querySelectorAll('.tarjeta-producto').forEach(enhance);
  // Label controls without changing the original handlers or payment validation.

@@ -10772,27 +10772,46 @@ window.addEventListener('message', function(event){
   const menu=document.querySelector('.menu-principal-moderno');if(!menu)return;
   const meta=document.getElementById('sf-qr-tema-meta');
   const header=document.querySelector('.navbar');if(header&&window.ResizeObserver){const size=()=>document.body.style.setProperty('--sf-r17-nav-height',Math.ceil(header.getBoundingClientRect().height)+'px');new ResizeObserver(size).observe(header);size();}
-  if(meta?.dataset.pedidos!=='1')return;
+  const pedidosActivos=meta?.dataset.pedidos==='1';
   menu.querySelectorAll('.tarjeta-producto').forEach(card=>{
    const cont=card.querySelector('.opciones-contenedor'), wrapper=cont?.querySelector('.opciones-wrapper'), add=card.querySelector('.btn-agregar');
-   if(!wrapper||!add||add.disabled||!window.HTMLDialogElement)return;
+   const puedeAgregar=pedidosActivos&&add&&!add.disabled;
+   const toggle=cont?.querySelector('.btn-toggle-opciones');
+   if(!wrapper||(!puedeAgregar&&!toggle)||!window.HTMLDialogElement)return;
    const sheet=document.createElement('dialog');sheet.className='sf-r17-product-dialog';sheet.setAttribute('aria-label','Personalizar '+(card.querySelector('h3')?.textContent.trim()||'producto'));
    const head=document.createElement('div');head.className='sf-r17-mod-head';
    const title=document.createElement('h2');title.textContent=card.querySelector('h3')?.textContent.trim()||'Personalizar producto';
    const close=document.createElement('button');close.type='button';close.className='sf-r17-mod-close';close.textContent='Cerrar \u00d7';head.append(title,close);
    const error=document.createElement('p');error.className='sf-r17-mod-error';error.setAttribute('role','status');
    const confirm=document.createElement('button');confirm.type='button';confirm.className='btn-agregar';confirm.textContent='Agregar al pedido';
-   sheet.append(head,wrapper,error,confirm);cont.append(sheet);card.classList.add('sf-r17-mod-ready');add.textContent='+ Elegir';
-   add.removeAttribute('onclick');add.addEventListener('click',()=>{error.textContent='';wrapper.style.display='flex';sheet.showModal();});
+   sheet.append(head,wrapper);
+   if(puedeAgregar)sheet.append(error,confirm);
+   cont.append(sheet);card.classList.add('sf-r17-mod-ready');
+   let trigger=add;
+   if(puedeAgregar){
+    add.textContent='+ Elegir';
+    add.removeAttribute('onclick');
+    add.setAttribute('aria-haspopup','dialog');
+   }else{
+    trigger=toggle.cloneNode(false);
+    trigger.removeAttribute('onclick');
+    trigger.setAttribute('aria-haspopup','dialog');
+    trigger.classList.add('sf-r17-preview-trigger');
+    trigger.textContent='Ver opciones';
+    toggle.replaceWith(trigger);
+   }
+   trigger.addEventListener('click',()=>{error.textContent='';wrapper.style.display='flex';sheet.showModal();});
    close.onclick=()=>{if(!confirm.disabled)sheet.close();};
    sheet.addEventListener('cancel',e=>{if(confirm.disabled)e.preventDefault();});
-   sheet.addEventListener('close',()=>{add.focus({preventScroll:true});});
+   sheet.addEventListener('close',()=>{trigger.focus({preventScroll:true});});
+   if(!puedeAgregar)return;
    confirm.onclick=()=>{
     const missing=[...cont.querySelectorAll('.opciones-grupo[data-requerido="true"]')].find(g=>!g.querySelector('input:checked'));
     if(missing){error.textContent='Seleccion\u00e1 una opci\u00f3n en cada grupo obligatorio.';missing.querySelector('input')?.focus();return;}
     error.textContent='';agregarConOpciones(Number(cont.dataset.id),confirm);
    };
   });
+  if(!pedidosActivos)return;
   const badge=document.getElementById('badge-contador'),btn=document.querySelector('.sf-qr-pedido-fijo__abrir');
   if (badge && btn) {
    let secuencia = 0;

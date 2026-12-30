@@ -4,7 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% url 'marca:menu_tema_css_6a' %}">
 {% if sf_menu_diseno %}<link rel="stylesheet" href="{% static 'css/menu_diseno_r25.css' %}?v=9793924e738b">{% endif %}
-<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=20261223maqueta">
+<link rel="stylesheet" href="{% static 'css/menu_final_r25.css' %}?v=temas-20261230a">
 {% endblock %}
 {% block content %}
 {% if carta_preview and request.GET.sf_modal != '1' %}<a class="btn-nav-ghost" href="{% url 'pedidos:panel_control' %}">← Volver al panel</a>{% endif %}
@@ -494,4 +494,4 @@
     </script>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'script/menu_final_r25.js' %}?v=c5d394518700" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'script/menu_final_r25.js' %}?v=temas-20261230a" defer></script>{% endblock %}

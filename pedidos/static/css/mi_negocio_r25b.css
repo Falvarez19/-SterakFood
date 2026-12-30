@@ -365,3 +365,22 @@
     font-size: 16px !important;
   }
 }
+
+
+/* #TEMAS_CARTA · la vista previa refleja los controles de Apariencia. */
+#sf-r25b-menu[data-sui-preview][data-sf-ui-layout="tradicional"]:not([data-sf-ui-tradicional-fotos]) .sf-r25b-menu__item img {
+    display: none !important;
+}
+#sf-r25b-menu[data-sui-preview][data-sf-ui-layout="tradicional"]:not([data-sf-ui-tradicional-fotos]) .sf-r25b-menu__item > div {
+    grid-column: 1 / -1;
+}
+#sf-r25b-menu[data-sui-preview][data-sf-ui-foto="chica"] .sf-r25b-menu__item img {
+    min-height: 0;
+    max-height: 64px;
+}
+#sf-r25b-menu[data-sui-preview][data-sf-ui-foto="grande"] .sf-r25b-menu__item img {
+    min-height: 92px;
+}
+#sf-r25b-menu[data-sui-preview][data-geometry="manual"] .sf-r25b-menu__price i {
+    border-radius: var(--r254-button-radius) !important;
+}
