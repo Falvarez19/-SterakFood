@@ -8,10 +8,24 @@ const labels={original:['Original','Menú tradicional'],sterak_20:['Cuadrícula'
 const palettes={original:['#151c23','#222c37','#f0f5fa','#b8c0c8','#ff9b53','#17202a','#3c4a59','#222c37'],sterak_20:['#f4f4f0','#fff','#142c45','#586575','#153754','#fff','#dce1e4','#102b45'],sterak_25:['#fbf0e4','#fffaf3','#19223c','#665b51','#ffbc36','#182137','#eadaca','#16243f'],sterak_30:['#101b2b','#202e40e8','#f3f5f9','#c0cbd8','#e7b66a','#1d2028','#516178','#18273b'],sterak_40:['#faf8f1','#faf8f1','#142a3d','#60594e','#a78650','#142a3d','#ded5c3','#102538']};
 const existing={clasico:['#0c0d0f','#17191d','#f5f5f5','#aeb5bc','#ff9b53','#111','#34363b','#17191d'],azulado:palettes.original,crema:['#f2ebdf','#fff9ef','#44382c','#665c50','#a65b20','#fff','#d9cbb7','#44382c'],blanco:['#fff','#f4f5f6','#222','#626973','#a34e19','#fff','#dadde1','#272c33'],bosque:['#101b17','#1c3027','#edf6ee','#acc4b6','#ff9b53','#111','#3b5748','#1c3027'],vino:['#21151d','#33212d','#faedf2','#d2b6c4','#ff9b53','#111','#604052','#33212d'],salvia:['#e9efe7','#f8fbf5','#293b30','#52665a','#365d42','#fff','#c4d1c5','#293b30']};
 const group=select.closest('.sf6a-group'),choices=make('div','sf-r25b-options');choices.setAttribute('role','group');choices.setAttribute('aria-label','Elegí un diseño de menú');
-for(const [id,label] of Object.entries(labels)){const b=make('button','sf-r25b-option');b.type='button';b.dataset.design=id;const thumb=make('span','sf-r25b-thumb');thumb.dataset.d=id;thumb.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)thumb.append(make('i'));b.append(thumb,make('strong','',label[0]),make('small','',label[1]));b.addEventListener('click',()=>{select.value=id;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));});choices.append(b);}
+for (const [id, label] of Object.entries(labels)) {
+  const button = make('button', 'sf-r25b-option');
+  button.type = 'button';
+  button.dataset.design = id;
+  const thumb = make('span', 'sf-r25b-thumb');
+  thumb.dataset.d = id;
+  thumb.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 3; i++) thumb.append(make('i'));
+  button.append(thumb, make('strong', '', label[0]), make('small', '', label[1]));
+  button.addEventListener('click', () => {
+    select.value = id;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  choices.append(button);
+}
 if(group){group.after(choices);group.hidden=true;}
 // The native select remains in the form; visible buttons update it. Without JS the original select remains available.
-const oldNote=q('.sf-r25-design>small');if(oldNote)oldNote.textContent='Elegí una tarjeta y mirá el ejemplo a la derecha. Para aplicar los cambios, pulsá Guardar cambios.';
+const oldNote=q('.sf-r25-design>small');if(oldNote)oldNote.textContent='Elegí un diseño y revisá la vista previa. Al guardar, se aplica a las cartas que usan el diseño compartido.';
 const helps=[['sf-logo-archivo','Se usa sobre fondos oscuros. PNG, JPG o WebP · hasta 2 MB.'],['sf-logo-claro','Para fondos claros. Si no cargás otro, usamos el principal. Hasta 2 MB.'],['sf6a-bg','Imagen detrás del menú. PNG, JPG o WebP · hasta 5 MB.'],['sf6a-hero','Imagen adicional debajo de la cabecera. Hasta 3 MB y 80 cuadros.']];
 for(const [id,help] of helps){const input=get(id);if(!input)continue;const h=make('small','sf-r25b-help',help);h.id=id+'-r25b-help';input.before(h);input.setAttribute('aria-describedby',[input.getAttribute('aria-describedby'),h.id].filter(Boolean).join(' '));const status=make('span','sf-r25b-help');status.setAttribute('role','status');input.after(status);input.addEventListener('change',()=>{status.textContent=input.files?.[0]?'Archivo elegido: '+input.files[0].name+' · falta guardar.':'';});}
 const media=get('sf5f-panel-multimedia');if(media){
@@ -25,6 +39,15 @@ const limits={logo:2*1024*1024,logo_claro:2*1024*1024,archivo_fondo_menu:5*1024*
 const mediaSelect=get('sf-media-puesto');
 const mediaGroups=form.querySelectorAll('[data-media-puesto]');
 const screen=form.querySelector('[data-sui-preview-module]');
+// #DISENO_CARTA · La distribución de cada mostrador tiene prioridad sobre el diseño común.
+select.addEventListener('change', () => {
+  const distribution = field('ui_lista_' + screen?.value);
+  if (distribution?.value) {
+    distribution.value = '';
+    distribution.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  view('menu');
+});
 for (const group of mediaGroups) {
   for (const input of group.querySelectorAll('input[type=file]')) {
     limits[input.name] = input.name.endsWith('_cabecera') ? 5*1024*1024 : 3*1024*1024;
@@ -76,7 +99,7 @@ if(shapeSelect){const group=make('div','sf-r25b4-photo-options');group.id='sf-r2
 const settings4=get('sf5f-panel-tarjetas');if(settings4){const note=make('p','sf-r25b-help');note.id='sf-r25b4-mode-note';note.setAttribute('role','status');settings4.append(note);}
 const manualFields4=new Set(['menu_borde_px','menu_boton_estilo','menu_sombra_tarjetas','menu_color_boton']);
 for(const event of ['input','change'])form.addEventListener(event,e=>{if(manualFields4.has(e.target.name)){const auto=field('menu_formas_auto');if(auto)auto.checked=false;}},true);
-function render(){typographyR25B3();geometryR25B4();const d=menu.dataset.sfUiLayout?'original':(Object.hasOwn(labels,select.value)?select.value:'original'),moduleTheme=field('ui_tema_'+(screen?.value==='foodtruck'?'foodtruck':'buffet'))?.value,own=!moduleTheme&&field('menu_paleta_diseno')?.checked&&d!=='original',general=field('tema_sistema')?.value,theme=moduleTheme||(field('tema_publico_modo')?.value==='personalizado'?field('tema_publico')?.value:general);
+function render(){typographyR25B3();geometryR25B4();const d=menu.dataset.sfUiLayout?'original':(Object.hasOwn(labels,select.value)?select.value:'original'),moduleTheme=field('ui_tema_'+(screen?.value==='foodtruck'?'foodtruck':'buffet'))?.value,own=field('menu_paleta_diseno')?.checked&&d!=='original',general=field('tema_sistema')?.value,theme=moduleTheme||(field('tema_publico_modo')?.value==='personalizado'?field('tema_publico')?.value:general);
 const p=!own&&menu.dataset.sfUiTema?['var(--sui-bg)','var(--sui-surface)','var(--sui-text)','var(--sui-muted)','var(--sui-button)','var(--sui-button-text)','var(--sui-line)','var(--sui-surface)']:[...(own?palettes[d]:(existing[theme]||existing.azulado))];
 const custom=customPalette();
 if(!own&&custom){
@@ -89,7 +112,18 @@ if(/^#[0-9a-f]{6}$/i.test(buttonColor||'')){
   p[4]=buttonColor;p[5]=ink(buttonColor);
 }
 menu.style.setProperty('--preview-button-ink',p[5]);
-menu.style.setProperty("--pcart-ink",own||!custom?"#fff":ink(custom[1]));menu.dataset.layout=d;menu.dataset.palette=own?"preset":"existing";paletteNote.textContent=moduleTheme?"La carta usa el tema elegido en Apariencia.":own?"Colores propios del diseño activos. Si elegís otro tema o modificás un color, pasás a tus colores.":"Usando el tema y los colores que elegiste abajo.";backgroundShortcut.hidden=d!=="sterak_30";choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.design===d)));['--pbg','--pc','--pt','--pm','--pa','--pon','--pline','--pcart'].forEach((k,i)=>menu.style.setProperty(k,p[i]));
+menu.style.setProperty("--pcart-ink",own||!custom?"#fff":ink(custom[1]));menu.dataset.layout=d;menu.dataset.palette=own?"preset":"existing";const distribution = field('ui_lista_' + screen?.value);
+if (menu.dataset.sfUiLayout) {
+  paletteNote.textContent = 'Distribución activa: ' + distribution?.selectedOptions[0]?.textContent +
+    '. Elegí un diseño para reemplazarla en esta carta.';
+} else {
+  paletteNote.textContent = own ? 'Usando los colores del diseño.' : 'Usando los colores de Apariencia.';
+}
+backgroundShortcut.hidden = d !== 'sterak_30';
+choices.querySelectorAll('button').forEach(button => {
+  button.setAttribute('aria-pressed', String(!menu.dataset.sfUiLayout && button.dataset.design === d));
+});
+['--pbg','--pc','--pt','--pm','--pa','--pon','--pline','--pcart'].forEach((k,i)=>menu.style.setProperty(k,p[i]));
 const bg=local('archivo_fondo_menu')||(!field('borrar_archivo_fondo_menu')?.checked?urls.bg:'');const opacity=Math.min(.85,Math.max(0,Number(field('menu_oscurecer')?.value||0)/100));menu.style.backgroundImage=bg?`linear-gradient(rgba(0,0,0,${opacity}),rgba(0,0,0,${opacity})), url("${bg}")`:'';menu.dataset.hasBackground=bg?"1":"0";const bgColor=field('menu_color_fondo')?.value;
 menu.style.setProperty('--pbg',`var(--sui-custom-bg, ${!bg&&!moduleTheme&&bgColor?.toLowerCase()!=='#121212'&&/^#[0-9a-f]{6}$/i.test(bgColor)?bgColor:p[0]})`);
 const main=local('logo')||(!field('borrar_logo')?.checked?urls.logo:menu.dataset.defaultLogo);const isLight=own?d!=='sterak_30':lightThemes.has(menu.dataset.sfUiTema||theme);const alt=local('logo_claro')||(!field('borrar_logo_claro')?.checked&&menu.dataset.hasLight==='1'?urls.light:main);get('sf-r25b-logo').src=isLight?alt:main;if(logoMain)logoMain.src=main;if(logoLight)logoLight.src=alt;get('sf-r25b-name').textContent=field('nombre')?.value.trim()||'Mi restaurante';

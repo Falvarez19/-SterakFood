@@ -72,6 +72,17 @@ class MenuDisenoR25Tests(TestCase):
         self.assertFalse(self.marca.menu_paleta_diseno)
         self.assertNotContains(self.client.get(self.config),'data-sf-menu-design=')
 
+    def test_diseno_reemplaza_distribucion_solo_en_la_carta_elegida(self):
+        self.marca.apariencia_ui = {'lista_buffet': 'grilla', 'lista_foodtruck': 'bento'}
+        self.marca.save()
+        self.client.force_login(get_user_model().objects.create_superuser(username='owner', password=None))
+        datos = {**self.datos, 'ui_ajustes': '1', 'ui_lista_buffet': '', 'ui_lista_foodtruck': 'bento'}
+        self.assertEqual(self.client.post(self.config, datos).status_code, 302)
+        self.marca.refresh_from_db()
+        self.assertNotIn('lista_buffet', self.marca.apariencia_ui)
+        self.assertEqual(self.marca.apariencia_ui['lista_foodtruck'], 'bento')
+        self.assertContains(self.client.get(self.url), 'data-sf-menu-design="sterak_25"')
+
     def test_pin_no_autoriza_guardar_diseno(self):
         session = self.client.session
         session['dashboard_auth'] = True
