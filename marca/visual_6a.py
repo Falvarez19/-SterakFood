@@ -6,6 +6,7 @@ No modifica POS ni la configuración fiscal.
 from __future__ import annotations
 import io
 import re
+from .sterak_ui import readable_ink
 from django.db.utils import OperationalError, ProgrammingError
 from django.http import HttpResponse, HttpResponseRedirect
 from django.templatetags.static import static
@@ -306,10 +307,6 @@ def menu_tema_css(request):
     custom = (row.color_principal, row.color_secundario, row.color_acento)
     if row.colores_personalizados and all(HEX6.fullmatch(c or '') for c in custom):
         primary, secondary, accent = custom
-        def readable_ink(hex_color):
-            channels = [int(hex_color[i:i+2], 16) / 255 for i in (1, 3, 5)]
-            channels = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels]
-            return '#000' if sum(v*w for v,w in zip(channels, (.2126,.7152,.0722))) > .179 else '#fff'
         on_primary, on_secondary = readable_ink(primary), readable_ink(secondary)
         new = 'body[data-sf-menu-design][data-sf-scope="publico"][data-sf-theme][data-sf-menu-palette="existing"]'
         original = 'body.sf-menu-qr-premium[data-sf-scope="publico"][data-sf-theme]:not([data-sf-menu-design])'
@@ -360,9 +357,7 @@ def menu_tema_css(request):
         # The explicit button color is independent of the layout palette.
         if not row.menu_formas_auto and HEX6.fullmatch(row.menu_color_boton or ''):
             color4 = row.menu_color_boton
-            rgb4 = [int(color4[i:i+2], 16) / 255 for i in (1, 3, 5)]
-            rgb4 = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb4]
-            ink4 = '#000' if sum(v*w for v,w in zip(rgb4, (.2126,.7152,.0722))) > .179 else '#fff'
+            ink4 = readable_ink(color4)
             styles.append(f'{scope4} .tarjeta-producto .tarjeta-pie > .btn-agregar:not(:disabled), {scope4} .sf-r17-product-dialog > .btn-agregar:not(:disabled) {{ background:{color4} !important; color:{ink4} !important; }}')
     # R25G3_ENTREGAS - retain explicit menu font in checkout.
     if font:

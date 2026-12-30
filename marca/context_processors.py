@@ -6,7 +6,7 @@ from django.db.models import Exists
 from django.templatetags.static import static
 from django.urls import reverse
 from .models import MarcaNegocio, NOMBRE_CORTO_PREDETERMINADO, NOMBRE_PREDETERMINADO
-from .sterak_ui import CLAROS, TEMAS_ORIGINALES, modulo_ui, validar_apariencia
+from .sterak_ui import CLAROS, TEMAS_ORIGINALES, modulo_ui, readable_ink, validar_apariencia
 
 DEFAULTS = {
     'nombre': NOMBRE_PREDETERMINADO,
@@ -115,6 +115,9 @@ def marca_context(request):
         contexto['sf_tema_base'] = 'light' if tema_ui in CLAROS else 'dark'
         if distribucion:
             contexto.pop('sf_menu_diseno', None)
+    button = interfaz.get('color_botones')
+    if button:
+        contexto['sui_button_ink'] = readable_ink(button)
     contexto.update(
         sui_tema=tema_ui,
         sui_layout=distribucion,

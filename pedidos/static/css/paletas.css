@@ -4,3 +4,51 @@ body[data-sf-theme="bosque"],body.sf-menu-qr-premium[data-sf-theme="bosque"][dat
 body[data-sf-theme="vino"],body.sf-menu-qr-premium[data-sf-theme="vino"][data-theme]{--negro-fondo:#21151d;--negro-tarjetas:#33212d;--texto-claro:#faedf2;--borde-suave:#604052;--bg-color:#21151d;--card-bg:#33212d;--text-color:#faedf2;--texto-mutado:#d2b6c4;--borde:#604052;--gris-fondo:#21151d;--oscuro:#21151d;--texto-oscuro:#faedf2;--sf-qr-surface:#33212d;--sf-qr-border:#604052;--sf-qr-muted:#d2b6c4;--sf-qr-foreground:#faedf2;--sf-qr-acento:var(--naranja-sterak);color-scheme:dark;background-color:var(--bg-color)!important;color:var(--text-color)!important;}
 /* Salvia claro */
 body[data-sf-theme="salvia"],body.sf-menu-qr-premium[data-sf-theme="salvia"][data-theme]{--negro-fondo:#e9efe7;--negro-tarjetas:#f8fbf5;--texto-claro:#293b30;--borde-suave:#c4d1c5;--bg-color:#e9efe7;--card-bg:#f8fbf5;--text-color:#293b30;--texto-mutado:#52665a;--borde:#c4d1c5;--gris-fondo:#e9efe7;--oscuro:#e9efe7;--texto-oscuro:#293b30;--sf-qr-surface:#f8fbf5;--sf-qr-border:#c4d1c5;--sf-qr-muted:#52665a;--sf-qr-foreground:#293b30;--sf-qr-acento:var(--naranja-sterak);color-scheme:light;background-color:var(--bg-color)!important;color:var(--text-color)!important;}
+
+/* #TEMAS · rasgos compartidos por la carta, el panel y la vista previa. */
+[data-sf-ui-tema="clasico"] { --sui-style-radius: 8px; }
+[data-sf-ui-tema="azulado"] { --sui-style-radius: 16px; }
+[data-sf-ui-tema="crema"] { --sui-style-radius: 18px; --sui-heading: Georgia, serif; }
+[data-sf-ui-tema="blanco"] { --sui-style-radius: 6px; }
+[data-sf-ui-tema="bosque"] { --sui-style-radius: 20px; }
+[data-sf-ui-tema="vino"] { --sui-style-radius: 10px; --sui-heading: Georgia, serif; }
+[data-sf-ui-tema="salvia"] { --sui-style-radius: 24px; }
+[data-sf-ui-tema="premium-glow"] {
+    --sui-style-radius: 22px;
+    --sui-glow: 28%;
+    --sui-glow-layer: radial-gradient(ellipse at top left, color-mix(in srgb, var(--sui-accent) var(--sui-glow), transparent), transparent 75%);
+}
+[data-sf-ui-tema="minimalist"] { --sui-style-radius: 4px; }
+[data-sf-ui-tema="delivery"] { --sui-style-radius: 20px; }
+[data-sf-ui-tema="dark-luxury"] { --sui-style-radius: 7px; }
+[data-sf-ui-tema="editorial"] { --sui-style-radius: 3px; }
+
+[data-sf-ui-tema="premium-glow"][data-sf-ui-brillo="suave"] { --sui-glow: 12%; }
+[data-sf-ui-tema="premium-glow"][data-sf-ui-brillo="alto"] { --sui-glow: 44%; }
+
+html[data-sf-modo-interno] body[data-sf-ui][data-sf-ui-tema] {
+    --sf-in-bg: var(--sui-custom-bg, var(--sui-bg));
+    --sf-in-panel: var(--sui-surface);
+    --sf-in-raised: color-mix(in srgb, var(--sui-surface) 92%, var(--sui-text));
+    --sf-in-text: var(--sui-custom-text, var(--sui-text));
+    --sf-in-muted: var(--sui-muted);
+    --sf-in-line: var(--sui-line);
+    --sf-in-accent: var(--sui-custom-button, var(--sui-button));
+    --sf-in-action: var(--sf-in-accent);
+    --sf-in-action-ink: var(--sui-custom-button-ink, var(--sui-button-text));
+    --sf-in-selected: color-mix(in srgb, var(--sf-in-accent) 18%, var(--sf-in-panel));
+}
+body[data-sf-ui-scope="carta"]:not([data-sf-menu-design]) #sf-r25-menu-root .tarjeta-producto .tarjeta-cuerpo h3,
+#sf-r25b-menu[data-sui-preview][data-custom-font="0"] .sf-r25b-menu__item h3,
+#sf-preview[data-sui-preview] .sf-brand__previewbody strong {
+    font-family: var(--sui-heading);
+}
+body[data-sf-ui-scope="carta"]:not([data-sf-menu-design]) #sf-r25-menu-root .tarjeta-producto,
+#sf-r25b-menu[data-sui-preview][data-layout="original"] .sf-r25b-menu__item,
+#sf-preview[data-sui-preview] .sf-brand__preview-tiles span {
+    background-image: var(--sui-glow-layer, none);
+}
+body[data-sf-ui-scope="carta"]:not([data-sf-menu-design]) #sf-r25-menu-root .tarjeta-producto .tarjeta-pie .btn-agregar {
+    background: var(--sui-custom-button, var(--sui-button));
+    color: var(--sui-button-text);
+}

@@ -17,7 +17,10 @@
 
 
   function applyTheme(preview, section, density) {
-    const theme = value('tema_' + section);
+    const legacy = form.elements.tema_sistema.value;
+    const fallback = section !== 'admin' && form.elements.tema_publico_modo.value === 'personalizado'
+      ? form.elements.tema_publico.value : legacy;
+    const theme = value('tema_' + section) || fallback;
     preview.dataset.sfUiTema = theme;
     preview.dataset.sfUiDensidad = value('densidad_' + section) || density;
     for (const [field, token] of [['texto', 'text'], ['fondo', 'bg'], ['precios', 'prices'], ['botones', 'button']]) {
@@ -26,6 +29,33 @@
     }
   }
 
+  // #COLORES_INTERFAZ · vacío hereda el tema, incluso cuando se elige negro.
+  const controls = panel.querySelectorAll('[data-color-control]');
+  const tokens = { texto: '--sui-text', fondo: '--sui-bg', precios: '--sui-text', botones: '--sui-button' };
+
+  function updatePickers(preview) {
+    const style = getComputedStyle(preview);
+    controls.forEach((control) => {
+      const field = control.querySelector('input[type=hidden]');
+      const picker = control.querySelector('input[type=color]');
+      const color = field.value || style.getPropertyValue(tokens[control.dataset.colorControl]).trim();
+      if (/^#[0-9a-f]{6}$/i.test(color)) picker.value = color;
+      control.querySelector('button').disabled = !field.value;
+    });
+  }
+
+  controls.forEach((control) => {
+    const field = control.querySelector('input[type=hidden]');
+    const picker = control.querySelector('input[type=color]');
+    const choose = () => { field.value = picker.value; };
+    picker.addEventListener('input', choose);
+    picker.addEventListener('change', choose);
+    control.querySelector('button').addEventListener('click', () => {
+      field.value = '';
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+
   function update() {
     const section = moduleSelect.value;
     const publicSection = publicModules.has(section);
@@ -33,6 +63,7 @@
     panelHelp.hidden = publicSection;
     applyTheme(menu, menuModule, 'normal');
     applyTheme(pos, 'admin', 'normal');
+    updatePickers(publicSection ? menu : pos);
     menu.dataset.sfUiLayout = value('lista_' + menuModule);
     menu.dataset.sfUiDescripciones = value('descripciones');
     menu.dataset.sfUiSuperficie = value('superficie');

@@ -37,12 +37,17 @@
   </details>
   <details class="sf-brand__appearance-group">
     <summary>Colores de la interfaz · todas las pantallas</summary>
-    <p class="sf-brand__hint">Estos ajustes tienen prioridad sobre el tema. Dejá un campo vacío para usar el color del tema o de la marca.</p>
+    <p class="sf-brand__hint">Elegí un color o tocá «Usar tema» para recuperar el color original.</p>
     <div class="sui-grid">
       {% for clave, nombre, valor in sui_colores %}
-        <label class="sui-field">{{ nombre }}
-          <input name="ui_color_{{ clave }}" type="text" placeholder="#RRGGBB" maxlength="7" pattern="#[0-9a-fA-F]{6}" value="{{ valor }}">
-        </label>
+        <div class="sui-field sf-color-control" data-color-control="{{ clave }}">
+          <label for="sf-color-{{ clave }}">{{ nombre }}</label>
+          <div class="sf-color-row">
+            <input id="sf-color-{{ clave }}" type="color" value="{{ valor|default:'#000000' }}">
+            <input name="ui_color_{{ clave }}" type="hidden" value="{{ valor }}">
+            <button type="button" data-color-reset aria-label="Usar color del tema para {{ nombre }}">Usar tema</button>
+          </div>
+        </div>
       {% endfor %}
     </div>
     <button class="sf-brand__restore" type="button" data-sui-restore>Restablecer apariencia de todas las pantallas</button>

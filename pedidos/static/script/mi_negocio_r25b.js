@@ -76,13 +76,23 @@ if(shapeSelect){const group=make('div','sf-r25b4-photo-options');group.id='sf-r2
 const settings4=get('sf5f-panel-tarjetas');if(settings4){const note=make('p','sf-r25b-help');note.id='sf-r25b4-mode-note';note.setAttribute('role','status');settings4.append(note);}
 const manualFields4=new Set(['menu_borde_px','menu_boton_estilo','menu_sombra_tarjetas','menu_color_boton']);
 for(const event of ['input','change'])form.addEventListener(event,e=>{if(manualFields4.has(e.target.name)){const auto=field('menu_formas_auto');if(auto)auto.checked=false;}},true);
-function render(){typographyR25B3();geometryR25B4();const d=menu.dataset.sfUiLayout?'original':(Object.hasOwn(labels,select.value)?select.value:'original'),moduleTheme=menu.dataset.sfUiTema,own=!moduleTheme&&field('menu_paleta_diseno')?.checked&&d!=='original',general=field('tema_sistema')?.value,theme=moduleTheme||(field('tema_publico_modo')?.value==='personalizado'?field('tema_publico')?.value:general);
-const p=moduleTheme?['var(--sui-bg)','var(--sui-surface)','var(--sui-text)','var(--sui-muted)','var(--sui-button)','var(--sui-button-text)','var(--sui-line)','var(--sui-surface)']:[...(own?palettes[d]:(existing[theme]||existing.azulado))];
-const custom=customPalette();if(!moduleTheme&&!own&&custom){p[4]=custom[0];p[5]=ink(custom[0]);p[6]=custom[2];p[7]=custom[1];}
-menu.style.setProperty("--pcart-ink",moduleTheme?"var(--sui-text)":own||!custom?"#fff":ink(custom[1]));menu.dataset.layout=d;menu.dataset.palette=own?"preset":"existing";paletteNote.textContent=moduleTheme?"La carta usa el tema elegido en Apariencia.":own?"Colores propios del diseño activos. Si elegís otro tema o modificás un color, pasás a tus colores.":"Usando el tema y los colores que elegiste abajo.";backgroundShortcut.hidden=d!=="sterak_30";choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.design===d)));['--pbg','--pc','--pt','--pm','--pa','--pon','--pline','--pcart'].forEach((k,i)=>menu.style.setProperty(k,p[i]));
+function render(){typographyR25B3();geometryR25B4();const d=menu.dataset.sfUiLayout?'original':(Object.hasOwn(labels,select.value)?select.value:'original'),moduleTheme=field('ui_tema_'+(screen?.value==='foodtruck'?'foodtruck':'buffet'))?.value,own=!moduleTheme&&field('menu_paleta_diseno')?.checked&&d!=='original',general=field('tema_sistema')?.value,theme=moduleTheme||(field('tema_publico_modo')?.value==='personalizado'?field('tema_publico')?.value:general);
+const p=!own&&menu.dataset.sfUiTema?['var(--sui-bg)','var(--sui-surface)','var(--sui-text)','var(--sui-muted)','var(--sui-button)','var(--sui-button-text)','var(--sui-line)','var(--sui-surface)']:[...(own?palettes[d]:(existing[theme]||existing.azulado))];
+const custom=customPalette();
+if(!own&&custom){
+  p[4]=custom[0];p[5]=ink(custom[0]);p[6]=custom[2];p[7]=custom[1];
+}
+const buttonColor=field('ui_color_botones')?.value;
+if(buttonColor)pos.style.setProperty('--preview-button-ink',ink(buttonColor));
+else pos.style.removeProperty('--preview-button-ink');
+if(/^#[0-9a-f]{6}$/i.test(buttonColor||'')){
+  p[4]=buttonColor;p[5]=ink(buttonColor);
+}
+menu.style.setProperty('--preview-button-ink',p[5]);
+menu.style.setProperty("--pcart-ink",own||!custom?"#fff":ink(custom[1]));menu.dataset.layout=d;menu.dataset.palette=own?"preset":"existing";paletteNote.textContent=moduleTheme?"La carta usa el tema elegido en Apariencia.":own?"Colores propios del diseño activos. Si elegís otro tema o modificás un color, pasás a tus colores.":"Usando el tema y los colores que elegiste abajo.";backgroundShortcut.hidden=d!=="sterak_30";choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.design===d)));['--pbg','--pc','--pt','--pm','--pa','--pon','--pline','--pcart'].forEach((k,i)=>menu.style.setProperty(k,p[i]));
 const bg=local('archivo_fondo_menu')||(!field('borrar_archivo_fondo_menu')?.checked?urls.bg:'');const opacity=Math.min(.85,Math.max(0,Number(field('menu_oscurecer')?.value||0)/100));menu.style.backgroundImage=bg?`linear-gradient(rgba(0,0,0,${opacity}),rgba(0,0,0,${opacity})), url("${bg}")`:'';menu.dataset.hasBackground=bg?"1":"0";const bgColor=field('menu_color_fondo')?.value;
 menu.style.setProperty('--pbg',`var(--sui-custom-bg, ${!bg&&!moduleTheme&&bgColor?.toLowerCase()!=='#121212'&&/^#[0-9a-f]{6}$/i.test(bgColor)?bgColor:p[0]})`);
-const main=local('logo')||(!field('borrar_logo')?.checked?urls.logo:menu.dataset.defaultLogo);const isLight=own?d!=='sterak_30':lightThemes.has(theme);const alt=local('logo_claro')||(!field('borrar_logo_claro')?.checked&&menu.dataset.hasLight==='1'?urls.light:main);get('sf-r25b-logo').src=isLight?alt:main;if(logoMain)logoMain.src=main;if(logoLight)logoLight.src=alt;get('sf-r25b-name').textContent=field('nombre')?.value.trim()||'Mi restaurante';
+const main=local('logo')||(!field('borrar_logo')?.checked?urls.logo:menu.dataset.defaultLogo);const isLight=own?d!=='sterak_30':lightThemes.has(menu.dataset.sfUiTema||theme);const alt=local('logo_claro')||(!field('borrar_logo_claro')?.checked&&menu.dataset.hasLight==='1'?urls.light:main);get('sf-r25b-logo').src=isLight?alt:main;if(logoMain)logoMain.src=main;if(logoLight)logoLight.src=alt;get('sf-r25b-name').textContent=field('nombre')?.value.trim()||'Mi restaurante';
  const coverImg=get('sf-r25b-cover');
  const cover=local('archivo_portada_menu');
  const coverSrc=cover||(!field('borrar_archivo_portada_menu')?.checked?urls.cover:'');
@@ -122,7 +132,8 @@ for (const id of ['sf5f-panel-tipografia', 'sf5f-panel-tarjetas']) {
   group?.addEventListener('toggle', () => { if (group.open) view('menu'); });
 }
 get('sf5f-tab-multimedia')?.addEventListener('click',()=>view('menu'));
-form.addEventListener('input',render);form.addEventListener('change',render);reduced.addEventListener?.('change',render);form.addEventListener('click',e=>{if(e.target.closest('[data-sf-palette]')){if(select.value!=='original')paletteBox.checked=false;queueMicrotask(render);}});window.addEventListener('pagehide',e=>{if(!e.persisted)for(const v of temp.values())URL.revokeObjectURL(v.url);});
+form.addEventListener('input',render);form.addEventListener('change',render);
+get('sf5f-tab-apariencia').addEventListener('click',render);reduced.addEventListener?.('change',render);form.addEventListener('click',e=>{if(e.target.closest('[data-sf-palette]')){if(select.value!=='original')paletteBox.checked=false;queueMicrotask(render);}});window.addEventListener('pagehide',e=>{if(!e.persisted)for(const v of temp.values())URL.revokeObjectURL(v.url);});
 // #MI_NEGOCIO_SIMPLE — conservar la sección al guardar y volver al campo editado.
 const sectionInput = field('seccion_negocio');
 const previewToggle = q('.sf-brand__5f-preview-toggle');

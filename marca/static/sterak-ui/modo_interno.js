@@ -12,6 +12,8 @@
     if (valido(guardado)) modo = guardado;
   } catch (_) { /* La configuración del servidor sigue disponible. */ }
 
+  // #TEMA_INTERNO · conservar la paleta elegida mientras coincida con el modo.
+  let temaConfigurado;
   function aplicar(nuevo) {
     modo = nuevo;
     const tema = modo === 'light' ? 'blanco' : 'clasico';
@@ -21,7 +23,8 @@
     if (!document.body) return;
     document.body.dataset.theme = modo;
     document.body.dataset.sfTheme = tema;
-    document.body.dataset.sfUiTema = tema;
+    temaConfigurado ??= document.body.dataset.sfUiTema || tema;
+    document.body.dataset.sfUiTema = modo === inicial ? temaConfigurado : tema;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = getComputedStyle(raiz).getPropertyValue('--sf-in-panel').trim() || meta.content;
     for (const boton of document.querySelectorAll('[data-sf-modo]')) {

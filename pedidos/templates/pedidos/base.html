@@ -9,11 +9,11 @@
 
     
     <link rel="icon" href="{{ logo_nav_url }}" type="image/webp">
-    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=temas-20261230a">
+    <link rel="stylesheet" href="{% static 'css/sterakfood.css' %}?v=temas-20261230b">
     {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/modal_impresoras.css' %}?v=ea07d77f06bc">
     {% endif %}
-    <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=f2488cd1cd1d">
+    <link rel="stylesheet" href="{% static 'css/paletas.css' %}?v=temas-20261230b">
     <link rel="stylesheet" href="{% url 'marca:tema_css' %}">
     {% if not sui_carta %}
     <link rel="stylesheet" href="{% static 'css/editores.css' %}?v=0520425cece3">
@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="{% static 'css/configuracion_compacta.css' %}?v=20261223pos">
     {% endif %}
 
-    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=temas-20261230a">
+    <link rel="stylesheet" href="{% static 'sterak-ui/sterak-ui.min.css' %}?v=temas-20261230b">
     {% if sf_tema_publico %}{% include 'sterak_ui/pwa_meta.html' %}{% endif %}
 
     <link rel="stylesheet" href="{% static 'sterak-ui/vendor/sweetalert2.min.css' %}?v=a1173e56fd47">
@@ -131,7 +131,7 @@
     <!-- SF_6F12F_R4_HISTORY -->
     <!-- SF_6F12F_R42_TICKET -->
     {% if sui_carta or request.resolver_match.url_name == 'seguimiento_pedido' %}
-    <script src="{% static 'script/sterakfood_publico.js' %}?v=temas-20261230a"></script>
+    <script src="{% static 'script/sterakfood_publico.js' %}?v=temas-20261230b"></script>
     {% else %}
     {% if sterak_salon != False %}<script src="{% static 'script/modal_impresoras.js' %}?v=a9de29ed0f14"></script>{% endif %}
     <script src="{% static 'script/sterakfood.js' %}?v=plan-en-vivo1"></script>

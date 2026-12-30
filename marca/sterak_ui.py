@@ -33,6 +33,14 @@ CAMPOS = {
 HEX = re.compile(r'#[0-9a-fA-F]{6}\Z')
 
 
+def readable_ink(color):
+    """Contraste de texto sobre un color personalizado ya validado."""
+    channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in channels]
+    luminance = sum(c * weight for c, weight in zip(linear, (.2126, .7152, .0722)))
+    return '#000' if luminance > .179 else '#fff'
+
+
 def validar_apariencia(datos, *, estricto=False):
     """Filtra también datos de versiones ajenas antes de aplicar el catálogo local."""
     if not isinstance(datos, dict):
