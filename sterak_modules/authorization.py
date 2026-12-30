@@ -101,7 +101,9 @@ def permissions(request):
     dashboard = request.session.get('dashboard_auth')
     internal = match and match.url_name in ('panel_control', 'plan_revision', 'salon', 'caja_foodtruck', 'caja_mostrador')
     owner = match and match.namespace == 'gestion' and request.user.is_authenticated and request.user.is_superuser
-    support = bool(not desktop() and (owner or (dashboard and internal)) and all(config()))
+    plan_owner = (match and match.namespace == 'sterak_modules' and match.url_name == 'my_plan'
+                  and request.user.is_active and request.user.is_superuser)
+    support = bool(not desktop() and (owner or plan_owner or (dashboard and internal)) and all(config()))
     owner = owner or bool(match and match.namespace == 'marca' and request.user.is_authenticated and request.user.is_superuser)
     if not dashboard and not owner:
         return {'sterak_support_enabled': support}

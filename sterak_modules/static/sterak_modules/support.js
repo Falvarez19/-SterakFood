@@ -68,12 +68,14 @@
     }
   }
 
-  open.addEventListener('click', () => {
+  function showChat() {
     dialog.showModal();
     if (!lastHistory) status.textContent = 'Cargando conversación…';
     load();
     timer = setInterval(load, 15000);
-  });
+  }
+  open.addEventListener('click', showChat);
+  document.querySelector('[data-support-open]')?.addEventListener('click', showChat);
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     clearInterval(timer);
