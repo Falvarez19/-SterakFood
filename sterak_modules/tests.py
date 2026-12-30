@@ -200,6 +200,34 @@ class ModuleTests(TestCase):
         self.assertEqual(self.client.post(reverse('pedidos:actualizar_configuracion'),
                                           {'campo': 'buffet_habilitado', 'valor': '1'}).status_code, 403)
 
+    @patch.dict(os.environ, {'SF_DELIVERY_ENABLED': '1', 'RESTAURANT_WHATSAPP': '+54 9 11 2345 6789'})
+    def test_carta_y_pedidos_permite_retiro_y_delivery_sin_mesas(self):
+        self.plan('carta', 'pedidos')
+        config, _ = Configuracion.objects.get_or_create(pk=1)
+        config.buffet_habilitado = True
+        config.save()
+        url = reverse('pedidos:inicio') + '?puesto=menu'
+        response = self.client.get(url)
+        self.assertContains(response, 'value="mostrador"')
+        self.assertContains(response, 'value="domicilio"')
+        self.assertNotContains(response, 'value="mesa"')
+        add = reverse('pedidos:agregar_al_carrito', args=[self.product.pk]) + '?puesto=menu'
+        self.assertEqual(self.client.post(add).json()['status'], 'ok')
+        data = {'tipo_pago': 'efectivo', 'tipo_entrega': 'mesa', 'numero_mesa': '52',
+                'nombre_cliente': 'Prueba', 'telefono_cliente': '11 2345 6789',
+                'revision': self.client.get(reverse('pedidos:ver_carrito')).json()['revision']}
+        checkout = reverse('pedidos:procesar_pedido')
+        self.assertEqual(self.client.post(checkout, data).status_code, 403)
+        self.assertFalse(Pedido.objects.exists())
+        for modo in ('domicilio', 'mostrador'):
+            if modo == 'mostrador':
+                self.assertEqual(self.client.post(add).json()['status'], 'ok')
+                data['revision'] = self.client.get(reverse('pedidos:ver_carrito')).json()['revision']
+            data.update(tipo_entrega=modo, numero_mesa='', direccion='Calle 123')
+            reply = self.client.post(checkout, data)
+            self.assertEqual(reply.status_code, 200)
+            self.assertEqual(Pedido.objects.get(pk=reply.json()['pedido_id']).tipo_entrega, modo)
+
     def test_carta_y_pedidos_blocks_salon_and_allows_direct_sale(self):
         self.plan('carta', 'pedidos')
         panel = self.client.get(reverse('pedidos:panel_control'))

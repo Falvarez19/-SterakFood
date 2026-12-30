@@ -660,7 +660,8 @@ def _crear_checkout_online(request, carrito, clave, sesion):
         logging.getLogger(__name__).warning('Límite de pedidos online: sesión=%s', sesion[:12])
         return JsonResponse({'status': 'error', 'mensaje': 'Ya enviaste varios pedidos. Esperá unos minutos.'}, status=429)
     from sterak_modules.authorization import operational_access
-    if not operational_access(request)['sterak_pedidos']:
+    access = operational_access(request)
+    if not access['sterak_pedidos'] or (tipo_entrega == 'mesa' and not access['sterak_salon']):
         return JsonResponse({'status': 'error', 'mensaje': 'Esta modalidad no está habilitada.'}, status=403)
     if tipo_entrega == 'mesa':
         try:

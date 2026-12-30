@@ -17,7 +17,7 @@
     <a class="panel-tab-btn" href="{% url 'sterak_modules:stock' %}" title="Stock"{% if request.resolver_match.namespace == 'sterak_modules' and request.resolver_match.url_name == 'stock' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Stock</span></a>
     {% endif %}
     <span class="sf-internal-nav-label">Administración</span>
-{% if sterak_carta %}    <button type="button" class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>{% if sterak_pedidos %}Productos y precios{% else %}Cambiar precios de la carta{% endif %}</span></button>{% endif %}
+{% if sterak_carta %}    <button type="button" class="panel-tab-btn" onclick="abrirTab('menu', this)" id="btn-tab-menu">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Productos y precios</span></button>{% endif %}
 {% if sterak_pedidos %}    <button type="button" class="panel-tab-btn" onclick="abrirTab('config', this)" id="btn-tab-config">{% include 'sterak_ui/icono.html' with icono='settings' %}<span>Configuración</span></button>{% endif %}
     {% if sterak_pedidos %}
     <div class="sf-panel-nav__more sf-internal-secondary" id="sf-panel-nav-more">
@@ -53,7 +53,7 @@
     <a class="panel-tab-btn" href="{% url 'sterak_modules:stock' %}" title="Stock"{% if request.resolver_match.namespace == 'sterak_modules' and request.resolver_match.url_name == 'stock' %} aria-current="page"{% endif %}>{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Stock</span></a>
     {% endif %}
     <span class="sf-internal-nav-label">Administración</span>
-{% if sterak_carta %}    <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=menu" title="{% if sterak_pedidos %}Productos y precios{% else %}Cambiar precios de la carta{% endif %}">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>{% if sterak_pedidos %}Productos y precios{% else %}Cambiar precios de la carta{% endif %}</span></a>{% endif %}
+{% if sterak_carta %}    <a class="panel-tab-btn" href="{% url 'pedidos:panel_control' %}?tab=menu" title="{% if sterak_pedidos %}Productos y precios{% else %}Cambiar precios de la carta{% endif %}">{% include 'sterak_ui/icono.html' with icono='clipboard-list' %}<span>Productos y precios</span></a>{% endif %}
 {% if sterak_pedidos %}    <a class="panel-tab-btn{% if request.resolver_match.namespace == 'marca' and request.resolver_match.url_name != 'configurar' or request.resolver_match.url_name == 'configuracion_operativa' %} active{% endif %}" href="{% url 'pedidos:panel_control' %}?tab=config" title="Configuración">{% include 'sterak_ui/icono.html' with icono='settings' %}<span>Configuración</span></a>{% endif %}
 {% if sterak_pedidos %}
     <details class="sf-internal-secondary sf-internal-more">
