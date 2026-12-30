@@ -443,3 +443,71 @@
 }
 #sf-r25b-menu[data-sf-ui-foto="chica"] { --preview-photo: 58px; }
 #sf-r25b-menu[data-sf-ui-foto="grande"] { --preview-photo: 108px; }
+
+/* #ENTREGAS_WEB */
+@media (min-width: 761px) {
+  .sf-brand--simple.sf-brand--5f-ready .sf-brand__5f-tabs:has(#sf5f-tab-entregas) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.sf-brand--simple .sf-entrega-ajuste {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--sf-in-line);
+  background: var(--sf-in-panel);
+  color: var(--sf-in-text);
+  border-radius: 12px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.sf-entrega-ajuste small, .sf-entrega-ayuda {
+  display: block;
+  color: var(--sf-in-muted);
+  font-size: .9rem;
+  line-height: 1.5;
+  margin-top: 6px;
+}
+.sf-brand--simple .sf-entrega-ajuste input[role=switch] {
+  appearance: none;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border: 1px solid var(--sf-in-line);
+  border-radius: 100px;
+  background: var(--sf-in-raised);
+  padding: 3px;
+  cursor: pointer;
+}
+.sf-entrega-ajuste input[role=switch]::before {
+  display: block;
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--sf-in-text);
+}
+.sf-brand--simple .sf-entrega-ajuste input[role=switch]:checked {
+  background: var(--sf-in-action);
+  border-color: var(--sf-in-action);
+}
+.sf-entrega-ajuste input[role=switch]:checked::before {
+  margin-inline-start: auto;
+  background: var(--sf-in-action-ink);
+}
+.sf-entrega-ajuste input[role=switch]:focus-visible {
+  outline: 2px solid var(--sf-in-accent);
+  outline-offset: 3px;
+}
+.sf-entrega-ayuda { margin: 14px 0 0; }
+
+.sf-brand--simple:has(#sf5f-tab-entregas[aria-selected="true"]) :is(#sf5f-preview,.sf-brand__5f-preview-toggle) {
+  display: none !important;
+}
+.sf-brand--simple:has(#sf5f-tab-entregas[aria-selected="true"]) .sf-brand__layout {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.sf-brand--simple #sf5f-panel-entregas { max-width: 760px; }

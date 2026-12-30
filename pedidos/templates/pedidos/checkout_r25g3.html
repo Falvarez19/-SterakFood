@@ -28,39 +28,43 @@
             <div class="sf-entrega-options">
               {% if solo_mesa_qr %}
               <p>Para pedir en la mesa, escaneá su QR.</p>
-              {% elif permitir_mesa != False %}
+              {% elif permitir_mesa %}
               <label class="opcion-card" id="label-mesa">
-                <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()">
+                <input type="radio" name="tipo_entrega" value="mesa" onchange="toggleFormularioMesa()" {% if not permitir_retiro and not permitir_domicilio %}checked{% endif %}>
                 <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">🍽</span><strong>Para la mesa</strong></span>
               </label>
               {% endif %}
+              {% if permitir_retiro %}
               <label class="opcion-card">
                 <input type="radio" name="tipo_entrega" value="mostrador" onchange="toggleFormularioMesa()" checked>
                 <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">▣</span><strong>Retirar en {{ puesto_activo.nombre|default:restaurant_name }}</strong></span>
               </label>
-              {% if delivery_fee != '' %}
+              {% endif %}
+              {% if permitir_domicilio and delivery_fee != '' %}
                 <label class="opcion-card">
-                  <input type="radio" name="tipo_entrega" value="domicilio" onchange="toggleFormularioMesa()">
+                  <input type="radio" name="tipo_entrega" value="domicilio" onchange="toggleFormularioMesa()" {% if not permitir_retiro %}checked{% endif %}>
                   <span class="opcion-contenido"><span class="sf-entrega-icon" aria-hidden="true">⌂</span><strong>Envío a domicilio</strong></span>
                 </label>
               {% endif %}
             </div>
-            <div id="form-mesa" hidden>
+            {% if permitir_mesa %}
+            <div id="form-mesa" {% if permitir_retiro or permitir_domicilio %}hidden{% endif %}>
               <label for="numero_mesa">Número de mesa</label>
               <input id="numero_mesa" class="input-grande" inputmode="numeric" maxlength="3" placeholder="Ej.: 14">
               <label class="sf-entrega-check"><input type="checkbox" id="armar_mesa"> Necesito cubiertos y servilletas</label>
             </div>
+            {% endif %}
           {% endif %}
           <div>
             <label for="nombre_cliente">Nombre y apellido</label>
             <input id="nombre_cliente" class="input-grande" autocomplete="name" maxlength="100" required placeholder="Ej.: Juan Pérez">
           </div>
-          <div id="form-telefono">
+          <div id="form-telefono" {% if not permitir_retiro and not permitir_domicilio %}hidden{% endif %}>
             <label for="telefono_cliente">Teléfono</label>
             <input id="telefono_cliente" class="input-grande" type="tel" autocomplete="tel" maxlength="20" placeholder="11 1234 5678" required>
           </div>
-          {% if not recibe_solo_retiro and delivery_fee != '' %}
-            <div id="sf-address" hidden>
+          {% if permitir_domicilio and delivery_fee != '' %}
+            <div id="sf-address" {% if permitir_retiro %}hidden{% endif %}>
               <label for="sf-direccion">Calle y altura</label>
               <input id="sf-direccion" class="input-grande" maxlength="240" autocomplete="street-address" placeholder="Ej.: Av. San Martín 1234">
               <div class="sf-address-suggestions" id="sf-sugerencias" aria-live="polite"></div>

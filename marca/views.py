@@ -81,7 +81,22 @@ def configurar(request):
     mostrador = request.POST.get('mostrador_negocio') or request.GET.get('mostrador', '')
     if not (mostrador.isascii() and mostrador.isdecimal() and len(mostrador) <= 18):
         mostrador = ''
-    if seccion not in ('datos', 'multimedia', 'apariencia'):
+    from entregas_r25.models import PreferenciasEntrega
+    from entregas_r25.service import preferencias_entrega
+    from sterak_modules.authorization import operational_access
+    gestionar_entregas = not getattr(settings, 'STERAK_DESKTOP_MODE', False) and operational_access(request)['sterak_pedidos']
+    if seccion == 'entregas' and request.method == 'POST':
+        if not gestionar_entregas:
+            return HttpResponse(status=403)
+        PreferenciasEntrega.objects.update_or_create(pk=1, defaults={
+            'retiro': request.POST.get('retiro_web') == '1',
+            'domicilio': request.POST.get('domicilio_web') == '1',
+        })
+        messages.success(request, 'Modalidades de entrega guardadas.')
+        destino = _marca_destino(request, 'marca:configurar')
+        destino['Location'] += ('&' if request.GET.get('sf_modal') == '1' else '?') + 'seccion=entregas'
+        return destino
+    if seccion not in ('datos', 'multimedia', 'apariencia', 'entregas') or (seccion == 'entregas' and not gestionar_entregas):
         seccion = 'datos'
     if request.method == 'POST':
         try:
@@ -135,6 +150,7 @@ def configurar(request):
 
     return render(request, 'marca/configurar.html', {
         'seccion_negocio': seccion,
+        'entregas_web': preferencias_entrega() if gestionar_entregas else None,
         'mostrador_negocio': mostrador,
         'marca_actual': registro,
         'multimedia': multimedia_configuracion(),

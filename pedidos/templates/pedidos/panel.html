@@ -307,6 +307,7 @@
           <div class="sf-config-grupos">
             <section><h3>{% include 'sterak_ui/icono.html' with icono='store' %} Mi negocio</h3>
               <a href="{% url 'marca:configurar' %}" data-sf-admin-modal="mi_negocio">Información, logos, apariencia y multimedia <span>→</span></a>
+              {% if not sm_local_mode %}<a href="{% url 'marca:configurar' %}?seccion=entregas">Retiro y envío a domicilio <span>→</span></a>{% endif %}
               <a href="{% url 'pedidos:panel_control' %}?tab=mostradores">Mostradores <span>→</span></a>
             </section>
             <section><h3>{% include 'sterak_ui/icono.html' with icono='layout-grid' %} Operación</h3>

@@ -228,6 +228,54 @@ class ModuleTests(TestCase):
             self.assertEqual(reply.status_code, 200)
             self.assertEqual(Pedido.objects.get(pk=reply.json()['pedido_id']).tipo_entrega, modo)
 
+    @patch.dict(os.environ, {'SF_DELIVERY_ENABLED': '1'})
+    def test_entregas_web_por_negocio_y_carrito_anterior(self):
+        from django.contrib.auth import get_user_model
+        from entregas_r25.models import PreferenciasEntrega
+
+        self.plan('carta', 'pedidos')
+        Configuracion.objects.update_or_create(pk=1, defaults={'buffet_habilitado': True})
+        owner = get_user_model().objects.create_superuser('entregas', password=None)
+        editor = self.client
+        editor.force_login(owner)
+        settings_url = reverse('marca:configurar')
+        self.assertContains(editor.get(settings_url), 'id="sf5f-tab-entregas"')
+        self.assertEqual(editor.post(settings_url, {'seccion_negocio': 'entregas', 'retiro_web': '1'}).status_code, 302)
+        menu = reverse('pedidos:inicio') + '?puesto=menu'
+        response = editor.get(menu)
+        self.assertContains(response, 'value="mostrador"')
+        self.assertNotContains(response, 'value="domicilio"')
+        add = reverse('pedidos:agregar_al_carrito', args=[self.product.pk]) + '?puesto=menu'
+        self.assertEqual(editor.post(add).json()['status'], 'ok')
+        checkout = reverse('pedidos:procesar_pedido')
+        data = {'tipo_pago': 'efectivo', 'nombre_cliente': 'Prueba', 'telefono_cliente': '11 2345 6789',
+                'revision': editor.get(reverse('pedidos:ver_carrito')).json()['revision']}
+        self.assertEqual(editor.post(checkout, {**data, 'tipo_entrega': 'domicilio'}).status_code, 409)
+        editor.post(settings_url, {'seccion_negocio': 'entregas', 'domicilio_web': '1'})
+        response = editor.get(menu)
+        self.assertNotContains(response, 'value="mostrador"')
+        self.assertContains(response, 'value="domicilio"')
+        for mode in ('mostrador', 'para_llevar'):
+            self.assertEqual(editor.post(checkout, {**data, 'tipo_entrega': mode}).status_code, 409)
+        editor.post(settings_url, {'seccion_negocio': 'entregas', 'domicilio_web': '1', 'retiro_web': '1'})
+        response = editor.get(menu)
+        self.assertContains(response, 'value="mostrador"')
+        self.assertContains(response, 'value="domicilio"')
+        editor.post(settings_url, {'seccion_negocio': 'entregas'})
+        self.assertNotContains(editor.get(menu), 'form-checkout')
+        self.assertEqual(editor.post(add).status_code, 409)
+        self.assertFalse(Pedido.objects.exists())
+        self.plan('carta')
+        self.assertNotContains(editor.get(settings_url), 'id="sf5f-tab-entregas"')
+        self.assertEqual(editor.post(settings_url, {'seccion_negocio': 'entregas', 'retiro_web': '1'}).status_code, 403)
+        self.assertFalse(PreferenciasEntrega.objects.get(pk=1).retiro)
+        self.assertFalse(PreferenciasEntrega.objects.get(pk=1).domicilio)
+        self.plan('carta', 'salon-pos', 'qr-mesa')
+        from pedidos.views import modalidades_web
+        from sterak_modules.authorization import operational_access
+        access = operational_access(editor.get(menu).wsgi_request)
+        self.assertEqual(modalidades_web(access, Configuracion.objects.get(pk=1), 'menu', {'cuenta': 1}), {'mesa'})
+
     def test_carta_y_pedidos_blocks_salon_and_allows_direct_sale(self):
         self.plan('carta', 'pedidos')
         panel = self.client.get(reverse('pedidos:panel_control'))

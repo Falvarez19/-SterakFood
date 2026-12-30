@@ -1,12 +1,12 @@
 from decimal import Decimal
 from unittest.mock import patch
-from django.test import TestCase, SimpleTestCase, Client, override_settings
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from pedidos.models import Pedido
 from .models import Contacto, Entrega
 from .service import phone_key, validate, save_order, fee
 
-class DeliveryValidation(SimpleTestCase):
+class DeliveryValidation(TestCase):
     def test_phone(self):
         self.assertEqual(phone_key('+54 9 11 2345-6789'),'1123456789')
         self.assertEqual(phone_key('11 2345 6789'),'1123456789')

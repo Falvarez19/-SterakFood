@@ -2,7 +2,7 @@
 import os
 import re
 from decimal import Decimal
-from .models import Contacto, Entrega
+from .models import Contacto, Entrega, PreferenciasEntrega
 
 
 def phone_key(value):
@@ -31,13 +31,22 @@ def clean(value, limit, required=False):
     return value
 
 
+def preferencias_entrega():
+    # Las instalaciones anteriores conservan su configuración hasta el primer guardado.
+    saved = PreferenciasEntrega.objects.filter(pk=1).first()
+    if saved is not None:
+        return saved
+    return PreferenciasEntrega(pk=1, retiro=True, domicilio=os.environ.get('SF_DELIVERY_ENABLED', '').strip() == '1')
+
+
 def fee():
-    """Delivery has no surcharge in this candidate. Public opt-in is explicit."""
-    return Decimal('0.00') if os.environ.get('SF_DELIVERY_ENABLED','').strip() == '1' else None
+    return Decimal('0.00') if preferencias_entrega().domicilio else None
 
 
 def validate(data, mode, *, public=False):
     if mode not in ('retiro','domicilio'): raise ValueError('Elegí retiro o envío a domicilio.')
+    if public and mode == 'retiro' and not preferencias_entrega().retiro:
+        raise ValueError('El retiro en mostrador no está habilitado.')
     address=clean(data.get('direccion',''),240,mode=='domicilio') if mode=='domicilio' else ''
     apt=clean(data.get('piso_depto',''),40) if mode=='domicilio' else ''
     amount=fee() if mode=='domicilio' else Decimal('0.00')

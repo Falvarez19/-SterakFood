@@ -14,6 +14,15 @@ class Entrega(models.Model):
     direccion = models.CharField(max_length=240, blank=True)
     piso_depto = models.CharField(max_length=40, blank=True)
     envio = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+
+class PreferenciasEntrega(models.Model):
+    # Una configuración por base de datos del negocio.
+    id = models.BigAutoField(primary_key=True)
+    retiro = models.BooleanField(default=True)
+    domicilio = models.BooleanField(default=False)
+
+
 # R25G4_PAGOS
 class PreferenciasPago(models.Model):
     id = models.BigAutoField(primary_key=True)

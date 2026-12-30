@@ -75,6 +75,8 @@
     </div>
     {% elif not web_por_plan and not carta_preview %}
     <div class="sf-carta-consulta">Carta de consulta · Hacé tu pedido en el mostrador.</div>
+    {% elif sin_modalidades and not carta_preview %}
+    <div class="sf-carta-consulta">Por ahora podés consultar la carta de este mostrador.</div>
     {% elif not buffet_habilitado and not carta_preview %}
     <div class="aviso-pedidos-pausados">
         {% if not mostrador_recibe_pedidos %}Este mostrador está cerrado para pedidos. Podés consultar la carta.{% else %}Los pedidos por celular están pausados.{% endif %}

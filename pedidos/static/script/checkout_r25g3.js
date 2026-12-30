@@ -41,6 +41,7 @@ if(form&&modal&&$('sf-entrega-next')){
   function invalid(paso) {
     if (paso === 'entrega' || soloRetiro) {
       const modalidad = chosen(form, 'tipo_entrega');
+      if (!modalidad) return 'Elegí cómo querés recibir el pedido.';
       if (!$('nombre_cliente').value.trim()) return 'Ingresá tu nombre.';
       if (modalidad === 'mesa') {
         const mesa = $('numero_mesa').value.trim();

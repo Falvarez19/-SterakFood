@@ -180,6 +180,7 @@ if (sectionInput && tabs && previewToggle && preview) {
     const target = selected()?.dataset.sf5fTarget;
     previousFocus = null;
     if (target && target !== 'accesos') sectionInput.value = target;
+    if (target === 'accesos' && sectionInput.value === 'entregas') sectionInput.value = 'datos';
     preview.classList.remove('sf-brand__5f-preview-open');
     previewToggle.setAttribute('aria-expanded', 'false');
     previewToggle.textContent = 'Vista previa';

@@ -76,6 +76,25 @@ def cierre_automatico_en_curso(config):
 
 
 
+def modalidades_web(access, config, puesto_slug, qr_mesa=None):
+    from entregas_r25.service import preferencias_entrega
+    if not access['sterak_pedidos']:
+        return set()
+    principal = puesto_slug in ('menu', None, '')
+    salon = access['sterak_salon'] and (not access['sterak_plan_controlled'] or config.salon_habilitado)
+    if qr_mesa:
+        return {'mesa'} if salon and principal and config.salon_habilitado and qr_mesa.get('cuenta') else set()
+    opciones = preferencias_entrega()
+    modos = set()
+    if opciones.retiro:
+        modos.add('mostrador')
+    if principal and opciones.domicilio:
+        modos.add('domicilio')
+    if principal and salon and not access['sterak_qr']:
+        modos.add('mesa')
+    return modos
+
+
 def pedidos_online_habilitados(config):
     """Leer unicamente el interruptor explicitamente configurado en Render."""
     return bool(config.buffet_habilitado)
@@ -227,7 +246,6 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
         request.session['carrito'] = {}
         request.session.pop('revision_carrito', None)
     if qr_mesa:
-        buffet_habilitado = bool(buffet_habilitado and qr_mesa['cuenta'] and config.salon_habilitado)
         descuento_activo = False
     # ==========================================================
     # MOSTRADOR ACTUAL
@@ -262,6 +280,8 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
     if puesto_slug and puesto_activo is None:
         raise Http404('Mostrador no disponible.')
     mostrador_recibe_pedidos = acepta_pedidos(puesto_activo)
+    modos = modalidades_web(access, config, puesto_activo.slug if puesto_activo else puesto_slug, qr_mesa)
+    buffet_habilitado = buffet_habilitado and bool(modos)
     if puesto_activo:
         productos = (
             Producto.objects
@@ -347,8 +367,7 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
     # ==========================================================
     # RENDER
     # ==========================================================
-    from sterak_modules.authorization import allowed
-    qr_por_mesa_activo = allowed('qr.mesa') if buffet_habilitado and not qr_mesa else False
+    qr_por_mesa_activo = access['sterak_qr'] and buffet_habilitado and not qr_mesa
     response = render(
         request,
         'pedidos/inicio.html',
@@ -367,9 +386,12 @@ def inicio(request, carta_preview=False, puesto_unico=None, config=None, qr_mesa
             'mostrador_recibe_pedidos': mostrador_recibe_pedidos,
             'web_por_plan': web_por_plan,
             'qr_mesa': qr_mesa,
-            'permitir_mesa': access['sterak_salon'] and (not access['sterak_plan_controlled'] or config.salon_habilitado),
+            'permitir_mesa': 'mesa' in modos,
+            'permitir_retiro': 'mostrador' in modos,
+            'permitir_domicilio': 'domicilio' in modos,
+            'sin_modalidades': not modos and web_por_plan and pedidos_online_habilitados(config),
             'solo_mesa_qr': not qr_mesa and buffet_habilitado and qr_por_mesa_activo,
-            'recibe_solo_retiro': bool(puesto_activo and puesto_activo.slug != 'menu'),
+            'recibe_solo_retiro': modos == {'mostrador'},
             'descuento_activo':
                 descuento_activo,
             'mozos':
@@ -408,11 +430,15 @@ def agregar_al_carrito(request, producto_id):
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
     from sterak_modules.authorization import operational_access
-    if not operational_access(request)['sterak_pedidos']:
+    access = operational_access(request)
+    if not access['sterak_pedidos']:
         return JsonResponse({'status': 'error', 'mensaje': 'Esta carta es solo para consulta.'}, status=403)
-    config = Configuracion.objects.first()
-    if config and not config.buffet_habilitado:
+    config = obtener_configuracion()
+    if not config.buffet_habilitado:
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están desactivados temporalmente.'})
+    slug = request.GET.get('puesto') or request.session.get('puesto_carrito')
+    if not modalidades_web(access, config, slug, request.session.get('qr_mesa')):
+        return JsonResponse({'status': 'error', 'mensaje': 'No hay modalidades disponibles.'}, status=409)
     producto = get_object_or_404(Producto, id=producto_id)
     variante = request.GET.get('variante', '')
     guarnicion = request.GET.get('guarnicion', '')
@@ -529,11 +555,15 @@ def ver_carrito(request):
 def sumar_carrito(request, llave):
     if request.method != 'POST':
         return JsonResponse({'status':'error','mensaje':'Método no permitido'}, status=405)
-    if not pedidos_online_habilitados(obtener_configuracion()):
+    config = obtener_configuracion()
+    if not pedidos_online_habilitados(config):
         return JsonResponse({'status': 'error', 'mensaje': 'Los pedidos están pausados.'}, status=409)
     from sterak_modules.authorization import operational_access
-    if not operational_access(request)['sterak_pedidos']:
+    access = operational_access(request)
+    if not access['sterak_pedidos']:
         return JsonResponse({'status': 'error', 'mensaje': 'Esta carta es solo para consulta.'}, status=403)
+    if not modalidades_web(access, config, request.session.get('puesto_carrito'), request.session.get('qr_mesa')):
+        return JsonResponse({'status': 'error', 'mensaje': 'No hay modalidades disponibles.'}, status=409)
     carrito = obtener_carrito_seguro(request)
     if llave in carrito:
         if carrito[llave]['cantidad'] >= 99:
@@ -663,6 +693,10 @@ def _crear_checkout_online(request, carrito, clave, sesion):
     access = operational_access(request)
     if not access['sterak_pedidos'] or (tipo_entrega == 'mesa' and not access['sterak_salon']):
         return JsonResponse({'status': 'error', 'mensaje': 'Esta modalidad no está habilitada.'}, status=403)
+    modos = modalidades_web(access, config, puesto_slug, request.session.get('qr_mesa'))
+    modo = 'mostrador' if tipo_entrega == 'para_llevar' else tipo_entrega
+    if modo in ('mostrador', 'domicilio') and modo not in modos:
+        return JsonResponse({'status': 'error', 'mensaje': 'Esa modalidad ya no está disponible. Recargá la carta.'}, status=409)
     if tipo_entrega == 'mesa':
         try:
             numero_mesa = str(entero(numero_mesa, maximo=200))
@@ -675,7 +709,7 @@ def _crear_checkout_online(request, carrito, clave, sesion):
         qr = validar(request, tipo_entrega, numero_mesa, pago)
     except ValueError as error:
         return JsonResponse({'status': 'error', 'mensaje': str(error)}, status=409)
-    if qr and (not config.salon_habilitado or puesto_slug != 'menu'):
+    if tipo_entrega == 'mesa' and 'mesa' not in modos:
         return JsonResponse({'status': 'error', 'mensaje': 'La mesa no admite pedidos en este momento.'}, status=409)
     # R25G3_ENTREGAS - validate only delivery here, preserve legacy clients.
     info_entrega = None
